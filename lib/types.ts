@@ -6,13 +6,17 @@
 
 import type { Database } from './database.types';
 
-export type { CreatorStatus, PayoutMethod, SocialPlatform } from './database.types';
+export type { CreatorStatus, BriefStatus, PayoutMethod, SocialPlatform } from './database.types';
 
 type Tables = Database['public']['Tables'];
 
 export type Creator = Tables['creators']['Row'];
 export type CreatorInsert = Tables['creators']['Insert'];
 export type CreatorUpdate = Tables['creators']['Update'];
+
+export type Brief = Tables['briefs']['Row'];
+export type BriefInsert = Tables['briefs']['Insert'];
+export type BriefCreator = Tables['brief_creators']['Row'];
 
 export type Category = Tables['categories']['Row'];
 export type ContentStyle = Tables['content_styles']['Row'];

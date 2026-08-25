@@ -162,3 +162,17 @@ Two new pages, both reading the same `getCreatorQueue()` fetch `CreatorQueue` al
 - "Approved on" / "Rejected on" dates come from `reviewed_at`, which `stamp_creator_review` (see `0001_init.sql`) already auto-stamps on every status change. No app code sets it — an earlier attempt to set it explicitly in `reviewCreator()` was redundant and got reverted, since the trigger overwrites it with its own `now()` regardless of what the client sends.
 
 **Instagram handles are now clickable**, deep-linking to `instagram.com/<handle>` — every other platform stays plain text. This needed `CreatorRow.social_handles` (a pre-flattened `"platform: handle"` string array) restructured back into `social_profiles: {platform, handle}[]`, since the string form threw away the one thing needed to single out Instagram at render time. `components/admin/SocialHandleList.tsx` is the one place this renders, shared by all three admin views rather than copied three times.
+
+**Correction, same day:** the "no restore action" call above didn't survive the day — see below.
+
+### 2026-08-25: Approved ↔ Archived is now two-way, and client briefs ship
+
+**Approved and Archive gained actions.** "Move to archive" on Approved and "Move to approved" on Archive, both just `reviewCreator()` with the other status — no new status, no new action function, the trigger fix from earlier today already covers arbitrary transitions between the two.
+
+**Client briefs are a deliberate, scoped exception to "this is not a marketplace."** BCM shortlists approved creators and emails a pitch to a client's inbox. See the same-day note added to `PROJECT_REPORT.md` §1, which is the document RULES.md names as the only thing with authority to carve out that exception. The distinction that keeps this from being the deleted marketplace model: the client never gets an account, never sees an in-app page, never interacts with the product — the brief leaves the system as an email and nothing comes back in. Public brief boards, creator-to-brand pitching, and brand self checkout are still fully out of scope.
+
+- **No standalone `shortlists` table.** A shortlist is just the creators attached to one brief (`brief_creators`), decided because nothing yet needs a shortlist reused across multiple briefs — add the table later if that changes, per RULES.md's no-abstraction-before-three-places rule.
+- **`briefs.created_by` is `text`, not a uuid FK to `auth.users`.** This is the second time that FK shape has bitten this codebase (`admin_notes.author` hit it first and is still unfixed, see the 2026-08-21 entry) — admins have no `auth.users` row since the auth rebuild, so a new table gets this right from the start instead of inheriting the same landmine.
+- **The app calls Resend directly for the first time.** Every email before this (magic links) is Supabase calling Resend on its own via SMTP config in the dashboard — the app itself never touched Resend's API. Sending a brief is a plain `fetch` to `api.resend.com`, not the `resend` SDK: one call site doesn't earn a new dependency. Needs `RESEND_API_KEY` and `BRIEF_SENDER_EMAIL`; `sendBrief()` fails with a clear message rather than crashing if either is unset.
+- **No RLS policies on `briefs`/`brief_creators`, same pattern as `admin_notes`.** Zero creator or anon access under any query; the admin session cookie is the only gate, enforced at the service-role call site.
+- Migration `0005_briefs.sql` has to be run by hand in the SQL Editor, same as `0004` — no direct Postgres connection was available to run it automatically.

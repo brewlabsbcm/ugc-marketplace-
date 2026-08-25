@@ -31,8 +31,20 @@ In the Supabase dashboard, open **SQL Editor** and run these in order:
 2. `migrations/0002_seed_option_lists.sql`, categories and content styles
 3. `migrations/0003_social_follower_count.sql`, follower count on a social profile
 4. `migrations/0004_admin_review_via_service_role.sql`, lets the admin service-role client set `creators.status` — required for Approve/Reject to work at all post admin-auth-rebuild, see the migration file's own comment
+5. `migrations/0005_briefs.sql`, the `briefs` and `brief_creators` tables behind Admin → Briefs
 
-Re-running `0002` is safe. `0001`, `0003` and `0004` are not: they create, alter, or replace real objects.
+Re-running `0002` is safe. `0001`, `0003`, `0004` and `0005` are not: they create, alter, or replace real objects.
+
+## 6. Client briefs need Resend called directly
+
+Unlike auth email (Supabase sends that on its own, per step 3), sending a brief is the app calling Resend itself — `app/actions/brief.ts`, plain `fetch`, no SDK.
+
+```
+RESEND_API_KEY=            # Resend dashboard -> API Keys, same account as step 3
+BRIEF_SENDER_EMAIL=        # must be on the domain verified in that account
+```
+
+Without both set, "Send" on a brief fails with "Email sending is not configured yet." rather than a crash — `sendBrief()` checks for them explicitly before calling Resend.
 
 ## 3. Wire Resend as the SMTP provider
 

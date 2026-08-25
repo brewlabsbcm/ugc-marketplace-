@@ -1,8 +1,10 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useTransition } from 'react';
 import DataTable, { type Column } from '@/components/shared/DataTable';
 import SocialHandleList from '@/components/admin/SocialHandleList';
+import Button from '@/components/shared/Button';
+import { reviewCreator } from '@/app/actions/review';
 import { languageLabel } from '@/lib/languages';
 import { formatDate } from '@/lib/utils';
 import type { CreatorRow } from '@/lib/data/admin';
@@ -12,6 +14,16 @@ import styles from './admin.module.css';
 export default function ApprovedCreators({ rows, categories }: { rows: CreatorRow[]; categories: Category[] }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState('all');
+  const [error, setError] = useState('');
+  const [isPending, startTransition] = useTransition();
+
+  const archive = (id: string) => {
+    setError('');
+    startTransition(async () => {
+      const result = await reviewCreator(id, 'rejected');
+      if (!result.ok) setError(result.message);
+    });
+  };
 
   const approved = useMemo(() => rows.filter((c) => c.status === 'approved'), [rows]);
 
@@ -33,6 +45,16 @@ export default function ApprovedCreators({ rows, categories }: { rows: CreatorRo
     {
       header: 'Sample links',
       cell: (c) => `${c.sample_links.length} link${c.sample_links.length === 1 ? '' : 's'}`,
+    },
+    {
+      header: 'Action',
+      cell: (c) => (
+        <div onClick={(e) => e.stopPropagation()}>
+          <Button variant="danger" size="small" disabled={isPending} onClick={() => archive(c.id)}>
+            Move to archive
+          </Button>
+        </div>
+      ),
     },
   ];
 
@@ -56,6 +78,8 @@ export default function ApprovedCreators({ rows, categories }: { rows: CreatorRo
           ))}
         </select>
       </div>
+
+      {error && <p className={styles.queueError}>{error}</p>}
 
       <DataTable
         columns={columns}

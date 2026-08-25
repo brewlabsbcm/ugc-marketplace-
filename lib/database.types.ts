@@ -11,6 +11,7 @@
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type CreatorStatus = 'applied' | 'in_review' | 'approved' | 'rejected';
+export type BriefStatus = 'draft' | 'sent';
 export type PayoutMethod = 'bank' | 'upi';
 export type SocialPlatform =
   | 'instagram'
@@ -193,6 +194,48 @@ export interface Database {
         Update: { id?: string; creator_id?: string; author?: string; note?: string; created_at?: string };
         Relationships: [];
       };
+      briefs: {
+        Row: {
+          id: string;
+          title: string;
+          client_name: string;
+          client_email: string;
+          message: string;
+          status: BriefStatus;
+          created_by: string;
+          created_at: string;
+          sent_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          title: string;
+          client_name: string;
+          client_email: string;
+          message?: string;
+          status?: BriefStatus;
+          created_by: string;
+          created_at?: string;
+          sent_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          title?: string;
+          client_name?: string;
+          client_email?: string;
+          message?: string;
+          status?: BriefStatus;
+          created_by?: string;
+          created_at?: string;
+          sent_at?: string | null;
+        };
+        Relationships: [];
+      };
+      brief_creators: {
+        Row: { brief_id: string; creator_id: string };
+        Insert: { brief_id: string; creator_id: string };
+        Update: { brief_id?: string; creator_id?: string };
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
@@ -200,6 +243,7 @@ export interface Database {
     };
     Enums: {
       creator_status: CreatorStatus;
+      brief_status: BriefStatus;
       payout_method: PayoutMethod;
       social_platform: SocialPlatform;
     };

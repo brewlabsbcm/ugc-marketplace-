@@ -7,6 +7,7 @@ const NAV: NavItem[] = [
   { label: 'Creator approvals', href: ROUTES.admin.creators },
   { label: 'Approved', href: ROUTES.admin.approved },
   { label: 'Archive', href: ROUTES.admin.archived },
+  { label: 'Briefs', href: ROUTES.admin.briefs },
 ];
 
 export default function AdminShell({

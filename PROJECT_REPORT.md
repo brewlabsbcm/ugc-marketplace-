@@ -18,15 +18,17 @@ Brands do not hold accounts and do not interact with creators through this produ
 
 **This is not a marketplace.** Anything that treats it like one, public brief boards, creator to brand pitching, auto matching, brand self checkout, is out of scope permanently unless this document says otherwise.
 
+**This document says otherwise for one thing, as of 2026-08-25: BCM-authored client briefs.** Admin shortlists approved creators and emails a pitch to a client's inbox — the client never gets an account, never sees anything in-app, never interacts with the product at all. See the 2026-08-25 entry in DECISIONS.md for why this is a compliant exception rather than a reopening: it's BCM operating (the current model), not a brand self-serving (the deleted one). Public brief boards, creator-to-brand pitching, and brand self checkout remain excluded exactly as above.
+
 ## 2. Phases
 
 ### Phase 1, current
 
 A public shopfront and a working creator pipeline, on a real backend.
 
-In scope: home page, become a creator narrative, application form, creator portal (status, profile, payout details), and a minimal admin approval queue.
+In scope: home page, become a creator narrative, application form, creator portal (status, profile, payout details), a minimal admin approval queue, and (added 2026-08-25) BCM-authored client briefs — see Section 1.
 
-Out of scope: brand accounts, discover, shortlists, briefs, pitches, requests, casting workflow, payout processing, contracts, reports, messaging.
+Out of scope: brand accounts, discover, pitches, requests, casting workflow, payout processing, contracts, reports, messaging. "Shortlist" and "brief" exist now, but only as an admin tool with no brand-facing surface — not the marketplace version of those words.
 
 ### Phase 2, later
 
@@ -60,16 +62,23 @@ The Phase 1 rebuild is complete. Every task in the brief has shipped, each on it
 
 Typecheck and production build pass on every one of those commits.
 
-### What is needed before this runs
+### Since the rebuild: admin auth replaced, and client briefs added
 
-The code is complete and the migrations are written, but **the Supabase project does not exist yet**. Four steps, all in `supabase/README.md`:
+Two things shipped after Task 7 that this section used to not know about — see the 2026-08-21 and 2026-08-25 entries in `DECISIONS.md` for the full why:
 
-1. Create the project, and fill `.env.local` from `.env.example`
-2. Run `migrations/0001_init.sql`, `0002_seed_option_lists.sql`, `0003_social_follower_count.sql` in order
-3. Configure Resend as the SMTP provider, and add `/auth/callback` to the redirect allow list
-4. Insert a row into `admins` for whoever is reviewing applications
+- **Admin no longer signs in with a magic link or an `admins` table row.** Email + password against two hardcoded addresses, env-var password hashes, a signed session cookie — none of it Supabase Auth. Setup is `supabase/README.md` §4.
+- **Client briefs**: BCM shortlists approved creators and emails a pitch out via Resend, called directly by the app for the first time. Setup, including the two new env vars, is `supabase/README.md` §6.
 
-Until then the app builds and typechecks but cannot read or write anything.
+### Setup checklist
+
+All detail lives in `supabase/README.md`. In order:
+
+1. Create the Supabase project, fill `.env.local` from `.env.example`
+2. Run all five migrations in `supabase/migrations/`, in order — `0001` through `0005`
+3. Configure Resend as the SMTP provider (creator/admin-adjacent auth email), and separately set `RESEND_API_KEY` / `BRIEF_SENDER_EMAIL` so the app can call Resend directly for briefs
+4. Set the two admin password env vars via `npm run admin:hash-password`
+
+Skipping any migration means the corresponding feature 500s with a clear "table not found" error rather than silently misbehaving — Approve/Reject needs `0004`, Briefs needs `0005`.
 
 ### Not built
 
