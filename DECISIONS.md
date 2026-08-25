@@ -151,3 +151,14 @@ Why: admin access needed to be provably restricted to exactly two people, indepe
 This is exactly the gap the 2026-08-21 entry should have caught: moving admin off Supabase Auth changed who `auth.uid()` resolves to everywhere in the database, not just in the app layer, and this trigger was the one place still keyed to the old identity. The fix adds `auth.role() = 'service_role'` alongside `is_admin()` in the trigger's bypass check — an addition, not a loosening, so nothing that could write before is affected.
 
 Found while building the Approved/Archived admin views (same day): testing the status transition directly against the DB surfaced the trigger error immediately. The three-migration run in `supabase/README.md` §2 becomes four; run `0004` even on an existing project.
+
+### 2026-08-25: Approved and Archive admin views
+
+Two new pages, both reading the same `getCreatorQueue()` fetch `CreatorQueue` already used — no new query, just two more filtered client-side views of it.
+
+- **`/admin/creators/approved`**: `status === 'approved'`, with a category filter and a default sort by category. The filter list is pulled from `getCategories()` (`lib/data/options.ts`) — the same source and order the application form itself uses — rather than derived from whichever categories happen to already have an approved creator. A category with zero approved creators still shows up as a real, selectable option with a `(0)` count, instead of silently not existing until someone's approved into it.
+- **`/admin/creators/archived`**: `status === 'rejected'`, read only. No restore action — nothing asked for reversing a rejection, and it wasn't worth guessing at what that flow should look like.
+- The pending queue's "All creators" tab was dropped as part of this: redundant now that Pending/Approved/Archived are three dedicated views, and a fourth blended one was more confusing than useful.
+- "Approved on" / "Rejected on" dates come from `reviewed_at`, which `stamp_creator_review` (see `0001_init.sql`) already auto-stamps on every status change. No app code sets it — an earlier attempt to set it explicitly in `reviewCreator()` was redundant and got reverted, since the trigger overwrites it with its own `now()` regardless of what the client sends.
+
+**Instagram handles are now clickable**, deep-linking to `instagram.com/<handle>` — every other platform stays plain text. This needed `CreatorRow.social_handles` (a pre-flattened `"platform: handle"` string array) restructured back into `social_profiles: {platform, handle}[]`, since the string form threw away the one thing needed to single out Instagram at render time. `components/admin/SocialHandleList.tsx` is the one place this renders, shared by all three admin views rather than copied three times.

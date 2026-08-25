@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import DataTable, { type Column } from '@/components/shared/DataTable';
 import StatusPill from '@/components/shared/StatusPill';
 import Button from '@/components/shared/Button';
+import SocialHandleList from '@/components/admin/SocialHandleList';
 import { reviewCreator } from '@/app/actions/review';
 import { languageLabel } from '@/lib/languages';
 import { formatDate } from '@/lib/utils';
@@ -82,7 +83,9 @@ export default function CreatorQueue({ rows }: { rows: CreatorRow[] }) {
             </div>
             <div>
               <p className={styles.detailLabel}>Social profiles</p>
-              <p className={styles.detailValue}>{c.social_handles.join(' · ') || 'None'}</p>
+              <p className={styles.detailValue}>
+                <SocialHandleList profiles={c.social_profiles} />
+              </p>
             </div>
             <div>
               <p className={styles.detailLabel}>Sample links</p>

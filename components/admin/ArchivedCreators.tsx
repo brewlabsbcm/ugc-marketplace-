@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import DataTable, { type Column } from '@/components/shared/DataTable';
+import SocialHandleList from '@/components/admin/SocialHandleList';
 import { languageLabel } from '@/lib/languages';
 import { formatDate } from '@/lib/utils';
 import type { CreatorRow } from '@/lib/data/admin';
@@ -51,7 +52,9 @@ export default function ArchivedCreators({ rows }: { rows: CreatorRow[] }) {
           </div>
           <div>
             <p className={styles.detailLabel}>Social profiles</p>
-            <p className={styles.detailValue}>{c.social_handles.join(' · ') || 'None'}</p>
+            <p className={styles.detailValue}>
+              <SocialHandleList profiles={c.social_profiles} />
+            </p>
           </div>
           <div>
             <p className={styles.detailLabel}>Sample links</p>

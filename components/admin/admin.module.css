@@ -104,6 +104,16 @@
   color: var(--bcm-crema);
 }
 
+.socialLink {
+  color: var(--bcm-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.socialLink:hover {
+  color: var(--bcm-crema);
+}
+
 .notes {
   grid-column: 1 / -1;
 }

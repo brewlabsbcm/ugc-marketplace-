@@ -1,5 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/admin';
-import type { AdminNote, Creator } from '@/lib/types';
+import type { AdminNote, Creator, SocialPlatform } from '@/lib/types';
 
 /**
  * BCM-side reads. Admins have no Supabase session (see lib/admin/session.ts),
@@ -12,7 +12,7 @@ import type { AdminNote, Creator } from '@/lib/types';
 
 export interface CreatorRow extends Creator {
   category_label: string | null;
-  social_handles: string[];
+  social_profiles: { platform: SocialPlatform; handle: string }[];
   sample_links: string[];
 }
 
@@ -34,14 +34,14 @@ export async function getCreatorQueue(): Promise<CreatorRow[]> {
   return data.map((row) => {
     const { categories, creator_social_profiles, creator_sample_links, ...creator } = row as typeof row & {
       categories: { label: string } | null;
-      creator_social_profiles: { platform: string; handle: string }[];
+      creator_social_profiles: { platform: SocialPlatform; handle: string }[];
       creator_sample_links: { url: string }[];
     };
 
     return {
       ...creator,
       category_label: categories?.label ?? null,
-      social_handles: creator_social_profiles.map((p) => `${p.platform}: ${p.handle}`),
+      social_profiles: creator_social_profiles,
       sample_links: creator_sample_links.map((l) => l.url),
     };
   });
