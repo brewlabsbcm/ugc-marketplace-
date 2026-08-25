@@ -18,5 +18,7 @@ export const ROUTES = {
   admin: {
     login: '/admin/login',
     creators: '/admin/creators',
+    approved: '/admin/creators/approved',
+    archived: '/admin/creators/archived',
   },
 } as const;

@@ -3,7 +3,11 @@ import DashboardShell, { type NavItem } from '@/components/shared/DashboardShell
 import { adminSignOut } from '@/app/actions/admin-auth';
 import { ROUTES } from '@/lib/routes';
 
-const NAV: NavItem[] = [{ label: 'Creator approvals', href: ROUTES.admin.creators }];
+const NAV: NavItem[] = [
+  { label: 'Creator approvals', href: ROUTES.admin.creators },
+  { label: 'Approved', href: ROUTES.admin.approved },
+  { label: 'Archive', href: ROUTES.admin.archived },
+];
 
 export default function AdminShell({
   pageTitle,

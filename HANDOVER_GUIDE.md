@@ -12,7 +12,9 @@ npm run build      # production build, also type-checks and lints
 npm run types:db   # regenerate lib/database.types.ts from the linked Supabase project
 ```
 
-**Environment variables are required.** Copy `.env.example` to `.env.local` and fill it from the Supabase dashboard. Without them the app builds but every query fails. Full setup, including the migrations and the Resend SMTP config, is in [`supabase/README.md`](./supabase/README.md).
+**Environment variables are required.** Copy `.env.example` to `.env.local` and fill it from the Supabase dashboard. Without them the app builds but every query fails — worse, `middleware.ts` runs on every request, so a missing var there takes down the entire site with `MIDDLEWARE_INVOCATION_FAILED`, not just the pages that use Supabase. Full setup, including the migrations and the Resend SMTP config, is in [`supabase/README.md`](./supabase/README.md).
+
+**`.env.local` never reaches a deployment.** It's gitignored by design. On Vercel, the same variables have to be added again under Project Settings → Environment Variables, and a deploy that predates adding them needs a fresh Redeploy to pick them up.
 
 ## Project structure
 
@@ -66,17 +68,20 @@ Three clients, and the difference matters:
 |---|---|---|
 | `lib/supabase/client.ts` | The signed-in user | Browser-side queries. RLS applies |
 | `lib/supabase/server.ts` | The signed-in user | Server Components, Route Handlers, Server Actions. RLS applies |
-| `lib/supabase/admin.ts` | Service role | **Bypasses RLS.** Two places only: minting the auth user on submit, and BCM verifying payouts |
+| `lib/supabase/admin.ts` | Service role | **Bypasses RLS.** Minting the auth user on submit, BCM verifying payouts, and (since 2026-08-21) every admin-side creator read/write — admin has no RLS-eligible session |
 
 `admin.ts` imports `server-only`, so importing it from a client component is a build error. Keep it that way.
 
 ## Auth
 
-Supabase magic link, no passwords, delivered over Resend as Supabase's SMTP provider. The app never calls Resend directly.
+Two separate systems. Creator auth is Supabase Auth; admin auth is not.
 
-- **Returning creator or admin**: `sendMagicLink` in `app/actions/auth.ts`. It passes `shouldCreateUser: false`, without which anyone could mint an auth user with no application behind it. The `next` destination is picked from a fixed pair, never taken from the form body, or it becomes an open redirect.
+**Creator**: Supabase magic link, no passwords, delivered over Resend as Supabase's SMTP provider. The app never calls Resend directly.
+
+- **Returning creator**: `sendMagicLink` in `app/actions/auth.ts`. It passes `shouldCreateUser: false`, without which anyone could mint an auth user with no application behind it.
 - **New application**: `app/actions/application.ts` mints the auth user with the service role, then burns a one-time token immediately to establish the session, so the creator lands on their dashboard without going to their inbox. Everything after that runs under their own session so RLS checks the writes. If any step fails the auth user is deleted rather than left orphaned.
-- **Admin** is membership in the `admins` table, checked by the `is_admin()` SQL function that the policies call. Add a row by hand; nothing in the app writes to that table.
+
+**Admin**: email + password against a hardcoded two-person allowlist (`lib/admin/credentials.ts`), checked against scrypt hashes stored in env vars — never against Supabase Auth. `app/actions/admin-auth.ts` issues a signed session cookie (`lib/admin/session.ts`) on success; `getAdminSession()` (`lib/admin/guard.ts`) reads it back in Server Components and Server Actions. `middleware.ts` checks the same cookie for every `/admin/*` path. See the 2026-08-21 entry in `DECISIONS.md` for why this isn't Supabase Auth, and `supabase/README.md` §4 for setting it up.
 
 ## Adding a field
 
@@ -94,7 +99,7 @@ Never hand-write a type that duplicates a table. If a column changes, the regene
 
 1. Add the route under the matching `app/` folder, and the path to `lib/routes.ts`. No hardcoded path strings in JSX.
 2. Keep it a Server Component. `'use client'` only where there is state, an effect, or an event handler.
-3. Do the auth check in the page itself, with `getCurrentCreator()` or `isCurrentUserAdmin()` and a `redirect`. There is no `RequireAuth` wrapper any more, because the check belongs on the server.
+3. Do the auth check in the page itself, with `getCurrentCreator()` (creator) or `getAdminSession()` (admin, from `lib/admin/guard.ts`) and a `redirect`. There is no `RequireAuth` wrapper any more, because the check belongs on the server.
 4. Wrap the body in `CreatorShell` or `AdminShell` for nav chrome, and add the route to that shell's `NAV`.
 5. Reach for `components/shared/*` before writing a new primitive. See [DESIGN_GUIDE.md](./DESIGN_GUIDE.md) §5.
 
@@ -116,4 +121,4 @@ No film stills, GIFs or copyrighted clips are committed here, deliberately: that
 
 ## The admin URL
 
-`/admin/login` is linked only from the home menu. Before a real launch, harden it: IP allowlisting or a second factor. Magic link already removed the hardcoded credential that used to sit in source.
+`/admin/login` is linked only from the home menu. Password auth already removed the old hardcoded credential that used to sit in source. Before a real launch, consider hardening further: IP allowlisting or a second factor.

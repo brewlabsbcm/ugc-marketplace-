@@ -36,10 +36,30 @@
   font-size: var(--step-1);
 }
 
-.tabs {
+.filterBar {
   display: flex;
-  gap: 0.5rem;
+  align-items: center;
+  gap: 0.6rem;
   margin-bottom: 1.4rem;
+}
+
+.filterLabel {
+  font-size: var(--step--1);
+  color: var(--bcm-ash-dim);
+}
+
+.filterSelect {
+  background: var(--bcm-roast);
+  border: 1px solid var(--bcm-line-strong);
+  border-radius: var(--radius);
+  padding: 0.5rem 0.7rem;
+  color: var(--bcm-crema);
+  font-size: var(--step--1);
+}
+
+.filterSelect:focus {
+  outline: none;
+  border-color: var(--bcm-accent);
 }
 
 .name {

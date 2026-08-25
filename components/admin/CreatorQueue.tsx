@@ -12,12 +12,10 @@ import styles from './admin.module.css';
 
 export default function CreatorQueue({ rows }: { rows: CreatorRow[] }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [tab, setTab] = useState<'pending' | 'all'>('pending');
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
 
-  const visible =
-    tab === 'pending' ? rows.filter((c) => c.status === 'applied' || c.status === 'in_review') : rows;
+  const visible = rows.filter((c) => c.status === 'applied' || c.status === 'in_review');
 
   const review = (id: string, status: 'in_review' | 'approved' | 'rejected') => {
     setError('');
@@ -38,38 +36,26 @@ export default function CreatorQueue({ rows }: { rows: CreatorRow[] }) {
     { header: 'Status', cell: (c) => <StatusPill status={c.status} /> },
     {
       header: 'Action',
-      cell: (c) =>
-        c.status === 'applied' || c.status === 'in_review' ? (
-          <div className={styles.actions} onClick={(e) => e.stopPropagation()}>
-            {c.status === 'applied' && (
-              <Button variant="ghost" size="small" disabled={isPending} onClick={() => review(c.id, 'in_review')}>
-                Start review
-              </Button>
-            )}
-            <Button variant="secondary" size="small" disabled={isPending} onClick={() => review(c.id, 'approved')}>
-              Approve
+      cell: (c) => (
+        <div className={styles.actions} onClick={(e) => e.stopPropagation()}>
+          {c.status === 'applied' && (
+            <Button variant="ghost" size="small" disabled={isPending} onClick={() => review(c.id, 'in_review')}>
+              Start review
             </Button>
-            <Button variant="danger" size="small" disabled={isPending} onClick={() => review(c.id, 'rejected')}>
-              Reject
-            </Button>
-          </div>
-        ) : (
-          <span className={styles.muted}>None</span>
-        ),
+          )}
+          <Button variant="secondary" size="small" disabled={isPending} onClick={() => review(c.id, 'approved')}>
+            Approve
+          </Button>
+          <Button variant="danger" size="small" disabled={isPending} onClick={() => review(c.id, 'rejected')}>
+            Reject
+          </Button>
+        </div>
+      ),
     },
   ];
 
   return (
     <div>
-      <div className={styles.tabs}>
-        <Button variant={tab === 'pending' ? 'primary' : 'secondary'} size="small" onClick={() => setTab('pending')}>
-          Pending
-        </Button>
-        <Button variant={tab === 'all' ? 'primary' : 'secondary'} size="small" onClick={() => setTab('all')}>
-          All creators
-        </Button>
-      </div>
-
       {error && <p className={styles.queueError}>{error}</p>}
 
       <DataTable

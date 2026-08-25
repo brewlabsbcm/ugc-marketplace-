@@ -30,8 +30,9 @@ In the Supabase dashboard, open **SQL Editor** and run these in order:
 1. `migrations/0001_init.sql`, tables, constraints, triggers, RLS policies
 2. `migrations/0002_seed_option_lists.sql`, categories and content styles
 3. `migrations/0003_social_follower_count.sql`, follower count on a social profile
+4. `migrations/0004_admin_review_via_service_role.sql`, lets the admin service-role client set `creators.status` — required for Approve/Reject to work at all post admin-auth-rebuild, see the migration file's own comment
 
-Re-running `0002` is safe. `0001` and `0003` are not: they create and alter tables.
+Re-running `0002` is safe. `0001`, `0003` and `0004` are not: they create, alter, or replace real objects.
 
 ## 3. Wire Resend as the SMTP provider
 
@@ -47,37 +48,56 @@ Resend.
 3. **Authentication → URL Configuration**: add `http://localhost:3000/auth/callback`
    and the production equivalent to the redirect allow list.
 
-## 4. Add yourself as an admin
+### Fix the Magic Link email template
 
-Admin is membership in the `admins` table, not a password.
+The default template links to `{{ .ConfirmationURL }}`, which routes through
+Supabase's own hosted verify endpoint rather than this app's
+`/auth/callback`. `app/auth/callback/route.ts` expects a `token_hash` query
+param it can hand to `verifyOtp` itself — without the fix below, every magic
+link bounces the creator straight back to the login page.
 
-**The app will not create the auth user for you.** `sendMagicLink` passes
-`shouldCreateUser: false`, so visiting `/admin/login` before the user exists
-just answers "No account for that address." Create it first:
+**Authentication → Emails → Templates → Magic Link**, replace the link with:
 
-1. **Authentication -> Users -> Add user**, with *Auto Confirm User* ticked.
-2. Copy the new user's UUID.
-3. Run, with that UUID:
-
-```sql
-insert into admins (user_id, email)
-values ('<the-uuid>', 'you@blackcoffee.media');
+```html
+<a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email">Log In</a>
 ```
 
-Nothing in the app writes to `admins`. That is deliberate: admin is granted
-out of band, never through a route someone can reach.
-
-To check it took, sign in and call the function the policies use:
-
-```sql
-select public.is_admin();
-```
+**The source editor for templates is locked until custom SMTP (above) is
+configured.** With only the built-in mailer, you can't edit the template body
+at all, so step 3 has to be done first even just to fix this.
 
 ### Getting in before SMTP is configured
 
-Magic links need step 3 done. Until then, use **Authentication -> Users ->
-the row's menu -> Send magic link**, or generate one and paste it into the
-browser. The link is single use and expires in an hour.
+Until step 3 is done, use **Authentication -> Users -> the row's menu ->
+Send magic link**, or generate one and paste it into the browser. The link is
+single use and expires in an hour.
+
+## 4. Admin login
+
+**Admin is a separate system from the rest of this file — it does not use
+Supabase Auth, magic links, or the `admins` table below.** Two hardcoded
+addresses (`dhruv@blackcoffee.media`, `nupur@blackcoffee.media`) sign in with
+email + password, checked against scrypt hashes stored in env vars. See the
+2026-08-21 entry in [`DECISIONS.md`](../DECISIONS.md) for why.
+
+Set these in `.env.local` (and in Vercel's Environment Variables for any
+deployed environment — `.env.local` never leaves your machine):
+
+```
+ADMIN_SESSION_SECRET=            # openssl rand -hex 32
+ADMIN_DHRUV_PASSWORD_HASH=       # npm run admin:hash-password -- "the-password"
+ADMIN_NUPUR_PASSWORD_HASH=       # same, per person
+```
+
+Nothing writes these automatically. Generate each hash locally, paste the
+`salt:hash` output in — the plaintext password itself is never written
+anywhere.
+
+The `admins` table and `public.is_admin()` function still exist in the schema
+from before this change (see migration `0001_init.sql`), but nothing on the
+admin path reads them anymore — admin reads and writes go through the
+service-role client (`lib/supabase/admin.ts`), gated by the session cookie
+instead of RLS. They're harmless to leave in place.
 
 ## 5. Regenerate types after any schema change
 
@@ -91,18 +111,23 @@ compile error rather than a runtime surprise.
 
 ## What the policies actually enforce
 
+**These `admins`-gated policies no longer apply to admin traffic.** Since the
+2026-08-21 admin auth change, admin reads and writes use the service-role
+client, which bypasses RLS entirely — the session cookie is what actually
+gates them, not these policies. They still apply to any query made under a
+creator's own (RLS-bound) session, which is why they're listed below as-is.
+
 - **creators**: a creator reads and writes only the row whose `auth_user_id`
   matches their session. A trigger blocks them from touching `status`,
-  `reviewed_at`, `reviewed_by` or `auth_user_id`; only an admin moves an
-  application through the pipeline.
+  `reviewed_at`, `reviewed_by` or `auth_user_id` under their own session.
 - **creator_social_profiles**, **creator_sample_links**: same ownership rule,
-  proven through a join back to `creators`. Admins get read access for review.
+  proven through a join back to `creators`.
 - **creator_payout_details**: the owning creator and the service role, nobody
   else. Admins are deliberately absent from these policies. A trigger stops a
   creator marking their own details verified. The account and PAN numbers are
   masked to their last four digits before they leave the server, in
   `lib/data/creator.ts`.
-- **admin_notes**: admins only. There is no creator-facing policy, so a
-  creator cannot read these rows under any query.
+- **admin_notes**: no creator-facing policy at all, so a creator cannot read
+  these rows under any query, regardless of the admins-only policy above.
 - **categories**, **content_styles**: world readable, because the application
-  form is public. Writable by admins.
+  form is public.
