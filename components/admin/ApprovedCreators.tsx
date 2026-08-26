@@ -7,6 +7,7 @@ import Button from '@/components/shared/Button';
 import { reviewCreator } from '@/app/actions/review';
 import { languageLabel } from '@/lib/languages';
 import { formatDate } from '@/lib/utils';
+import { ROUTES } from '@/lib/routes';
 import type { CreatorRow } from '@/lib/data/admin';
 import type { Category } from '@/lib/types';
 import styles from './admin.module.css';
@@ -33,14 +34,18 @@ export default function ApprovedCreators({ rows, categories }: { rows: CreatorRo
   const sortIndex = useMemo(() => new Map(categories.map((c, i) => [c.id, i])), [categories]);
 
   const visible = useMemo(() => {
-    const filtered = categoryId === 'all' ? approved : approved.filter((c) => c.category_id === categoryId);
-    const indexOf = (c: CreatorRow) => sortIndex.get(c.category_id ?? '') ?? categories.length;
+    const filtered =
+      categoryId === 'all' ? approved : approved.filter((c) => c.categories.some((cat) => cat.id === categoryId));
+    // A creator can carry more than one category now — sorts by whichever
+    // of theirs comes first in the canonical list.
+    const indexOf = (c: CreatorRow) =>
+      Math.min(categories.length, ...c.categories.map((cat) => sortIndex.get(cat.id) ?? categories.length));
     return [...filtered].sort((a, b) => indexOf(a) - indexOf(b) || a.full_name.localeCompare(b.full_name));
   }, [approved, categoryId, sortIndex, categories.length]);
 
   const columns: Column<CreatorRow>[] = [
     { header: 'Creator', cell: (c) => <span className={styles.name}>{c.full_name}</span> },
-    { header: 'Category', cell: (c) => c.category_label ?? 'None' },
+    { header: 'Category', cell: (c) => c.categories.map((cat) => cat.label).join(', ') || 'None' },
     { header: 'Approved', cell: (c) => (c.reviewed_at ? formatDate(c.reviewed_at) : '—') },
     {
       header: 'Sample links',
@@ -49,9 +54,12 @@ export default function ApprovedCreators({ rows, categories }: { rows: CreatorRo
     {
       header: 'Action',
       cell: (c) => (
-        <div onClick={(e) => e.stopPropagation()}>
+        <div className={styles.actions} onClick={(e) => e.stopPropagation()}>
           <Button variant="danger" size="small" disabled={isPending} onClick={() => archive(c.id)}>
             Move to archive
+          </Button>
+          <Button variant="ghost" size="small" href={`${ROUTES.admin.creators}/${c.id}/edit`}>
+            Edit
           </Button>
         </div>
       ),
@@ -73,7 +81,7 @@ export default function ApprovedCreators({ rows, categories }: { rows: CreatorRo
           <option value="all">All ({approved.length})</option>
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.label} ({approved.filter((row) => row.category_id === c.id).length})
+              {c.label} ({approved.filter((row) => row.categories.some((cat) => cat.id === c.id)).length})
             </option>
           ))}
         </select>

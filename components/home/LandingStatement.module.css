@@ -1,0 +1,25 @@
+.statement {
+  padding: clamp(90px, 16vw, 220px) var(--gutter);
+}
+
+.statement p {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.06;
+  font-size: clamp(28px, 5.4vw, 84px);
+  max-width: 19ch;
+}
+
+.word {
+  opacity: 0.14;
+  transition: opacity 0.35s linear;
+}
+
+.word.lit {
+  opacity: 1;
+}
+
+.accent.lit {
+  color: var(--bcm-accent);
+}

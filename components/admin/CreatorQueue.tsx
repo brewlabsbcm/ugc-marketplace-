@@ -8,6 +8,7 @@ import SocialHandleList from '@/components/admin/SocialHandleList';
 import { reviewCreator } from '@/app/actions/review';
 import { languageLabel } from '@/lib/languages';
 import { formatDate } from '@/lib/utils';
+import { ROUTES } from '@/lib/routes';
 import type { CreatorRow } from '@/lib/data/admin';
 import styles from './admin.module.css';
 
@@ -28,7 +29,7 @@ export default function CreatorQueue({ rows }: { rows: CreatorRow[] }) {
 
   const columns: Column<CreatorRow>[] = [
     { header: 'Creator', cell: (c) => <span className={styles.name}>{c.full_name}</span> },
-    { header: 'Category', cell: (c) => c.category_label ?? 'None' },
+    { header: 'Category', cell: (c) => c.categories.map((cat) => cat.label).join(', ') || 'None' },
     { header: 'Submitted', cell: (c) => formatDate(c.created_at) },
     {
       header: 'Sample links',
@@ -49,6 +50,9 @@ export default function CreatorQueue({ rows }: { rows: CreatorRow[] }) {
           </Button>
           <Button variant="danger" size="small" disabled={isPending} onClick={() => review(c.id, 'rejected')}>
             Reject
+          </Button>
+          <Button variant="ghost" size="small" href={`${ROUTES.admin.creators}/${c.id}/edit`}>
+            Edit
           </Button>
         </div>
       ),

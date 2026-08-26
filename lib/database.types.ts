@@ -194,6 +194,12 @@ export interface Database {
         Update: { id?: string; creator_id?: string; author?: string; note?: string; created_at?: string };
         Relationships: [];
       };
+      creator_categories: {
+        Row: { creator_id: string; category_id: string };
+        Insert: { creator_id: string; category_id: string };
+        Update: { creator_id?: string; category_id?: string };
+        Relationships: [];
+      };
       briefs: {
         Row: {
           id: string;

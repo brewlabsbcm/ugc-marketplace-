@@ -10,41 +10,93 @@ import type { AdminNote, Creator, SocialPlatform } from '@/lib/types';
  * Payout details are deliberately absent. No admin surface reads them.
  */
 
+export interface CreatorCategoryTag {
+  id: string;
+  label: string;
+}
+
 export interface CreatorRow extends Creator {
-  category_label: string | null;
+  categories: CreatorCategoryTag[];
   social_profiles: { platform: SocialPlatform; handle: string }[];
   sample_links: string[];
+}
+
+const CREATOR_SELECT = `*,
+       creator_social_profiles ( platform, handle ),
+       creator_sample_links ( url )`;
+
+function toCreatorRow(row: object, categories: CreatorCategoryTag[]): CreatorRow {
+  const { creator_social_profiles, creator_sample_links, ...creator } = row as typeof row & {
+    creator_social_profiles: { platform: SocialPlatform; handle: string }[];
+    creator_sample_links: { url: string }[];
+  };
+
+  return {
+    ...(creator as Creator),
+    categories,
+    social_profiles: creator_social_profiles,
+    sample_links: creator_sample_links.map((l) => l.url),
+  };
+}
+
+/**
+ * creator_categories -> categories is embedded from creator_categories
+ * itself, one hop, rather than nested two hops under creators. Two flat
+ * queries merged in code, not because a one-hop embed avoids the type-level
+ * SelectQueryError below — it doesn't, this hand-maintained database.types.ts
+ * has no Relationships metadata for any table, so every embed here hits it —
+ * but because a real two-hop nested embed can silently return the wrong
+ * shape at runtime too, not just fail to typecheck, and that's a much worse
+ * class of bug to chase. The intersection cast below is the same trick the
+ * rest of this file already uses: PostgREST returns the real joined rows
+ * regardless of what TypeScript can prove about them.
+ */
+async function getCategoryTagsByCreator(
+  supabase: ReturnType<typeof createAdminClient>,
+  creatorIds?: string[]
+): Promise<Map<string, CreatorCategoryTag[]>> {
+  let query = supabase.from('creator_categories').select('creator_id, categories ( id, label )');
+  if (creatorIds) query = query.in('creator_id', creatorIds);
+
+  const { data, error } = await query;
+  if (error) throw error;
+
+  const byCreator = new Map<string, CreatorCategoryTag[]>();
+  for (const row of data) {
+    const link = row as typeof row & { creator_id: string; categories: CreatorCategoryTag | null };
+    if (!link.categories) continue;
+    const list = byCreator.get(link.creator_id) ?? [];
+    list.push(link.categories);
+    byCreator.set(link.creator_id, list);
+  }
+  return byCreator;
 }
 
 export async function getCreatorQueue(): Promise<CreatorRow[]> {
   const supabase = createAdminClient();
 
-  const { data, error } = await supabase
-    .from('creators')
-    .select(
-      `*,
-       categories ( label ),
-       creator_social_profiles ( platform, handle ),
-       creator_sample_links ( url )`
-    )
-    .order('created_at', { ascending: false });
+  const [{ data, error }, categoriesByCreator] = await Promise.all([
+    supabase.from('creators').select(CREATOR_SELECT).order('created_at', { ascending: false }),
+    getCategoryTagsByCreator(supabase),
+  ]);
 
   if (error) throw error;
 
-  return data.map((row) => {
-    const { categories, creator_social_profiles, creator_sample_links, ...creator } = row as typeof row & {
-      categories: { label: string } | null;
-      creator_social_profiles: { platform: SocialPlatform; handle: string }[];
-      creator_sample_links: { url: string }[];
-    };
+  return data.map((row) => toCreatorRow(row, categoriesByCreator.get((row as { id: string }).id) ?? []));
+}
 
-    return {
-      ...creator,
-      category_label: categories?.label ?? null,
-      social_profiles: creator_social_profiles,
-      sample_links: creator_sample_links.map((l) => l.url),
-    };
-  });
+export async function getCreatorForEdit(creatorId: string): Promise<CreatorRow | null> {
+  const supabase = createAdminClient();
+
+  const [{ data, error }, categoriesByCreator] = await Promise.all([
+    supabase.from('creators').select(CREATOR_SELECT).eq('id', creatorId).maybeSingle(),
+    getCategoryTagsByCreator(supabase, [creatorId]),
+  ]);
+
+  if (error) throw error;
+  if (!data) return null;
+
+  return toCreatorRow(data, categoriesByCreator.get(creatorId) ?? []);
 }
 
 export async function getNotesFor(creatorId: string): Promise<AdminNote[]> {

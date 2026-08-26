@@ -101,3 +101,33 @@ export const creatorProfileSchema = z.object({
 
 export type CreatorProfile = z.infer<typeof creatorProfileSchema>;
 export type CreatorProfileInput = z.input<typeof creatorProfileSchema>;
+
+/**
+ * Admin's edit surface — everything except payout details, which RULES.md
+ * keeps admin permanently absent from. Categories are plural here: admin
+ * manages the full creator_categories set, independent of the single
+ * category_id the creator picked at application time.
+ */
+export const adminCreatorEditSchema = z.object({
+  fullName: z.string().trim().min(2, 'Naam chahiye.').max(80),
+  city: z.string().trim().min(2, 'City chahiye.').max(60),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\+?[0-9 ]{10,16}$/, 'Ek valid phone number daalo.'),
+  email: z.string().trim().toLowerCase().email('Ye email theek nahi lag raha.'),
+
+  categoryIds: z.array(z.string().uuid()).min(1, 'Kam se kam ek category chuno.'),
+  contentStyles: z.array(z.string()).min(1, 'Kam se kam ek content style chuno.'),
+  languages: z.array(z.string()).min(1, 'Kam se kam ek zubaan chuno.'),
+
+  shootSetup: z.enum(SHOOT_SETUPS, { message: 'Setup chuno.' }),
+  turnaround: z.enum(TURNAROUNDS, { message: 'Turnaround chuno.' }),
+  rateBand: z.enum(RATE_BANDS, { message: 'Rate band chuno.' }),
+
+  bio: z.string().trim().max(600, 'Thoda chhota karo, 600 characters tak.').default(''),
+  availability: z.string().trim().max(120).default(''),
+});
+
+export type AdminCreatorEdit = z.infer<typeof adminCreatorEditSchema>;
+export type AdminCreatorEditInput = z.input<typeof adminCreatorEditSchema>;

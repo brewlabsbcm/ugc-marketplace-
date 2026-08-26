@@ -41,7 +41,9 @@ export default function BriefForm({
 
   const visibleCreators = useMemo(
     () =>
-      categoryFilter === 'all' ? approvedCreators : approvedCreators.filter((c) => c.category_id === categoryFilter),
+      categoryFilter === 'all'
+        ? approvedCreators
+        : approvedCreators.filter((c) => c.categories.some((cat) => cat.id === categoryFilter)),
     [approvedCreators, categoryFilter]
   );
 
@@ -60,7 +62,14 @@ export default function BriefForm({
     const input: BriefFormInput = { title, clientName, clientEmail, message, creatorIds: Array.from(selectedIds) };
 
     startSaving(async () => {
-      const result = mode === 'create' ? await createBrief(input) : await updateBrief(briefId!, input);
+      if (mode === 'create') {
+        const result = await createBrief(input);
+        if (!result.ok) setError(result.message);
+        else if (result.briefId) router.push(`${ROUTES.admin.briefs}/${result.briefId}`);
+        return;
+      }
+
+      const result = await updateBrief(briefId!, input);
       if (!result.ok) setError(result.message);
       else setNotice(result.message);
     });
@@ -142,7 +151,7 @@ export default function BriefForm({
           <label key={c.id} className={styles.pickerRow}>
             <input type="checkbox" checked={selectedIds.has(c.id)} onChange={() => toggle(c.id)} />
             <span className={styles.name}>{c.full_name}</span>
-            <span className={styles.muted}>{c.category_label ?? 'None'}</span>
+            <span className={styles.muted}>{c.categories.map((cat) => cat.label).join(', ') || 'None'}</span>
           </label>
         ))}
       </div>

@@ -25,10 +25,11 @@ app/                   routes and server actions
   auth/callback/        where a magic link lands
   become-a-creator/     narrative, then the application
   creator/…             creator portal
-  admin/…               admin, approve and reject only
+  admin/…               admin, approve and reject, briefs
 
 components/
-  home/                 header, entrance overlay, coming soon, footer
+  home/                 the full landing page (2026-08-26) — loader, header,
+                         hero, statement, steps, marquee, footer
   roast/                the /become-a-creator narrative
   shared/               cross-portal primitives
   creator/  admin/      portal-specific components

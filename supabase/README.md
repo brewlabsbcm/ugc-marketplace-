@@ -32,8 +32,9 @@ In the Supabase dashboard, open **SQL Editor** and run these in order:
 3. `migrations/0003_social_follower_count.sql`, follower count on a social profile
 4. `migrations/0004_admin_review_via_service_role.sql`, lets the admin service-role client set `creators.status` — required for Approve/Reject to work at all post admin-auth-rebuild, see the migration file's own comment
 5. `migrations/0005_briefs.sql`, the `briefs` and `brief_creators` tables behind Admin → Briefs
+6. `migrations/0006_creator_categories.sql`, the `creator_categories` join table behind admin's multi-category editing — seeds itself from every creator's existing `category_id` so nothing starts uncategorized
 
-Re-running `0002` is safe. `0001`, `0003`, `0004` and `0005` are not: they create, alter, or replace real objects.
+Re-running `0002` is safe. `0001`, `0003`, `0004`, `0005` and `0006` are not: they create, alter, or replace real objects.
 
 ## 6. Client briefs need Resend called directly
 

@@ -7,6 +7,7 @@ import Button from '@/components/shared/Button';
 import { reviewCreator } from '@/app/actions/review';
 import { languageLabel } from '@/lib/languages';
 import { formatDate } from '@/lib/utils';
+import { ROUTES } from '@/lib/routes';
 import type { CreatorRow } from '@/lib/data/admin';
 import styles from './admin.module.css';
 
@@ -34,14 +35,17 @@ export default function ArchivedCreators({ rows }: { rows: CreatorRow[] }) {
 
   const columns: Column<CreatorRow>[] = [
     { header: 'Creator', cell: (c) => <span className={styles.name}>{c.full_name}</span> },
-    { header: 'Category', cell: (c) => c.category_label ?? 'None' },
+    { header: 'Category', cell: (c) => c.categories.map((cat) => cat.label).join(', ') || 'None' },
     { header: 'Rejected', cell: (c) => (c.reviewed_at ? formatDate(c.reviewed_at) : '—') },
     {
       header: 'Action',
       cell: (c) => (
-        <div onClick={(e) => e.stopPropagation()}>
+        <div className={styles.actions} onClick={(e) => e.stopPropagation()}>
           <Button variant="secondary" size="small" disabled={isPending} onClick={() => restore(c.id)}>
             Move to approved
+          </Button>
+          <Button variant="ghost" size="small" href={`${ROUTES.admin.creators}/${c.id}/edit`}>
+            Edit
           </Button>
         </div>
       ),

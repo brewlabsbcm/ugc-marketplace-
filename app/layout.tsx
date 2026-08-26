@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import {
   Hanken_Grotesk,
   Bricolage_Grotesque,
+  Instrument_Sans,
   JetBrains_Mono,
   Noto_Sans_Devanagari,
   Noto_Sans_Tamil,
@@ -20,6 +21,16 @@ const body = Hanken_Grotesk({ subsets: ['latin'], weight: ['400', '500', '600'],
 const display = Bricolage_Grotesque({ subsets: ['latin'], variable: '--font-display-loaded', display: 'swap' });
 const mono = JetBrains_Mono({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-mono-loaded', display: 'swap' });
 
+/** Home page only — the rest of the product reads body copy in Hanken
+ *  Grotesk via --font-body. Kept as its own variable so it never leaks. */
+const landingBody = Instrument_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  style: ['normal', 'italic'],
+  variable: '--font-landing-body-loaded',
+  display: 'swap',
+});
+
 /**
  * Hanken Grotesk carries none of the Indic scripts or Arabic, so every
  * language label in the application form would otherwise fall back to a
@@ -36,7 +47,7 @@ const kannada = Noto_Sans_Kannada({ subsets: ['kannada'], variable: '--font-kann
 const arabic = Noto_Sans_Arabic({ subsets: ['arabic'], variable: '--font-arabic', display: 'swap' });
 
 const fontVariables = [
-  body, display, mono,
+  body, display, mono, landingBody,
   devanagari, tamil, telugu, bengali, gujarati, malayalam, gurmukhi, kannada, arabic,
 ].map((f) => f.variable).join(' ');
 

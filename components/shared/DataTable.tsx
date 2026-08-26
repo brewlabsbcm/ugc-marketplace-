@@ -47,7 +47,7 @@ export default function DataTable<T extends { id: string }>({
             <Fragment key={row.id}>
               <tr
                 className={cx(styles.row, !onToggleExpand && styles.rowStatic)}
-                onClick={() => onToggleExpand?.(row.id)}
+                onClick={onToggleExpand ? () => onToggleExpand(row.id) : undefined}
               >
                 {columns.map((col) => (
                   <td key={col.header}>{col.cell(row)}</td>

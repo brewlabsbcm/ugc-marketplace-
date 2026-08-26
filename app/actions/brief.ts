@@ -2,7 +2,6 @@
 
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
 import { getCreatorQueue } from '@/lib/data/admin';
@@ -63,7 +62,7 @@ export async function createBrief(input: BriefFormInput): Promise<BriefActionRes
   }
 
   revalidatePath(ROUTES.admin.briefs);
-  redirect(`${ROUTES.admin.briefs}/${data.id}`);
+  return { ok: true, message: 'Created.', briefId: data.id };
 }
 
 export async function updateBrief(briefId: string, input: BriefFormInput): Promise<BriefActionResult> {
@@ -122,7 +121,7 @@ function buildBriefHtml(title: string, message: string, creators: Awaited<Return
       return `
         <tr>
           <td style="padding:12px 16px;border-bottom:1px solid #e5e5e5;font-weight:600;">${escapeHtml(c.full_name)}</td>
-          <td style="padding:12px 16px;border-bottom:1px solid #e5e5e5;">${escapeHtml(c.category_label ?? '—')}</td>
+          <td style="padding:12px 16px;border-bottom:1px solid #e5e5e5;">${escapeHtml(c.categories.map((cat) => cat.label).join(', ') || '—')}</td>
           <td style="padding:12px 16px;border-bottom:1px solid #e5e5e5;">${instagramLine}</td>
           <td style="padding:12px 16px;border-bottom:1px solid #e5e5e5;">${links}</td>
         </tr>`;
