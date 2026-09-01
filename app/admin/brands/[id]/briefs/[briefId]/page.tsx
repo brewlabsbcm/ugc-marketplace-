@@ -9,38 +9,31 @@ import { ROUTES } from '@/lib/routes';
 
 export const metadata = { title: 'Edit brief · blackcoffee. UGC' };
 
-export default async function EditBriefPage({ params }: { params: { id: string } }) {
+export default async function EditBriefPage({ params }: { params: { id: string; briefId: string } }) {
   const session = await getAdminSession();
   if (!session) redirect(ROUTES.admin.login);
 
   const [found, rows, categories] = await Promise.all([
-    getBrief(params.id),
+    getBrief(params.briefId),
     getCreatorQueue(),
     getCategories(),
   ]);
-
-  if (!found) notFound();
+  if (!found || found.brand.id !== params.id) notFound();
 
   const approvedCreators = rows.filter((c) => c.status === 'approved');
 
   return (
-    <AdminShell
-      pageTitle={found.brief.title}
-      pageSub={`${found.brief.client_name} · ${found.brief.client_email}`}
-      sessionEmail={session.email}
-    >
+    <AdminShell pageTitle={found.brief.title} pageSub={found.brand.name} sessionEmail={session.email}>
       <BriefForm
         mode="edit"
+        brandId={found.brand.id}
         briefId={found.brief.id}
-        status={found.brief.status}
-        sentAt={found.brief.sent_at}
         initialValues={{
           title: found.brief.title,
-          clientName: found.brief.client_name,
-          clientEmail: found.brief.client_email,
           message: found.brief.message,
-          creatorIds: found.creatorIds,
+          creatorIds: found.shortlist.map((s) => s.creatorId),
         }}
+        shortlist={found.shortlist}
         approvedCreators={approvedCreators}
         categories={categories}
       />

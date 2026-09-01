@@ -4,40 +4,58 @@ import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import FormField from '@/components/shared/FormField';
 import Button from '@/components/shared/Button';
-import { createBrief, updateBrief, sendBrief, type BriefFormInput } from '@/app/actions/brief';
+import StatusPill from '@/components/shared/StatusPill';
+import {
+  createBrief,
+  updateBrief,
+  deleteBrief,
+  duplicateBrief,
+  adminSetDecision,
+  type BriefFormInput,
+} from '@/app/actions/brief';
 import type { CreatorRow } from '@/lib/data/admin';
-import type { Category, BriefStatus } from '@/lib/types';
+import type { ShortlistEntry } from '@/lib/data/brief';
+import type { Category, BriefDecision } from '@/lib/types';
 import { ROUTES } from '@/lib/routes';
+import { formatDate } from '@/lib/utils';
 import styles from './admin.module.css';
+
+const DECISION_LABEL: Record<BriefDecision, string> = {
+  pending: 'Pending',
+  accepted: 'Accepted',
+  rejected: 'Rejected',
+};
 
 export default function BriefForm({
   mode,
+  brandId,
   briefId,
   initialValues,
-  status,
-  sentAt,
+  shortlist,
   approvedCreators,
   categories,
 }: {
   mode: 'create' | 'edit';
+  brandId: string;
   briefId?: string;
-  initialValues?: { title: string; clientName: string; clientEmail: string; message: string; creatorIds: string[] };
-  status?: BriefStatus;
-  sentAt?: string | null;
+  initialValues?: { title: string; message: string; creatorIds: string[] };
+  shortlist?: ShortlistEntry[];
   approvedCreators: CreatorRow[];
   categories: Category[];
 }) {
   const router = useRouter();
   const [title, setTitle] = useState(initialValues?.title ?? '');
-  const [clientName, setClientName] = useState(initialValues?.clientName ?? '');
-  const [clientEmail, setClientEmail] = useState(initialValues?.clientEmail ?? '');
   const [message, setMessage] = useState(initialValues?.message ?? '');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set(initialValues?.creatorIds ?? []));
+  const [decisions, setDecisions] = useState<Record<string, BriefDecision>>(
+    Object.fromEntries((shortlist ?? []).map((s) => [s.creatorId, s.decision]))
+  );
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [isSaving, startSaving] = useTransition();
-  const [isSending, startSending] = useTransition();
+  const [isDeleting, startDeleting] = useTransition();
+  const [isDuplicating, startDuplicating] = useTransition();
 
   const visibleCreators = useMemo(
     () =>
@@ -59,28 +77,17 @@ export default function BriefForm({
   const save = () => {
     setError('');
     setNotice('');
-    const input: BriefFormInput = { title, clientName, clientEmail, message, creatorIds: Array.from(selectedIds) };
+    const input: BriefFormInput = { title, message, creatorIds: Array.from(selectedIds) };
 
     startSaving(async () => {
       if (mode === 'create') {
-        const result = await createBrief(input);
+        const result = await createBrief(brandId, input);
         if (!result.ok) setError(result.message);
-        else if (result.briefId) router.push(`${ROUTES.admin.briefs}/${result.briefId}`);
+        else if (result.briefId) router.push(`${ROUTES.admin.brands}/${brandId}/briefs/${result.briefId}`);
         return;
       }
 
-      const result = await updateBrief(briefId!, input);
-      if (!result.ok) setError(result.message);
-      else setNotice(result.message);
-    });
-  };
-
-  const send = () => {
-    if (!briefId) return;
-    setError('');
-    setNotice('');
-    startSending(async () => {
-      const result = await sendBrief(briefId);
+      const result = await updateBrief(briefId!, brandId, input);
       if (!result.ok) setError(result.message);
       else {
         setNotice(result.message);
@@ -89,31 +96,42 @@ export default function BriefForm({
     });
   };
 
-  const isPending = isSaving || isSending;
+  const overrideDecision = (creatorId: string, decision: BriefDecision) => {
+    if (!briefId) return;
+    setDecisions((prev) => ({ ...prev, [creatorId]: decision }));
+    void adminSetDecision(briefId, creatorId, decision, brandId);
+  };
+
+  const remove = () => {
+    if (!briefId) return;
+    if (!window.confirm(`Delete "${title}"? This removes its whole shortlist.`)) return;
+    startDeleting(async () => {
+      const result = await deleteBrief(briefId, brandId);
+      if (!result.ok) setError(result.message);
+      else router.push(`${ROUTES.admin.brands}/${brandId}`);
+    });
+  };
+
+  const duplicate = () => {
+    if (!briefId) return;
+    setError('');
+    setNotice('');
+    startDuplicating(async () => {
+      const result = await duplicateBrief(briefId, brandId);
+      if (!result.ok) setError(result.message);
+      else if (result.briefId) router.push(`${ROUTES.admin.brands}/${brandId}/briefs/${result.briefId}`);
+    });
+  };
+
+  const isPending = isSaving || isDeleting || isDuplicating;
 
   return (
     <div>
-      {status === 'sent' && sentAt && (
-        <p className={styles.authNoteOk}>Sent {new Date(sentAt).toLocaleString('en-IN')}.</p>
-      )}
       {error && <p className={styles.queueError}>{error}</p>}
       {notice && !error && <p className={styles.authNoteOk}>{notice}</p>}
 
-      <div className={styles.expandBody} style={{ marginBottom: '1.4rem' }}>
+      <div style={{ marginBottom: '1.4rem' }}>
         <FormField label="Brief title" value={title} onChange={(e) => setTitle(e.target.value)} disabled={isPending} />
-        <FormField
-          label="Client name"
-          value={clientName}
-          onChange={(e) => setClientName(e.target.value)}
-          disabled={isPending}
-        />
-        <FormField
-          label="Client email"
-          type="email"
-          value={clientEmail}
-          onChange={(e) => setClientEmail(e.target.value)}
-          disabled={isPending}
-        />
       </div>
 
       <label className={styles.filterLabel} htmlFor="brief-message">
@@ -126,7 +144,7 @@ export default function BriefForm({
         onChange={(e) => setMessage(e.target.value)}
         disabled={isPending}
         rows={5}
-        placeholder="A line or two of context for the client — what this shortlist is for."
+        placeholder="A line or two of context for the brand — what this shortlist is for."
       />
 
       <div className={styles.sectionHead} style={{ marginTop: '1.6rem' }}>
@@ -152,25 +170,57 @@ export default function BriefForm({
             <input type="checkbox" checked={selectedIds.has(c.id)} onChange={() => toggle(c.id)} />
             <span className={styles.name}>{c.full_name}</span>
             <span className={styles.muted}>{c.categories.map((cat) => cat.label).join(', ') || 'None'}</span>
+            {decisions[c.id] !== undefined && (
+              <select
+                className={styles.filterSelect}
+                value={decisions[c.id]}
+                onClick={(e) => e.stopPropagation()}
+                onChange={(e) => overrideDecision(c.id, e.target.value as BriefDecision)}
+              >
+                {Object.entries(DECISION_LABEL).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            )}
           </label>
         ))}
       </div>
 
       <div className={styles.actions} style={{ marginTop: '1.6rem' }}>
         <Button variant="secondary" disabled={isPending} onClick={save}>
-          {mode === 'create' ? 'Save as draft' : 'Save changes'}
+          {mode === 'create' ? (isSaving ? 'Creating' : 'Create brief') : isSaving ? 'Saving' : 'Save changes'}
+        </Button>
+        <Button variant="ghost" href={`${ROUTES.admin.brands}/${brandId}`}>
+          Back to brand
         </Button>
         {mode === 'edit' && (
-          <Button variant="primary" disabled={isPending} onClick={send}>
-            {isSending ? 'Sending' : status === 'sent' ? 'Send again' : 'Send'}
+          <Button variant="secondary" disabled={isPending} onClick={duplicate}>
+            {isDuplicating ? 'Duplicating' : 'Duplicate for a new round'}
           </Button>
         )}
         {mode === 'edit' && (
-          <Button variant="ghost" href={ROUTES.admin.briefs}>
-            Back to briefs
+          <Button variant="danger" disabled={isPending} onClick={remove}>
+            {isDeleting ? 'Deleting' : 'Delete brief'}
           </Button>
         )}
       </div>
+
+      {mode === 'edit' && shortlist && shortlist.length > 0 && (
+        <div style={{ marginTop: '2rem' }}>
+          <p className={styles.sectionTitle} style={{ marginBottom: '0.6rem' }}>
+            Current decisions
+          </p>
+          {shortlist.map((s) => (
+            <div key={s.creatorId} className={styles.filterBar}>
+              <span className={styles.name}>{s.fullName}</span>
+              <StatusPill status={decisions[s.creatorId] ?? s.decision} />
+              {s.decidedAt && <span className={styles.muted}>{formatDate(s.decidedAt)}</span>}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

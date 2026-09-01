@@ -114,7 +114,7 @@ export default function ApprovedCreators({ rows, categories }: { rows: CreatorRo
             <div>
               <p className={styles.detailLabel}>Social profiles</p>
               <p className={styles.detailValue}>
-                <SocialHandleList profiles={c.social_profiles} />
+                <SocialHandleList profiles={c.social_profiles} sampleLinks={c.sample_links} />
               </p>
             </div>
             <div>

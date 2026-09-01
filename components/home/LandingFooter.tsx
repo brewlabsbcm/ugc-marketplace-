@@ -42,9 +42,6 @@ export default function LandingFooter() {
           <a href="https://blackcoffee.media/" target="_blank" rel="noopener noreferrer" data-cur="Visit">
             blackcoffee.media
           </a>
-          <Link href={ROUTES.admin.login} data-cur="Admin">
-            Admin login
-          </Link>
         </div>
       </div>
       <div className={styles.fbase}>

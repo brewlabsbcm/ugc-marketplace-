@@ -25,7 +25,8 @@ app/                   routes and server actions
   auth/callback/        where a magic link lands
   become-a-creator/     narrative, then the application
   creator/…             creator portal
-  admin/…               admin, approve and reject, briefs
+  admin/…               admin, approve and reject, brand roster
+  brand/…                brand login + shortlist dashboard (2026-09-01)
 
 components/
   home/                 the full landing page (2026-08-26) — loader, header,
@@ -75,14 +76,16 @@ Three clients, and the difference matters:
 
 ## Auth
 
-Two separate systems. Creator auth is Supabase Auth; admin auth is not.
+Three separate systems. Creator and brand auth are both Supabase Auth; admin auth is not.
 
 **Creator**: Supabase magic link, no passwords, delivered over Resend as Supabase's SMTP provider. The app never calls Resend directly.
 
 - **Returning creator**: `sendMagicLink` in `app/actions/auth.ts`. It passes `shouldCreateUser: false`, without which anyone could mint an auth user with no application behind it.
 - **New application**: `app/actions/application.ts` mints the auth user with the service role, then burns a one-time token immediately to establish the session, so the creator lands on their dashboard without going to their inbox. Everything after that runs under their own session so RLS checks the writes. If any step fails the auth user is deleted rather than left orphaned.
 
-**Admin**: email + password against a hardcoded two-person allowlist (`lib/admin/credentials.ts`), checked against scrypt hashes stored in env vars — never against Supabase Auth. `app/actions/admin-auth.ts` issues a signed session cookie (`lib/admin/session.ts`) on success; `getAdminSession()` (`lib/admin/guard.ts`) reads it back in Server Components and Server Actions. `middleware.ts` checks the same cookie for every `/admin/*` path. See the 2026-08-21 entry in `DECISIONS.md` for why this isn't Supabase Auth, and `supabase/README.md` §4 for setting it up.
+**Brand**: Supabase Auth too, but password-based, admin-provisioned, no self-signup. `createBrand` (`app/actions/brand.ts`) mints the auth user with the service role at brand-creation time and sets the password admin chose; `brandSignIn` (`app/actions/brand-auth.ts`) is a plain `signInWithPassword` on `/brand/login`. A Brief (title, message, a shortlist) belongs to one brand and is visible in their dashboard the moment admin creates it — no publish step. RLS on `brands`/`briefs`/`brief_creators` (migration `0008`) is the real boundary once a brand is signed in — `getBrandDashboard()` (`lib/data/brief.ts`) reads through the ordinary RLS-bound client, not the service role. See the 2026-09-01 entry in `DECISIONS.md`.
+
+**Admin**: email + password against a hardcoded two-person allowlist (`lib/admin/credentials.ts`), checked against scrypt hashes stored in env vars — never against Supabase Auth. `app/actions/admin-auth.ts` issues a signed session cookie (`lib/admin/session.ts`) on success; `getAdminSession()` (`lib/admin/guard.ts`) reads it back in Server Components and Server Actions. `middleware.ts` checks the same cookie for every `/admin/*` path. See the 2026-08-21 entry in `DECISIONS.md` for why this isn't Supabase Auth, and `supabase/README.md` §4 for setting it up. Admin stays on this bespoke system rather than Supabase Auth because it's exactly two fixed people; brand isn't, which is why brand went the other way.
 
 ## Adding a field
 

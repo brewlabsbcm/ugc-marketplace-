@@ -189,6 +189,16 @@
   font-size: var(--step--1);
 }
 
+.pendingBadge {
+  display: inline-block;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--radius-full);
+  background: var(--status-warning-wash);
+  color: var(--status-warning);
+  font-size: var(--step--1);
+  white-space: nowrap;
+}
+
 .textarea {
   width: 100%;
   background: var(--bcm-roast);
@@ -220,7 +230,7 @@
 
 .pickerRow {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto 1fr auto auto;
   align-items: center;
   gap: 0.7rem;
   padding: 0.5rem 0.6rem;

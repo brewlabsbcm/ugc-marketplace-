@@ -11,7 +11,8 @@
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type CreatorStatus = 'applied' | 'in_review' | 'approved' | 'rejected';
-export type BriefStatus = 'draft' | 'sent';
+export type BrandStatus = 'active' | 'inactive';
+export type BriefDecision = 'pending' | 'accepted' | 'rejected';
 export type PayoutMethod = 'bank' | 'upi';
 export type SocialPlatform =
   | 'instagram'
@@ -200,46 +201,85 @@ export interface Database {
         Update: { creator_id?: string; category_id?: string };
         Relationships: [];
       };
-      briefs: {
+      brands: {
         Row: {
           id: string;
-          title: string;
-          client_name: string;
-          client_email: string;
-          message: string;
-          status: BriefStatus;
-          created_by: string;
+          auth_user_id: string | null;
+          name: string;
+          contact_email: string;
+          contact_phone: string | null;
+          status: BrandStatus;
           created_at: string;
-          sent_at: string | null;
         };
         Insert: {
           id?: string;
-          title: string;
-          client_name: string;
-          client_email: string;
-          message?: string;
-          status?: BriefStatus;
-          created_by: string;
+          auth_user_id?: string | null;
+          name: string;
+          contact_email: string;
+          contact_phone?: string | null;
+          status?: BrandStatus;
           created_at?: string;
-          sent_at?: string | null;
         };
         Update: {
           id?: string;
-          title?: string;
-          client_name?: string;
-          client_email?: string;
+          auth_user_id?: string | null;
+          name?: string;
+          contact_email?: string;
+          contact_phone?: string | null;
+          status?: BrandStatus;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      briefs: {
+        Row: {
+          id: string;
+          brand_id: string;
+          title: string;
+          message: string;
+          created_by: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          brand_id: string;
+          title: string;
           message?: string;
-          status?: BriefStatus;
+          created_by: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          brand_id?: string;
+          title?: string;
+          message?: string;
           created_by?: string;
           created_at?: string;
-          sent_at?: string | null;
         };
         Relationships: [];
       };
       brief_creators: {
-        Row: { brief_id: string; creator_id: string };
-        Insert: { brief_id: string; creator_id: string };
-        Update: { brief_id?: string; creator_id?: string };
+        Row: {
+          brief_id: string;
+          creator_id: string;
+          decision: BriefDecision;
+          created_at: string;
+          decided_at: string | null;
+        };
+        Insert: {
+          brief_id: string;
+          creator_id: string;
+          decision?: BriefDecision;
+          created_at?: string;
+          decided_at?: string | null;
+        };
+        Update: {
+          brief_id?: string;
+          creator_id?: string;
+          decision?: BriefDecision;
+          created_at?: string;
+          decided_at?: string | null;
+        };
         Relationships: [];
       };
     };
@@ -249,7 +289,8 @@ export interface Database {
     };
     Enums: {
       creator_status: CreatorStatus;
-      brief_status: BriefStatus;
+      brand_status: BrandStatus;
+      brief_decision: BriefDecision;
       payout_method: PayoutMethod;
       social_platform: SocialPlatform;
     };

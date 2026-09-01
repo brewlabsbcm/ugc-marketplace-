@@ -14,11 +14,11 @@ Three surfaces:
 - **Creator**, apply, track application status, keep a profile and payout details current
 - **Admin**, which is BCM, the operator that approves and rejects applications
 
-Brands do not hold accounts and do not interact with creators through this product. Work reaches creators through BCM, not through a marketplace transaction in the app.
+Brands now hold real accounts, admin-created, one per brand — see Section 1. Work still reaches creators through BCM: brands don't discover, message, or transact with a creator directly. They review a shortlist BCM built for them and accept or reject each entry.
 
-**This is not a marketplace.** Anything that treats it like one, public brief boards, creator to brand pitching, auto matching, brand self checkout, is out of scope permanently unless this document says otherwise.
+**This is still not a self-serve marketplace.** Public brief boards, creator-to-brand messaging, auto matching, and brand self checkout — a brand finding, contacting, or paying a creator without BCM in the loop — remain out of scope permanently unless this document says otherwise. Nothing about brand accounts changes that: BCM still decides who's on a brand's shortlist, and a creator never sees or hears from a brand directly through this product.
 
-**This document says otherwise for one thing, as of 2026-08-25: BCM-authored client briefs.** Admin shortlists approved creators and emails a pitch to a client's inbox — the client never gets an account, never sees anything in-app, never interacts with the product at all. See the 2026-08-25 entry in DECISIONS.md for why this is a compliant exception rather than a reopening: it's BCM operating (the current model), not a brand self-serving (the deleted one). Public brief boards, creator-to-brand pitching, and brand self checkout remain excluded exactly as above.
+**Brand accounts, as of 2026-09-01, replacing the read-only share link from 2026-08-25/2026-08-31 (see all three DECISIONS.md entries).** Admin creates a brand (name, contact, an initial password) and shortlists approved creators to them. The brand signs in at `/brand/login` — a real Supabase Auth account, password-based, admin-provisioned only, no public signup — and sees their shortlist at `/brand/dashboard`: creator name, category, Instagram, and an Accept/Reject action per creator. That decision is a real write, scoped by RLS to the brand's own rows, visible in the admin dashboard immediately. Admin can override any decision, edit any brand's info, or delete a brand outright, at any time.
 
 ## 2. Phases
 
@@ -26,13 +26,13 @@ Brands do not hold accounts and do not interact with creators through this produ
 
 A public shopfront and a working creator pipeline, on a real backend.
 
-In scope: home page, become a creator narrative, application form, creator portal (status, profile, payout details), a minimal admin approval queue, and (added 2026-08-25) BCM-authored client briefs — see Section 1.
+In scope: home page, become a creator narrative, application form, creator portal (status, profile, payout details), a minimal admin approval queue, and (added 2026-08-25, replaced 2026-09-01) a brand roster with real accounts, admin-managed shortlisting, and brand-side accept/reject — see Section 1.
 
-Out of scope: brand accounts, discover, pitches, requests, casting workflow, payout processing, contracts, reports, messaging. "Shortlist" and "brief" exist now, but only as an admin tool with no brand-facing surface — not the marketplace version of those words.
+Out of scope: brand self-signup, discover, creator-to-brand messaging, auto matching, casting workflow, payout processing, contracts, reports. Brand accounts exist now, but a brand only ever sees the shortlist BCM built for them — no browsing the roster, no contacting a creator, no seeing anything beyond their own shortlist.
 
 ### Phase 2, later
 
-Brand accounts, campaign and casting workflow, deliverable tracking, payout runs, reporting. The Phase 1 data model must not block these, but no Phase 2 code ships in Phase 1.
+Full campaign and casting workflow, deliverable uploads and revision tracking, payout runs, reporting, brand self-signup. Brand accounts and shortlist accept/reject — originally slotted here — shipped in Phase 1 on 2026-09-01, scoped down to admin-provisioned accounts and a single shortlist view rather than the fuller campaign/casting system this phase still describes. The Phase 1 data model must not block the rest of this list, but no further Phase 2 code ships in Phase 1 without the same deliberate scoping treatment.
 
 ## 3. How It Works
 
@@ -62,23 +62,24 @@ The Phase 1 rebuild is complete. Every task in the brief has shipped, each on it
 
 Typecheck and production build pass on every one of those commits.
 
-### Since the rebuild: admin auth replaced, and client briefs added
+### Since the rebuild: admin auth replaced, multi-category, and a brand roster with real accounts
 
-Two things shipped after Task 7 that this section used to not know about — see the 2026-08-21 and 2026-08-25 entries in `DECISIONS.md` for the full why:
+What shipped after Task 7 — see the dated entries in `DECISIONS.md` for the full why behind each:
 
-- **Admin no longer signs in with a magic link or an `admins` table row.** Email + password against two hardcoded addresses, env-var password hashes, a signed session cookie — none of it Supabase Auth. Setup is `supabase/README.md` §4.
-- **Client briefs**: BCM shortlists approved creators and emails a pitch out via Resend, called directly by the app for the first time. Setup, including the two new env vars, is `supabase/README.md` §6.
+- **Admin no longer signs in with a magic link or an `admins` table row** (2026-08-21). Email + password against two hardcoded addresses, env-var password hashes, a signed session cookie — none of it Supabase Auth. Setup is `supabase/README.md` §4.
+- **Categories became admin-managed and many-to-many** (2026-08-26). A creator can carry more than one; admin edits them independently of what the creator originally applied under, from a full creator edit page that also covers name, contact, content styles, languages, rate band, and more.
+- **Brands, with real accounts** (2026-08-25, replaced 2026-09-01). Admin creates a brand (name, contact, an initial password) and, separately, a Brief for that brand — a titled shortlist with a message. The brand signs in at `/brand/login` (Supabase Auth, password-based, admin-provisioned only) and sees every brief they have at `/brand/dashboard`, accepting or rejecting each shortlisted creator. That decision is a real write, RLS-scoped to the brand's own rows, visible to admin immediately — admin can override any decision or edit any brand/brief at any time. No email is sent by the app anywhere in this flow.
 
 ### Setup checklist
 
 All detail lives in `supabase/README.md`. In order:
 
 1. Create the Supabase project, fill `.env.local` from `.env.example`
-2. Run all five migrations in `supabase/migrations/`, in order — `0001` through `0005`
-3. Configure Resend as the SMTP provider (creator/admin-adjacent auth email), and separately set `RESEND_API_KEY` / `BRIEF_SENDER_EMAIL` so the app can call Resend directly for briefs
+2. Run all eight migrations in `supabase/migrations/`, in order — `0001` through `0008`
+3. Configure Resend as the SMTP provider, for creator magic-link email only — brand and admin passwords are set directly by admin, nothing in the app calls Resend for either
 4. Set the two admin password env vars via `npm run admin:hash-password`
 
-Skipping any migration means the corresponding feature 500s with a clear "table not found" error rather than silently misbehaving — Approve/Reject needs `0004`, Briefs needs `0005`.
+Skipping any migration means the corresponding feature 500s with a clear "table not found" error rather than silently misbehaving — Approve/Reject needs `0004`, multi-category editing needs `0006`, the brand roster needs `0008`.
 
 ### Not built
 

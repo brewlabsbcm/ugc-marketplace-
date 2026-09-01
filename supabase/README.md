@@ -31,21 +31,16 @@ In the Supabase dashboard, open **SQL Editor** and run these in order:
 2. `migrations/0002_seed_option_lists.sql`, categories and content styles
 3. `migrations/0003_social_follower_count.sql`, follower count on a social profile
 4. `migrations/0004_admin_review_via_service_role.sql`, lets the admin service-role client set `creators.status` — required for Approve/Reject to work at all post admin-auth-rebuild, see the migration file's own comment
-5. `migrations/0005_briefs.sql`, the `briefs` and `brief_creators` tables behind Admin → Briefs
+5. `migrations/0005_briefs.sql` — superseded by `0008` below, listed here only because `0006`/`0007` were written against it and history isn't rewritten
 6. `migrations/0006_creator_categories.sql`, the `creator_categories` join table behind admin's multi-category editing — seeds itself from every creator's existing `category_id` so nothing starts uncategorized
+7. `migrations/0007_brief_sharing.sql` — also superseded by `0008`
+8. `migrations/0008_brands.sql` — **destructive**: drops the old `briefs`/`brief_creators` (the share-link version from `0005`–`0007`) entirely, replacing them with `brands` (the account) plus a rebuilt `briefs`/`brief_creators` (title, message, and a shortlist scoped to a `brand_id`). See the 2026-09-01 entry in `DECISIONS.md` for why. Back up anything in the old `briefs` you care about before running this — there's no undo.
 
-Re-running `0002` is safe. `0001`, `0003`, `0004`, `0005` and `0006` are not: they create, alter, or replace real objects.
+Re-running `0002` is safe. `0001`, `0003`–`0008` are not: they create, alter, drop, or replace real objects.
 
-## 6. Client briefs need Resend called directly
+## 6. Brands are real Supabase Auth accounts, not env-var credentials
 
-Unlike auth email (Supabase sends that on its own, per step 3), sending a brief is the app calling Resend itself — `app/actions/brief.ts`, plain `fetch`, no SDK.
-
-```
-RESEND_API_KEY=            # Resend dashboard -> API Keys, same account as step 3
-BRIEF_SENDER_EMAIL=        # must be on the domain verified in that account
-```
-
-Without both set, "Send" on a brief fails with "Email sending is not configured yet." rather than a crash — `sendBrief()` checks for them explicitly before calling Resend.
+Unlike admin (two hardcoded addresses, password hashes in env vars — see §4), a brand is dynamic and admin-created, so it uses the same infrastructure creators do: a real row in `auth.users`, created via the service-role client when admin creates the brand (`app/actions/brand.ts`), signing in with a password rather than a magic link. A Brief (title, message, a shortlist) belongs to one brand and has no publish step — it's visible in the brand's dashboard the moment admin creates it. RLS on `brands`/`briefs`/`brief_creators` (migration `0008`) is the actual boundary for what a brand can read and write — not `getAdminSession()`, which only gates the admin surface. No env vars needed for this feature either.
 
 ## 3. Wire Resend as the SMTP provider
 
@@ -144,3 +139,6 @@ creator's own (RLS-bound) session, which is why they're listed below as-is.
   these rows under any query, regardless of the admins-only policy above.
 - **categories**, **content_styles**: world readable, because the application
   form is public.
+- **brands**: a brand reads only its own row (`auth_user_id = auth.uid()`). Nothing writes to it under a brand's own session — admin sets name/contact/status, service role only.
+- **briefs**: a brand reads only briefs whose `brand_id` is its own. Nothing writes to it under a brand's own session — admin creates and edits every brief.
+- **brief_creators**: a brand reads and updates only the shortlist rows on its own briefs (joined `brief_creators` → `briefs` → `brands`), and a trigger (`brief_creators_guard`) blocks changing anything but `decision` even on a row it can see — it cannot reassign `brief_id`/`creator_id`, and cannot insert or delete rows at all. Only admin (service role) shortlists a creator to a brief in the first place.

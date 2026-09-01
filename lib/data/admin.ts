@@ -1,5 +1,7 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { AdminNote, Creator, SocialPlatform } from '@/lib/types';
+import type { Database } from '@/lib/database.types';
 
 /**
  * BCM-side reads. Admins have no Supabase session (see lib/admin/session.ts),
@@ -51,8 +53,8 @@ function toCreatorRow(row: object, categories: CreatorCategoryTag[]): CreatorRow
  * rest of this file already uses: PostgREST returns the real joined rows
  * regardless of what TypeScript can prove about them.
  */
-async function getCategoryTagsByCreator(
-  supabase: ReturnType<typeof createAdminClient>,
+export async function getCategoryTagsByCreator(
+  supabase: SupabaseClient<Database>,
   creatorIds?: string[]
 ): Promise<Map<string, CreatorCategoryTag[]>> {
   let query = supabase.from('creator_categories').select('creator_id, categories ( id, label )');

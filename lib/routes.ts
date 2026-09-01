@@ -20,6 +20,11 @@ export const ROUTES = {
     creators: '/admin/creators',
     approved: '/admin/creators/approved',
     archived: '/admin/creators/archived',
-    briefs: '/admin/briefs',
+    brands: '/admin/brands',
+  },
+
+  brand: {
+    login: '/brand/login',
+    dashboard: '/brand/dashboard',
   },
 } as const;

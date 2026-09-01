@@ -6,7 +6,7 @@
 
 import type { Database } from './database.types';
 
-export type { CreatorStatus, BriefStatus, PayoutMethod, SocialPlatform } from './database.types';
+export type { CreatorStatus, BrandStatus, BriefDecision, PayoutMethod, SocialPlatform } from './database.types';
 
 type Tables = Database['public']['Tables'];
 
@@ -14,6 +14,8 @@ export type Creator = Tables['creators']['Row'];
 export type CreatorInsert = Tables['creators']['Insert'];
 export type CreatorUpdate = Tables['creators']['Update'];
 
+export type Brand = Tables['brands']['Row'];
+export type BrandInsert = Tables['brands']['Insert'];
 export type Brief = Tables['briefs']['Row'];
 export type BriefInsert = Tables['briefs']['Insert'];
 export type BriefCreator = Tables['brief_creators']['Row'];
