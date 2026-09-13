@@ -12,14 +12,14 @@ export interface BrandActionResult {
 }
 
 const brandDetailsSchema = z.object({
-  name: z.string().trim().min(2, 'Name chahiye.').max(120),
-  contactEmail: z.string().trim().toLowerCase().email('Ye email theek nahi lag raha.'),
+  name: z.string().trim().min(2, 'Name is required.').max(120),
+  contactEmail: z.string().trim().toLowerCase().email("That email doesn't look right."),
   contactPhone: z.string().trim().max(20).optional(),
   status: z.enum(['active', 'inactive']),
 });
 
 const createBrandSchema = brandDetailsSchema.extend({
-  password: z.string().min(8, 'Kam se kam 8 characters.'),
+  password: z.string().min(8, 'At least 8 characters.'),
 });
 
 export async function createBrand(
@@ -112,7 +112,7 @@ export async function resetBrandPassword(brandId: string, newPassword: string): 
   const session = await getAdminSession();
   if (!session) return { ok: false, message: 'Not permitted.' };
 
-  const parsed = z.string().min(8, 'Kam se kam 8 characters.').safeParse(newPassword);
+  const parsed = z.string().min(8, 'At least 8 characters.').safeParse(newPassword);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
   const admin = createAdminClient();

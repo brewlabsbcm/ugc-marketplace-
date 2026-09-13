@@ -1,0 +1,85 @@
+.tracker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  row-gap: 0.3rem;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.dot {
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+  background: transparent;
+  border: 1.5px solid var(--bcm-ash-dim);
+}
+
+.label {
+  font-size: var(--step--1);
+  color: var(--bcm-ash-dim);
+  white-space: nowrap;
+}
+
+.connector {
+  width: 1.5rem;
+  height: 1px;
+  background: var(--bcm-line-strong);
+  margin: 0 0.5rem;
+  flex-shrink: 0;
+}
+
+.done .dot {
+  background: var(--status-success);
+  border-color: var(--status-success);
+}
+
+.done .label {
+  color: var(--bcm-ash);
+}
+
+.current .dot {
+  background: var(--status-warning-wash);
+  border-color: var(--status-warning);
+}
+
+.current .label {
+  color: var(--bcm-crema);
+  font-weight: 600;
+}
+
+.rejected .dot {
+  background: var(--status-danger);
+  border-color: var(--status-danger);
+}
+
+.rejected .label {
+  color: var(--status-danger);
+  font-weight: 600;
+}
+
+.pending .dot {
+  background: transparent;
+  border-color: var(--bcm-ash-dim);
+}
+
+.pending .label {
+  color: var(--bcm-ash-dim);
+}
+
+.locked .dot {
+  background: transparent;
+  border-color: var(--bcm-line-strong);
+}
+
+.locked .label {
+  color: var(--bcm-ash-dim);
+}

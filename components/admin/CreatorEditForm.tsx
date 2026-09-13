@@ -9,7 +9,7 @@ import Button from '@/components/shared/Button';
 import { OptionTileGroup, type Option } from '@/components/shared/OptionTile';
 import { updateCreatorProfile } from '@/app/actions/admin-creator';
 import { adminCreatorEditSchema, type AdminCreatorEdit, type AdminCreatorEditInput } from '@/lib/schemas/creator';
-import { RATE_BAND_OPTIONS, SHOOT_SETUP_OPTIONS, TURNAROUND_OPTIONS } from '@/lib/options';
+import { AGE_GROUP_OPTIONS, EQUIPMENT_OPTIONS, GENDER_OPTIONS, RATE_BAND_OPTIONS, TURNAROUND_OPTIONS } from '@/lib/options';
 import { LANGUAGES } from '@/lib/languages';
 import { ROUTES } from '@/lib/routes';
 import type { Category, ContentStyle } from '@/lib/types';
@@ -71,7 +71,44 @@ export default function CreatorEditForm({
         <FormField label="City" error={errors.city?.message} {...register('city')} />
         <FormField label="Phone / WhatsApp" type="tel" error={errors.phone?.message} {...register('phone')} />
         <FormField label="Email" type="email" error={errors.email?.message} {...register('email')} />
+        <FormField label="Referred by" error={errors.referredBy?.message} {...register('referredBy')} />
       </div>
+
+      <fieldset className={styles.group}>
+        <legend className={styles.groupLabel}>Gender</legend>
+        <Controller
+          control={control}
+          name="gender"
+          render={({ field }) => (
+            <OptionTileGroup
+              label="Gender"
+              options={GENDER_OPTIONS.map((o) => ({ ...o }))}
+              value={field.value ?? ''}
+              multiple={false}
+              onChange={field.onChange}
+            />
+          )}
+        />
+        {errors.gender && <p className={styles.queueError}>{errors.gender.message}</p>}
+      </fieldset>
+
+      <fieldset className={styles.group}>
+        <legend className={styles.groupLabel}>Age group</legend>
+        <Controller
+          control={control}
+          name="ageGroup"
+          render={({ field }) => (
+            <OptionTileGroup
+              label="Age group"
+              options={AGE_GROUP_OPTIONS.map((o) => ({ ...o }))}
+              value={field.value ?? ''}
+              multiple={false}
+              onChange={field.onChange}
+            />
+          )}
+        />
+        {errors.ageGroup && <p className={styles.queueError}>{errors.ageGroup.message}</p>}
+      </fieldset>
 
       <fieldset className={styles.group}>
         <legend className={styles.groupLabel}>Categories</legend>
@@ -128,21 +165,21 @@ export default function CreatorEditForm({
       </fieldset>
 
       <fieldset className={styles.group}>
-        <legend className={styles.groupLabel}>Shoot setup</legend>
+        <legend className={styles.groupLabel}>Equipment available</legend>
         <Controller
           control={control}
-          name="shootSetup"
+          name="equipment"
           render={({ field }) => (
             <OptionTileGroup
-              label="Shoot setup"
-              options={SHOOT_SETUP_OPTIONS.map((o) => ({ ...o }))}
-              value={field.value ?? ''}
-              multiple={false}
+              label="Equipment available"
+              options={EQUIPMENT_OPTIONS.map((o) => ({ ...o }))}
+              value={field.value}
+              multiple
               onChange={field.onChange}
             />
           )}
         />
-        {errors.shootSetup && <p className={styles.queueError}>{errors.shootSetup.message}</p>}
+        {errors.equipment && <p className={styles.queueError}>{errors.equipment.message}</p>}
       </fieldset>
 
       <fieldset className={styles.group}>

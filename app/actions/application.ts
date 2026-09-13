@@ -38,8 +38,8 @@ export async function submitApplication(input: CreatorApplication): Promise<Subm
     return {
       ok: false,
       message: alreadyExists
-        ? 'Is email se application already hai. Log in karo.'
-        : 'Application submit nahi ho payi. Thodi der baad try karo.',
+        ? 'An application already exists for this email. Log in instead.'
+        : 'Could not submit the application. Try again in a bit.',
     };
   }
 
@@ -53,7 +53,7 @@ export async function submitApplication(input: CreatorApplication): Promise<Subm
 
   if (linkError || !link.properties?.hashed_token) {
     await admin.auth.admin.deleteUser(created.user.id);
-    return { ok: false, message: 'Application submit nahi ho payi. Thodi der baad try karo.' };
+    return { ok: false, message: 'Could not submit the application. Try again in a bit.' };
   }
 
   const supabase = createClient();
@@ -64,7 +64,7 @@ export async function submitApplication(input: CreatorApplication): Promise<Subm
 
   if (sessionError) {
     await admin.auth.admin.deleteUser(created.user.id);
-    return { ok: false, message: 'Application submit nahi ho payi. Thodi der baad try karo.' };
+    return { ok: false, message: 'Could not submit the application. Try again in a bit.' };
   }
 
   const { data: creator, error: creatorError } = await supabase
@@ -75,12 +75,17 @@ export async function submitApplication(input: CreatorApplication): Promise<Subm
       city: application.city,
       phone: application.phone,
       email: application.email,
-      category_id: application.categoryId,
+      gender: application.gender,
+      age_group: application.ageGroup,
+      referred_by: application.referredBy || null,
+      category_id: application.categoryIds[0],
       content_styles: application.contentStyles,
       languages: application.languages,
-      shoot_setup: application.shootSetup,
+      equipment: application.equipment,
       turnaround: application.turnaround,
-      rate_band: application.rateBand,
+      // No longer collected at application — a creator's rate is set later
+      // (profile, or admin edit), not asked upfront. See migration 0013.
+      rate_band: null,
       status: 'applied',
     })
     .select('id')
@@ -89,7 +94,21 @@ export async function submitApplication(input: CreatorApplication): Promise<Subm
   if (creatorError || !creator) {
     await supabase.auth.signOut();
     await admin.auth.admin.deleteUser(created.user.id);
-    return { ok: false, message: 'Application submit nahi ho payi. Thodi der baad try karo.' };
+    return { ok: false, message: 'Could not submit the application. Try again in a bit.' };
+  }
+
+  // creator_categories has no creator-facing RLS policy (admin-owned set,
+  // see migration 0006) — the service-role client is what admin's own edit
+  // form already uses to write it (app/actions/admin-creator.ts), reused
+  // here so a creator's full set of chosen categories, not just the single
+  // "primary" one in creators.category_id, is visible to admin from the
+  // start rather than only after an admin edit touches it.
+  const { error: categoriesError } = await admin
+    .from('creator_categories')
+    .insert(application.categoryIds.map((category_id) => ({ creator_id: creator.id, category_id })));
+
+  if (categoriesError) {
+    return { ok: false, message: 'Could not save your categories. Contact the team to sort it out.' };
   }
 
   const { error: socialError } = await supabase.from('creator_social_profiles').insert(
@@ -103,7 +122,7 @@ export async function submitApplication(input: CreatorApplication): Promise<Subm
   );
 
   if (socialError) {
-    return { ok: false, message: 'Profile save nahi hui. Dashboard se dobara add karo.' };
+    return { ok: false, message: 'Could not save your profile. Add it again from the dashboard.' };
   }
 
   if (application.sampleLinks.length > 0) {
@@ -112,9 +131,9 @@ export async function submitApplication(input: CreatorApplication): Promise<Subm
       .insert(application.sampleLinks.map((url) => ({ creator_id: creator.id, url })));
 
     if (linksError) {
-      return { ok: false, message: 'Sample links save nahi hue. Dashboard se dobara add karo.' };
+      return { ok: false, message: 'Could not save sample links. Add them again from the dashboard.' };
     }
   }
 
-  return { ok: true, message: 'Application mil gayi.' };
+  return { ok: true, message: 'Application received.' };
 }

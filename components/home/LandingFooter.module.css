@@ -1,5 +1,5 @@
 .footer {
-  padding: clamp(46px, 7vw, 90px) var(--gutter) 26px;
+  padding: clamp(36px, 5vw, 64px) var(--gutter) 26px;
 }
 
 .fgrid {

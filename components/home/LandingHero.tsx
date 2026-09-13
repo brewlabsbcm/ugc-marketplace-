@@ -49,33 +49,18 @@ export default function LandingHero({ ready }: { ready: boolean }) {
         <div className={styles.heyebrow}>
           <span className={styles.lead}>For creators</span>
           <span>Applications open</span>
-          <span>104 on the roster</span>
         </div>
 
         <h1 className={styles.big}>
-          <span className={styles.line}>
-            <span className={cx(styles.riser, ready && styles.rise)}>Shoot.</span>
-          </span>
-          <span className={styles.line}>
-            <span className={cx(styles.riser, ready && styles.rise)} style={{ transitionDelay: '0.1s' }}>
-              Get paid.
-            </span>
-          </span>
-          <span className={styles.line}>
-            <span
-              className={cx(styles.riser, ready && styles.rise, styles.stroke)}
-              style={{ transitionDelay: '0.2s' }}
-            >
-              Skip the rest.
-            </span>
-          </span>
+          <span className={styles.line}>Shoot.</span>
+          <span className={styles.line}>Get paid.</span>
+          <span className={cx(styles.line, styles.stroke)}>Skip the rest.</span>
         </h1>
 
         <div className={cx(styles.hfoot, ready && styles.hfootReady)}>
           <p>We bring the brands, the brief and the money. You bring the camera.</p>
           <Link
             href={ROUTES.becomeCreator}
-            data-cur="Apply"
             className={styles.cta}
             ref={ctaRef}
             onMouseMove={onCtaMove}

@@ -9,21 +9,21 @@ const panSchema = z
   .string()
   .trim()
   .toUpperCase()
-  .regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/, 'PAN dus character ka hota hai, jaise ABCDE1234F.');
+  .regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/, 'PAN is 10 characters, like ABCDE1234F.');
 
 const bankSchema = z.object({
   method: z.literal('bank'),
-  accountHolderName: z.string().trim().min(2, 'Account holder ka naam chahiye.').max(80),
+  accountHolderName: z.string().trim().min(2, 'Account holder name is required.').max(80),
   accountNumber: z
     .string()
     .trim()
-    .regex(/^[0-9]{9,18}$/, 'Account number sirf digits, 9 se 18 tak.'),
+    .regex(/^[0-9]{9,18}$/, 'Account number must be 9 to 18 digits only.'),
   confirmAccountNumber: z.string().trim(),
   ifsc: z
     .string()
     .trim()
     .toUpperCase()
-    .regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'IFSC aisa dikhta hai: HDFC0001234.'),
+    .regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'IFSC looks like this: HDFC0001234.'),
   panNumber: panSchema,
 });
 
@@ -32,13 +32,13 @@ const upiSchema = z.object({
   upiId: z
     .string()
     .trim()
-    .regex(/^[a-zA-Z0-9._-]{2,64}@[a-zA-Z]{2,64}$/, 'UPI ID aisi dikhti hai: naam@bank.'),
+    .regex(/^[a-zA-Z0-9._-]{2,64}@[a-zA-Z]{2,64}$/, 'UPI ID looks like this: name@bank.'),
   panNumber: panSchema,
 });
 
 export const payoutDetailsSchema = z.discriminatedUnion('method', [bankSchema, upiSchema]).refine(
   (value) => value.method !== 'bank' || value.accountNumber === value.confirmAccountNumber,
-  { message: 'Dono account numbers match nahi kar rahe.', path: ['confirmAccountNumber'] }
+  { message: "The two account numbers don't match.", path: ['confirmAccountNumber'] }
 );
 
 export type PayoutDetailsInput = z.infer<typeof payoutDetailsSchema>;

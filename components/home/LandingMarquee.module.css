@@ -3,7 +3,7 @@
   border-top: 1px solid var(--bcm-line);
   border-bottom: 1px solid var(--bcm-line);
   overflow: hidden;
-  padding: clamp(20px, 3vw, 34px) 0;
+  padding: clamp(14px, 2vw, 24px) 0;
   background: var(--bcm-grounds);
   position: relative;
 }
@@ -29,7 +29,7 @@
   font-family: var(--font-display);
   font-weight: 800;
   letter-spacing: -0.045em;
-  font-size: clamp(40px, 8.6vw, 130px);
+  font-size: clamp(30px, 6vw, 92px);
   line-height: 1;
   padding-right: 0.34em;
   display: flex;

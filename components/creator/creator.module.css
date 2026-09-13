@@ -130,13 +130,22 @@
   margin-bottom: 1.6rem;
 }
 
-/* ---- Magic-link auth form ------------------------------------------- */
+/* ---- Auth forms (login, forgot/reset/create password) --------------- */
 
 .authForm {
   display: grid;
   gap: var(--space-4);
   max-width: 420px;
   margin-inline: auto;
+}
+
+.authSub {
+  max-width: 420px;
+  margin: 0 auto var(--space-6);
+  text-align: center;
+  font-size: var(--step--1);
+  color: var(--bcm-ash-dim);
+  line-height: 1.5;
 }
 
 .authNoteOk,
@@ -275,4 +284,55 @@
 .groupHint {
   font-size: var(--step--1);
   color: var(--bcm-ash-dim);
+}
+
+/* ---- Briefs ------------------------------------------------------------- */
+
+.briefCard {
+  background: var(--bcm-roast);
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.briefBrand {
+  font-size: var(--step--1);
+  color: var(--bcm-ash);
+  margin-bottom: var(--space-1);
+}
+
+.deliverableBlock {
+  border-top: 1px solid var(--bcm-line);
+  padding-top: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.deliverableHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.feedbackBox {
+  background: var(--status-danger-wash);
+  border-radius: var(--radius);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--step--1);
+  color: var(--bcm-crema);
+  margin-bottom: var(--space-3);
+}
+
+.contentBox {
+  background: var(--bcm-black);
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--step--1);
+  color: var(--bcm-ash);
+  white-space: pre-wrap;
+  margin-bottom: var(--space-3);
+  word-break: break-word;
 }

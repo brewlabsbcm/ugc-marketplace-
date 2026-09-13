@@ -1,37 +1,63 @@
 'use client';
 
-import { useFormState, useFormStatus } from 'react-dom';
-import { Mail } from 'lucide-react';
+import { useState, useTransition, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import FormField from '@/components/shared/FormField';
 import Button from '@/components/shared/Button';
-import { sendMagicLink, type ActionResult } from '@/app/actions/auth';
+import { loginWithPassword } from '@/app/actions/auth';
+import { ROUTES } from '@/lib/routes';
 import styles from './creator.module.css';
 
-function SubmitButton() {
-  const { pending } = useFormStatus();
+/** Email + password, the same shape as any normal app login (see the
+ *  2026-09-14 correction in DECISIONS.md — creators used to have no
+ *  password and had to request a fresh magic link every time). */
+export default function LoginForm({ initialError }: { initialError?: string }) {
+  const router = useRouter();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState(initialError ?? '');
+  const [isPending, startTransition] = useTransition();
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setError('');
+    startTransition(async () => {
+      const result = await loginWithPassword(email, password);
+      if (!result.ok) setError(result.message);
+      else router.push(ROUTES.creator.dashboard);
+    });
+  };
+
   return (
-    <Button type="submit" variant="primary" block arrow disabled={pending}>
-      {pending ? 'Bhej rahe hain' : 'Send me a link'}
-    </Button>
-  );
-}
+    <form className={styles.authForm} onSubmit={submit}>
+      <FormField
+        label="Email"
+        type="email"
+        placeholder="you@email.com"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        disabled={isPending}
+        required
+      />
+      <FormField
+        label="Password"
+        type="password"
+        placeholder="••••••••"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        disabled={isPending}
+        required
+      />
 
-export default function LoginForm() {
-  const [state, formAction] = useFormState<ActionResult | null, FormData>(sendMagicLink, null);
+      {error && <p className={styles.authNoteError}>{error}</p>}
 
-  return (
-    <form action={formAction} className={styles.authForm}>
-      <FormField label="Email" name="email" type="email" placeholder="you@email.com" required />
-
-      {state && (
-        <p className={state.ok ? styles.authNoteOk : styles.authNoteError}>{state.message}</p>
-      )}
-
-      <SubmitButton />
+      <Button type="submit" variant="primary" block arrow disabled={isPending}>
+        {isPending ? 'Signing in' : 'Log in'}
+      </Button>
 
       <p className={styles.authHint}>
-        <Mail size={14} aria-hidden="true" />
-        No password. We email you a link that signs you in.
+        <Link href={ROUTES.creator.forgotPassword}>Forgot password?</Link>
       </p>
     </form>
   );

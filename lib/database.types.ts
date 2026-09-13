@@ -13,6 +13,10 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type CreatorStatus = 'applied' | 'in_review' | 'approved' | 'rejected';
 export type BrandStatus = 'active' | 'inactive';
 export type BriefDecision = 'pending' | 'accepted' | 'rejected';
+export type DeliverableType = 'script' | 'video';
+export type DeliverableStatus = 'pending_admin' | 'pending_brand' | 'approved' | 'rejected';
+export type DeliverableRejectedBy = 'admin' | 'brand';
+export type ShippingStatus = 'not_shipped' | 'shipped' | 'delivered';
 export type PayoutMethod = 'bank' | 'upi';
 export type SocialPlatform =
   | 'instagram'
@@ -56,15 +60,20 @@ export interface Database {
           category_id: string | null;
           content_styles: string[];
           languages: string[];
-          shoot_setup: string;
+          shoot_setup: string | null;
+          equipment: string[];
           turnaround: string;
-          rate_band: string;
+          rate_band: string | null;
+          gender: string | null;
+          age_group: string | null;
+          referred_by: string | null;
           bio: string;
           availability: string;
           status: CreatorStatus;
           created_at: string;
           reviewed_at: string | null;
           reviewed_by: string | null;
+          password_set_at: string | null;
         };
         Insert: {
           id?: string;
@@ -76,15 +85,20 @@ export interface Database {
           category_id?: string | null;
           content_styles?: string[];
           languages?: string[];
-          shoot_setup: string;
+          shoot_setup?: string | null;
+          equipment?: string[];
           turnaround: string;
-          rate_band: string;
+          rate_band?: string | null;
+          gender?: string | null;
+          age_group?: string | null;
+          referred_by?: string | null;
           bio?: string;
           availability?: string;
           status?: CreatorStatus;
           created_at?: string;
           reviewed_at?: string | null;
           reviewed_by?: string | null;
+          password_set_at?: string | null;
         };
         Update: {
           id?: string;
@@ -96,15 +110,20 @@ export interface Database {
           category_id?: string | null;
           content_styles?: string[];
           languages?: string[];
-          shoot_setup?: string;
+          shoot_setup?: string | null;
+          equipment?: string[];
           turnaround?: string;
-          rate_band?: string;
+          rate_band?: string | null;
+          gender?: string | null;
+          age_group?: string | null;
+          referred_by?: string | null;
           bio?: string;
           availability?: string;
           status?: CreatorStatus;
           created_at?: string;
           reviewed_at?: string | null;
           reviewed_by?: string | null;
+          password_set_at?: string | null;
         };
         Relationships: [];
       };
@@ -239,6 +258,7 @@ export interface Database {
           message: string;
           created_by: string;
           created_at: string;
+          shared_at: string | null;
         };
         Insert: {
           id?: string;
@@ -247,6 +267,7 @@ export interface Database {
           message?: string;
           created_by: string;
           created_at?: string;
+          shared_at?: string | null;
         };
         Update: {
           id?: string;
@@ -255,6 +276,7 @@ export interface Database {
           message?: string;
           created_by?: string;
           created_at?: string;
+          shared_at?: string | null;
         };
         Relationships: [];
       };
@@ -265,6 +287,18 @@ export interface Database {
           decision: BriefDecision;
           created_at: string;
           decided_at: string | null;
+          commercial_rate: string | null;
+          commercial_notes: string | null;
+          commercials_agreed_at: string | null;
+          mou_link: string | null;
+          mou_sent_at: string | null;
+          mou_received_at: string | null;
+          finalized_at: string | null;
+          shipping_status: ShippingStatus;
+          shipping_tracking: string | null;
+          shipped_at: string | null;
+          delivered_at: string | null;
+          completed_at: string | null;
         };
         Insert: {
           brief_id: string;
@@ -272,6 +306,18 @@ export interface Database {
           decision?: BriefDecision;
           created_at?: string;
           decided_at?: string | null;
+          commercial_rate?: string | null;
+          commercial_notes?: string | null;
+          commercials_agreed_at?: string | null;
+          mou_link?: string | null;
+          mou_sent_at?: string | null;
+          mou_received_at?: string | null;
+          finalized_at?: string | null;
+          shipping_status?: ShippingStatus;
+          shipping_tracking?: string | null;
+          shipped_at?: string | null;
+          delivered_at?: string | null;
+          completed_at?: string | null;
         };
         Update: {
           brief_id?: string;
@@ -279,6 +325,63 @@ export interface Database {
           decision?: BriefDecision;
           created_at?: string;
           decided_at?: string | null;
+          commercial_rate?: string | null;
+          commercial_notes?: string | null;
+          commercials_agreed_at?: string | null;
+          mou_link?: string | null;
+          mou_sent_at?: string | null;
+          mou_received_at?: string | null;
+          finalized_at?: string | null;
+          shipping_status?: ShippingStatus;
+          shipping_tracking?: string | null;
+          shipped_at?: string | null;
+          delivered_at?: string | null;
+          completed_at?: string | null;
+        };
+        Relationships: [];
+      };
+      deliverables: {
+        Row: {
+          id: string;
+          brief_id: string;
+          creator_id: string;
+          type: DeliverableType;
+          content: string;
+          revision: number;
+          status: DeliverableStatus;
+          rejected_by: DeliverableRejectedBy | null;
+          feedback: string | null;
+          submitted_at: string;
+          admin_decided_at: string | null;
+          brand_decided_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          brief_id: string;
+          creator_id: string;
+          type: DeliverableType;
+          content: string;
+          revision?: number;
+          status?: DeliverableStatus;
+          rejected_by?: DeliverableRejectedBy | null;
+          feedback?: string | null;
+          submitted_at?: string;
+          admin_decided_at?: string | null;
+          brand_decided_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          brief_id?: string;
+          creator_id?: string;
+          type?: DeliverableType;
+          content?: string;
+          revision?: number;
+          status?: DeliverableStatus;
+          rejected_by?: DeliverableRejectedBy | null;
+          feedback?: string | null;
+          submitted_at?: string;
+          admin_decided_at?: string | null;
+          brand_decided_at?: string | null;
         };
         Relationships: [];
       };
@@ -291,6 +394,10 @@ export interface Database {
       creator_status: CreatorStatus;
       brand_status: BrandStatus;
       brief_decision: BriefDecision;
+      deliverable_type: DeliverableType;
+      deliverable_status: DeliverableStatus;
+      deliverable_rejected_by: DeliverableRejectedBy;
+      shipping_status_type: ShippingStatus;
       payout_method: PayoutMethod;
       social_platform: SocialPlatform;
     };

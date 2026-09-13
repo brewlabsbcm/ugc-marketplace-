@@ -10,17 +10,27 @@ export const ROUTES = {
   creator: {
     apply: '/become-a-creator/apply',
     login: '/creator/login',
+    forgotPassword: '/creator/forgot-password',
+    resetPassword: '/creator/reset-password',
+    createPassword: '/creator/create-password',
     dashboard: '/creator/dashboard',
     profile: '/creator/profile',
     payouts: '/creator/payouts',
+    briefs: '/creator/briefs',
+    settings: '/creator/settings',
   },
 
   admin: {
     login: '/admin/login',
+    dashboard: '/admin/dashboard',
     creators: '/admin/creators',
     approved: '/admin/creators/approved',
     archived: '/admin/creators/archived',
+    allCreators: '/admin/creators/all',
     brands: '/admin/brands',
+    briefs: '/admin/briefs',
+    actionRequired: '/admin/action-required',
+    settings: '/admin/settings',
   },
 
   brand: {

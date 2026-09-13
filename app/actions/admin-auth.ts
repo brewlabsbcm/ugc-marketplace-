@@ -14,9 +14,9 @@ const credentialsSchema = z.object({
 });
 
 /**
- * Separate from `sendMagicLink` on purpose: admins never touch Supabase
- * Auth. This checks email + password against the env-var-stored hashes and,
- * on success, issues our own signed session cookie.
+ * Separate from the creator login actions on purpose: admins never touch
+ * Supabase Auth. This checks email + password against the env-var-stored
+ * hashes and, on success, issues our own signed session cookie.
  */
 export async function adminSignIn(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
   const parsed = credentialsSchema.safeParse({

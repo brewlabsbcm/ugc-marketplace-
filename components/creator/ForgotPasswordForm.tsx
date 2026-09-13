@@ -1,0 +1,30 @@
+'use client';
+
+import { useFormState, useFormStatus } from 'react-dom';
+import FormField from '@/components/shared/FormField';
+import Button from '@/components/shared/Button';
+import { sendPasswordResetLink, type ActionResult } from '@/app/actions/auth';
+import styles from './creator.module.css';
+
+function SubmitButton() {
+  const { pending } = useFormStatus();
+  return (
+    <Button type="submit" variant="primary" block arrow disabled={pending}>
+      {pending ? 'Sending' : 'Send reset link'}
+    </Button>
+  );
+}
+
+export default function ForgotPasswordForm() {
+  const [state, formAction] = useFormState<ActionResult | null, FormData>(sendPasswordResetLink, null);
+
+  return (
+    <form action={formAction} className={styles.authForm}>
+      <FormField label="Email" name="email" type="email" placeholder="you@email.com" required />
+
+      {state && <p className={state.ok ? styles.authNoteOk : styles.authNoteError}>{state.message}</p>}
+
+      <SubmitButton />
+    </form>
+  );
+}

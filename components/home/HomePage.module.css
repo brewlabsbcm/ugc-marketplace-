@@ -6,107 +6,10 @@
   overflow-x: hidden;
 }
 
-.skew {
-  transform-origin: center top;
-  will-change: transform;
-}
-
-.grain {
-  position: fixed;
-  inset: -50%;
-  z-index: 80;
-  pointer-events: none;
-  opacity: 0.055;
-  mix-blend-mode: screen;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
-  animation: grain 6s steps(6) infinite;
-}
-
-@keyframes grain {
-  0% {
-    transform: translate(0, 0);
-  }
-  20% {
-    transform: translate(-6%, 4%);
-  }
-  40% {
-    transform: translate(4%, -6%);
-  }
-  60% {
-    transform: translate(-3%, -3%);
-  }
-  80% {
-    transform: translate(5%, 5%);
-  }
-  100% {
-    transform: translate(0, 0);
-  }
-}
-
 .vignette {
   position: fixed;
   inset: 0;
   z-index: 79;
   pointer-events: none;
   background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.5));
-}
-
-.cursor {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 110;
-  pointer-events: none;
-  mix-blend-mode: difference;
-  will-change: transform;
-}
-
-.dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--bcm-crema);
-  transform: translate(-50%, -50%);
-  display: grid;
-  place-items: center;
-  transition:
-    width 0.4s cubic-bezier(0.19, 1, 0.22, 1),
-    height 0.4s cubic-bezier(0.19, 1, 0.22, 1);
-}
-
-.dot span {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--bcm-black);
-  opacity: 0;
-  transition: opacity 0.25s;
-  white-space: nowrap;
-}
-
-.on .dot {
-  width: 84px;
-  height: 84px;
-}
-
-.on .dot span {
-  opacity: 1;
-}
-
-@media (hover: none), (pointer: coarse) {
-  .cursor {
-    display: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .grain,
-  .cursor {
-    display: none;
-  }
-
-  .skew {
-    transform: none !important;
-  }
 }

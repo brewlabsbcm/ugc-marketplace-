@@ -4,10 +4,12 @@ import { useState, useTransition } from 'react';
 import Button from '@/components/shared/Button';
 import StatusPill from '@/components/shared/StatusPill';
 import { submitDecision } from '@/app/actions/brand-portal';
+import DeliverableReview from './DeliverableReview';
 import { languageLabel } from '@/lib/languages';
 import { RATE_BAND_OPTIONS } from '@/lib/options';
 import { formatDate } from '@/lib/utils';
-import type { BrandDashboardBrief, ShortlistEntry } from '@/lib/data/brief';
+import type { BrandDashboardBrief } from '@/lib/data/brief';
+import { deriveJourneyStage, type ShortlistEntry } from '@/lib/journeyStage';
 import styles from './brand.module.css';
 
 const RATE_BAND_LABEL: Record<string, string> = Object.fromEntries(
@@ -114,6 +116,17 @@ function BriefSection({ brief, shortlist }: { brief: BrandDashboardBrief['brief'
                   Reject
                 </Button>
               </div>
+              {c.decision === 'accepted' && (
+                <>
+                  {/* Reaching this dashboard at all means the brief is
+                      shared — RLS is the actual gate, see migration 0014. */}
+                  <p className={styles.meta} style={{ marginTop: '0.5rem' }}>
+                    Status: {deriveJourneyStage(c, true)}
+                  </p>
+                  <DeliverableReview type="script" deliverable={c.deliverables.script} />
+                  <DeliverableReview type="video" deliverable={c.deliverables.video} />
+                </>
+              )}
             </div>
           ))}
         </div>

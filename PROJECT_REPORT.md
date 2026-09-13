@@ -69,17 +69,18 @@ What shipped after Task 7 — see the dated entries in `DECISIONS.md` for the fu
 - **Admin no longer signs in with a magic link or an `admins` table row** (2026-08-21). Email + password against two hardcoded addresses, env-var password hashes, a signed session cookie — none of it Supabase Auth. Setup is `supabase/README.md` §4.
 - **Categories became admin-managed and many-to-many** (2026-08-26). A creator can carry more than one; admin edits them independently of what the creator originally applied under, from a full creator edit page that also covers name, contact, content styles, languages, rate band, and more.
 - **Brands, with real accounts** (2026-08-25, replaced 2026-09-01). Admin creates a brand (name, contact, an initial password) and, separately, a Brief for that brand — a titled shortlist with a message. The brand signs in at `/brand/login` (Supabase Auth, password-based, admin-provisioned only) and sees every brief they have at `/brand/dashboard`, accepting or rejecting each shortlisted creator. That decision is a real write, RLS-scoped to the brand's own rows, visible to admin immediately — admin can override any decision or edit any brand/brief at any time. No email is sent by the app anywhere in this flow.
+- **Tri-party script/video approval** (2026-09-07). Once a brand accepts a creator on a brief, the creator gets a new "Briefs" tab (`/creator/briefs`) to submit a script, then a video once the script clears. Every submission goes creator → admin → brand, in that order, every time — a rejection anywhere sends it back to the creator, and resubmitting restarts the sequence from admin rather than resuming from wherever it was rejected. A brand never sees a submission admin hasn't cleared yet; that's enforced by RLS, not just hidden in the UI.
 
 ### Setup checklist
 
 All detail lives in `supabase/README.md`. In order:
 
 1. Create the Supabase project, fill `.env.local` from `.env.example`
-2. Run all eight migrations in `supabase/migrations/`, in order — `0001` through `0008`
+2. Run all nine migrations in `supabase/migrations/`, in order — `0001` through `0009`
 3. Configure Resend as the SMTP provider, for creator magic-link email only — brand and admin passwords are set directly by admin, nothing in the app calls Resend for either
 4. Set the two admin password env vars via `npm run admin:hash-password`
 
-Skipping any migration means the corresponding feature 500s with a clear "table not found" error rather than silently misbehaving — Approve/Reject needs `0004`, multi-category editing needs `0006`, the brand roster needs `0008`.
+Skipping any migration means the corresponding feature 500s with a clear "table not found" error rather than silently misbehaving — Approve/Reject needs `0004`, multi-category editing needs `0006`, the brand roster needs `0008`, script/video approval needs `0009`.
 
 ### Not built
 

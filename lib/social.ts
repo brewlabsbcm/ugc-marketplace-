@@ -25,49 +25,49 @@ const RULES: Record<SocialPlatform, PlatformRule> = {
   instagram: {
     urlHosts: ['instagram.com'],
     pattern: HANDLE,
-    hint: 'Instagram handle mein sirf letters, numbers, dot aur underscore chalte hain.',
+    hint: 'Instagram handles can only have letters, numbers, dots and underscores.',
     placeholder: 'yourhandle',
   },
   youtube: {
     urlHosts: ['youtube.com', 'youtu.be'],
     pattern: HANDLE,
-    hint: 'YouTube handle daalo, jaise @yourchannel.',
+    hint: 'Enter your YouTube handle, e.g. @yourchannel.',
     placeholder: 'yourchannel',
   },
   tiktok: {
     urlHosts: ['tiktok.com'],
     pattern: HANDLE,
-    hint: 'TikTok handle theek nahi lag raha.',
+    hint: "That TikTok handle doesn't look right.",
     placeholder: 'yourhandle',
   },
   facebook: {
     urlHosts: ['facebook.com', 'fb.com'],
     pattern: HANDLE,
-    hint: 'Facebook page ka naam ya handle daalo.',
+    hint: 'Enter your Facebook page name or handle.',
     placeholder: 'yourpage',
   },
   linkedin: {
     urlHosts: ['linkedin.com'],
     pattern: HANDLE,
-    hint: 'LinkedIn profile ka handle daalo.',
+    hint: 'Enter your LinkedIn profile handle.',
     placeholder: 'your-name',
   },
   x: {
     urlHosts: ['x.com', 'twitter.com'],
     pattern: /^[A-Za-z0-9_]{1,15}$/,
-    hint: 'X handle 15 characters tak hota hai, sirf letters, numbers aur underscore.',
+    hint: 'X handles are up to 15 characters, letters, numbers and underscores only.',
     placeholder: 'yourhandle',
   },
   snapchat: {
     urlHosts: ['snapchat.com'],
     pattern: HANDLE,
-    hint: 'Snapchat username theek nahi lag raha.',
+    hint: "That Snapchat username doesn't look right.",
     placeholder: 'yourhandle',
   },
   website: {
     urlHosts: [],
     pattern: /^https?:\/\/[^\s]+\.[^\s]{2,}$/,
-    hint: 'Poora URL daalo, https:// ke saath.',
+    hint: 'Enter the full URL, including https://.',
     placeholder: 'https://yoursite.com',
   },
 };
@@ -104,7 +104,7 @@ export function normaliseHandle(platform: SocialPlatform, raw: string): string {
 
 export function validateHandle(platform: SocialPlatform, handle: string): string | null {
   const rule = RULES[platform];
-  if (!handle) return 'Handle chahiye.';
+  if (!handle) return 'Handle is required.';
   return rule.pattern.test(handle) ? null : rule.hint;
 }
 

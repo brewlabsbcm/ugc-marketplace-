@@ -3,10 +3,15 @@ import DashboardShell, { type NavItem } from '@/components/shared/DashboardShell
 import { signOut } from '@/app/actions/auth';
 import { ROUTES } from '@/lib/routes';
 
+// No "Overview" — an approved creator lands straight on Briefs (see
+// app/creator/dashboard/page.tsx, which is now a pure redirect gate, not a
+// page of its own). Payout details is deliberately off the nav for now
+// (the route and everything behind it still exist, just unlinked) — add it
+// back by putting the item back here, nothing else to undo.
 const NAV: NavItem[] = [
-  { label: 'Overview', href: ROUTES.creator.dashboard },
+  { label: 'Briefs', href: ROUTES.creator.briefs },
   { label: 'Profile', href: ROUTES.creator.profile },
-  { label: 'Payout details', href: ROUTES.creator.payouts },
+  { label: 'Settings', href: ROUTES.creator.settings },
 ];
 
 export default function CreatorShell({

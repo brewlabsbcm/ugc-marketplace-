@@ -16,9 +16,14 @@ export default function LandingHeader() {
 
       <span className={styles.clock}>{time ? `Vadodara ${time} IST` : ''}</span>
 
-      <Link href={ROUTES.becomeCreator} className={styles.apply} data-cur="Apply">
-        Apply
-      </Link>
+      <div className={styles.actions}>
+        <Link href={ROUTES.creator.login} className={styles.login}>
+          Login
+        </Link>
+        <Link href={ROUTES.becomeCreator} className={styles.apply}>
+          Apply
+        </Link>
+      </div>
     </header>
   );
 }

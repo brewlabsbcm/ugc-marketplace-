@@ -31,6 +31,8 @@ export const LANGUAGES: Language[] = [
   { value: 'kannada', label: 'ಕನ್ನಡ' },
   { value: 'urdu', label: 'اردو', rtl: true },
   { value: 'konkani', label: 'कोंकणी' },
+  { value: 'odia', label: 'ଓଡ଼ିଆ' },
+  { value: 'assamese', label: 'অসমীয়া' },
 ];
 
 const BY_VALUE = new Map(LANGUAGES.map((l) => [l.value, l]));

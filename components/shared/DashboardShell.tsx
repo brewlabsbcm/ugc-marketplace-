@@ -11,6 +11,21 @@ export interface NavItem {
   href: string;
 }
 
+/** A labeled section of nav items — e.g. admin's "Creators" vs "Campaigns". */
+export interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+/** Nav entries can mix standalone links (e.g. admin's Dashboard, sitting
+ *  above any group) with labeled groups — a portal with nothing to group
+ *  just passes an all-NavItem array, unchanged from before. */
+export type NavEntry = NavItem | NavGroup;
+
+function isGroup(entry: NavEntry): entry is NavGroup {
+  return 'items' in entry;
+}
+
 export default function DashboardShell({
   portalLabel,
   navItems,
@@ -22,7 +37,7 @@ export default function DashboardShell({
   children,
 }: {
   portalLabel: string;
-  navItems: NavItem[];
+  navItems: NavEntry[];
   sessionName: string;
   sessionEmail: string;
   /** A server action. Rendered inside a form so the shell stays a Server Component. */
@@ -32,6 +47,12 @@ export default function DashboardShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
+
+  const renderLink = (item: NavItem) => (
+    <Link key={item.href} href={item.href} className={cx(styles.link, pathname === item.href && styles.linkActive)}>
+      {item.label}
+    </Link>
+  );
 
   return (
     <div className={styles.shell}>
@@ -44,15 +65,16 @@ export default function DashboardShell({
         </div>
 
         <nav className={styles.nav} aria-label={`${portalLabel} navigation`}>
-          {navItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cx(styles.link, pathname === item.href && styles.linkActive)}
-            >
-              {item.label}
-            </Link>
-          ))}
+          {navItems.map((entry) =>
+            isGroup(entry) ? (
+              <div key={entry.label} className={styles.navGroup}>
+                <p className={styles.navGroupLabel}>{entry.label}</p>
+                {entry.items.map(renderLink)}
+              </div>
+            ) : (
+              renderLink(entry)
+            )
+          )}
         </nav>
 
         <div className={styles.footer}>

@@ -11,6 +11,7 @@ export const metadata = { title: 'Profile · blackcoffee. UGC' };
 export default async function CreatorProfilePage() {
   const creator = await getCurrentCreator();
   if (!creator) redirect(ROUTES.creator.login);
+  if (!creator.password_set_at) redirect(ROUTES.creator.createPassword);
   if (creator.status !== 'approved') redirect(ROUTES.creator.dashboard);
 
   const [socialProfiles, sampleLinks, categories, contentStyles] = await Promise.all([

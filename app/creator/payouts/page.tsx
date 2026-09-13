@@ -9,6 +9,7 @@ export const metadata = { title: 'Payout details · blackcoffee. UGC' };
 export default async function CreatorPayoutsPage() {
   const creator = await getCurrentCreator();
   if (!creator) redirect(ROUTES.creator.login);
+  if (!creator.password_set_at) redirect(ROUTES.creator.createPassword);
   if (creator.status !== 'approved') redirect(ROUTES.creator.dashboard);
 
   const saved = await getMaskedPayoutDetails(creator.id);

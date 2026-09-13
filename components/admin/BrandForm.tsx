@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import FormField from '@/components/shared/FormField';
 import Button from '@/components/shared/Button';
+import StatusPill from '@/components/shared/StatusPill';
 import { createBrand, updateBrand, resetBrandPassword, deleteBrand } from '@/app/actions/brand';
 import type { BrandStatus } from '@/lib/types';
 import { ROUTES } from '@/lib/routes';
@@ -31,6 +32,7 @@ export default function BrandForm({
   const [isSaving, startSaving] = useTransition();
   const [isResetting, startResetting] = useTransition();
   const [isDeleting, startDeleting] = useTransition();
+  const [isTogglingStatus, startTogglingStatus] = useTransition();
 
   const saveDetails = () => {
     setError('');
@@ -46,6 +48,21 @@ export default function BrandForm({
       const result = await updateBrand(brandId!, { name, contactEmail, contactPhone, status });
       if (!result.ok) setError(result.message);
       else setNotice(result.message);
+    });
+  };
+
+  const toggleStatus = () => {
+    if (!brandId) return;
+    setError('');
+    setNotice('');
+    const next: BrandStatus = status === 'active' ? 'inactive' : 'active';
+    startTogglingStatus(async () => {
+      const result = await updateBrand(brandId, { name, contactEmail, contactPhone, status: next });
+      if (!result.ok) setError(result.message);
+      else {
+        setStatus(next);
+        setNotice(next === 'inactive' ? 'Brand archived — login blocked.' : 'Brand reactivated.');
+      }
     });
   };
 
@@ -85,7 +102,7 @@ export default function BrandForm({
     });
   };
 
-  const isPending = isSaving || isResetting || isDeleting;
+  const isPending = isSaving || isResetting || isDeleting || isTogglingStatus;
 
   return (
     <div>
@@ -109,21 +126,15 @@ export default function BrandForm({
         />
       </div>
 
-      <div className={styles.filterBar} style={{ marginBottom: '1.4rem' }}>
-        <label className={styles.filterLabel} htmlFor="brand-status">
-          Status
-        </label>
-        <select
-          id="brand-status"
-          className={styles.filterSelect}
-          value={status}
-          onChange={(e) => setStatus(e.target.value as BrandStatus)}
-          disabled={isPending}
-        >
-          <option value="active">Active</option>
-          <option value="inactive">Inactive (login blocked)</option>
-        </select>
-      </div>
+      {mode === 'edit' && (
+        <div className={styles.filterBar} style={{ marginBottom: '1.4rem' }}>
+          <StatusPill status={status} />
+          <Button variant="ghost" size="small" disabled={isPending} onClick={toggleStatus}>
+            {isTogglingStatus ? 'Updating' : status === 'active' ? 'Archive brand' : 'Reactivate brand'}
+          </Button>
+          {status === 'inactive' && <span className={styles.muted}>Login is blocked while archived.</span>}
+        </div>
+      )}
 
       {mode === 'create' && (
         <div style={{ marginBottom: '1.4rem' }}>
@@ -150,28 +161,37 @@ export default function BrandForm({
 
       {mode === 'edit' && (
         <>
-          <div className={styles.filterBar} style={{ marginBottom: '2rem' }}>
-            <FormField
-              label="Reset password"
-              type="password"
-              placeholder="New password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              disabled={isPending}
-            />
-            <Button variant="secondary" size="small" disabled={isPending || !newPassword} onClick={resetPassword}>
-              {isResetting ? 'Resetting' : 'Reset password'}
-            </Button>
-          </div>
+          <fieldset className={styles.group} style={{ marginBottom: '2rem' }}>
+            <legend className={styles.groupLabel}>Reset the brand&rsquo;s password</legend>
+            <p className={styles.muted} style={{ marginBottom: '0.6rem' }}>
+              They have no self-serve reset — this sets a new password for their login immediately.
+            </p>
+            <div className={styles.filterBar} style={{ marginBottom: 0 }}>
+              <FormField
+                label="New password"
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                disabled={isPending}
+              />
+              <Button variant="secondary" size="small" disabled={isPending || !newPassword} onClick={resetPassword}>
+                {isResetting ? 'Setting' : 'Set new password'}
+              </Button>
+            </div>
+          </fieldset>
 
-          <div className={styles.actions} style={{ marginBottom: '2rem' }}>
+          <fieldset className={styles.group} style={{ marginBottom: '2rem' }}>
+            <legend className={styles.groupLabel}>Share login details</legend>
+            <p className={styles.muted} style={{ marginBottom: '0.6rem' }}>
+              Copies the login link and email to your clipboard, to send the brand yourself (WhatsApp, email, however).{' '}
+              {newPassword
+                ? 'Includes the password you just set above.'
+                : "Doesn't include a password — share that separately."}
+            </p>
             <Button variant="ghost" size="small" onClick={copyLogin}>
               {loginCopied ? 'Copied' : 'Copy login info'}
             </Button>
-            <span className={styles.muted}>
-              {newPassword ? 'Includes the password above.' : "Includes email and the login link, not a password."}
-            </span>
-          </div>
+          </fieldset>
 
           <div className={styles.actions}>
             <Button variant="danger" disabled={isPending} onClick={remove}>

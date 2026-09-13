@@ -45,6 +45,26 @@
   color: var(--bcm-crema);
 }
 
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-left: 26px;
+}
+
+.login {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--bcm-ash);
+  transition: color var(--duration-base) var(--ease);
+}
+
+.login:hover {
+  color: var(--bcm-crema);
+}
+
 .apply {
   font-family: var(--font-mono);
   font-size: 10.5px;
@@ -53,7 +73,6 @@
   color: var(--bcm-crema);
   border-bottom: 1px solid currentColor;
   padding-bottom: 2px;
-  margin-left: 26px;
 }
 
 @media (max-width: 640px) {
@@ -61,7 +80,7 @@
     display: none;
   }
 
-  .apply {
+  .actions {
     margin-left: auto;
   }
 }

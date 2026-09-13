@@ -35,8 +35,14 @@ In the Supabase dashboard, open **SQL Editor** and run these in order:
 6. `migrations/0006_creator_categories.sql`, the `creator_categories` join table behind admin's multi-category editing — seeds itself from every creator's existing `category_id` so nothing starts uncategorized
 7. `migrations/0007_brief_sharing.sql` — also superseded by `0008`
 8. `migrations/0008_brands.sql` — **destructive**: drops the old `briefs`/`brief_creators` (the share-link version from `0005`–`0007`) entirely, replacing them with `brands` (the account) plus a rebuilt `briefs`/`brief_creators` (title, message, and a shortlist scoped to a `brand_id`). See the 2026-09-01 entry in `DECISIONS.md` for why. Back up anything in the old `briefs` you care about before running this — there's no undo.
+9. `migrations/0009_deliverables.sql`, the `deliverables` table behind the tri-party script/video approval (creator → admin → brand, full revision loop) — also adds the first creator-facing RLS policies on `briefs`/`brief_creators`, since a creator now needs to see their own accepted briefs
+10. `migrations/0010_fix_briefs_rls_recursion.sql` — superseded by `0012` below, listed here only for history
+11. `migrations/0011_fix_deliverables_rls_recursion.sql` — superseded by `0012` below, listed here only for history
+12. `migrations/0012_fix_deliverables_rls_recursion_2.sql`, the actual fix for both RLS recursion cycles hit testing `0009` live (one cross-table, between `briefs` and `brief_creators`; one self-referential, within `deliverables`' own insert policy) — written idempotently (`create or replace function`, `drop policy if exists`) so it's safe to run on top of any subset of `0010`/`0011` having applied, and is the only one of the three you actually need to run. See the 2026-09-07 entry in `DECISIONS.md`.
+13. `migrations/0013_rate_band_optional.sql`, drops the `not null` constraint on `creators.rate_band` — "Rate per video" was removed from the creator application form, so new applications insert `null` there.
+14. `migrations/0014_brief_sharing_and_creator_journey.sql` — the admin flow redesign: adds `briefs.shared_at` (the "Share with Brand" gate — every brand-facing SELECT policy on `briefs`/`brief_creators`/`deliverables` now also requires it) and the rest of the campaign lifecycle as flat nullable columns on `brief_creators` (commercials, MOU, finalized, shipping, completed). Also extends the existing `guard_brief_creator_reassignment` trigger so a brand's own session still can't write to any of the new journey columns — only `decision` is theirs. See the 2026-09-09 entry in `DECISIONS.md`.
 
-Re-running `0002` is safe. `0001`, `0003`–`0008` are not: they create, alter, drop, or replace real objects.
+Re-running `0002` is safe. So is re-running `0012` (idempotent by design). `0001`, `0003`–`0011`, `0013`–`0014` are not: they create, alter, drop, or replace real objects without `IF EXISTS`/`OR REPLACE` guards.
 
 ## 6. Brands are real Supabase Auth accounts, not env-var credentials
 

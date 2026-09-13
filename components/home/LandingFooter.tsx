@@ -30,16 +30,14 @@ export default function LandingFooter() {
         <div>
           <span className={styles.mono}>Ready when you are</span>
           <br />
-          <a className={styles.big} href={`mailto:${EMAIL}`} data-cur="Mail">
+          <a className={styles.big} href={`mailto:${EMAIL}`}>
             <ShakeLetters text={EMAIL} />
           </a>
         </div>
         <div className={styles.flist}>
-          <Link href={ROUTES.becomeCreator} data-cur="Apply">
-            Apply
-          </Link>
+          <Link href={ROUTES.becomeCreator}>Apply</Link>
           <a href="tel:+919920713935">+91 99207 13935</a>
-          <a href="https://blackcoffee.media/" target="_blank" rel="noopener noreferrer" data-cur="Visit">
+          <a href="https://blackcoffee.media/" target="_blank" rel="noopener noreferrer">
             blackcoffee.media
           </a>
         </div>

@@ -8,9 +8,11 @@ import { normaliseHandle, validateHandle } from '@/lib/social';
  * database refuses the row.
  */
 
-export const SHOOT_SETUPS = ['phone', 'phone_lights', 'camera'] as const;
 export const TURNAROUNDS = ['48h', '3_5_days', 'week_plus'] as const;
 export const RATE_BANDS = ['under_10k', '10k_20k', '20k_plus'] as const;
+export const GENDERS = ['female', 'male', 'non_binary', 'prefer_not_to_say'] as const;
+export const AGE_GROUPS = ['under_18', '18_24', '25_34', '35_44', '45_plus'] as const;
+export const EQUIPMENT = ['smartphone_high_fps', 'lapel_mic', 'ring_light', 'camera_setup'] as const;
 
 export const SOCIAL_PLATFORMS = [
   'instagram',
@@ -28,12 +30,12 @@ export const SOCIAL_PLATFORMS = [
 export const socialProfileSchema = z
   .object({
     platform: z.enum(SOCIAL_PLATFORMS),
-    handle: z.string().trim().min(1, 'Handle chahiye.').max(200),
+    handle: z.string().trim().min(1, 'Handle is required.').max(200),
     followerCount: z
       .number()
       .int()
       .min(0)
-      .max(1_000_000_000, 'Ye number thoda zyada lag raha hai.')
+      .max(1_000_000_000, 'That number looks too high.')
       .nullable()
       .default(null),
   })
@@ -50,36 +52,38 @@ export const socialProfileSchema = z
 
 const socialProfilesSchema = z
   .array(socialProfileSchema)
-  .min(1, 'Instagram toh chahiye hi.')
+  .min(1, 'Add at least Instagram.')
   .max(SOCIAL_PLATFORMS.length)
-  .refine((rows) => rows.some((r) => r.platform === 'instagram'), 'Instagram handle zaroori hai.')
+  .refine((rows) => rows.some((r) => r.platform === 'instagram'), 'An Instagram handle is required.')
   .refine(
     (rows) => new Set(rows.map((r) => r.platform)).size === rows.length,
-    'Ek platform ek hi baar.'
+    'Each platform only once.'
   );
 
 /** Optional, and capped at three by the same rule the database enforces. */
 const sampleLinksSchema = z
-  .array(z.string().trim().url('Poora link daalo, https:// ke saath.'))
-  .max(3, 'Teen se zyada nahi.')
+  .array(z.string().trim().url('Enter the full link, including https://.'))
+  .max(3, 'No more than three.')
   .default([]);
 
 export const creatorApplicationSchema = z.object({
-  fullName: z.string().trim().min(2, 'Apna pura naam likho.').max(80),
-  city: z.string().trim().min(2, 'City chahiye.').max(60),
+  fullName: z.string().trim().min(2, 'Enter your full name.').max(80),
+  city: z.string().trim().min(2, 'City is required.').max(60),
   phone: z
     .string()
     .trim()
-    .regex(/^\+?[0-9 ]{10,16}$/, 'Ek valid phone number daalo.'),
-  email: z.string().trim().toLowerCase().email('Ye email theek nahi lag raha.'),
+    .regex(/^\+?[0-9 ]{10,16}$/, 'Enter a valid phone number.'),
+  email: z.string().trim().toLowerCase().email("That email doesn't look right."),
+  gender: z.enum(GENDERS, { message: 'Choose one.' }),
+  ageGroup: z.enum(AGE_GROUPS, { message: 'Choose your age group.' }),
+  referredBy: z.string().trim().max(120).default(''),
 
-  categoryId: z.string().uuid('Apna category chuno.'),
-  contentStyles: z.array(z.string()).min(1, 'Kam se kam ek content style chuno.'),
-  languages: z.array(z.string()).min(1, 'Kam se kam ek zubaan chuno.'),
+  categoryIds: z.array(z.string().uuid()).min(1, 'Choose at least one category.'),
+  contentStyles: z.array(z.string()).min(1, 'Choose at least one content style.'),
+  languages: z.array(z.string()).min(1, 'Choose at least one language.'),
 
-  shootSetup: z.enum(SHOOT_SETUPS, { message: 'Setup chuno.' }),
-  turnaround: z.enum(TURNAROUNDS, { message: 'Turnaround chuno.' }),
-  rateBand: z.enum(RATE_BANDS, { message: 'Rate band chuno.' }),
+  equipment: z.array(z.string()).min(1, 'Choose at least one.'),
+  turnaround: z.enum(TURNAROUNDS, { message: 'Choose a turnaround.' }),
 
   socialProfiles: socialProfilesSchema,
   sampleLinks: sampleLinksSchema,
@@ -90,11 +94,11 @@ export type CreatorApplication = z.infer<typeof creatorApplicationSchema>;
 export type CreatorApplicationInput = z.input<typeof creatorApplicationSchema>;
 
 export const creatorProfileSchema = z.object({
-  bio: z.string().trim().max(600, 'Thoda chhota karo, 600 characters tak.').default(''),
+  bio: z.string().trim().max(600, 'Keep it under 600 characters.').default(''),
   availability: z.string().trim().max(120).default(''),
-  categoryId: z.string().uuid('Apna category chuno.'),
-  contentStyles: z.array(z.string()).min(1, 'Kam se kam ek content style chuno.'),
-  languages: z.array(z.string()).min(1, 'Kam se kam ek zubaan chuno.'),
+  categoryId: z.string().uuid('Choose your category.'),
+  contentStyles: z.array(z.string()).min(1, 'Choose at least one content style.'),
+  languages: z.array(z.string()).min(1, 'Choose at least one language.'),
   socialProfiles: socialProfilesSchema,
   sampleLinks: sampleLinksSchema,
 });
@@ -109,23 +113,26 @@ export type CreatorProfileInput = z.input<typeof creatorProfileSchema>;
  * category_id the creator picked at application time.
  */
 export const adminCreatorEditSchema = z.object({
-  fullName: z.string().trim().min(2, 'Naam chahiye.').max(80),
-  city: z.string().trim().min(2, 'City chahiye.').max(60),
+  fullName: z.string().trim().min(2, 'Name is required.').max(80),
+  city: z.string().trim().min(2, 'City is required.').max(60),
   phone: z
     .string()
     .trim()
-    .regex(/^\+?[0-9 ]{10,16}$/, 'Ek valid phone number daalo.'),
-  email: z.string().trim().toLowerCase().email('Ye email theek nahi lag raha.'),
+    .regex(/^\+?[0-9 ]{10,16}$/, 'Enter a valid phone number.'),
+  email: z.string().trim().toLowerCase().email("That email doesn't look right."),
+  gender: z.enum(GENDERS, { message: 'Choose one.' }),
+  ageGroup: z.enum(AGE_GROUPS, { message: 'Choose an age group.' }),
+  referredBy: z.string().trim().max(120).default(''),
 
-  categoryIds: z.array(z.string().uuid()).min(1, 'Kam se kam ek category chuno.'),
-  contentStyles: z.array(z.string()).min(1, 'Kam se kam ek content style chuno.'),
-  languages: z.array(z.string()).min(1, 'Kam se kam ek zubaan chuno.'),
+  categoryIds: z.array(z.string().uuid()).min(1, 'Choose at least one category.'),
+  contentStyles: z.array(z.string()).min(1, 'Choose at least one content style.'),
+  languages: z.array(z.string()).min(1, 'Choose at least one language.'),
 
-  shootSetup: z.enum(SHOOT_SETUPS, { message: 'Setup chuno.' }),
-  turnaround: z.enum(TURNAROUNDS, { message: 'Turnaround chuno.' }),
-  rateBand: z.enum(RATE_BANDS, { message: 'Rate band chuno.' }),
+  equipment: z.array(z.string()).min(1, 'Choose at least one.'),
+  turnaround: z.enum(TURNAROUNDS, { message: 'Choose a turnaround.' }),
+  rateBand: z.enum(RATE_BANDS, { message: 'Choose a rate band.' }),
 
-  bio: z.string().trim().max(600, 'Thoda chhota karo, 600 characters tak.').default(''),
+  bio: z.string().trim().max(600, 'Keep it under 600 characters.').default(''),
   availability: z.string().trim().max(120).default(''),
 });
 

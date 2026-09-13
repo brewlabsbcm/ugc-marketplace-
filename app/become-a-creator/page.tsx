@@ -1,7 +1,6 @@
-import RoastStage from '@/components/roast/RoastStage';
-
-export const metadata = { title: 'Ek minute. · blackcoffee. UGC' };
+import { redirect } from 'next/navigation';
+import { ROUTES } from '@/lib/routes';
 
 export default function BecomeACreatorPage() {
-  return <RoastStage />;
+  redirect(ROUTES.becomeCreatorApply);
 }

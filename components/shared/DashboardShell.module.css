@@ -65,6 +65,20 @@
   margin-top: 2.2rem;
 }
 
+.navGroup + .navGroup {
+  margin-top: 1.2rem;
+}
+
+.navGroupLabel {
+  padding: 0 0.8rem;
+  margin-bottom: 0.3rem;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--bcm-ash-dim);
+}
+
 .link {
   padding: 0.7rem 0.8rem;
   border-radius: var(--radius);

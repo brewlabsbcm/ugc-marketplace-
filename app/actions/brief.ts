@@ -13,7 +13,7 @@ export interface BriefActionResult {
 }
 
 const briefInputSchema = z.object({
-  title: z.string().trim().min(2, 'Title chahiye.').max(120),
+  title: z.string().trim().min(2, 'Title is required.').max(120),
   message: z.string().trim().max(4000),
   creatorIds: z.array(z.string().uuid()).min(1, 'Shortlist at least one creator.'),
 });
@@ -154,6 +154,25 @@ export async function deleteBrief(briefId: string, brandId: string): Promise<Bri
   return { ok: true, message: 'Deleted.' };
 }
 
+/**
+ * The single gate that makes a brief (and its whole shortlist) visible to
+ * the brand — see the 2026-09-09 entry in DECISIONS.md. One-way: nothing in
+ * this app un-shares a brief once it's out, matching how every other
+ * decision in this schema is a forward-only stamp, not a toggle.
+ */
+export async function shareBriefWithBrand(briefId: string, brandId: string): Promise<BriefActionResult> {
+  const session = await getAdminSession();
+  if (!session) return { ok: false, message: 'Not permitted.' };
+
+  const admin = createAdminClient();
+  const { error } = await admin.from('briefs').update({ shared_at: new Date().toISOString() }).eq('id', briefId);
+  if (error) return { ok: false, message: 'Could not share this brief.' };
+
+  revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
+  revalidatePath(`${ROUTES.admin.brands}/${brandId}`);
+  return { ok: true, message: 'Shared with the brand.' };
+}
+
 /** Admin can override a brand's own accept/reject call — the service-role
  *  client bypasses the trigger that otherwise blocks anyone but the owning
  *  brand or an admin session from touching a decision. */
@@ -177,4 +196,92 @@ export async function adminSetDecision(
 
   revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
   return { ok: true, message: 'Updated.' };
+}
+
+/**
+ * Admin's review of a submitted video — the only deliverable review left
+ * (see migration 0016; the brand no longer reviews anything here). Approving
+ * is final, not a handoff to anyone else. Runs on the service role, which is
+ * why this sets every field itself rather than leaning on the resubmission
+ * trigger, which only fires for a creator's own update.
+ */
+export async function adminReviewDeliverable(
+  deliverableId: string,
+  decision: 'approved' | 'rejected',
+  feedback: string | undefined,
+  brandId: string,
+  briefId: string
+): Promise<BriefActionResult> {
+  const session = await getAdminSession();
+  if (!session) return { ok: false, message: 'Not permitted.' };
+
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from('deliverables')
+    .update({
+      status: decision,
+      rejected_by: decision === 'rejected' ? 'admin' : null,
+      feedback: decision === 'rejected' ? (feedback?.trim() || null) : null,
+      admin_decided_at: new Date().toISOString(),
+    })
+    .eq('id', deliverableId);
+
+  if (error) return { ok: false, message: 'Could not save that review.' };
+
+  revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
+  return { ok: true, message: 'Reviewed.' };
+}
+
+const scriptContentSchema = z.string().trim().min(1, 'Write the script first.').max(4000);
+
+/**
+ * Admin writing (or updating) the script for one creator on one brief —
+ * the creator never authors this, only reads it (see migration 0016 and the
+ * 2026-09-14 correction in DECISIONS.md). Shared straight to `approved`:
+ * there's no review step for a script, sharing it IS the action. Upserts on
+ * (brief_id, creator_id, type) since that's still a unique constraint.
+ */
+export async function shareScript(
+  briefId: string,
+  creatorId: string,
+  content: string,
+  brandId: string
+): Promise<BriefActionResult> {
+  const session = await getAdminSession();
+  if (!session) return { ok: false, message: 'Not permitted.' };
+
+  const parsed = scriptContentSchema.safeParse(content);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+
+  const admin = createAdminClient();
+  const { data: existing, error: fetchError } = await admin
+    .from('deliverables')
+    .select('id')
+    .eq('brief_id', briefId)
+    .eq('creator_id', creatorId)
+    .eq('type', 'script')
+    .maybeSingle();
+  if (fetchError) return { ok: false, message: 'Could not check the existing script.' };
+
+  if (existing) {
+    const { error } = await admin
+      .from('deliverables')
+      .update({ content: parsed.data, admin_decided_at: new Date().toISOString() })
+      .eq('id', existing.id);
+    if (error) return { ok: false, message: 'Could not update the script.' };
+  } else {
+    const { error } = await admin.from('deliverables').insert({
+      brief_id: briefId,
+      creator_id: creatorId,
+      type: 'script',
+      content: parsed.data,
+      status: 'approved',
+      admin_decided_at: new Date().toISOString(),
+    });
+    if (error) return { ok: false, message: 'Could not share the script.' };
+  }
+
+  revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
+  revalidatePath(ROUTES.creator.briefs);
+  return { ok: true, message: 'Shared.' };
 }

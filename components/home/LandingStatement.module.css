@@ -1,5 +1,5 @@
 .statement {
-  padding: clamp(90px, 16vw, 220px) var(--gutter);
+  padding: clamp(56px, 10vw, 140px) var(--gutter);
 }
 
 .statement p {
@@ -7,7 +7,7 @@
   font-weight: 600;
   letter-spacing: -0.035em;
   line-height: 1.06;
-  font-size: clamp(28px, 5.4vw, 84px);
+  font-size: clamp(22px, 4vw, 62px);
   max-width: 19ch;
 }
 

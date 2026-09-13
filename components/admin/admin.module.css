@@ -256,3 +256,111 @@
   font-size: var(--step--1);
   color: var(--bcm-ash);
 }
+
+/* ---- Card sections (brief edit page, approvals queue) ------------------ */
+
+.card {
+  background: var(--bcm-roast);
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  margin-bottom: var(--space-6);
+}
+
+.cardTitle {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: var(--step-0);
+  margin-bottom: var(--space-4);
+}
+
+/* ---- Delivery journey ---------------------------------------------------- */
+
+.journeyCard {
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--bcm-line);
+}
+
+.journeyCard:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.journeyHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+
+.journeyTrack {
+  margin-top: var(--space-3);
+}
+
+.journeyTrackLabel {
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--bcm-ash);
+  margin-bottom: var(--space-2);
+}
+
+.journeyStatusText {
+  font-size: var(--step--1);
+  color: var(--bcm-crema);
+  margin-top: 0.4rem;
+}
+
+.journeyFeedback {
+  font-size: var(--step--1);
+  color: var(--bcm-ash);
+  font-style: italic;
+  margin-top: 0.3rem;
+  padding-left: 0.6rem;
+  border-left: 2px solid var(--status-danger);
+}
+
+/* ---- Approvals queue ---------------------------------------------------- */
+
+.queueHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.queueCounts {
+  display: flex;
+  gap: var(--space-3);
+  font-size: var(--step--1);
+  color: var(--bcm-ash);
+}
+
+.queueRow {
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--bcm-line);
+}
+
+.queueRow:last-child {
+  border-bottom: none;
+}
+
+.queueRowHead {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.3rem;
+}
+
+.queueBrand {
+  color: var(--bcm-ash);
+  font-size: var(--step--1);
+}
+
+.queueEmpty {
+  text-align: center;
+  padding: var(--space-7) var(--space-4);
+  color: var(--bcm-ash);
+}

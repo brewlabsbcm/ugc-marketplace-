@@ -17,9 +17,5 @@ export interface MemeManifestEntry {
 }
 
 export const MEME_MANIFEST: Record<string, MemeManifestEntry> = {
-  'roast-04': { alt: 'Reaction beat, the "200 reels, ₹0 lifetime earnings" moment.' },
-  'roast-07': { alt: 'Reaction beat, the turn, brands are short on reliability not creators.' },
-  'roast-haan': { alt: 'Hover reveal behind the Haan button.' },
-  'roast-nahi': { alt: 'Reaction beat, the "darr gayi" moment behind the Nahi button.' },
   'pending-01': { alt: 'Corner beat on the waiting stage.' },
 };

@@ -7,6 +7,9 @@ import type { Brand } from '@/lib/types';
 export interface BrandRow extends Brand {
   brief_count: number;
   pending_count: number;
+  /** Deliverables awaiting admin review (`pending_admin`) on this brand's
+   *  briefs — separate from `pending_count`, which is shortlist decisions. */
+  awaiting_review_count: number;
   last_sign_in_at: string | null;
 }
 
@@ -21,11 +24,16 @@ export async function getBrands(): Promise<BrandRow[]> {
   if (briefsError) throw briefsError;
 
   const briefIds = briefs.map((b) => b.id);
-  const { data: briefCreators, error: bcError } =
+  const [{ data: briefCreators, error: bcError }, { data: pendingDeliverables, error: pdError }] = await Promise.all([
     briefIds.length > 0
-      ? await supabase.from('brief_creators').select('brief_id, decision').in('brief_id', briefIds)
-      : { data: [] as { brief_id: string; decision: string }[], error: null };
+      ? supabase.from('brief_creators').select('brief_id, decision').in('brief_id', briefIds)
+      : Promise.resolve({ data: [] as { brief_id: string; decision: string }[], error: null }),
+    briefIds.length > 0
+      ? supabase.from('deliverables').select('brief_id').eq('status', 'pending_admin').in('brief_id', briefIds)
+      : Promise.resolve({ data: [] as { brief_id: string }[], error: null }),
+  ]);
   if (bcError) throw bcError;
+  if (pdError) throw pdError;
 
   const brandIdByBrief = new Map(briefs.map((b) => [b.id, b.brand_id]));
 
@@ -38,6 +46,13 @@ export async function getBrands(): Promise<BrandRow[]> {
     const brandId = brandIdByBrief.get(bc.brief_id);
     if (!brandId) continue;
     pendingCountByBrand.set(brandId, (pendingCountByBrand.get(brandId) ?? 0) + 1);
+  }
+
+  const awaitingReviewByBrand = new Map<string, number>();
+  for (const d of pendingDeliverables) {
+    const brandId = brandIdByBrief.get(d.brief_id);
+    if (!brandId) continue;
+    awaitingReviewByBrand.set(brandId, (awaitingReviewByBrand.get(brandId) ?? 0) + 1);
   }
 
   // One admin API call per brand with a login — small N (brands, not
@@ -56,6 +71,7 @@ export async function getBrands(): Promise<BrandRow[]> {
     ...brand,
     brief_count: briefCountByBrand.get(brand.id) ?? 0,
     pending_count: pendingCountByBrand.get(brand.id) ?? 0,
+    awaiting_review_count: awaitingReviewByBrand.get(brand.id) ?? 0,
     last_sign_in_at: lastSignInByBrand.get(brand.id) ?? null,
   }));
 }

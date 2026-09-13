@@ -1,13 +1,35 @@
 import type { ReactNode } from 'react';
-import DashboardShell, { type NavItem } from '@/components/shared/DashboardShell';
+import DashboardShell, { type NavEntry } from '@/components/shared/DashboardShell';
 import { adminSignOut } from '@/app/actions/admin-auth';
 import { ROUTES } from '@/lib/routes';
 
-const NAV: NavItem[] = [
-  { label: 'Creator approvals', href: ROUTES.admin.creators },
-  { label: 'Approved', href: ROUTES.admin.approved },
-  { label: 'Archive', href: ROUTES.admin.archived },
-  { label: 'Brands', href: ROUTES.admin.brands },
+/**
+ * Dashboard first, then two clearly separate concerns: reviewing who gets
+ * on the roster at all (Creators) vs. running a live campaign with people
+ * already on it (Campaigns), then a cross-brief "what needs me right now"
+ * queue and Settings, both top-level. See the 2026-09-09 entries in
+ * DECISIONS.md. "All Creators" replaces separate Approved/Rejected pages
+ * with one filterable list; "Action Required" replaces "Approvals" with a
+ * queue spanning MOU/brand-approval/shipping, not just script/video.
+ */
+const NAV: NavEntry[] = [
+  { label: 'Dashboard', href: ROUTES.admin.dashboard },
+  {
+    label: 'Creators',
+    items: [
+      { label: 'Applications', href: ROUTES.admin.creators },
+      { label: 'All Creators', href: ROUTES.admin.allCreators },
+    ],
+  },
+  {
+    label: 'Campaigns',
+    items: [
+      { label: 'Brands', href: ROUTES.admin.brands },
+      { label: 'Briefs', href: ROUTES.admin.briefs },
+    ],
+  },
+  { label: 'Action Required', href: ROUTES.admin.actionRequired },
+  { label: 'Settings', href: ROUTES.admin.settings },
 ];
 
 export default function AdminShell({

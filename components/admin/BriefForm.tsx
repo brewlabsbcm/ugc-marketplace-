@@ -4,13 +4,14 @@ import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import FormField from '@/components/shared/FormField';
 import Button from '@/components/shared/Button';
-import StatusPill from '@/components/shared/StatusPill';
+import CreatorJourney from './CreatorJourney';
 import {
   createBrief,
   updateBrief,
   deleteBrief,
   duplicateBrief,
   adminSetDecision,
+  shareBriefWithBrand,
   type BriefFormInput,
 } from '@/app/actions/brief';
 import type { CreatorRow } from '@/lib/data/admin';
@@ -34,6 +35,7 @@ export default function BriefForm({
   shortlist,
   approvedCreators,
   categories,
+  sharedAt,
 }: {
   mode: 'create' | 'edit';
   brandId: string;
@@ -42,6 +44,7 @@ export default function BriefForm({
   shortlist?: ShortlistEntry[];
   approvedCreators: CreatorRow[];
   categories: Category[];
+  sharedAt?: string | null;
 }) {
   const router = useRouter();
   const [title, setTitle] = useState(initialValues?.title ?? '');
@@ -56,6 +59,7 @@ export default function BriefForm({
   const [isSaving, startSaving] = useTransition();
   const [isDeleting, startDeleting] = useTransition();
   const [isDuplicating, startDuplicating] = useTransition();
+  const [isSharing, startSharing] = useTransition();
 
   const visibleCreators = useMemo(
     () =>
@@ -112,6 +116,20 @@ export default function BriefForm({
     });
   };
 
+  const share = () => {
+    if (!briefId) return;
+    setError('');
+    setNotice('');
+    startSharing(async () => {
+      const result = await shareBriefWithBrand(briefId, brandId);
+      if (!result.ok) setError(result.message);
+      else {
+        setNotice(result.message);
+        router.refresh();
+      }
+    });
+  };
+
   const duplicate = () => {
     if (!briefId) return;
     setError('');
@@ -123,102 +141,122 @@ export default function BriefForm({
     });
   };
 
-  const isPending = isSaving || isDeleting || isDuplicating;
+  const isPending = isSaving || isDeleting || isDuplicating || isSharing;
+
+  // The picker's decision override is local state until the page refreshes
+  // — the journey below needs to reflect it live, not the stale prop value.
+  const effectiveShortlist = useMemo(
+    () => (shortlist ?? []).map((s) => ({ ...s, decision: decisions[s.creatorId] ?? s.decision })),
+    [shortlist, decisions]
+  );
 
   return (
     <div>
       {error && <p className={styles.queueError}>{error}</p>}
       {notice && !error && <p className={styles.authNoteOk}>{notice}</p>}
 
-      <div style={{ marginBottom: '1.4rem' }}>
-        <FormField label="Brief title" value={title} onChange={(e) => setTitle(e.target.value)} disabled={isPending} />
-      </div>
+      <div className={styles.card}>
+        <p className={styles.cardTitle}>Brief details</p>
 
-      <label className={styles.filterLabel} htmlFor="brief-message">
-        Message
-      </label>
-      <textarea
-        id="brief-message"
-        className={styles.textarea}
-        value={message}
-        onChange={(e) => setMessage(e.target.value)}
-        disabled={isPending}
-        rows={5}
-        placeholder="A line or two of context for the brand — what this shortlist is for."
-      />
+        <div style={{ marginBottom: '1.4rem' }}>
+          <FormField
+            label="Brief title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            disabled={isPending}
+          />
+        </div>
 
-      <div className={styles.sectionHead} style={{ marginTop: '1.6rem' }}>
-        <p className={styles.sectionTitle}>Shortlist ({selectedIds.size} selected)</p>
-        <select
-          className={styles.filterSelect}
-          value={categoryFilter}
-          onChange={(e) => setCategoryFilter(e.target.value)}
-        >
-          <option value="all">All categories</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.label}
-            </option>
-          ))}
-        </select>
-      </div>
+        <label className={styles.filterLabel} htmlFor="brief-message">
+          Message
+        </label>
+        <textarea
+          id="brief-message"
+          className={styles.textarea}
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          disabled={isPending}
+          rows={5}
+          placeholder="A line or two of context for the brand — what this shortlist is for."
+        />
 
-      <div className={styles.pickerList}>
-        {visibleCreators.length === 0 && <p className={styles.muted}>No approved creators in this category.</p>}
-        {visibleCreators.map((c) => (
-          <label key={c.id} className={styles.pickerRow}>
-            <input type="checkbox" checked={selectedIds.has(c.id)} onChange={() => toggle(c.id)} />
-            <span className={styles.name}>{c.full_name}</span>
-            <span className={styles.muted}>{c.categories.map((cat) => cat.label).join(', ') || 'None'}</span>
-            {decisions[c.id] !== undefined && (
-              <select
-                className={styles.filterSelect}
-                value={decisions[c.id]}
-                onClick={(e) => e.stopPropagation()}
-                onChange={(e) => overrideDecision(c.id, e.target.value as BriefDecision)}
-              >
-                {Object.entries(DECISION_LABEL).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            )}
-          </label>
-        ))}
-      </div>
-
-      <div className={styles.actions} style={{ marginTop: '1.6rem' }}>
-        <Button variant="secondary" disabled={isPending} onClick={save}>
-          {mode === 'create' ? (isSaving ? 'Creating' : 'Create brief') : isSaving ? 'Saving' : 'Save changes'}
-        </Button>
-        <Button variant="ghost" href={`${ROUTES.admin.brands}/${brandId}`}>
-          Back to brand
-        </Button>
-        {mode === 'edit' && (
-          <Button variant="secondary" disabled={isPending} onClick={duplicate}>
-            {isDuplicating ? 'Duplicating' : 'Duplicate for a new round'}
+        <div className={styles.actions} style={{ marginTop: '1.4rem' }}>
+          <Button variant="secondary" disabled={isPending} onClick={save}>
+            {mode === 'create' ? (isSaving ? 'Creating' : 'Create brief') : isSaving ? 'Saving' : 'Save changes'}
           </Button>
-        )}
-        {mode === 'edit' && (
-          <Button variant="danger" disabled={isPending} onClick={remove}>
-            {isDeleting ? 'Deleting' : 'Delete brief'}
+          <Button variant="ghost" href={`${ROUTES.admin.brands}/${brandId}`}>
+            Back to brand
           </Button>
-        )}
+          {mode === 'edit' &&
+            (sharedAt ? (
+              <span className={styles.muted}>Shared with brand on {formatDate(sharedAt)}</span>
+            ) : (
+              <Button variant="secondary" disabled={isPending} onClick={share}>
+                {isSharing ? 'Sharing' : 'Share with brand'}
+              </Button>
+            ))}
+          {mode === 'edit' && (
+            <Button variant="secondary" disabled={isPending} onClick={duplicate}>
+              {isDuplicating ? 'Duplicating' : 'Duplicate for a new round'}
+            </Button>
+          )}
+          {mode === 'edit' && (
+            <Button variant="danger" disabled={isPending} onClick={remove}>
+              {isDeleting ? 'Deleting' : 'Delete brief'}
+            </Button>
+          )}
+        </div>
       </div>
 
-      {mode === 'edit' && shortlist && shortlist.length > 0 && (
-        <div style={{ marginTop: '2rem' }}>
-          <p className={styles.sectionTitle} style={{ marginBottom: '0.6rem' }}>
-            Current decisions
+      <div className={styles.card}>
+        <div className={styles.sectionHead}>
+          <p className={styles.cardTitle} style={{ marginBottom: 0 }}>
+            Shortlist ({selectedIds.size} selected)
           </p>
-          {shortlist.map((s) => (
-            <div key={s.creatorId} className={styles.filterBar}>
-              <span className={styles.name}>{s.fullName}</span>
-              <StatusPill status={decisions[s.creatorId] ?? s.decision} />
-              {s.decidedAt && <span className={styles.muted}>{formatDate(s.decidedAt)}</span>}
-            </div>
+          <select
+            className={styles.filterSelect}
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+          >
+            <option value="all">All categories</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className={styles.pickerList}>
+          {visibleCreators.length === 0 && <p className={styles.muted}>No approved creators in this category.</p>}
+          {visibleCreators.map((c) => (
+            <label key={c.id} className={styles.pickerRow}>
+              <input type="checkbox" checked={selectedIds.has(c.id)} onChange={() => toggle(c.id)} />
+              <span className={styles.name}>{c.full_name}</span>
+              <span className={styles.muted}>{c.categories.map((cat) => cat.label).join(', ') || 'None'}</span>
+              {decisions[c.id] !== undefined && (
+                <select
+                  className={styles.filterSelect}
+                  value={decisions[c.id]}
+                  onClick={(e) => e.stopPropagation()}
+                  onChange={(e) => overrideDecision(c.id, e.target.value as BriefDecision)}
+                >
+                  {Object.entries(DECISION_LABEL).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </label>
           ))}
+        </div>
+      </div>
+
+      {mode === 'edit' && (
+        <div className={styles.card}>
+          <p className={styles.cardTitle}>Creator journey</p>
+          <CreatorJourney shortlist={effectiveShortlist} brandId={brandId} briefId={briefId!} />
         </div>
       )}
     </div>

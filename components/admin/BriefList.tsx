@@ -11,6 +11,24 @@ export default function BriefList({ brandId, briefs }: { brandId: string; briefs
   const columns: Column<BriefRow>[] = [
     { header: 'Title', cell: (b) => <span className={styles.name}>{b.title}</span> },
     { header: 'Shortlist', cell: (b) => `${b.shortlist_count} creator${b.shortlist_count === 1 ? '' : 's'}` },
+    {
+      header: 'Progress',
+      cell: (b) =>
+        b.accepted_count === 0 ? (
+          <span className={styles.muted}>No creators accepted yet</span>
+        ) : (
+          <div>
+            <span>
+              {b.completed_count}/{b.accepted_count} completed
+            </span>
+            {(b.in_review_count > 0 || b.awaiting_creator_count > 0) && (
+              <div className={styles.muted}>
+                {b.in_review_count} in review · {b.awaiting_creator_count} awaiting creator
+              </div>
+            )}
+          </div>
+        ),
+    },
     { header: 'Created', cell: (b) => formatDate(b.created_at) },
     {
       header: 'Action',

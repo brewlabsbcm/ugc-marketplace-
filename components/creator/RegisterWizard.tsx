@@ -17,7 +17,7 @@ import {
   type CreatorApplication,
   type CreatorApplicationInput,
 } from '@/lib/schemas/creator';
-import { RATE_BAND_OPTIONS, SHOOT_SETUP_OPTIONS, TURNAROUND_OPTIONS } from '@/lib/options';
+import { AGE_GROUP_OPTIONS, EQUIPMENT_OPTIONS, GENDER_OPTIONS, TURNAROUND_OPTIONS } from '@/lib/options';
 import { LANGUAGES } from '@/lib/languages';
 import { ROUTES } from '@/lib/routes';
 import { cx } from '@/lib/utils';
@@ -26,32 +26,32 @@ import styles from './RegisterWizard.module.css';
 
 const STEPS: Array<{ label: string; beat: Beat; variant: 'card' | 'line' }> = [
   {
-    label: 'Naam & thikana',
+    label: 'Name & location',
     beat: {
-      line: 'Har entry mein thoda drama hona chahiye.',
+      line: 'Every entry needs a little drama.',
       caption: 'Scene 1: you, but main-character energy.',
     },
     variant: 'card',
   },
   {
     label: 'Genre',
-    beat: { line: 'Apna genre, apna swag. No copy-paste allowed.' },
+    beat: { line: 'Your genre, your swag. No copy-paste allowed.' },
     variant: 'line',
   },
   {
-    label: 'Zubaan',
-    beat: { line: 'Jitni zubaan, utna reach.' },
+    label: 'Languages',
+    beat: { line: 'The more languages, the more reach.' },
     variant: 'line',
   },
   {
     label: 'Setup & speed',
-    beat: { line: 'Setup chhota ho ya bada, speed hi hero hai.' },
+    beat: { line: 'Big setup or small, speed is the real hero.' },
     variant: 'line',
   },
   {
-    label: 'Dikhao kaam',
+    label: 'Show your work',
     beat: {
-      line: 'Ab dikhao asli talent. Links bhejo, drama nahi.',
+      line: 'Now show your real talent. Send links, not drama.',
       caption: 'This is the item number of your application.',
     },
     variant: 'card',
@@ -60,10 +60,10 @@ const STEPS: Array<{ label: string; beat: Beat; variant: 'card' | 'line' }> = [
 
 /** Which fields each step is allowed to complain about. */
 const STEP_FIELDS: Array<FieldPath<CreatorApplicationInput>[]> = [
-  ['fullName', 'city', 'phone', 'email'],
-  ['categoryId', 'contentStyles'],
+  ['fullName', 'city', 'phone', 'email', 'gender', 'ageGroup'],
+  ['categoryIds', 'contentStyles'],
   ['languages'],
-  ['shootSetup', 'turnaround', 'rateBand'],
+  ['equipment', 'turnaround'],
   ['socialProfiles', 'sampleLinks'],
 ];
 
@@ -103,12 +103,14 @@ export default function RegisterWizard({
       city: '',
       phone: '',
       email: '',
-      categoryId: '',
+      gender: undefined,
+      ageGroup: undefined,
+      referredBy: '',
+      categoryIds: [],
       contentStyles: [],
       languages: [],
-      shootSetup: undefined,
+      equipment: [],
       turnaround: undefined,
-      rateBand: undefined,
       socialProfiles: [{ platform: 'instagram', handle: '', followerCount: null }],
       sampleLinks: [],
     },
@@ -131,7 +133,7 @@ export default function RegisterWizard({
         setSubmitError(result.message);
         return;
       }
-      router.push(ROUTES.creator.dashboard);
+      router.push(ROUTES.creator.createPassword);
     });
   };
 
@@ -183,6 +185,49 @@ export default function RegisterWizard({
               <FormField label="City" placeholder="e.g. Mumbai" error={errors.city?.message} {...register('city')} />
               <FormField label="Phone / WhatsApp" type="tel" placeholder="+91" error={errors.phone?.message} {...register('phone')} />
               <FormField label="Email" type="email" placeholder="you@email.com" error={errors.email?.message} {...register('email')} />
+
+              <fieldset className={styles.group}>
+                <legend className={styles.groupLabel}>Gender</legend>
+                <Controller
+                  control={control}
+                  name="gender"
+                  render={({ field }) => (
+                    <OptionTileGroup
+                      label="Gender"
+                      options={GENDER_OPTIONS.map((o) => ({ ...o }))}
+                      value={field.value ?? ''}
+                      multiple={false}
+                      onChange={field.onChange}
+                    />
+                  )}
+                />
+                {errors.gender && <p className={styles.error}>{errors.gender.message}</p>}
+              </fieldset>
+
+              <fieldset className={styles.group}>
+                <legend className={styles.groupLabel}>Age group</legend>
+                <Controller
+                  control={control}
+                  name="ageGroup"
+                  render={({ field }) => (
+                    <OptionTileGroup
+                      label="Age group"
+                      options={AGE_GROUP_OPTIONS.map((o) => ({ ...o }))}
+                      value={field.value ?? ''}
+                      multiple={false}
+                      onChange={field.onChange}
+                    />
+                  )}
+                />
+                {errors.ageGroup && <p className={styles.error}>{errors.ageGroup.message}</p>}
+              </fieldset>
+
+              <FormField
+                label="Who referred you to BlackCoffee Media?"
+                placeholder="Full name of the person or creator who referred you (or 'Social Media' / 'Direct Search')"
+                error={errors.referredBy?.message}
+                {...register('referredBy')}
+              />
             </>
           )}
 
@@ -192,18 +237,18 @@ export default function RegisterWizard({
                 <legend className={styles.groupLabel}>Your main category</legend>
                 <Controller
                   control={control}
-                  name="categoryId"
+                  name="categoryIds"
                   render={({ field }) => (
                     <OptionTileGroup
                       label="Your main category"
                       options={categoryOptions}
                       value={field.value}
-                      multiple={false}
+                      multiple
                       onChange={field.onChange}
                     />
                   )}
                 />
-                {errors.categoryId && <p className={styles.error}>{errors.categoryId.message}</p>}
+                {errors.categoryIds && <p className={styles.error}>{errors.categoryIds.message}</p>}
               </fieldset>
 
               <fieldset className={styles.group}>
@@ -232,15 +277,32 @@ export default function RegisterWizard({
               <Controller
                 control={control}
                 name="languages"
-                render={({ field }) => (
-                  <OptionTileGroup
-                    label="Languages you shoot in"
-                    options={LANGUAGE_OPTIONS}
-                    value={field.value}
-                    multiple
-                    onChange={field.onChange}
-                  />
-                )}
+                render={({ field }) => {
+                  const known = field.value.filter((v) => LANGUAGE_OPTIONS.some((o) => o.value === v));
+                  const other = field.value.find((v) => !LANGUAGE_OPTIONS.some((o) => o.value === v)) ?? '';
+                  return (
+                    <>
+                      <OptionTileGroup
+                        label="Languages you shoot in"
+                        options={LANGUAGE_OPTIONS}
+                        value={known}
+                        multiple
+                        onChange={(next) => field.onChange(other ? [...(next as string[]), other] : next)}
+                      />
+                      <div style={{ marginTop: '0.8rem' }}>
+                        <FormField
+                          label="Other language"
+                          placeholder="Not listed above? Type it in."
+                          value={other}
+                          onChange={(e) => {
+                            const text = e.target.value;
+                            field.onChange(text ? [...known, text] : known);
+                          }}
+                        />
+                      </div>
+                    </>
+                  );
+                }}
               />
               {errors.languages && <p className={styles.error}>{errors.languages.message}</p>}
             </fieldset>
@@ -249,21 +311,21 @@ export default function RegisterWizard({
           {step === 3 && (
             <>
               <fieldset className={styles.group}>
-                <legend className={styles.groupLabel}>What do you shoot on</legend>
+                <legend className={styles.groupLabel}>Equipment available</legend>
                 <Controller
                   control={control}
-                  name="shootSetup"
+                  name="equipment"
                   render={({ field }) => (
                     <OptionTileGroup
-                      label="What do you shoot on"
-                      options={SHOOT_SETUP_OPTIONS.map((o) => ({ ...o }))}
-                      value={field.value ?? ''}
-                      multiple={false}
+                      label="Equipment available"
+                      options={EQUIPMENT_OPTIONS.map((o) => ({ ...o }))}
+                      value={field.value}
+                      multiple
                       onChange={field.onChange}
                     />
                   )}
                 />
-                {errors.shootSetup && <p className={styles.error}>{errors.shootSetup.message}</p>}
+                {errors.equipment && <p className={styles.error}>{errors.equipment.message}</p>}
               </fieldset>
 
               <fieldset className={styles.group}>
@@ -282,24 +344,6 @@ export default function RegisterWizard({
                   )}
                 />
                 {errors.turnaround && <p className={styles.error}>{errors.turnaround.message}</p>}
-              </fieldset>
-
-              <fieldset className={styles.group}>
-                <legend className={styles.groupLabel}>Rate per video</legend>
-                <Controller
-                  control={control}
-                  name="rateBand"
-                  render={({ field }) => (
-                    <OptionTileGroup
-                      label="Rate per video"
-                      options={RATE_BAND_OPTIONS.map((o) => ({ ...o }))}
-                      value={field.value ?? ''}
-                      multiple={false}
-                      onChange={field.onChange}
-                    />
-                  )}
-                />
-                {errors.rateBand && <p className={styles.error}>{errors.rateBand.message}</p>}
               </fieldset>
             </>
           )}
@@ -354,11 +398,11 @@ export default function RegisterWizard({
 
           {isLast ? (
             <Button type="submit" variant="primary" disabled={isPending}>
-              {isPending ? 'Bhej rahe hain' : 'Submit'}
+              {isPending ? 'Submitting' : 'Submit'}
             </Button>
           ) : (
             <Button variant="primary" arrow onClick={goNext}>
-              Aage badho
+              Next
             </Button>
           )}
         </div>
@@ -374,14 +418,19 @@ function ReviewSummary({
   values: CreatorApplicationInput;
   categories: Category[];
 }) {
-  const category = categories.find((c) => c.id === values.categoryId)?.label ?? '';
+  const category = (values.categoryIds ?? [])
+    .map((id) => categories.find((c) => c.id === id)?.label ?? id)
+    .join(', ');
   const languages = values.languages
     .map((v) => LANGUAGES.find((l) => l.value === v)?.label ?? v)
+    .join(', ');
+  const equipment = values.equipment
+    .map((v) => EQUIPMENT_OPTIONS.find((o) => o.value === v)?.label ?? v)
     .join(', ');
 
   return (
     <div className={styles.review}>
-      <p className={styles.reviewTitle}>Interval ho gaya. Last look before submit.</p>
+      <p className={styles.reviewTitle}>Interval&rsquo;s over. Last look before you submit.</p>
       <p>
         <strong>{values.fullName}</strong> · {values.city}
       </p>
@@ -392,6 +441,7 @@ function ReviewSummary({
         {category} · {values.contentStyles.join(', ')}
       </p>
       <p className={styles.reviewScript}>{languages}</p>
+      <p className={styles.reviewScript}>{equipment}</p>
       <p className={styles.reviewNote}>
         A real person reviews this, usually within 48 hours. Track your status from the dashboard.
       </p>

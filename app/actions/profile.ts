@@ -27,7 +27,7 @@ export async function saveProfile(input: CreatorProfile): Promise<SaveResult> {
   const profile = parsed.data;
   const supabase = createClient();
   const creatorId = await currentCreatorId();
-  if (!creatorId) return { ok: false, message: 'Log in karo pehle.' };
+  if (!creatorId) return { ok: false, message: 'Log in first.' };
 
   const { error } = await supabase
     .from('creators')
@@ -40,7 +40,7 @@ export async function saveProfile(input: CreatorProfile): Promise<SaveResult> {
     })
     .eq('id', creatorId);
 
-  if (error) return { ok: false, message: 'Save nahi hua. Dobara try karo.' };
+  if (error) return { ok: false, message: 'Could not save. Try again.' };
 
   // Social profiles and sample links are small, fully-owned sets. Replacing
   // them wholesale is simpler than diffing, and RLS scopes the delete.
@@ -54,18 +54,18 @@ export async function saveProfile(input: CreatorProfile): Promise<SaveResult> {
       is_primary: p.platform === 'instagram',
     }))
   );
-  if (socialError) return { ok: false, message: 'Social profiles save nahi hue.' };
+  if (socialError) return { ok: false, message: 'Could not save social profiles.' };
 
   await supabase.from('creator_sample_links').delete().eq('creator_id', creatorId);
   if (profile.sampleLinks.length > 0) {
     const { error: linkError } = await supabase
       .from('creator_sample_links')
       .insert(profile.sampleLinks.map((url) => ({ creator_id: creatorId, url })));
-    if (linkError) return { ok: false, message: 'Sample links save nahi hue.' };
+    if (linkError) return { ok: false, message: 'Could not save sample links.' };
   }
 
   revalidatePath(ROUTES.creator.profile);
-  return { ok: true, message: 'Save ho gaya.' };
+  return { ok: true, message: 'Saved.' };
 }
 
 /**
@@ -81,7 +81,7 @@ export async function savePayoutDetails(input: PayoutDetailsInput): Promise<Save
   const details = parsed.data;
   const supabase = createClient();
   const creatorId = await currentCreatorId();
-  if (!creatorId) return { ok: false, message: 'Log in karo pehle.' };
+  if (!creatorId) return { ok: false, message: 'Log in first.' };
 
   const row: Database['public']['Tables']['creator_payout_details']['Insert'] =
     details.method === 'bank'
@@ -108,8 +108,8 @@ export async function savePayoutDetails(input: PayoutDetailsInput): Promise<Save
     .from('creator_payout_details')
     .upsert(row, { onConflict: 'creator_id' });
 
-  if (error) return { ok: false, message: 'Save nahi hua. Details dobara check karo.' };
+  if (error) return { ok: false, message: 'Could not save. Double check the details.' };
 
   revalidatePath(ROUTES.creator.payouts);
-  return { ok: true, message: 'Payout details save ho gaye.' };
+  return { ok: true, message: 'Payout details saved.' };
 }

@@ -20,6 +20,15 @@ export default function BrandList({ brands }: { brands: BrandRow[] }) {
           <span className={styles.muted}>None</span>
         ),
     },
+    {
+      header: 'Approvals',
+      cell: (b) =>
+        b.awaiting_review_count > 0 ? (
+          <span className={styles.pendingBadge}>{b.awaiting_review_count} awaiting</span>
+        ) : (
+          <span className={styles.muted}>None</span>
+        ),
+    },
     { header: 'Last login', cell: (b) => (b.last_sign_in_at ? formatDate(b.last_sign_in_at) : 'Never') },
     { header: 'Status', cell: (b) => <StatusPill status={b.status} /> },
     {

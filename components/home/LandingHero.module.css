@@ -46,35 +46,25 @@
   color: var(--bcm-accent) !important;
 }
 
-/* Shrunk from the source design (clamp(52px,13.4vw,232px)) on request. */
+/* Shrunk twice now — first from clamp(52px,13.4vw,232px) to
+   clamp(38px,9.6vw,168px), still reported too big, shrunk again here. */
 .big {
   font-family: var(--font-display);
   font-weight: 800;
-  letter-spacing: -0.045em;
-  line-height: 0.82;
-  font-size: clamp(38px, 9.6vw, 168px);
+  letter-spacing: -0.03em;
+  line-height: 0.92;
+  font-size: clamp(30px, 7.2vw, 120px);
 }
 
 .line {
   display: block;
-  overflow: hidden;
-}
-
-.riser {
-  display: block;
-  transform: translateY(105%);
-  transition: transform 1.15s cubic-bezier(0.19, 1, 0.22, 1);
-}
-
-.rise {
-  transform: translateY(0);
 }
 
 .stroke {
   color: transparent;
-  -webkit-text-stroke: 1.4px var(--bcm-crema);
+  -webkit-text-stroke: 2px var(--bcm-crema);
+  paint-order: stroke fill;
   transition:
-    transform 1.15s cubic-bezier(0.19, 1, 0.22, 1),
     color 0.5s,
     -webkit-text-stroke-color 0.5s;
 }
@@ -186,7 +176,7 @@
   position: relative;
   overflow: hidden;
   border: 1px solid var(--bcm-line);
-  filter: blur(3px) saturate(0.5);
+  filter: saturate(0.5);
   opacity: 0.5;
   transition:
     filter 0.6s cubic-bezier(0.19, 1, 0.22, 1),
@@ -261,16 +251,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .riser,
   .stroke,
   .hfoot,
   .striprow,
   .tile {
     transition-duration: 0.001ms !important;
-  }
-
-  .riser {
-    transform: none;
   }
 
   .hfoot,

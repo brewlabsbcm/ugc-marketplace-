@@ -53,7 +53,15 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const creatorOnly = [ROUTES.creator.dashboard, ROUTES.creator.profile, ROUTES.creator.payouts];
+  const creatorOnly = [
+    ROUTES.creator.dashboard,
+    ROUTES.creator.profile,
+    ROUTES.creator.payouts,
+    ROUTES.creator.briefs,
+    ROUTES.creator.settings,
+    ROUTES.creator.createPassword,
+    ROUTES.creator.resetPassword,
+  ];
   if (!user && creatorOnly.some((route) => pathname.startsWith(route))) {
     return NextResponse.redirect(new URL(ROUTES.creator.login, request.url));
   }
