@@ -36,5 +36,7 @@ export const ROUTES = {
   brand: {
     login: '/brand/login',
     dashboard: '/brand/dashboard',
+    approvals: '/brand/approvals',
+    settings: '/brand/settings',
   },
 } as const;

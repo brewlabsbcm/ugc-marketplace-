@@ -13,7 +13,7 @@ export default async function BrandDashboardPage() {
   return (
     <BrandShell
       pageTitle={found.brand.name}
-      pageSub="Your briefs. Accept or reject each shortlisted creator."
+      pageSub="Open a brief to see its shortlist."
       sessionName={found.brand.name}
       sessionEmail={found.brand.contact_email}
     >

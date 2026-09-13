@@ -1,9 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
-import Button from '@/components/shared/Button';
-import StatusPill from '@/components/shared/StatusPill';
-import { submitDecision } from '@/app/actions/brand-portal';
+import { useState } from 'react';
 import DeliverableReview from './DeliverableReview';
 import { languageLabel } from '@/lib/languages';
 import { RATE_BAND_OPTIONS } from '@/lib/options';
@@ -28,122 +25,167 @@ function ProgressSummary({ entries }: { entries: ShortlistEntry[] }) {
   );
 }
 
-function BriefSection({ brief, shortlist }: { brief: BrandDashboardBrief['brief']; shortlist: ShortlistEntry[] }) {
-  const [entries, setEntries] = useState(shortlist);
-  const [error, setError] = useState('');
-  const [isPending, startTransition] = useTransition();
+/** Everything about one creator beyond name + decision — portfolio, rate,
+ *  and (once accepted) the actual status of their work. Hidden until the
+ *  creator's row is opened, which is the whole fix for "too cluttered": a
+ *  brand with several shortlisted creators used to see all of this, for all
+ *  of them, all the time. Purely informational — this page never decides
+ *  anything on a creator anymore, see ApprovalsQueue for that. */
+function CreatorDetail({ creator }: { creator: ShortlistEntry }) {
+  return (
+    <div className={styles.creatorDetail}>
+      <p className={styles.meta}>{creator.categories.map((cat) => cat.label).join(', ') || 'No category'}</p>
+      {creator.instagramHandle ? (
+        <a
+          className={styles.link}
+          href={`https://instagram.com/${creator.instagramHandle}`}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          @{creator.instagramHandle}
+        </a>
+      ) : (
+        creator.sampleLinks.length > 0 && (
+          <a className={styles.link} href={creator.sampleLinks[0]} target="_blank" rel="noopener noreferrer">
+            Portfolio &rarr;
+          </a>
+        )
+      )}
+      {creator.instagramHandle && creator.sampleLinks.length > 0 && (
+        <div className={styles.sampleLinks}>
+          {creator.sampleLinks.map((url) => (
+            <a key={url} href={url} target="_blank" rel="noopener noreferrer" className={styles.link}>
+              {url}
+            </a>
+          ))}
+        </div>
+      )}
+      {!creator.instagramHandle && creator.sampleLinks.length === 0 && <p className={styles.meta}>No portfolio on file</p>}
+      <p className={styles.meta}>{creator.contentStyles.join(', ') || 'No content styles listed'}</p>
+      <p className={styles.meta}>{creator.languages.map(languageLabel).join(', ') || 'No languages listed'}</p>
+      {creator.rateBand && <p className={styles.meta}>{RATE_BAND_LABEL[creator.rateBand] ?? creator.rateBand}</p>}
+      {creator.decidedAt && <p className={styles.meta}>Accepted {formatDate(creator.decidedAt)}</p>}
 
-  const decide = (creatorId: string, decision: 'accepted' | 'rejected') => {
-    setError('');
-    setEntries((prev) => prev.map((e) => (e.creatorId === creatorId ? { ...e, decision } : e)));
-    startTransition(async () => {
-      const result = await submitDecision(brief.id, creatorId, decision);
-      if (!result.ok) setError(result.message);
-    });
-  };
+      <DeliverableReview type="script" deliverable={creator.deliverables.script} />
+      <DeliverableReview type="video" deliverable={creator.deliverables.video} />
+    </div>
+  );
+}
+
+/** Every row here is already accepted — that's the only decision left in a
+ *  brief's ongoing shortlist (see BriefRow's filter below) — so a repeated
+ *  "Accepted" pill on every row would just be noise. The journey stage is
+ *  the actually useful at-a-glance fact instead. */
+function CreatorRow({
+  creator,
+  isOpen,
+  onToggle,
+}: {
+  creator: ShortlistEntry;
+  isOpen: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <div className={styles.creatorRow}>
+      <button type="button" className={styles.creatorRowHead} onClick={onToggle} aria-expanded={isOpen}>
+        <span className={styles.name}>{creator.fullName}</span>
+        <span className={styles.creatorRowStage}>{deriveJourneyStage(creator, true)}</span>
+        <span className={styles.chevron} aria-hidden="true">
+          {isOpen ? '−' : '+'}
+        </span>
+      </button>
+
+      {isOpen && <CreatorDetail creator={creator} />}
+    </div>
+  );
+}
+
+function BriefRow({
+  brief,
+  shortlist,
+  isOpen,
+  onToggle,
+}: {
+  brief: BrandDashboardBrief['brief'];
+  shortlist: ShortlistEntry[];
+  isOpen: boolean;
+  onToggle: () => void;
+}) {
+  const [openCreatorId, setOpenCreatorId] = useState<string | null>(null);
+
+  // A brief's ongoing status is only about creators actually doing the
+  // work. A rejected creator has none — showing them here read as
+  // unexplained clutter (they're not coming back). A pending one doesn't
+  // have a work status yet either, and deciding on them is Approvals' job,
+  // not this page's — so both are left out, not just rejected.
+  const working = shortlist.filter((c) => c.decision === 'accepted');
 
   return (
-    <div style={{ marginBottom: '2.4rem' }}>
-      <h2 className={styles.name} style={{ fontSize: 'var(--step-1)', marginBottom: '0.3rem' }}>
-        {brief.title}
-      </h2>
-      {brief.message && <p className={styles.meta}>{brief.message}</p>}
-      {entries.length > 0 && <ProgressSummary entries={entries} />}
-      {error && <p className={styles.authNoteError}>{error}</p>}
+    <div className={styles.briefCard}>
+      <button type="button" className={styles.briefHead} onClick={onToggle} aria-expanded={isOpen}>
+        <div>
+          <h2 className={styles.name}>{brief.title}</h2>
+          {shortlist.length > 0 ? <ProgressSummary entries={shortlist} /> : <p className={styles.meta}>Nothing shortlisted yet</p>}
+        </div>
+        <span className={styles.chevron} aria-hidden="true">
+          {isOpen ? '−' : '+'}
+        </span>
+      </button>
 
-      {entries.length === 0 ? (
-        <p className={styles.empty}>Nothing shortlisted here yet.</p>
-      ) : (
-        <div className={styles.grid}>
-          {entries.map((c) => (
-            <div key={c.creatorId} className={styles.card}>
-              <div className={styles.cardHead}>
-                <span className={styles.name}>{c.fullName}</span>
-                <StatusPill status={c.decision} />
-              </div>
-              <p className={styles.meta}>{c.categories.map((cat) => cat.label).join(', ') || 'No category'}</p>
-              {c.instagramHandle ? (
-                <a
-                  className={styles.link}
-                  href={`https://instagram.com/${c.instagramHandle}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  @{c.instagramHandle}
-                </a>
-              ) : (
-                c.sampleLinks.length > 0 && (
-                  <a className={styles.link} href={c.sampleLinks[0]} target="_blank" rel="noopener noreferrer">
-                    Portfolio &rarr;
-                  </a>
-                )
-              )}
-              {c.instagramHandle && c.sampleLinks.length > 0 && (
-                <div className={styles.sampleLinks}>
-                  {c.sampleLinks.map((url) => (
-                    <a key={url} href={url} target="_blank" rel="noopener noreferrer" className={styles.link}>
-                      {url}
-                    </a>
-                  ))}
-                </div>
-              )}
-              {!c.instagramHandle && c.sampleLinks.length === 0 && <p className={styles.meta}>No portfolio on file</p>}
-              <p className={styles.meta} style={{ marginTop: '0.5rem' }}>
-                {c.contentStyles.join(', ') || 'No content styles listed'}
-              </p>
-              <p className={styles.meta}>{c.languages.map(languageLabel).join(', ') || 'No languages listed'}</p>
-              {c.rateBand && <p className={styles.meta}>{RATE_BAND_LABEL[c.rateBand] ?? c.rateBand}</p>}
-              {c.decidedAt && (
-                <p className={styles.meta}>
-                  {c.decision === 'accepted' ? 'Accepted' : 'Rejected'} {formatDate(c.decidedAt)}
-                </p>
-              )}
-              <div className={styles.actions}>
-                <Button
-                  variant="secondary"
-                  size="small"
-                  disabled={isPending || c.decision === 'accepted'}
-                  onClick={() => decide(c.creatorId, 'accepted')}
-                >
-                  Accept
-                </Button>
-                <Button
-                  variant="danger"
-                  size="small"
-                  disabled={isPending || c.decision === 'rejected'}
-                  onClick={() => decide(c.creatorId, 'rejected')}
-                >
-                  Reject
-                </Button>
-              </div>
-              {c.decision === 'accepted' && (
-                <>
-                  {/* Reaching this dashboard at all means the brief is
-                      shared — RLS is the actual gate, see migration 0014. */}
-                  <p className={styles.meta} style={{ marginTop: '0.5rem' }}>
-                    Status: {deriveJourneyStage(c, true)}
-                  </p>
-                  <DeliverableReview type="script" deliverable={c.deliverables.script} />
-                  <DeliverableReview type="video" deliverable={c.deliverables.video} />
-                </>
-              )}
+      {isOpen && (
+        <div className={styles.briefBody}>
+          {brief.message && <p className={styles.meta}>{brief.message}</p>}
+
+          {working.length === 0 ? (
+            <p className={styles.empty}>
+              {shortlist.length === 0 ? 'Nothing shortlisted here yet.' : 'No creators accepted yet — check Approvals.'}
+            </p>
+          ) : (
+            <div className={styles.creatorList}>
+              {working.map((c) => (
+                <CreatorRow
+                  key={c.creatorId}
+                  creator={c}
+                  isOpen={openCreatorId === c.creatorId}
+                  onToggle={() => setOpenCreatorId((cur) => (cur === c.creatorId ? null : c.creatorId))}
+                />
+              ))}
             </div>
-          ))}
+          )}
         </div>
       )}
     </div>
   );
 }
 
+/** Two levels of disclosure, both collapsed by default: briefs, then the
+ *  creators shortlisted on whichever one is open, then one creator's full
+ *  status on top of that. A brand with several briefs — each with several
+ *  creators, each carrying portfolio + journey + script/video detail — used
+ *  to see everything, for everyone, at once; now landing here shows just
+ *  brief titles and a one-line progress count.
+ *
+ *  Purely a status view — no Accept/Reject here. Mixing "here's your brief"
+ *  with "decide on this creator" made the CTA read as if accepting/rejecting
+ *  was part of browsing the brief; that decision now lives on its own,
+ *  dedicated page (see ApprovalsQueue / /brand/approvals). */
 export default function BrandShortlist({ briefs }: { briefs: BrandDashboardBrief[] }) {
+  const [openBriefId, setOpenBriefId] = useState<string | null>(briefs.length === 1 ? briefs[0].brief.id : null);
+
   if (briefs.length === 0) {
     return <p className={styles.empty}>No briefs yet. BCM will add one when there&rsquo;s a shortlist for you.</p>;
   }
 
   return (
-    <div>
+    <div className={styles.briefList}>
       {briefs.map(({ brief, shortlist }) => (
-        <BriefSection key={brief.id} brief={brief} shortlist={shortlist} />
+        <BriefRow
+          key={brief.id}
+          brief={brief}
+          shortlist={shortlist}
+          isOpen={openBriefId === brief.id}
+          onToggle={() => setOpenBriefId((cur) => (cur === brief.id ? null : brief.id))}
+        />
       ))}
     </div>
   );

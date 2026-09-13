@@ -1,8 +1,13 @@
 import type { ReactNode } from 'react';
 import DashboardShell, { type NavItem } from '@/components/shared/DashboardShell';
 import { signOut } from '@/app/actions/auth';
+import { ROUTES } from '@/lib/routes';
 
-const NAV: NavItem[] = [];
+const NAV: NavItem[] = [
+  { label: 'Briefs', href: ROUTES.brand.dashboard },
+  { label: 'Approvals', href: ROUTES.brand.approvals },
+  { label: 'Settings', href: ROUTES.brand.settings },
+];
 
 export default function BrandShell({
   pageTitle,

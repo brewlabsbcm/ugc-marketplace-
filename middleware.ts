@@ -66,7 +66,8 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL(ROUTES.creator.login, request.url));
   }
 
-  if (!user && pathname.startsWith(ROUTES.brand.dashboard)) {
+  const brandOnly = [ROUTES.brand.dashboard, ROUTES.brand.approvals, ROUTES.brand.settings];
+  if (!user && brandOnly.some((route) => pathname.startsWith(route))) {
     return NextResponse.redirect(new URL(ROUTES.brand.login, request.url));
   }
 
