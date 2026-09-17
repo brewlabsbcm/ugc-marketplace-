@@ -3,6 +3,10 @@
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { getCreatorContact } from '@/lib/data/admin';
+import { sendEmail } from '@/lib/email';
+import { brandDecisionEmail } from '@/lib/emails/creator';
 import { ROUTES } from '@/lib/routes';
 
 export interface BrandPortalResult {
@@ -39,6 +43,20 @@ export async function submitDecision(
     .eq('creator_id', creatorId);
 
   if (error) return { ok: false, message: 'Could not save your decision.' };
+
+  // Reading the creator's contact details and the brief's title goes
+  // through the service role, same as getBrandDashboard() already does
+  // (see DECISIONS.md) — the brand's own RLS-bound client has no read
+  // policy on `creators` at all, only the brief_creators row it just wrote.
+  const admin = createAdminClient();
+  const [contact, brief] = await Promise.all([
+    getCreatorContact(admin, creatorId),
+    admin.from('briefs').select('title').eq('id', briefId).maybeSingle(),
+  ]);
+  if (contact) {
+    const { subject, html } = brandDecisionEmail(contact.fullName, brief.data?.title ?? 'your campaign', parsed.data);
+    await sendEmail(contact.email, subject, html);
+  }
 
   revalidatePath(ROUTES.brand.dashboard);
   return { ok: true, message: 'Saved.' };

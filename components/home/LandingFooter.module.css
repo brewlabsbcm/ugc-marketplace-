@@ -5,9 +5,13 @@
 .fgrid {
   display: flex;
   justify-content: space-between;
-  gap: 26px;
+  gap: 40px;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: flex-start;
+}
+
+.fmain {
+  flex: 1 1 320px;
 }
 
 .mono {
@@ -33,13 +37,30 @@
   color: var(--bcm-accent);
 }
 
-.flist {
-  display: flex;
-  gap: 22px;
-  flex-wrap: wrap;
+.tagline {
+  margin-top: 14px;
+  max-width: 34ch;
+  font-family: var(--font-landing-body);
+  font-size: clamp(13px, 1vw, 15px);
+  color: var(--bcm-ash);
 }
 
-.flist a {
+.fcol {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.colLabel {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--bcm-ash-dim);
+  margin-bottom: 4px;
+}
+
+.fcol a {
   font-family: var(--font-mono);
   font-size: 10.5px;
   letter-spacing: 0.16em;
@@ -48,7 +69,21 @@
   transition: color 0.35s;
 }
 
-.flist a:hover {
+.fcol a:hover {
+  color: var(--bcm-crema);
+}
+
+.legal {
+  display: flex;
+  gap: 16px;
+}
+
+.legal a {
+  color: inherit;
+  transition: color 0.35s;
+}
+
+.legal a:hover {
   color: var(--bcm-crema);
 }
 

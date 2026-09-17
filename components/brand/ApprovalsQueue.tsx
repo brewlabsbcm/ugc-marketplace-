@@ -5,6 +5,7 @@ import Button from '@/components/shared/Button';
 import { submitDecision } from '@/app/actions/brand-portal';
 import { languageLabel } from '@/lib/languages';
 import { RATE_BAND_OPTIONS } from '@/lib/options';
+import { cx } from '@/lib/utils';
 import type { ShortlistEntry } from '@/lib/journeyStage';
 import styles from './brand.module.css';
 
@@ -33,7 +34,7 @@ function ApprovalRow({ item, onDecided }: { item: PendingApproval; onDecided: ()
   };
 
   return (
-    <div className={styles.creatorRow}>
+    <div className={cx(styles.creatorRow, styles.approvalCard, 'glass')}>
       <div className={styles.approvalHead}>
         <span className={styles.name}>{creator.fullName}</span>
         <span className={styles.approvalBrief}>{item.briefTitle}</span>

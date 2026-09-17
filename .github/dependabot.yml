@@ -1,0 +1,14 @@
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    # Security updates open regardless of this grouping; this just keeps
+    # routine version-bump PRs from arriving one-per-package.
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"

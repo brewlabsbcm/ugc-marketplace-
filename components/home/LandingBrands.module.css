@@ -1,0 +1,88 @@
+.brands {
+  padding: clamp(56px, 8vw, 110px) 0;
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 10.5px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--bcm-accent);
+  text-align: left;
+  margin-bottom: clamp(28px, 4vw, 48px);
+  padding-inline: var(--gutter);
+}
+
+.row {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+
+.track {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: max-content;
+  animation: drift 42s linear infinite;
+}
+
+.row:hover .track {
+  animation-play-state: paused;
+}
+
+@keyframes drift {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Dark card, matching this site's own card-surface token (.tile, etc.).
+   Every logo is forced to a flat white silhouette via the filter below,
+   which is what makes both the white-on-transparent exports (Zabella,
+   Nirmooha, Kalakaari Haath, Great Lakes, Sploot, Hyou, Wellbeing
+   Nutrition, Bill & Melinda Gates, Chalo Bus) and the dark/black ones read
+   correctly against it — a flat mid-gray card without that filter left
+   some logos low-contrast either way. */
+.card {
+  flex: none;
+  width: 150px;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 18px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--bcm-line);
+  background: var(--bcm-roast);
+}
+
+.card img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  filter: brightness(0) invert(1) opacity(0.55);
+  transition: filter 0.3s;
+}
+
+.card:hover {
+  background: var(--bcm-roast-hi);
+}
+
+.card:hover img {
+  filter: brightness(0) invert(1) opacity(1);
+}
+
+@media (max-width: 700px) {
+  .card {
+    width: 120px;
+    height: 60px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track {
+    animation: none;
+  }
+}

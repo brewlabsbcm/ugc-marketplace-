@@ -236,7 +236,7 @@ async function getShortlist(authClient: SupabaseClient<Database>, briefId: strin
   const { data: links, error: linksError } = await authClient
     .from('brief_creators')
     .select(
-      'creator_id, decision, decided_at, commercial_rate, commercial_notes, commercials_agreed_at, mou_link, mou_sent_at, mou_received_at, finalized_at, shipping_status, shipping_tracking, shipped_at, delivered_at, completed_at'
+      'creator_id, decision, decided_at, commercial_rate, commercial_notes, commercials_agreed_at, mou_link, mou_sent_at, mou_received_at, finalized_at, shipping_status, shipping_tracking, shipped_at, delivered_at, completed_at, payment_completed_at'
     )
     .eq('brief_id', briefId);
   if (linksError) throw linksError;
@@ -299,6 +299,7 @@ async function getShortlist(authClient: SupabaseClient<Database>, briefId: strin
         shippedAt: l.shipped_at,
         deliveredAt: l.delivered_at,
         completedAt: l.completed_at,
+        paymentCompletedAt: l.payment_completed_at,
       },
     };
   });

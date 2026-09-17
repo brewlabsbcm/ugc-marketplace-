@@ -27,15 +27,23 @@ export default function LandingFooter() {
   return (
     <footer className={styles.footer}>
       <div className={styles.fgrid}>
-        <div>
+        <div className={styles.fmain}>
           <span className={styles.mono}>Ready when you are</span>
           <br />
           <a className={styles.big} href={`mailto:${EMAIL}`}>
             <ShakeLetters text={EMAIL} />
           </a>
+          <p className={styles.tagline}>We bring the brands, the brief and the money. You bring the camera.</p>
         </div>
-        <div className={styles.flist}>
-          <Link href={ROUTES.becomeCreator}>Apply</Link>
+
+        <div className={styles.fcol}>
+          <span className={styles.colLabel}>Get started</span>
+          <Link href={ROUTES.becomeCreator}>Apply to the roster</Link>
+          <Link href={ROUTES.creator.login}>Creator login</Link>
+        </div>
+
+        <div className={styles.fcol}>
+          <span className={styles.colLabel}>Find us</span>
           <a href="tel:+919920713935">+91 99207 13935</a>
           <a href="https://blackcoffee.media/" target="_blank" rel="noopener noreferrer">
             blackcoffee.media
@@ -46,6 +54,10 @@ export default function LandingFooter() {
         <span>&copy; {new Date().getFullYear()} BlackCoffee Media LLP</span>
         <span>Vadodara &middot; Mumbai</span>
         <span>{time ? `IST ${time}` : ''}</span>
+        <span className={styles.legal}>
+          <Link href={ROUTES.privacy}>Privacy</Link>
+          <Link href={ROUTES.terms}>Terms</Link>
+        </span>
       </div>
     </footer>
   );

@@ -1,5 +1,6 @@
 .statement {
   padding: clamp(56px, 10vw, 140px) var(--gutter);
+  perspective: 500px;
 }
 
 .statement p {
@@ -11,15 +12,12 @@
   max-width: 19ch;
 }
 
-.word {
-  opacity: 0.14;
-  transition: opacity 0.35s linear;
-}
-
-.word.lit {
-  opacity: 1;
-}
-
-.accent.lit {
+.accent {
   color: var(--bcm-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .statement {
+    perspective: none;
+  }
 }

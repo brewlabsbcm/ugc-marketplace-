@@ -27,7 +27,11 @@ export default function PasswordForm({ submitLabel }: { submitLabel: string }) {
     startTransition(async () => {
       const result = await setCreatorPassword(password);
       if (!result.ok) setError(result.message);
-      else router.push(ROUTES.creator.dashboard);
+      // Both call sites of this form (create-password, reset-password) are
+      // now reachable only by an approved creator (see the status guard on
+      // each page), so briefs is always the right landing spot — no need
+      // to route back through the dashboard's own status gate first.
+      else router.push(ROUTES.creator.briefs);
     });
   };
 

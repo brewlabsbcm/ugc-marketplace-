@@ -4,7 +4,7 @@ import { useState } from 'react';
 import DeliverableReview from './DeliverableReview';
 import { languageLabel } from '@/lib/languages';
 import { RATE_BAND_OPTIONS } from '@/lib/options';
-import { formatDate } from '@/lib/utils';
+import { cx, formatDate } from '@/lib/utils';
 import type { BrandDashboardBrief } from '@/lib/data/brief';
 import { deriveJourneyStage, type ShortlistEntry } from '@/lib/journeyStage';
 import styles from './brand.module.css';
@@ -121,7 +121,7 @@ function BriefRow({
   const working = shortlist.filter((c) => c.decision === 'accepted');
 
   return (
-    <div className={styles.briefCard}>
+    <div className={cx(styles.briefCard, 'glass')}>
       <button type="button" className={styles.briefHead} onClick={onToggle} aria-expanded={isOpen}>
         <div>
           <h2 className={styles.name}>{brief.title}</h2>

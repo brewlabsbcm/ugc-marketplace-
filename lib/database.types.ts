@@ -17,7 +17,6 @@ export type DeliverableType = 'script' | 'video';
 export type DeliverableStatus = 'pending_admin' | 'pending_brand' | 'approved' | 'rejected';
 export type DeliverableRejectedBy = 'admin' | 'brand';
 export type ShippingStatus = 'not_shipped' | 'shipped' | 'delivered';
-export type PayoutMethod = 'bank' | 'upi';
 export type SocialPlatform =
   | 'instagram'
   | 'youtube'
@@ -163,51 +162,6 @@ export interface Database {
         Update: { id?: string; creator_id?: string; url?: string; created_at?: string };
         Relationships: [];
       };
-      creator_payout_details: {
-        Row: {
-          id: string;
-          creator_id: string;
-          method: PayoutMethod;
-          account_holder_name: string | null;
-          account_number: string | null;
-          ifsc: string | null;
-          upi_id: string | null;
-          pan_number: string;
-          verified: boolean;
-          verified_at: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          creator_id: string;
-          method: PayoutMethod;
-          account_holder_name?: string | null;
-          account_number?: string | null;
-          ifsc?: string | null;
-          upi_id?: string | null;
-          pan_number: string;
-          verified?: boolean;
-          verified_at?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          creator_id?: string;
-          method?: PayoutMethod;
-          account_holder_name?: string | null;
-          account_number?: string | null;
-          ifsc?: string | null;
-          upi_id?: string | null;
-          pan_number?: string;
-          verified?: boolean;
-          verified_at?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
       admin_notes: {
         Row: { id: string; creator_id: string; author: string; note: string; created_at: string };
         Insert: { id?: string; creator_id: string; author: string; note: string; created_at?: string };
@@ -299,6 +253,7 @@ export interface Database {
           shipped_at: string | null;
           delivered_at: string | null;
           completed_at: string | null;
+          payment_completed_at: string | null;
         };
         Insert: {
           brief_id: string;
@@ -318,6 +273,7 @@ export interface Database {
           shipped_at?: string | null;
           delivered_at?: string | null;
           completed_at?: string | null;
+          payment_completed_at?: string | null;
         };
         Update: {
           brief_id?: string;
@@ -337,6 +293,7 @@ export interface Database {
           shipped_at?: string | null;
           delivered_at?: string | null;
           completed_at?: string | null;
+          payment_completed_at?: string | null;
         };
         Relationships: [];
       };
@@ -398,7 +355,6 @@ export interface Database {
       deliverable_status: DeliverableStatus;
       deliverable_rejected_by: DeliverableRejectedBy;
       shipping_status_type: ShippingStatus;
-      payout_method: PayoutMethod;
       social_platform: SocialPlatform;
     };
     CompositeTypes: { [_ in never]: never };

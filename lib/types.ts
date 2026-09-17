@@ -14,7 +14,6 @@ export type {
   DeliverableStatus,
   DeliverableRejectedBy,
   ShippingStatus,
-  PayoutMethod,
   SocialPlatform,
 } from './database.types';
 
@@ -37,15 +36,4 @@ export type ContentStyle = Tables['content_styles']['Row'];
 export type SocialProfile = Tables['creator_social_profiles']['Row'];
 export type SampleLink = Tables['creator_sample_links']['Row'];
 
-export type PayoutDetails = Tables['creator_payout_details']['Row'];
 export type AdminNote = Tables['admin_notes']['Row'];
-
-/**
- * What the payout tab is allowed to render. The account number never leaves
- * the server intact: the route handler masks it to the last four digits
- * before it reaches any client component.
- */
-export type MaskedPayoutDetails = Omit<PayoutDetails, 'account_number' | 'pan_number'> & {
-  account_number_last4: string | null;
-  pan_number_last4: string | null;
-};

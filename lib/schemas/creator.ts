@@ -107,9 +107,8 @@ export type CreatorProfile = z.infer<typeof creatorProfileSchema>;
 export type CreatorProfileInput = z.input<typeof creatorProfileSchema>;
 
 /**
- * Admin's edit surface — everything except payout details, which RULES.md
- * keeps admin permanently absent from. Categories are plural here: admin
- * manages the full creator_categories set, independent of the single
+ * Admin's edit surface for a creator's own row. Categories are plural here:
+ * admin manages the full creator_categories set, independent of the single
  * category_id the creator picked at application time.
  */
 export const adminCreatorEditSchema = z.object({

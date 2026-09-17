@@ -8,8 +8,6 @@ import type { Database } from '@/lib/database.types';
  * so there's no RLS to lean on here — the service-role client bypasses it
  * entirely, and the admin session cookie (checked by middleware and by each
  * caller) is what actually gates access to these functions.
- *
- * Payout details are deliberately absent. No admin surface reads them.
  */
 
 export interface CreatorCategoryTag {
@@ -111,4 +109,23 @@ export async function getNotesFor(creatorId: string): Promise<AdminNote[]> {
 
   if (error) throw error;
   return data;
+}
+
+export interface CreatorContact {
+  email: string;
+  fullName: string;
+}
+
+/** Small shared lookup for the journey-status emails (app/actions/brief.ts,
+ *  journey.ts, brand-portal.ts) — each of those only has a creatorId on
+ *  hand, not the email/name needed to send anything. Takes the caller's own
+ *  admin client rather than making a new one, since every call site already
+ *  has one open for the write it just made. */
+export async function getCreatorContact(
+  supabase: SupabaseClient<Database>,
+  creatorId: string
+): Promise<CreatorContact | null> {
+  const { data } = await supabase.from('creators').select('email, full_name').eq('id', creatorId).maybeSingle();
+  if (!data) return null;
+  return { email: data.email, fullName: data.full_name };
 }

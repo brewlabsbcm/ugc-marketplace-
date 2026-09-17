@@ -31,6 +31,7 @@ export default function BrandShell({
       onLogout={signOut}
       pageTitle={pageTitle}
       pageSub={pageSub}
+      glass
     >
       {children}
     </DashboardShell>

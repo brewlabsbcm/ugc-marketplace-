@@ -6,7 +6,8 @@ import LandingHeader from './LandingHeader';
 import LandingHero from './LandingHero';
 import LandingStatement from './LandingStatement';
 import LandingSteps from './LandingSteps';
-import LandingMarquee from './LandingMarquee';
+import LandingBrands from './LandingBrands';
+import LandingFAQ from './LandingFAQ';
 import LandingFooter from './LandingFooter';
 import styles from './HomePage.module.css';
 
@@ -38,7 +39,8 @@ export default function HomePage() {
           <LandingHero ready={ready} />
           <LandingStatement />
           <LandingSteps />
-          <LandingMarquee />
+          <LandingBrands />
+          <LandingFAQ />
         </main>
         <LandingFooter />
       </div>

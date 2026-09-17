@@ -4,6 +4,9 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
+import { getCreatorContact } from '@/lib/data/admin';
+import { sendEmail } from '@/lib/email';
+import { shortlistedEmail, scriptSharedEmail, revisionRequestedEmail, videoApprovedEmail } from '@/lib/emails/creator';
 import { ROUTES } from '@/lib/routes';
 import type { BriefDecision } from '@/lib/types';
 
@@ -20,8 +23,20 @@ const briefInputSchema = z.object({
 
 export type BriefFormInput = z.infer<typeof briefInputSchema>;
 
-async function replaceShortlist(briefId: string, creatorIds: string[]) {
+/**
+ * Emails only the creators newly added to the shortlist, never one already
+ * on it — reading the existing set before the delete+reinsert is what makes
+ * that diff possible. On a brand-new brief the existing set is empty, so
+ * everyone on it counts as "new" and gets emailed, which is the right
+ * behavior for a first shortlist too.
+ */
+async function replaceShortlist(briefId: string, briefTitle: string, creatorIds: string[]) {
   const admin = createAdminClient();
+
+  const { data: existingRows } = await admin.from('brief_creators').select('creator_id').eq('brief_id', briefId);
+  const existingIds = new Set((existingRows ?? []).map((r) => r.creator_id));
+  const newlyAdded = creatorIds.filter((id) => !existingIds.has(id));
+
   const { error: deleteError } = await admin.from('brief_creators').delete().eq('brief_id', briefId);
   if (deleteError) throw deleteError;
 
@@ -29,6 +44,13 @@ async function replaceShortlist(briefId: string, creatorIds: string[]) {
     .from('brief_creators')
     .insert(creatorIds.map((creator_id) => ({ brief_id: briefId, creator_id })));
   if (insertError) throw insertError;
+
+  for (const creatorId of newlyAdded) {
+    const contact = await getCreatorContact(admin, creatorId);
+    if (!contact) continue;
+    const { subject, html } = shortlistedEmail(contact.fullName, briefTitle);
+    await sendEmail(contact.email, subject, html);
+  }
 }
 
 export async function createBrief(
@@ -56,7 +78,7 @@ export async function createBrief(
   if (error || !data) return { ok: false, message: 'Could not create the brief.' };
 
   try {
-    await replaceShortlist(data.id, parsed.data.creatorIds);
+    await replaceShortlist(data.id, parsed.data.title, parsed.data.creatorIds);
   } catch {
     return { ok: false, message: 'Brief created, but the shortlist failed to save.' };
   }
@@ -81,7 +103,7 @@ export async function updateBrief(briefId: string, brandId: string, input: Brief
   if (error) return { ok: false, message: 'Could not update the brief.' };
 
   try {
-    await replaceShortlist(briefId, parsed.data.creatorIds);
+    await replaceShortlist(briefId, parsed.data.title, parsed.data.creatorIds);
   } catch {
     return { ok: false, message: 'Brief updated, but the shortlist failed to save.' };
   }
@@ -131,6 +153,7 @@ export async function duplicateBrief(
     try {
       await replaceShortlist(
         created.id,
+        `${original.title} (copy)`,
         links.map((l) => l.creator_id)
       );
     } catch {
@@ -216,17 +239,41 @@ export async function adminReviewDeliverable(
   if (!session) return { ok: false, message: 'Not permitted.' };
 
   const admin = createAdminClient();
-  const { error } = await admin
+  const trimmedFeedback = decision === 'rejected' ? feedback?.trim() || null : null;
+
+  const { data: updated, error } = await admin
     .from('deliverables')
     .update({
       status: decision,
       rejected_by: decision === 'rejected' ? 'admin' : null,
-      feedback: decision === 'rejected' ? (feedback?.trim() || null) : null,
+      feedback: trimmedFeedback,
       admin_decided_at: new Date().toISOString(),
     })
-    .eq('id', deliverableId);
+    .eq('id', deliverableId)
+    .select('creator_id, type')
+    .single();
 
-  if (error) return { ok: false, message: 'Could not save that review.' };
+  if (error || !updated) return { ok: false, message: 'Could not save that review.' };
+
+  // Only the video review is worth emailing about — a rejected script is
+  // never sent to a creator in the first place (see shareScript's own
+  // comment: admin writes the script, there's no creator-facing review
+  // step for it), so "revision requested" only ever applies to a video.
+  if (updated.type === 'video') {
+    const [contact, brief] = await Promise.all([
+      getCreatorContact(admin, updated.creator_id),
+      admin.from('briefs').select('title').eq('id', briefId).maybeSingle(),
+    ]);
+    const briefTitle = brief.data?.title ?? 'your campaign';
+
+    if (contact) {
+      const { subject, html } =
+        decision === 'approved'
+          ? videoApprovedEmail(contact.fullName, briefTitle)
+          : revisionRequestedEmail(contact.fullName, briefTitle, 'video', trimmedFeedback);
+      await sendEmail(contact.email, subject, html);
+    }
+  }
 
   revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
   return { ok: true, message: 'Reviewed.' };
@@ -279,6 +326,18 @@ export async function shareScript(
       admin_decided_at: new Date().toISOString(),
     });
     if (error) return { ok: false, message: 'Could not share the script.' };
+
+    // Only the first share is worth an email — a later edit to the same
+    // script (the `existing` branch above) is a correction, not a new
+    // "your script is ready" moment.
+    const [contact, brief] = await Promise.all([
+      getCreatorContact(admin, creatorId),
+      admin.from('briefs').select('title').eq('id', briefId).maybeSingle(),
+    ]);
+    if (contact) {
+      const { subject, html } = scriptSharedEmail(contact.fullName, brief.data?.title ?? 'your campaign');
+      await sendEmail(contact.email, subject, html);
+    }
   }
 
   revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);

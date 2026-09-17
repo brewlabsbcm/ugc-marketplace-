@@ -3,9 +3,27 @@
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
+import { getCreatorContact } from '@/lib/data/admin';
+import { sendEmail } from '@/lib/email';
+import { mouReadyEmail, productShippedEmail, campaignCompletedEmail, paymentCompletedEmail } from '@/lib/emails/creator';
 import { ROUTES } from '@/lib/routes';
 import type { ShippingStatus } from '@/lib/types';
 import type { Database } from '@/lib/database.types';
+
+async function notifyCreator(
+  admin: ReturnType<typeof createAdminClient>,
+  briefId: string,
+  creatorId: string,
+  build: (fullName: string, briefTitle: string) => { subject: string; html: string }
+) {
+  const [contact, brief] = await Promise.all([
+    getCreatorContact(admin, creatorId),
+    admin.from('briefs').select('title').eq('id', briefId).maybeSingle(),
+  ]);
+  if (!contact) return;
+  const { subject, html } = build(contact.fullName, brief.data?.title ?? 'your campaign');
+  await sendEmail(contact.email, subject, html);
+}
 
 type BriefCreatorUpdate = Database['public']['Tables']['brief_creators']['Update'];
 
@@ -62,14 +80,22 @@ export async function sendMou(
   const session = await getAdminSession();
   if (!session) return { ok: false, message: 'Not permitted.' };
 
+  const trimmedLink = mouLink.trim() || null;
   const admin = createAdminClient();
   const { error } = await admin
     .from('brief_creators')
-    .update({ mou_link: mouLink.trim() || null, mou_sent_at: new Date().toISOString() })
+    .update({ mou_link: trimmedLink, mou_sent_at: new Date().toISOString() })
     .eq('brief_id', briefId)
     .eq('creator_id', creatorId);
 
   if (error) return { ok: false, message: 'Could not record the MOU as sent.' };
+
+  if (trimmedLink) {
+    await notifyCreator(admin, briefId, creatorId, (fullName, briefTitle) =>
+      mouReadyEmail(fullName, briefTitle, trimmedLink)
+    );
+  }
+
   revalidateBrief(brandId, briefId);
   return { ok: true, message: 'MOU marked as sent.' };
 }
@@ -129,6 +155,14 @@ export async function updateShipping(
     .eq('creator_id', creatorId);
 
   if (error) return { ok: false, message: 'Could not update shipping.' };
+
+  if (status === 'shipped') {
+    const tracking = patch.shipping_tracking ?? null;
+    await notifyCreator(admin, briefId, creatorId, (fullName, briefTitle) =>
+      productShippedEmail(fullName, briefTitle, tracking)
+    );
+  }
+
   revalidateBrief(brandId, briefId);
   return { ok: true, message: 'Shipping updated.' };
 }
@@ -149,6 +183,37 @@ export async function markCreatorCompleted(
     .eq('creator_id', creatorId);
 
   if (error) return { ok: false, message: 'Could not mark this creator complete.' };
+
+  await notifyCreator(admin, briefId, creatorId, campaignCompletedEmail);
+
   revalidateBrief(brandId, briefId);
   return { ok: true, message: 'Marked complete.' };
+}
+
+/**
+ * The real final step — admin recording that a creator has actually been
+ * paid outside the platform. A tracker only: no amount, no method, nothing
+ * that resembles the payout-details feature removed in migration 0018.
+ */
+export async function markPaymentComplete(
+  briefId: string,
+  creatorId: string,
+  brandId: string
+): Promise<JourneyActionResult> {
+  const session = await getAdminSession();
+  if (!session) return { ok: false, message: 'Not permitted.' };
+
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from('brief_creators')
+    .update({ payment_completed_at: new Date().toISOString() })
+    .eq('brief_id', briefId)
+    .eq('creator_id', creatorId);
+
+  if (error) return { ok: false, message: 'Could not mark payment as complete.' };
+
+  await notifyCreator(admin, briefId, creatorId, paymentCompletedEmail);
+
+  revalidateBrief(brandId, briefId);
+  return { ok: true, message: 'Payment marked complete.' };
 }

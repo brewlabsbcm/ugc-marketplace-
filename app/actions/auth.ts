@@ -4,13 +4,20 @@ import { z } from 'zod';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { ROUTES } from '@/lib/routes';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 const emailSchema = z.string().trim().toLowerCase().email("That email doesn't look right.");
 
 export interface ActionResult {
   ok: boolean;
   message: string;
+}
+
+function tooManyAttempts(retryAfterSeconds: number): ActionResult {
+  const minutes = Math.ceil(retryAfterSeconds / 60);
+  return { ok: false, message: `Too many attempts. Try again in about ${minutes} minute${minutes === 1 ? '' : 's'}.` };
 }
 
 /**
@@ -22,6 +29,10 @@ export interface ActionResult {
  * action ending in redirect() breaks when invoked as a plain function.
  */
 export async function loginWithPassword(email: string, password: string): Promise<ActionResult> {
+  const ip = getClientIp(headers());
+  const rateLimit = await checkRateLimit(`login:creator:${ip}`, 10, 600);
+  if (!rateLimit.allowed) return tooManyAttempts(rateLimit.retryAfterSeconds);
+
   const parsedEmail = emailSchema.safeParse(email);
   if (!parsedEmail.success) return { ok: false, message: parsedEmail.error.issues[0].message };
   if (!password) return { ok: false, message: 'Enter your password.' };
@@ -39,16 +50,31 @@ export async function loginWithPassword(email: string, password: string): Promis
  * Lands on /auth/callback same as the old magic link did, which then sends
  * them to /creator/reset-password to actually set the new one.
  *
- * Always reports success regardless of whether the email has an account —
- * matches `resetPasswordForEmail`'s own behavior (it never reveals which
- * emails are registered), so there's nothing to special-case here the way
- * `shouldCreateUser: false` used to for the old sign-in link.
+ * Always reports success regardless of whether the email has an account, or
+ * has one but isn't `approved` yet — matches `resetPasswordForEmail`'s own
+ * behavior (it never reveals which emails are registered). An applicant's
+ * auth account exists from the moment they apply (see app/actions/
+ * application.ts), so without the status check below this would be a way
+ * for an unapproved creator to set a password and log in, bypassing review
+ * entirely — see DECISIONS.md 2026-09-16. The two skip cases return the
+ * exact same success message as a real send so neither is distinguishable
+ * from the outside.
  */
 export async function sendPasswordResetLink(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  const ip = getClientIp(headers());
+  const rateLimit = await checkRateLimit(`reset:${ip}`, 3, 600);
+  if (!rateLimit.allowed) return tooManyAttempts(rateLimit.retryAfterSeconds);
+
   const parsed = emailSchema.safeParse(formData.get('email'));
   if (!parsed.success) {
     return { ok: false, message: parsed.error.issues[0].message };
   }
+
+  const genericSuccess: ActionResult = { ok: true, message: "If an account exists for that email, we've sent a reset link." };
+
+  const admin = createAdminClient();
+  const { data: creator } = await admin.from('creators').select('status').eq('email', parsed.data).maybeSingle();
+  if (!creator || creator.status !== 'approved') return genericSuccess;
 
   const origin = headers().get('origin') ?? '';
   const supabase = createClient();
@@ -64,7 +90,7 @@ export async function sendPasswordResetLink(_prev: ActionResult | null, formData
     return { ok: false, message: 'Could not send that link. Try again in a bit.' };
   }
 
-  return { ok: true, message: "If an account exists for that email, we've sent a reset link." };
+  return genericSuccess;
 }
 
 export async function signOut() {

@@ -2,9 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
-import type { Database } from '@/lib/database.types';
 import { creatorProfileSchema, type CreatorProfile } from '@/lib/schemas/creator';
-import { payoutDetailsSchema, type PayoutDetailsInput } from '@/lib/schemas/payout';
 import { ROUTES } from '@/lib/routes';
 
 export interface SaveResult {
@@ -66,50 +64,4 @@ export async function saveProfile(input: CreatorProfile): Promise<SaveResult> {
 
   revalidatePath(ROUTES.creator.profile);
   return { ok: true, message: 'Saved.' };
-}
-
-/**
- * Writes payout details. Nothing in this function logs its input: the whole
- * argument is financial and identity data.
- */
-export async function savePayoutDetails(input: PayoutDetailsInput): Promise<SaveResult> {
-  const parsed = payoutDetailsSchema.safeParse(input);
-  if (!parsed.success) {
-    return { ok: false, message: parsed.error.issues[0].message };
-  }
-
-  const details = parsed.data;
-  const supabase = createClient();
-  const creatorId = await currentCreatorId();
-  if (!creatorId) return { ok: false, message: 'Log in first.' };
-
-  const row: Database['public']['Tables']['creator_payout_details']['Insert'] =
-    details.method === 'bank'
-      ? {
-          creator_id: creatorId,
-          method: 'bank',
-          account_holder_name: details.accountHolderName,
-          account_number: details.accountNumber,
-          ifsc: details.ifsc,
-          upi_id: null,
-          pan_number: details.panNumber,
-        }
-      : {
-          creator_id: creatorId,
-          method: 'upi',
-          account_holder_name: null,
-          account_number: null,
-          ifsc: null,
-          upi_id: details.upiId,
-          pan_number: details.panNumber,
-        };
-
-  const { error } = await supabase
-    .from('creator_payout_details')
-    .upsert(row, { onConflict: 'creator_id' });
-
-  if (error) return { ok: false, message: 'Could not save. Double check the details.' };
-
-  revalidatePath(ROUTES.creator.payouts);
-  return { ok: true, message: 'Payout details saved.' };
 }

@@ -18,4 +18,5 @@ export interface MemeManifestEntry {
 
 export const MEME_MANIFEST: Record<string, MemeManifestEntry> = {
   'pending-01': { alt: 'Corner beat on the waiting stage.' },
+  'creator-overview-empty': { alt: 'Empty state for a creator with no briefs yet.' },
 };

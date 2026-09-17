@@ -6,6 +6,8 @@ export const ROUTES = {
   home: '/',
   becomeCreator: '/become-a-creator',
   becomeCreatorApply: '/become-a-creator/apply',
+  privacy: '/privacy',
+  terms: '/terms',
 
   creator: {
     apply: '/become-a-creator/apply',
@@ -15,7 +17,6 @@ export const ROUTES = {
     createPassword: '/creator/create-password',
     dashboard: '/creator/dashboard',
     profile: '/creator/profile',
-    payouts: '/creator/payouts',
     briefs: '/creator/briefs',
     settings: '/creator/settings',
   },

@@ -1,7 +1,7 @@
 import { cx } from '@/lib/utils';
 import styles from './StatusPill.module.css';
 
-type Tone = 'success' | 'warning' | 'danger' | 'info' | 'neutral';
+export type Tone = 'success' | 'warning' | 'danger' | 'info' | 'neutral';
 
 const STATUS_TONE: Record<string, Tone> = {
   approved: 'success',
@@ -27,8 +27,22 @@ const LABEL: Record<string, string> = {
   in_review: 'In review',
 };
 
-export default function StatusPill({ status }: { status: string }) {
-  const tone = STATUS_TONE[status] ?? 'neutral';
-  const label = LABEL[status] ?? status.replace(/_/g, ' ');
-  return <span className={cx(styles.pill, styles[tone])}>{label}</span>;
+/**
+ * `status` is the usual DB enum value, tone/label inferred from it. Pass
+ * `tone`/`label` explicitly instead when the thing being shown isn't a real
+ * status value — e.g. a free-text journey-stage sentence (see
+ * lib/journeyStage.ts's `stageTone`) that has no entry in STATUS_TONE.
+ */
+export default function StatusPill({
+  status,
+  tone,
+  label,
+}: {
+  status: string;
+  tone?: Tone;
+  label?: string;
+}) {
+  const resolvedTone = tone ?? STATUS_TONE[status] ?? 'neutral';
+  const resolvedLabel = label ?? LABEL[status] ?? status.replace(/_/g, ' ');
+  return <span className={cx(styles.pill, styles[resolvedTone])}>{resolvedLabel}</span>;
 }

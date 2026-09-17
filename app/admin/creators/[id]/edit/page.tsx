@@ -42,7 +42,7 @@ export default async function EditCreatorPage({ params }: { params: { id: string
   return (
     <AdminShell
       pageTitle={`Edit ${creator.full_name}`}
-      pageSub="Everything except payout details. Categories are admin-managed and separate from what the creator originally applied under."
+      pageSub="Categories are admin-managed and separate from what the creator originally applied under."
       sessionEmail={session.email}
     >
       <CreatorEditForm

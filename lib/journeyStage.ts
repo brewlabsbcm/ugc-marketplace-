@@ -1,5 +1,6 @@
 import type { CreatorCategoryTag } from '@/lib/data/admin';
 import type { BriefDecision, Deliverable, ShippingStatus } from '@/lib/types';
+import type { Tone } from '@/components/shared/StatusPill';
 
 /**
  * Pure shapes and functions for "where is this creator right now" —
@@ -34,6 +35,11 @@ export interface CreatorJourney {
   shippedAt: string | null;
   deliveredAt: string | null;
   completedAt: string | null;
+  /** A tracker only — no amount, no method, nothing resembling the removed
+   *  payout-details feature (migration 0018). Admin stamps this once a
+   *  creator has actually been paid outside the platform, same as every
+   *  other externally-happening stage here. The real last milestone. */
+  paymentCompletedAt: string | null;
 }
 
 export interface ShortlistEntry {
@@ -59,9 +65,13 @@ export interface ShortlistEntry {
  * badge everywhere this shortlist is rendered (admin's CreatorJourney,
  * the brand's own read-only view of the same thing).
  */
-export function deriveJourneyStage(entry: ShortlistEntry, briefShared: boolean): string {
+export function deriveJourneyStage(
+  entry: Pick<ShortlistEntry, 'decision' | 'journey' | 'deliverables'>,
+  briefShared: boolean
+): string {
   const { decision, journey, deliverables } = entry;
 
+  if (journey.paymentCompletedAt) return 'Payment done';
   if (journey.completedAt) return 'Completed';
 
   if (deliverables.video) {
@@ -86,25 +96,49 @@ export function deriveJourneyStage(entry: ShortlistEntry, briefShared: boolean):
   return 'Shortlisted';
 }
 
+/** A `deriveJourneyStage` result has no DB status value of its own for
+ *  `StatusPill` to infer a tone from (it's a free-text sentence) — this
+ *  maps it to one directly, passed via `StatusPill`'s `tone` prop. */
+export function stageTone(stage: string): Tone {
+  if (stage.includes('rejected')) return 'danger';
+  if (stage === 'Payment done' || stage === 'Completed' || stage.includes('approved') || stage.includes('delivered'))
+    return 'success';
+  if (stage === 'Shortlisted' || stage.includes('awaiting')) return 'warning';
+  return 'info';
+}
+
 /**
- * The compact "Brand Approved ✓ Commercial ✓ MOU ✓ ..." row — same
- * underlying fields as deriveJourneyStage, walked as seven discrete steps
- * instead of one collapsed sentence. The first not-done step is "current";
- * everything after it is just pending, not yet worth a state of its own.
+ * The compact "Shortlisted ✓ Brand Approved ✓ Commercials & MOU Agreed ✓
+ * ..." row — same underlying fields as deriveJourneyStage, walked as seven
+ * discrete milestones in real chronological order instead of one collapsed
+ * sentence. The first not-done step is "current"; everything after it is
+ * just pending, not yet worth a state of its own.
+ *
+ * Commercials and MOU are one combined milestone, not two — agreeing
+ * commercials is what triggers sending the MOU in the first place, so
+ * they're one beat in the real workflow, not two independent ones.
+ * "Finalized" (`journey.finalizedAt`) isn't its own milestone here — once
+ * commercials and the MOU are both in, the creator is finalized in every
+ * way this checklist cares about; admin can still record the explicit
+ * finalize timestamp elsewhere, it just isn't a separate visible step.
  */
 export function deriveChecklist(
-  entry: ShortlistEntry
+  entry: Pick<ShortlistEntry, 'decision' | 'journey' | 'deliverables'>
 ): { label: string; state: 'done' | 'current' | 'pending' }[] {
   const { journey, deliverables } = entry;
 
   const sequence = [
+    { label: 'Shortlisted', done: true },
     { label: 'Brand approved', done: entry.decision === 'accepted' },
-    { label: 'Commercial', done: Boolean(journey.commercialsAgreedAt) },
-    { label: 'MOU', done: Boolean(journey.mouReceivedAt) },
-    { label: 'Finalized', done: Boolean(journey.finalizedAt) },
-    { label: 'Shipping', done: journey.shippingStatus !== 'not_shipped' },
-    { label: 'Script', done: Boolean(deliverables.script) },
-    { label: 'Video', done: deliverables.video?.status === 'approved' },
+    {
+      label: 'Commercials & MOU agreed',
+      done: Boolean(journey.commercialsAgreedAt) && Boolean(journey.mouReceivedAt),
+    },
+    { label: 'Product shipped', done: journey.shippingStatus !== 'not_shipped' },
+    { label: 'Script shared', done: Boolean(deliverables.script) },
+    { label: 'Video submitted', done: deliverables.video?.status === 'approved' },
+    { label: 'Completed', done: Boolean(journey.completedAt) },
+    { label: 'Payment done', done: Boolean(journey.paymentCompletedAt) },
   ];
 
   let currentAssigned = false;

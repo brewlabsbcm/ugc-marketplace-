@@ -1,6 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
-import { maskTail } from '@/lib/schemas/payout';
-import type { Creator, MaskedPayoutDetails, SampleLink, SocialProfile } from '@/lib/types';
+import type { Creator, SampleLink, SocialProfile } from '@/lib/types';
 
 /**
  * Server-side reads for the signed-in creator. Every query here runs under
@@ -45,28 +44,4 @@ export async function getSampleLinks(creatorId: string): Promise<SampleLink[]> {
 
   if (error) throw error;
   return data;
-}
-
-/**
- * Payout details, masked before they leave the server. The full account and
- * PAN numbers are read here and dropped on the floor; no caller ever receives
- * them, and neither is logged.
- */
-export async function getMaskedPayoutDetails(creatorId: string): Promise<MaskedPayoutDetails | null> {
-  const supabase = createClient();
-  const { data, error } = await supabase
-    .from('creator_payout_details')
-    .select('*')
-    .eq('creator_id', creatorId)
-    .maybeSingle();
-
-  if (error) throw error;
-  if (!data) return null;
-
-  const { account_number, pan_number, ...rest } = data;
-  return {
-    ...rest,
-    account_number_last4: maskTail(account_number),
-    pan_number_last4: maskTail(pan_number),
-  };
 }

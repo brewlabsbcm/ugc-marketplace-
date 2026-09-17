@@ -2,6 +2,37 @@
   min-height: 100vh;
   display: grid;
   grid-template-columns: 248px 1fr;
+  position: relative;
+  isolation: isolate;
+}
+
+/* Two low-opacity glows fixed to the viewport — without something behind
+   them, the sidebar/card `.glass` surfaces (app/globals.css) have nothing
+   real to blur. */
+.shellGlass::before,
+.shellGlass::after {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  border-radius: 50%;
+  filter: blur(90px);
+  pointer-events: none;
+}
+
+.shellGlass::before {
+  top: -10%;
+  left: 6%;
+  width: 40vw;
+  height: 40vw;
+  background: radial-gradient(circle, rgba(196, 163, 112, 0.14), transparent 70%);
+}
+
+.shellGlass::after {
+  bottom: -20%;
+  right: 2%;
+  width: 46vw;
+  height: 46vw;
+  background: radial-gradient(circle, rgba(122, 82, 51, 0.2), transparent 70%);
 }
 
 @media (max-width: 860px) {
@@ -30,6 +61,15 @@
   padding: 1.6rem 1.3rem;
   border-right: 1px solid var(--bcm-line);
   background: var(--bcm-grounds);
+}
+
+/* `.glass` (app/globals.css) supplies its own background/border/radius —
+   clear the plain-sidebar ones so they don't win the cascade over it. */
+.shellGlass .sidebar {
+  background: none;
+  border-right: 0;
+  margin: 0.75rem 0 0.75rem 0.75rem;
+  height: calc(100vh - 1.5rem);
 }
 
 .brand {
@@ -91,6 +131,10 @@
 .link:hover {
   color: var(--bcm-crema);
   background: var(--bcm-roast);
+}
+
+.shellGlass .link:hover {
+  background: rgba(237, 230, 220, 0.06);
 }
 
 .linkActive {

@@ -121,6 +121,24 @@ section[id] {
   transform: translateY(var(--reveal-y));
 }
 
+/* ---- Glass surface (creator + brand portals only) -----------------------
+   One recipe for every "raised" surface in those two portals — sidebar,
+   stat tiles, brief/campaign cards — instead of a flat solid fill. Needs an
+   ambient glow behind it to actually read as glass (see DashboardShell's
+   `glass` prop, which adds that glow); used bare, it still looks fine as a
+   plain translucent card. Admin keeps its original flat look — this class
+   is opt-in per component, not global. */
+.glass {
+  background: linear-gradient(155deg, rgba(36, 30, 27, 0.62), rgba(18, 15, 14, 0.5));
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    0 1px 0 0 rgba(237, 230, 220, 0.05) inset,
+    0 20px 40px -20px rgba(0, 0, 0, 0.6);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

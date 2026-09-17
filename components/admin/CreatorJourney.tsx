@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { BadgeIndianRupee } from 'lucide-react';
 import Button from '@/components/shared/Button';
 import StepTracker, { type Step } from '@/components/shared/StepTracker';
 import DeliverableReview from './DeliverableReview';
@@ -12,6 +13,7 @@ import {
   finalizeCreator,
   updateShipping,
   markCreatorCompleted,
+  markPaymentComplete,
 } from '@/app/actions/journey';
 import ChecklistRow from '@/components/shared/ChecklistRow';
 import { deriveChecklist, type ShortlistEntry, type CreatorJourney as Journey } from '@/lib/journeyStage';
@@ -321,6 +323,38 @@ function CompleteSection({ briefId, creatorId, brandId, journey }: StageProps) {
   );
 }
 
+function PaymentSection({ briefId, creatorId, brandId, journey }: StageProps) {
+  const [error, setError] = useState('');
+  const [isPending, startTransition] = useTransition();
+
+  const markPaid = () => {
+    setError('');
+    startTransition(async () => {
+      const result = await markPaymentComplete(briefId, creatorId, brandId);
+      if (!result.ok) setError(result.message);
+    });
+  };
+
+  return (
+    <div className={styles.journeyTrack}>
+      <p className={styles.journeyTrackLabel}>
+        <BadgeIndianRupee size={15} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: '0.35rem' }} />
+        Payment
+      </p>
+      {journey.paymentCompletedAt ? (
+        <p className={styles.journeyStatusText}>Paid {formatDate(journey.paymentCompletedAt)}</p>
+      ) : !journey.completedAt ? (
+        <p className={styles.muted}>Mark the creator completed first — payment is the last step.</p>
+      ) : (
+        <Button variant="secondary" size="small" disabled={isPending} onClick={markPaid}>
+          Mark payment done
+        </Button>
+      )}
+      {error && <p className={styles.queueError}>{error}</p>}
+    </div>
+  );
+}
+
 /**
  * One creator's whole campaign journey, not just script/video: commercials
  * -> MOU -> finalized -> shipping -> script -> video -> completed. Every
@@ -400,6 +434,7 @@ export default function CreatorJourney({
                   briefId={briefId}
                 />
                 <CompleteSection briefId={briefId} creatorId={s.creatorId} brandId={brandId} journey={s.journey} />
+                <PaymentSection briefId={briefId} creatorId={s.creatorId} brandId={brandId} journey={s.journey} />
               </div>
             )}
           </div>

@@ -34,6 +34,7 @@ export default function DashboardShell({
   onLogout,
   pageTitle,
   pageSub,
+  glass,
   children,
 }: {
   portalLabel: string;
@@ -44,6 +45,9 @@ export default function DashboardShell({
   onLogout: () => Promise<void>;
   pageTitle: string;
   pageSub?: string;
+  /** Creator/brand portals opt into the glass treatment (see app/globals.css's
+   *  `.glass`) — admin keeps the original flat look, so this is off by default. */
+  glass?: boolean;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -55,8 +59,8 @@ export default function DashboardShell({
   );
 
   return (
-    <div className={styles.shell}>
-      <aside className={styles.sidebar}>
+    <div className={cx(styles.shell, glass && styles.shellGlass)}>
+      <aside className={cx(styles.sidebar, glass && 'glass')}>
         <div className={styles.brand}>
           <span className={styles.wordmark}>
             blackcoffee<span>.</span>

@@ -1,16 +1,25 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { Video, Lock } from 'lucide-react';
 import Button from '@/components/shared/Button';
+import StatusPill from '@/components/shared/StatusPill';
 import { submitDeliverable } from '@/app/actions/deliverable';
 import type { Deliverable } from '@/lib/types';
 import styles from './creator.module.css';
 
-const STATUS_TEXT: Record<Deliverable['status'], string> = {
+const STATUS_LABEL: Record<Deliverable['status'], string> = {
   pending_admin: 'Waiting on BCM review',
   pending_brand: 'Waiting on BCM review',
   approved: 'Approved',
   rejected: 'Changes requested',
+};
+
+const STATUS_TONE: Record<Deliverable['status'], 'success' | 'warning' | 'danger'> = {
+  pending_admin: 'warning',
+  pending_brand: 'warning',
+  approved: 'success',
+  rejected: 'danger',
 };
 
 /** Video only now — the creator never submits a script (see ScriptView and
@@ -43,7 +52,10 @@ export default function DeliverableSection({
     return (
       <div className={styles.deliverableBlock}>
         <div className={styles.deliverableHead}>
-          <span className={styles.groupLabel}>Video</span>
+          <span className={styles.groupLabel}>
+            <Lock size={13} aria-hidden="true" />
+            Video
+          </span>
         </div>
         <p className={styles.groupHint}>{lockedMessage}</p>
       </div>
@@ -55,8 +67,13 @@ export default function DeliverableSection({
   return (
     <div className={styles.deliverableBlock}>
       <div className={styles.deliverableHead}>
-        <span className={styles.groupLabel}>Video</span>
-        {deliverable && <span className={styles.groupHint}>{STATUS_TEXT[deliverable.status]}</span>}
+        <span className={styles.groupLabel}>
+          <Video size={14} aria-hidden="true" />
+          Video
+        </span>
+        {deliverable && (
+          <StatusPill status={deliverable.status} tone={STATUS_TONE[deliverable.status]} label={STATUS_LABEL[deliverable.status]} />
+        )}
       </div>
 
       {deliverable?.status === 'rejected' && (

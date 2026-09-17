@@ -56,7 +56,6 @@ export async function middleware(request: NextRequest) {
   const creatorOnly = [
     ROUTES.creator.dashboard,
     ROUTES.creator.profile,
-    ROUTES.creator.payouts,
     ROUTES.creator.briefs,
     ROUTES.creator.settings,
     ROUTES.creator.createPassword,

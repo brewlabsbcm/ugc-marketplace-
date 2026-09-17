@@ -58,10 +58,9 @@
   gap: var(--space-4);
 }
 
+/* Background/border/radius come from the global `.glass` class this is
+   always paired with in the TSX (BrandShortlist.tsx). */
 .briefCard {
-  background: var(--bcm-roast);
-  border: 1px solid var(--bcm-line);
-  border-radius: var(--radius-lg);
   overflow: hidden;
 }
 
@@ -100,6 +99,17 @@
   border: 1px solid var(--bcm-line);
   border-radius: var(--radius);
   background: var(--bcm-grounds);
+}
+
+/* ApprovalsQueue's rows are top-level cards, not nested inside a briefCard
+   like BrandShortlist's — paired with the global `.glass` class there, so
+   this clears .creatorRow's plain background/border/radius in favor of it.
+   Must be defined after .creatorRow for that override to win. */
+.approvalCard {
+  background: none;
+  border: none;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
 }
 
 .creatorRowHead {

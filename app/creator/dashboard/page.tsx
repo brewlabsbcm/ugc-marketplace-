@@ -1,28 +1,37 @@
 import { redirect } from 'next/navigation';
+import CreatorShell from '@/components/creator/CreatorShell';
+import DashboardOverview from '@/components/creator/DashboardOverview';
 import PendingStage from '@/components/shared/PendingStage';
-import RejectedStage from '@/components/shared/RejectedStage';
 import { getCurrentCreator } from '@/lib/data/creator';
+import { getMyBriefs } from '@/lib/data/deliverable';
 import { ROUTES } from '@/lib/routes';
 
-export const metadata = { title: 'blackcoffee. UGC' };
+export const metadata = { title: 'Overview · blackcoffee. UGC' };
 
 /**
- * A pure gate, not a page of its own — there's no "Overview" anymore. Applied
- * and in-review get the waiting stage (no dashboard chrome at all, nothing
- * else loads). Approved skips straight to Briefs, the actual desktop.
- * Rejected (including a self-deactivated account, same status) gets a plain
- * inactive message, same no-chrome treatment.
+ * The real landing page for an approved creator now (see DECISIONS.md
+ * 2026-09-16) — used to be a pure redirect straight to Briefs. Everyone not
+ * yet approved (applied, in-review, rejected, or a self-deactivated
+ * account, which reuses `rejected` — see app/actions/creator-settings.ts)
+ * still gets the same neutral waiting stage, no chrome, unchanged.
  */
 export default async function CreatorDashboardPage() {
   const creator = await getCurrentCreator();
   if (!creator) redirect(ROUTES.creator.login);
   if (!creator.password_set_at) redirect(ROUTES.creator.createPassword);
 
-  if (creator.status === 'applied' || creator.status === 'in_review') {
-    return <PendingStage submittedAt={creator.created_at} />;
-  }
+  if (creator.status !== 'approved') return <PendingStage submittedAt={creator.created_at} />;
 
-  if (creator.status === 'approved') redirect(ROUTES.creator.briefs);
+  const briefs = await getMyBriefs();
 
-  return <RejectedStage />;
+  return (
+    <CreatorShell
+      pageTitle="Overview"
+      pageSub="Where every campaign you're on actually stands."
+      sessionName={creator.full_name}
+      sessionEmail={creator.email}
+    >
+      <DashboardOverview briefs={briefs} />
+    </CreatorShell>
+  );
 }

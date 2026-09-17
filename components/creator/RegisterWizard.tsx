@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { Controller, useForm, type FieldPath } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Check } from 'lucide-react';
@@ -81,9 +81,9 @@ export default function RegisterWizard({
   categories: Category[];
   contentStyles: ContentStyle[];
 }) {
-  const router = useRouter();
   const [step, setStep] = useState(0);
   const [submitError, setSubmitError] = useState('');
+  const [submitted, setSubmitted] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   const {
@@ -133,7 +133,7 @@ export default function RegisterWizard({
         setSubmitError(result.message);
         return;
       }
-      router.push(ROUTES.creator.createPassword);
+      setSubmitted(true);
     });
   };
 
@@ -149,6 +149,15 @@ export default function RegisterWizard({
   const sampleErrors = Array.isArray(errors.sampleLinks)
     ? Object.fromEntries(errors.sampleLinks.map((entry, i) => [i, entry?.message]))
     : undefined;
+
+  if (submitted) {
+    return (
+      <div className={styles.submitted}>
+        <p className={styles.reviewTitle}>Application submitted!</p>
+        <p>Thanks for applying to become a creator. We&rsquo;ll review your profile and email you with an update.</p>
+      </div>
+    );
+  }
 
   return (
     <form className={styles.layout} onSubmit={handleSubmit(onSubmit)} noValidate>
@@ -389,6 +398,13 @@ export default function RegisterWizard({
           )}
 
           {submitError && <p className={styles.error}>{submitError}</p>}
+
+          {isLast && (
+            <p className={styles.consent}>
+              By submitting, you agree to our <Link href={ROUTES.terms}>Terms</Link> and{' '}
+              <Link href={ROUTES.privacy}>Privacy Policy</Link>.
+            </p>
+          )}
         </div>
 
         <div className={styles.footer}>
@@ -443,7 +459,7 @@ function ReviewSummary({
       <p className={styles.reviewScript}>{languages}</p>
       <p className={styles.reviewScript}>{equipment}</p>
       <p className={styles.reviewNote}>
-        A real person reviews this, usually within 48 hours. Track your status from the dashboard.
+        A real person reviews this, usually within 48 hours. We&rsquo;ll email you with an update — no need to log in and check.
       </p>
     </div>
   );
