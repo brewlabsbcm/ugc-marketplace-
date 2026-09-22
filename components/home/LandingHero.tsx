@@ -9,15 +9,25 @@ import styles from './LandingHero.module.css';
 /**
  * public/media/creators/<slug>.mp4 + <slug>.jpg — real BCM client work
  * (see the 2026-09-22 entry in DECISIONS.md), transcoded down from the
- * original drops (some multi-MB 1080p/HEVC exports) to small muted-loop
- * clips: scaled to 480px wide, audio stripped (autoplay requires muted
- * anyway), H.264/yuv420p for broad browser support, ~140KB-650KB each.
+ * original drops (some multi-MB 1080p/HEVC exports): scaled to 480px wide,
+ * H.264/yuv420p + a small mono AAC track (muted at rest, unmuted on hover
+ * — see the video below), ~200KB-765KB each.
  */
 const CREATOR_SLUGS = ['ugc1', 'ugc2', 'ugc3', 'ugc4', 'ugc5', 'ugc6'];
 
-/** Two identical copies back to back — the drift keyframe translates exactly
- *  -50%, so the seam is invisible as long as this stays a perfect loop. */
-const TILES = [...CREATOR_SLUGS, ...CREATOR_SLUGS];
+/**
+ * Two identical halves back to back — the drift keyframe translates
+ * exactly -50%, so the seam is invisible as long as both halves are byte-
+ * identical. Each half repeats the 6 real slugs 3x rather than once: with
+ * only 6 unique clips, a single un-repeated half is narrower than the
+ * strip's own (unconstrained, full-hero-width) container on a wide
+ * viewport, so the loop would reach the end of its content and visibly
+ * run out into empty background before wrapping — repeating widens one
+ * half comfortably past any realistic viewport width, independent of tile
+ * size, so there's always strip content filling the row.
+ */
+const STRIP_HALF = [...CREATOR_SLUGS, ...CREATOR_SLUGS, ...CREATOR_SLUGS];
+const TILES = [...STRIP_HALF, ...STRIP_HALF];
 
 export default function LandingHero({ ready }: { ready: boolean }) {
   const ctaRef = useRef<HTMLAnchorElement>(null);
@@ -83,19 +93,24 @@ export default function LandingHero({ ready }: { ready: boolean }) {
               loop
               playsInline
               preload="auto"
-              // At rest every tile just shows its poster frame — nothing
-              // plays until that specific tile is hovered. `currentTarget`
-              // (not a ref) is enough since each handler only ever touches
-              // the one <video> it's actually attached to. `.play()` returns
-              // a promise that rejects if the hover ends before playback
-              // actually starts; swallowed on purpose; an unhandled
-              // rejection here is exactly what was surfacing as Next's dev
-              // overlay error earlier this session.
+              // At rest every tile just shows its poster frame, muted and
+              // paused — nothing plays or makes sound until that specific
+              // tile is hovered, and unmuting only happens here, inside a
+              // real user-gesture handler, which is what lets browsers
+              // allow audio at all. `currentTarget` (not a ref) is enough
+              // since each handler only ever touches the one <video> it's
+              // actually attached to. `.play()` returns a promise that
+              // rejects if the hover ends before playback actually starts;
+              // swallowed on purpose; an unhandled rejection here is
+              // exactly what was surfacing as Next's dev overlay error
+              // earlier this session.
               onMouseEnter={(e) => {
+                e.currentTarget.muted = false;
                 e.currentTarget.play().catch(() => {});
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.pause();
+                e.currentTarget.muted = true;
                 e.currentTarget.currentTime = 0;
               }}
             />

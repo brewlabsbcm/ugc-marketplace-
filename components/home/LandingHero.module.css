@@ -177,7 +177,7 @@
 }
 
 .tile {
-  width: clamp(84px, 9.4vw, 124px);
+  width: clamp(100px, 11vw, 150px);
   aspect-ratio: 9 / 13;
   object-fit: cover;
   background: var(--bcm-grounds);
