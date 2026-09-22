@@ -222,6 +222,42 @@ export async function adminSetDecision(
 }
 
 /**
+ * The explicit "I'm looking at this now" action a submitted video was
+ * missing — before this, `status` went straight to `pending_admin` on
+ * submission (migration 0009's trigger) and the 3-stage tracker showed
+ * "Admin review" as already current, Approve/Reject already available,
+ * with nothing admin ever actually clicked to get there. `status` itself
+ * is untouched here on purpose (still `pending_admin` throughout — RLS, the
+ * Action Required queue, and every "needs admin attention" query keep
+ * working exactly as before); this only stamps the new
+ * admin_review_started_at marker so the UI can tell "just submitted" apart
+ * from "someone's actually reviewing it."
+ */
+export async function markDeliverableUnderReview(
+  deliverableId: string,
+  brandId: string,
+  briefId: string
+): Promise<BriefActionResult> {
+  const session = await getAdminSession();
+  if (!session) return { ok: false, message: 'Not permitted.' };
+
+  const admin = createAdminClient();
+  const { data: updated, error } = await admin
+    .from('deliverables')
+    .update({ admin_review_started_at: new Date().toISOString() })
+    .eq('id', deliverableId)
+    .eq('type', 'video')
+    .eq('status', 'pending_admin')
+    .select('id')
+    .single();
+
+  if (error || !updated) return { ok: false, message: 'Could not mark this under review.' };
+
+  revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
+  return { ok: true, message: 'Marked under review.' };
+}
+
+/**
  * Admin's review of a submitted video — the only deliverable review left
  * (see migration 0016; the brand no longer reviews anything here). Approving
  * is final, not a handoff to anyone else. Runs on the service role, which is
@@ -241,6 +277,12 @@ export async function adminReviewDeliverable(
   const admin = createAdminClient();
   const trimmedFeedback = decision === 'rejected' ? feedback?.trim() || null : null;
 
+  // `type: 'video'` is filtered at the query, not just checked afterward —
+  // a script is admin-authored and shared straight to `approved` by
+  // shareScript(), never a review item (see DECISIONS.md). Filtering here
+  // means this update can never touch a script row at all, even if some
+  // future or malformed request passed one's id in: zero rows match, and
+  // the call fails the same way an unknown id would.
   const { data: updated, error } = await admin
     .from('deliverables')
     .update({
@@ -250,6 +292,7 @@ export async function adminReviewDeliverable(
       admin_decided_at: new Date().toISOString(),
     })
     .eq('id', deliverableId)
+    .eq('type', 'video')
     .select('creator_id, type')
     .single();
 
@@ -270,7 +313,7 @@ export async function adminReviewDeliverable(
       const { subject, html } =
         decision === 'approved'
           ? videoApprovedEmail(contact.fullName, briefTitle)
-          : revisionRequestedEmail(contact.fullName, briefTitle, 'video', trimmedFeedback);
+          : revisionRequestedEmail(contact.fullName, briefTitle, trimmedFeedback);
       await sendEmail(contact.email, subject, html);
     }
   }

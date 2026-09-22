@@ -112,12 +112,15 @@ export function scriptSharedEmail(fullName: string, briefTitle: string) {
   };
 }
 
-export function revisionRequestedEmail(fullName: string, briefTitle: string, type: 'script' | 'video', feedback: string | null) {
+/** Video only — a script is never a review item, so there's no script
+ *  revision to request (see app/actions/brief.ts's adminReviewDeliverable,
+ *  which can't touch a script row at all). */
+export function revisionRequestedEmail(fullName: string, briefTitle: string, feedback: string | null) {
   return {
-    subject: `Revisions requested on your ${type}`,
+    subject: 'Revisions requested on your video',
     html: wrap(
       fullName,
-      `<p style="margin:0 0 16px;">Revisions have been requested on your ${type} for <strong>${briefTitle}</strong>.</p>
+      `<p style="margin:0 0 16px;">Revisions have been requested on your video for <strong>${briefTitle}</strong>.</p>
        ${feedback ? `<p style="margin:0;color:#555;">"${feedback}"</p>` : ''}`
     ),
   };

@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useTransition } from 'react';
-import { BadgeIndianRupee } from 'lucide-react';
+import { useEffect, useState, useTransition, type ReactNode } from 'react';
+import { Check, BadgeIndianRupee } from 'lucide-react';
 import Button from '@/components/shared/Button';
 import StepTracker, { type Step } from '@/components/shared/StepTracker';
 import DeliverableReview from './DeliverableReview';
@@ -28,9 +28,15 @@ const SHIPPING_LABEL: Record<ShippingStatus, string> = {
   delivered: 'Delivered',
 };
 
-/** Maps the deliverable's real status/revision/rejected_by onto step states
- *  — the tracker itself has no idea what any of this means, this is the one
- *  place that translates the DB's state machine into a visual sequence. */
+/**
+ * Maps the deliverable's real status/revision/rejected_by onto step states
+ * — the tracker itself has no idea what any of this means, this is the one
+ * place that translates the DB's state machine into a visual sequence.
+ * "Admin review" only shows as current once `admin_review_started_at` is
+ * actually set — a submission that hasn't been picked up yet shows as
+ * pending there instead, since Submitted and "someone is reviewing this"
+ * are no longer the same instant (see markDeliverableUnderReview).
+ */
 function stepsForDeliverable(d: Deliverable): Step[] {
   if (d.status === 'approved') {
     return SEQUENCE.map((label) => ({ label, state: 'done' as const }));
@@ -38,7 +44,7 @@ function stepsForDeliverable(d: Deliverable): Step[] {
   if (d.status === 'pending_admin' || d.status === 'pending_brand') {
     return [
       { label: 'Submitted', state: 'done' },
-      { label: 'Admin review', state: 'current' },
+      { label: 'Admin review', state: d.admin_review_started_at ? 'current' : 'pending' },
       { label: 'Approved', state: 'pending' },
     ];
   }
@@ -52,6 +58,7 @@ function stepsForDeliverable(d: Deliverable): Step[] {
 function statusText(d: Deliverable): string {
   switch (d.status) {
     case 'pending_admin':
+      return d.admin_review_started_at ? 'Under review' : 'Submitted — waiting to be reviewed';
     case 'pending_brand':
       return 'Waiting for your review';
     case 'approved':
@@ -61,34 +68,74 @@ function statusText(d: Deliverable): string {
   }
 }
 
-function VideoTrack({
-  deliverable,
-  locked,
-  brandId,
-  briefId,
-}: {
-  deliverable: Deliverable | null;
-  locked: boolean;
-  brandId: string;
-  briefId: string;
-}) {
+type RowStatus = 'done' | 'current' | 'pending';
+
+/** ✓ / → / ○ — the same done/current/pending tone tokens the collapsed
+ *  overview's ChecklistRow already uses (status-success/warning/ash-dim),
+ *  so this detailed view reads as the same visual language, not a second
+ *  system next to it. */
+function RowIcon({ status }: { status: RowStatus }) {
+  if (status === 'done') return <Check size={14} className={styles.journeyRowIconDone} aria-hidden="true" />;
+  if (status === 'current')
+    return (
+      <span className={styles.journeyRowIconCurrent} aria-hidden="true">
+        &rarr;
+      </span>
+    );
   return (
-    <div className={styles.journeyTrack}>
-      <p className={styles.journeyTrackLabel}>Video</p>
+    <span className={styles.journeyRowIconPending} aria-hidden="true">
+      &#9675;
+    </span>
+  );
+}
 
-      {locked && <p className={styles.muted}>🔒 Locked — unlocks once a script has been shared.</p>}
-      {!locked && !deliverable && <p className={styles.muted}>Not submitted — awaiting creator.</p>}
+/**
+ * One stage, one row. Opens by default only when it's the current stage —
+ * every other row starts collapsed to a one-line summary, and re-collapses
+ * automatically the moment its own status turns 'done' (handing focus to
+ * whichever stage becomes current next). Still fully clickable regardless
+ * of status, so going back to edit an already-done stage — e.g. updating a
+ * tracking link after marking shipped — still works exactly as before;
+ * this only changes what's open by default, not what's reachable. `locked`
+ * is the one real functional gate (Video before a script exists), carried
+ * over unchanged from the previous layout.
+ */
+function JourneyRow({
+  label,
+  status,
+  summary,
+  locked,
+  lockedMessage,
+  children,
+}: {
+  label: ReactNode;
+  status: RowStatus;
+  summary?: ReactNode;
+  locked?: boolean;
+  lockedMessage?: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(status === 'current');
 
-      {!locked && deliverable && (
-        <>
-          <StepTracker steps={stepsForDeliverable(deliverable)} />
-          <p className={styles.journeyStatusText}>{statusText(deliverable)}</p>
-          {deliverable.status === 'rejected' && deliverable.feedback && (
-            <p className={styles.journeyFeedback}>&ldquo;{deliverable.feedback}&rdquo;</p>
-          )}
-          <DeliverableReview deliverable={deliverable} brandId={brandId} briefId={briefId} />
-        </>
-      )}
+  useEffect(() => {
+    setOpen(status === 'current');
+  }, [status]);
+
+  return (
+    <div className={styles.journeyRow}>
+      <button
+        type="button"
+        className={styles.journeyRowHead}
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        disabled={locked}
+      >
+        <RowIcon status={status} />
+        <span className={styles.journeyRowLabel}>{label}</span>
+        {!open && <span className={styles.journeyRowSummary}>{locked ? lockedMessage : summary}</span>}
+      </button>
+
+      {open && !locked && <div className={styles.journeyRowBody}>{children}</div>}
     </div>
   );
 }
@@ -100,7 +147,7 @@ interface StageProps {
   journey: Journey;
 }
 
-function CommercialsSection({ briefId, creatorId, brandId, journey }: StageProps) {
+function CommercialsFields({ briefId, creatorId, brandId, journey }: StageProps) {
   const [rate, setRate] = useState(journey.commercialRate ?? '');
   const [notes, setNotes] = useState(journey.commercialNotes ?? '');
   const [error, setError] = useState('');
@@ -115,10 +162,11 @@ function CommercialsSection({ briefId, creatorId, brandId, journey }: StageProps
   };
 
   return (
-    <div className={styles.journeyTrack}>
-      <p className={styles.journeyTrackLabel}>Commercials</p>
+    <>
       {journey.commercialsAgreedAt && (
-        <p className={styles.journeyStatusText}>Agreed {formatDate(journey.commercialsAgreedAt)}</p>
+        <p className={styles.journeyStatusText} style={{ marginTop: 0 }}>
+          Agreed {formatDate(journey.commercialsAgreedAt)}
+        </p>
       )}
       <div className={styles.actions}>
         <input
@@ -141,11 +189,11 @@ function CommercialsSection({ briefId, creatorId, brandId, journey }: StageProps
         </Button>
       </div>
       {error && <p className={styles.queueError}>{error}</p>}
-    </div>
+    </>
   );
 }
 
-function MouSection({ briefId, creatorId, brandId, journey }: StageProps) {
+function MouFields({ briefId, creatorId, brandId, journey }: StageProps) {
   const [link, setLink] = useState(journey.mouLink ?? '');
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
@@ -167,9 +215,7 @@ function MouSection({ briefId, creatorId, brandId, journey }: StageProps) {
   };
 
   return (
-    <div className={styles.journeyTrack}>
-      <p className={styles.journeyTrackLabel}>MOU</p>
-
+    <>
       {!journey.mouSentAt && (
         <div className={styles.actions}>
           <input
@@ -206,17 +252,17 @@ function MouSection({ briefId, creatorId, brandId, journey }: StageProps) {
       )}
 
       {journey.mouReceivedAt && (
-        <p className={styles.journeyStatusText}>
+        <p className={styles.journeyStatusText} style={{ marginTop: 0 }}>
           Sent {formatDate(journey.mouSentAt!)}, received {formatDate(journey.mouReceivedAt)}
         </p>
       )}
 
       {error && <p className={styles.queueError}>{error}</p>}
-    </div>
+    </>
   );
 }
 
-function FinalizeSection({ briefId, creatorId, brandId, journey }: StageProps) {
+function FinalizeFields({ briefId, creatorId, brandId, journey }: StageProps) {
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
 
@@ -229,21 +275,22 @@ function FinalizeSection({ briefId, creatorId, brandId, journey }: StageProps) {
   };
 
   return (
-    <div className={styles.journeyTrack}>
-      <p className={styles.journeyTrackLabel}>Creator finalized</p>
+    <>
       {journey.finalizedAt ? (
-        <p className={styles.journeyStatusText}>Finalized {formatDate(journey.finalizedAt)}</p>
+        <p className={styles.journeyStatusText} style={{ marginTop: 0 }}>
+          Finalized {formatDate(journey.finalizedAt)}
+        </p>
       ) : (
         <Button variant="secondary" size="small" disabled={isPending} onClick={finalize}>
           Mark finalized
         </Button>
       )}
       {error && <p className={styles.queueError}>{error}</p>}
-    </div>
+    </>
   );
 }
 
-function ShippingSection({ briefId, creatorId, brandId, journey }: StageProps) {
+function ShippingFields({ briefId, creatorId, brandId, journey }: StageProps) {
   const [status, setStatus] = useState<ShippingStatus>(journey.shippingStatus);
   const [tracking, setTracking] = useState(journey.shippingTracking ?? '');
   const [error, setError] = useState('');
@@ -258,8 +305,7 @@ function ShippingSection({ briefId, creatorId, brandId, journey }: StageProps) {
   };
 
   return (
-    <div className={styles.journeyTrack}>
-      <p className={styles.journeyTrackLabel}>Product shipping</p>
+    <>
       <div className={styles.actions}>
         <select
           className={styles.filterSelect}
@@ -292,11 +338,34 @@ function ShippingSection({ briefId, creatorId, brandId, journey }: StageProps) {
         </p>
       )}
       {error && <p className={styles.queueError}>{error}</p>}
-    </div>
+    </>
   );
 }
 
-function CompleteSection({ briefId, creatorId, brandId, journey }: StageProps) {
+function VideoFields({
+  deliverable,
+  brandId,
+  briefId,
+}: {
+  deliverable: Deliverable | null;
+  brandId: string;
+  briefId: string;
+}) {
+  if (!deliverable) return <p className={styles.muted}>Not submitted — awaiting creator.</p>;
+
+  return (
+    <>
+      <StepTracker steps={stepsForDeliverable(deliverable)} />
+      <p className={styles.journeyStatusText}>{statusText(deliverable)}</p>
+      {deliverable.status === 'rejected' && deliverable.feedback && (
+        <p className={styles.journeyFeedback}>&ldquo;{deliverable.feedback}&rdquo;</p>
+      )}
+      <DeliverableReview deliverable={deliverable} brandId={brandId} briefId={briefId} />
+    </>
+  );
+}
+
+function CompleteFields({ briefId, creatorId, brandId, journey }: StageProps) {
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
 
@@ -309,21 +378,22 @@ function CompleteSection({ briefId, creatorId, brandId, journey }: StageProps) {
   };
 
   return (
-    <div className={styles.journeyTrack}>
-      <p className={styles.journeyTrackLabel}>Completed</p>
+    <>
       {journey.completedAt ? (
-        <p className={styles.journeyStatusText}>Completed {formatDate(journey.completedAt)}</p>
+        <p className={styles.journeyStatusText} style={{ marginTop: 0 }}>
+          Completed {formatDate(journey.completedAt)}
+        </p>
       ) : (
         <Button variant="secondary" size="small" disabled={isPending} onClick={complete}>
           Mark creator completed
         </Button>
       )}
       {error && <p className={styles.queueError}>{error}</p>}
-    </div>
+    </>
   );
 }
 
-function PaymentSection({ briefId, creatorId, brandId, journey }: StageProps) {
+function PaymentFields({ briefId, creatorId, brandId, journey }: StageProps) {
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
 
@@ -336,34 +406,173 @@ function PaymentSection({ briefId, creatorId, brandId, journey }: StageProps) {
   };
 
   return (
-    <div className={styles.journeyTrack}>
-      <p className={styles.journeyTrackLabel}>
-        <BadgeIndianRupee size={15} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: '0.35rem' }} />
-        Payment
-      </p>
+    <>
       {journey.paymentCompletedAt ? (
-        <p className={styles.journeyStatusText}>Paid {formatDate(journey.paymentCompletedAt)}</p>
-      ) : !journey.completedAt ? (
-        <p className={styles.muted}>Mark the creator completed first — payment is the last step.</p>
+        <p className={styles.journeyStatusText} style={{ marginTop: 0 }}>
+          Paid {formatDate(journey.paymentCompletedAt)}
+        </p>
       ) : (
         <Button variant="secondary" size="small" disabled={isPending} onClick={markPaid}>
           Mark payment done
         </Button>
       )}
       {error && <p className={styles.queueError}>{error}</p>}
+    </>
+  );
+}
+
+/**
+ * A vertical checklist for one accepted creator: commercials -> MOU ->
+ * finalized -> shipping -> script -> video -> completed -> payment, each as
+ * a single JourneyRow. Only the row admin actually needs to act on next is
+ * open by default; every other row is collapsed to its one-line summary.
+ * `firstIncomplete` finds that row the same way deriveChecklist already
+ * does for the overview above it — first not-done, not-locked stage in
+ * order — nothing here changes what any action does, only what's open when
+ * this first renders.
+ */
+function CreatorJourneyDetail({
+  briefId,
+  creatorId,
+  brandId,
+  journey,
+  deliverables,
+}: StageProps & { deliverables: ShortlistEntry['deliverables'] }) {
+  const scriptShared = Boolean(deliverables.script);
+  const videoApproved = deliverables.video?.status === 'approved';
+
+  const stageDone = {
+    commercials: Boolean(journey.commercialsAgreedAt),
+    mou: Boolean(journey.mouReceivedAt),
+    finalize: Boolean(journey.finalizedAt),
+    shipping: journey.shippingStatus !== 'not_shipped',
+    script: scriptShared,
+    video: videoApproved,
+    complete: Boolean(journey.completedAt),
+    payment: Boolean(journey.paymentCompletedAt),
+  };
+
+  // Payment is deliberately not part of this sequence — it runs on its own
+  // 15-day cycle and isn't gated behind Completed (a creator can be paid
+  // before the work itself wraps up), so it gets its own status below
+  // instead of competing for the single "current" slot the other stages
+  // share.
+  const order: { key: keyof typeof stageDone; locked?: boolean }[] = [
+    { key: 'commercials' },
+    { key: 'mou' },
+    { key: 'finalize' },
+    { key: 'shipping' },
+    { key: 'script' },
+    { key: 'video', locked: !scriptShared },
+    { key: 'complete' },
+  ];
+
+  let currentAssigned = false;
+  const status = {} as Record<keyof typeof stageDone, RowStatus>;
+  for (const { key, locked } of order) {
+    if (stageDone[key]) {
+      status[key] = 'done';
+    } else if (locked || currentAssigned) {
+      status[key] = 'pending';
+    } else {
+      status[key] = 'current';
+      currentAssigned = true;
+    }
+  }
+  status.payment = stageDone.payment ? 'done' : 'current';
+
+  const props: StageProps = { briefId, creatorId, brandId, journey };
+
+  return (
+    <div>
+      <JourneyRow
+        label="Commercials"
+        status={status.commercials}
+        summary={journey.commercialsAgreedAt ? `Agreed ${formatDate(journey.commercialsAgreedAt)}` : undefined}
+      >
+        <CommercialsFields {...props} />
+      </JourneyRow>
+
+      <JourneyRow
+        label="MOU"
+        status={status.mou}
+        summary={
+          journey.mouReceivedAt
+            ? `Sent ${formatDate(journey.mouSentAt!)}, received ${formatDate(journey.mouReceivedAt)}`
+            : journey.mouSentAt
+              ? `Sent ${formatDate(journey.mouSentAt)}`
+              : undefined
+        }
+      >
+        <MouFields {...props} />
+      </JourneyRow>
+
+      <JourneyRow
+        label="Creator finalized"
+        status={status.finalize}
+        summary={journey.finalizedAt ? `Finalized ${formatDate(journey.finalizedAt)}` : undefined}
+      >
+        <FinalizeFields {...props} />
+      </JourneyRow>
+
+      <JourneyRow
+        label="Product shipping"
+        status={status.shipping}
+        summary={
+          journey.shippedAt
+            ? `Shipped ${formatDate(journey.shippedAt)}${journey.deliveredAt ? `, delivered ${formatDate(journey.deliveredAt)}` : ''}`
+            : undefined
+        }
+      >
+        <ShippingFields {...props} />
+      </JourneyRow>
+
+      <JourneyRow label="Script" status={status.script} summary={scriptShared ? 'Shared' : undefined}>
+        <ScriptShare script={deliverables.script} creatorId={creatorId} brandId={brandId} briefId={briefId} />
+      </JourneyRow>
+
+      <JourneyRow
+        label="Video"
+        status={status.video}
+        summary={deliverables.video ? statusText(deliverables.video) : undefined}
+        locked={!scriptShared}
+        lockedMessage="🔒 Locked — unlocks once a script has been shared"
+      >
+        <VideoFields deliverable={deliverables.video} brandId={brandId} briefId={briefId} />
+      </JourneyRow>
+
+      <JourneyRow
+        label="Completed"
+        status={status.complete}
+        summary={journey.completedAt ? `Completed ${formatDate(journey.completedAt)}` : undefined}
+      >
+        <CompleteFields {...props} />
+      </JourneyRow>
+
+      <JourneyRow
+        label={
+          <>
+            <BadgeIndianRupee size={14} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: '0.35rem' }} />
+            Payment
+          </>
+        }
+        status={status.payment}
+        summary={journey.paymentCompletedAt ? `Paid ${formatDate(journey.paymentCompletedAt)}` : undefined}
+      >
+        <PaymentFields {...props} />
+      </JourneyRow>
     </div>
   );
 }
 
 /**
  * One creator's whole campaign journey, not just script/video: commercials
- * -> MOU -> finalized -> shipping -> script -> video -> completed. Every
- * externally-happening stage (commercials, MOU, shipping, finalized) is a
- * single "record now" action, not a form — admin is recording that
- * something already happened outside the platform, not driving a workflow
- * inside it. Script/video reuse the tri-party approval system unchanged.
- * Collapsed to a compact checklist row by default; expand for the full
- * history and the actions that record each stage.
+ * -> MOU -> finalized -> shipping -> script -> video -> completed ->
+ * payment. Collapsed overview (unchanged) is the compact ChecklistRow every
+ * creator card always shows; opening a card swaps in
+ * CreatorJourneyDetail's vertical checklist, one stage per row, so the
+ * whole journey is scannable at a glance and only the stage that actually
+ * needs attention is expanded.
  */
 export default function CreatorJourney({
   shortlist,
@@ -389,7 +598,6 @@ export default function CreatorJourney({
   return (
     <div>
       {accepted.map((s) => {
-        const scriptShared = Boolean(s.deliverables.script);
         const isExpanded = expandedId === s.creatorId;
 
         return (
@@ -416,26 +624,13 @@ export default function CreatorJourney({
             </button>
 
             {isExpanded && (
-              <div>
-                <CommercialsSection briefId={briefId} creatorId={s.creatorId} brandId={brandId} journey={s.journey} />
-                <MouSection briefId={briefId} creatorId={s.creatorId} brandId={brandId} journey={s.journey} />
-                <FinalizeSection briefId={briefId} creatorId={s.creatorId} brandId={brandId} journey={s.journey} />
-                <ShippingSection briefId={briefId} creatorId={s.creatorId} brandId={brandId} journey={s.journey} />
-                <ScriptShare
-                  script={s.deliverables.script}
-                  creatorId={s.creatorId}
-                  brandId={brandId}
-                  briefId={briefId}
-                />
-                <VideoTrack
-                  deliverable={s.deliverables.video}
-                  locked={!scriptShared}
-                  brandId={brandId}
-                  briefId={briefId}
-                />
-                <CompleteSection briefId={briefId} creatorId={s.creatorId} brandId={brandId} journey={s.journey} />
-                <PaymentSection briefId={briefId} creatorId={s.creatorId} brandId={brandId} journey={s.journey} />
-              </div>
+              <CreatorJourneyDetail
+                briefId={briefId}
+                creatorId={s.creatorId}
+                brandId={brandId}
+                journey={s.journey}
+                deliverables={s.deliverables}
+              />
             )}
           </div>
         );

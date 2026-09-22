@@ -36,21 +36,21 @@ export default function DashboardOverview({ briefs }: { briefs: MyBriefView[] })
   return (
     <div>
       <div className={styles.statRow}>
-        <div className={cx(styles.statTile, 'glass')}>
+        <Link href={ROUTES.creator.briefs} className={cx(styles.statTile, 'glass')}>
           <LayoutGrid size={18} aria-hidden="true" />
           <span className={styles.statValue}>{briefs.length}</span>
           <span className={styles.statLabel}>Active briefs</span>
-        </div>
-        <div className={cx(styles.statTile, 'glass')}>
+        </Link>
+        <Link href={ROUTES.creator.briefs} className={cx(styles.statTile, 'glass')}>
           <CircleAlert size={18} aria-hidden="true" />
           <span className={styles.statValue}>{actionable}</span>
           <span className={styles.statLabel}>Needs your action</span>
-        </div>
-        <div className={cx(styles.statTile, 'glass')}>
+        </Link>
+        <Link href={ROUTES.creator.briefs} className={cx(styles.statTile, 'glass')}>
           <CheckCircle2 size={18} aria-hidden="true" />
           <span className={styles.statValue}>{completed}</span>
           <span className={styles.statLabel}>Completed</span>
-        </div>
+        </Link>
       </div>
 
       <div className={styles.overviewList}>

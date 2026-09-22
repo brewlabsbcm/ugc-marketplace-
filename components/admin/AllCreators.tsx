@@ -1,11 +1,10 @@
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
+import { useMemo, useState } from 'react';
 import DataTable, { type Column } from '@/components/shared/DataTable';
 import SocialHandleList from '@/components/admin/SocialHandleList';
 import StatusPill from '@/components/shared/StatusPill';
 import Button from '@/components/shared/Button';
-import { reviewCreator } from '@/app/actions/review';
 import { languageLabel } from '@/lib/languages';
 import { formatDate } from '@/lib/utils';
 import { ROUTES } from '@/lib/routes';
@@ -25,8 +24,6 @@ export default function AllCreators({ rows, categories }: { rows: CreatorRow[]; 
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('approved');
   const [categoryId, setCategoryId] = useState('all');
-  const [error, setError] = useState('');
-  const [isPending, startTransition] = useTransition();
 
   const decided = useMemo(() => rows.filter((c) => c.status === 'approved' || c.status === 'rejected'), [rows]);
 
@@ -41,14 +38,6 @@ export default function AllCreators({ rows, categories }: { rows: CreatorRow[]; 
     return [...filtered].sort((a, b) => indexOf(a) - indexOf(b) || a.full_name.localeCompare(b.full_name));
   }, [decided, statusFilter, categoryId, sortIndex, categories.length]);
 
-  const setStatus = (id: string, status: 'approved' | 'rejected') => {
-    setError('');
-    startTransition(async () => {
-      const result = await reviewCreator(id, status);
-      if (!result.ok) setError(result.message);
-    });
-  };
-
   const columns: Column<CreatorRow>[] = [
     { header: 'Creator', cell: (c) => <span className={styles.name}>{c.full_name}</span> },
     { header: 'Category', cell: (c) => c.categories.map((cat) => cat.label).join(', ') || 'None' },
@@ -58,15 +47,6 @@ export default function AllCreators({ rows, categories }: { rows: CreatorRow[]; 
       header: 'Action',
       cell: (c) => (
         <div className={styles.actions} onClick={(e) => e.stopPropagation()}>
-          {c.status === 'approved' ? (
-            <Button variant="danger" size="small" disabled={isPending} onClick={() => setStatus(c.id, 'rejected')}>
-              Move to archive
-            </Button>
-          ) : (
-            <Button variant="secondary" size="small" disabled={isPending} onClick={() => setStatus(c.id, 'approved')}>
-              Move to approved
-            </Button>
-          )}
           <Button variant="ghost" size="small" href={`${ROUTES.admin.creators}/${c.id}/edit`}>
             Edit
           </Button>
@@ -109,8 +89,6 @@ export default function AllCreators({ rows, categories }: { rows: CreatorRow[]; 
           ))}
         </select>
       </div>
-
-      {error && <p className={styles.queueError}>{error}</p>}
 
       <DataTable
         columns={columns}

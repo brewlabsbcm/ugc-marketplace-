@@ -62,3 +62,45 @@ export async function submitDecision(
   return { ok: true, message: 'Saved.' };
 }
 
+const briefEditSchema = z.object({
+  title: z.string().trim().min(2, 'Title is required.').max(120),
+  message: z.string().trim().max(4000),
+});
+
+export type BrandBriefEditInput = z.infer<typeof briefEditSchema>;
+
+/**
+ * A brand's edit surface for its own brief — title and message only, the
+ * same "basic details" admin's BriefForm exposes, deliberately not the
+ * whole form: no creatorIds here, so there's no way for a brand to touch
+ * the shortlist through this action. Runs under the brand's own session,
+ * same as submitDecision above — migration 0020's RLS policy is the real
+ * boundary on which brief this can reach, and its guard trigger
+ * (guard_brief_brand_edit) blocks every column but title/message even on a
+ * brief this brand does own, so a crafted request past this schema still
+ * can't touch brand_id/shared_at/created_by/created_at.
+ */
+export async function updateBriefAsBrand(briefId: string, input: BrandBriefEditInput): Promise<BrandPortalResult> {
+  const parsed = briefEditSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, message: 'Not signed in.' };
+
+  const { data, error } = await supabase
+    .from('briefs')
+    .update({ title: parsed.data.title, message: parsed.data.message })
+    .eq('id', briefId)
+    .select('id');
+
+  if (error) return { ok: false, message: 'Could not save those changes.' };
+  if (!data || data.length === 0) return { ok: false, message: 'Not permitted.' };
+
+  revalidatePath(ROUTES.brand.dashboard);
+  revalidatePath(ROUTES.brand.approvals);
+  return { ok: true, message: 'Saved.' };
+}
+

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Logo from '@/components/shared/Logo';
 import { ROUTES } from '@/lib/routes';
 import { useClock } from './useClock';
 import styles from './LandingHeader.module.css';
@@ -9,8 +10,7 @@ export default function LandingHeader() {
   return (
     <header className={styles.header}>
       <Link href={ROUTES.home} className={styles.brand} aria-label="blackcoffee UGC, home">
-        <i className={styles.dot} />
-        blackcoffee
+        <Logo height={20} />
         <sup className={styles.sup}>UGC</sup>
       </Link>
 

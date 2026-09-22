@@ -2,10 +2,11 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { TriangleAlert } from 'lucide-react';
 import FormField from '@/components/shared/FormField';
 import Button from '@/components/shared/Button';
 import StatusPill from '@/components/shared/StatusPill';
-import { createBrand, updateBrand, resetBrandPassword, deleteBrand } from '@/app/actions/brand';
+import { createBrand, updateBrand, resetBrandPassword } from '@/app/actions/brand';
 import type { BrandStatus } from '@/lib/types';
 import { ROUTES } from '@/lib/routes';
 import styles from './admin.module.css';
@@ -31,7 +32,6 @@ export default function BrandForm({
   const [loginCopied, setLoginCopied] = useState(false);
   const [isSaving, startSaving] = useTransition();
   const [isResetting, startResetting] = useTransition();
-  const [isDeleting, startDeleting] = useTransition();
   const [isTogglingStatus, startTogglingStatus] = useTransition();
 
   const saveDetails = () => {
@@ -92,111 +92,111 @@ export default function BrandForm({
     setTimeout(() => setLoginCopied(false), 2000);
   };
 
-  const remove = () => {
-    if (!brandId) return;
-    if (!window.confirm(`Delete ${name}? This removes their login and every brief they have.`)) return;
-    startDeleting(async () => {
-      const result = await deleteBrand(brandId);
-      if (!result.ok) setError(result.message);
-      else router.push(ROUTES.admin.brands);
-    });
-  };
-
-  const isPending = isSaving || isResetting || isDeleting || isTogglingStatus;
+  const isPending = isSaving || isResetting || isTogglingStatus;
 
   return (
     <div>
       {error && <p className={styles.queueError}>{error}</p>}
       {notice && !error && <p className={styles.authNoteOk}>{notice}</p>}
 
-      <div className={styles.expandBody} style={{ marginBottom: '1.4rem' }}>
-        <FormField label="Brand name" value={name} onChange={(e) => setName(e.target.value)} disabled={isPending} />
-        <FormField
-          label="Contact email (also the login)"
-          type="email"
-          value={contactEmail}
-          onChange={(e) => setContactEmail(e.target.value)}
-          disabled={isPending}
-        />
-        <FormField
-          label="Contact phone"
-          value={contactPhone}
-          onChange={(e) => setContactPhone(e.target.value)}
-          disabled={isPending}
-        />
-      </div>
+      <div className={styles.card}>
+        <p className={styles.cardTitle}>Brand details</p>
 
-      {mode === 'edit' && (
-        <div className={styles.filterBar} style={{ marginBottom: '1.4rem' }}>
-          <StatusPill status={status} />
-          <Button variant="ghost" size="small" disabled={isPending} onClick={toggleStatus}>
-            {isTogglingStatus ? 'Updating' : status === 'active' ? 'Archive brand' : 'Reactivate brand'}
-          </Button>
-          {status === 'inactive' && <span className={styles.muted}>Login is blocked while archived.</span>}
-        </div>
-      )}
-
-      {mode === 'create' && (
-        <div style={{ marginBottom: '1.4rem' }}>
+        <div className={styles.expandBody} style={{ marginBottom: mode === 'create' ? '1.4rem' : 0 }}>
+          <FormField label="Brand name" value={name} onChange={(e) => setName(e.target.value)} disabled={isPending} />
           <FormField
-            label="Initial password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            label="Contact email (also the login)"
+            type="email"
+            value={contactEmail}
+            onChange={(e) => setContactEmail(e.target.value)}
+            disabled={isPending}
+          />
+          <FormField
+            label="Contact phone"
+            value={contactPhone}
+            onChange={(e) => setContactPhone(e.target.value)}
             disabled={isPending}
           />
         </div>
-      )}
 
-      <div className={styles.actions} style={{ marginBottom: mode === 'edit' ? '2rem' : 0 }}>
-        <Button variant="primary" disabled={isPending} onClick={saveDetails}>
-          {mode === 'create' ? (isSaving ? 'Creating' : 'Create brand') : isSaving ? 'Saving' : 'Save details'}
-        </Button>
-        {mode === 'edit' && (
-          <Button variant="ghost" href={ROUTES.admin.brands}>
-            Back to brands
-          </Button>
+        {mode === 'create' && (
+          <div style={{ marginBottom: '1.4rem' }}>
+            <FormField
+              label="Initial password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={isPending}
+            />
+          </div>
         )}
+
+        <div className={styles.actions} style={{ marginTop: '1.4rem' }}>
+          <Button variant="primary" disabled={isPending} onClick={saveDetails}>
+            {mode === 'create' ? (isSaving ? 'Creating' : 'Create brand') : isSaving ? 'Saving' : 'Save details'}
+          </Button>
+          {mode === 'edit' && (
+            <Button variant="ghost" href={ROUTES.admin.brands}>
+              Back to brands
+            </Button>
+          )}
+        </div>
       </div>
 
       {mode === 'edit' && (
         <>
-          <fieldset className={styles.group} style={{ marginBottom: '2rem' }}>
-            <legend className={styles.groupLabel}>Reset the brand&rsquo;s password</legend>
-            <p className={styles.muted} style={{ marginBottom: '0.6rem' }}>
-              They have no self-serve reset — this sets a new password for their login immediately.
-            </p>
-            <div className={styles.filterBar} style={{ marginBottom: 0 }}>
-              <FormField
-                label="New password"
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                disabled={isPending}
-              />
-              <Button variant="secondary" size="small" disabled={isPending || !newPassword} onClick={resetPassword}>
-                {isResetting ? 'Setting' : 'Set new password'}
+          <div className={styles.card}>
+            <p className={styles.cardTitle}>Account &amp; login</p>
+
+            <div className={styles.filterBar} style={{ marginBottom: '1.6rem' }}>
+              <StatusPill status={status} />
+              <Button variant="ghost" size="small" disabled={isPending} onClick={toggleStatus}>
+                {isTogglingStatus ? 'Updating' : status === 'active' ? 'Archive brand' : 'Reactivate brand'}
               </Button>
+              {status === 'inactive' && <span className={styles.muted}>Login is blocked while archived.</span>}
             </div>
-          </fieldset>
 
-          <fieldset className={styles.group} style={{ marginBottom: '2rem' }}>
-            <legend className={styles.groupLabel}>Share login details</legend>
-            <p className={styles.muted} style={{ marginBottom: '0.6rem' }}>
-              Copies the login link and email to your clipboard, to send the brand yourself (WhatsApp, email, however).{' '}
-              {newPassword
-                ? 'Includes the password you just set above.'
-                : "Doesn't include a password — share that separately."}
-            </p>
-            <Button variant="ghost" size="small" onClick={copyLogin}>
-              {loginCopied ? 'Copied' : 'Copy login info'}
-            </Button>
-          </fieldset>
+            <fieldset className={styles.group} style={{ margin: 0 }}>
+              <legend className={styles.groupLabel}>Share login details</legend>
+              <p className={styles.muted} style={{ marginBottom: '0.6rem' }}>
+                Copies the login link and email to your clipboard, to send the brand yourself (WhatsApp, email, however).{' '}
+                {newPassword
+                  ? 'Includes the password you just set above.'
+                  : "Doesn't include a password — share that separately."}
+              </p>
+              <Button variant="ghost" size="small" onClick={copyLogin}>
+                {loginCopied ? 'Copied' : 'Copy login info'}
+              </Button>
+            </fieldset>
+          </div>
 
-          <div className={styles.actions}>
-            <Button variant="danger" disabled={isPending} onClick={remove}>
-              {isDeleting ? 'Deleting' : 'Delete brand'}
-            </Button>
+          <div className={styles.card}>
+            <p className={styles.cardTitle}>Security</p>
+
+            <fieldset className={styles.group} style={{ margin: 0 }}>
+              <legend className={styles.groupLabel}>Reset the brand&rsquo;s password</legend>
+
+              <div className={styles.warningBox}>
+                <TriangleAlert size={15} aria-hidden="true" />
+                <span>
+                  Setting a new password below changes their login <strong>immediately</strong> — they have no
+                  self-serve reset, so this is the only way in until you share it with them.
+                </span>
+              </div>
+
+              <div className={styles.filterBar} style={{ marginTop: '0.9rem', marginBottom: 0 }}>
+                <FormField
+                  label="New password"
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  disabled={isPending}
+                />
+                <Button variant="secondary" size="small" disabled={isPending || !newPassword} onClick={resetPassword}>
+                  {isResetting ? 'Setting' : 'Set new password'}
+                </Button>
+              </div>
+            </fieldset>
           </div>
         </>
       )}

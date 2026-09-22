@@ -77,6 +77,46 @@
   gap: 0.5rem;
 }
 
+/* One aligned action bar (BriefForm's "Brief details" card): the main
+   cluster (Save/Back/Share/Duplicate) on the left, Delete held apart on the
+   right by justify-content + a divider — not a new visual language, same
+   flex/gap tokens .actions already uses, just grouped instead of one flat
+   row. */
+.ctaBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.ctaGroup {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.ctaDanger {
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--bcm-line);
+}
+
+@media (max-width: 700px) {
+  .ctaBar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+  }
+
+  .ctaDanger {
+    padding-left: 0;
+    padding-top: var(--space-3);
+    border-left: none;
+    border-top: 1px solid var(--bcm-line);
+  }
+}
+
 .expandBody {
   padding: 1.4rem 0.4rem;
   display: grid;
@@ -274,6 +314,26 @@
   margin-bottom: var(--space-4);
 }
 
+/* Concise, noticeable heads-up — same warning tokens .pendingBadge already
+   uses, boxed the way .feedbackBox (creator.module.css) boxes a danger
+   note, just for a caution rather than an error. */
+.warningBox {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  background: var(--status-warning-wash);
+  border-radius: var(--radius);
+  padding: 0.7rem 0.9rem;
+  color: var(--status-warning);
+  font-size: var(--step--1);
+  line-height: 1.5;
+}
+
+.warningBox svg {
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+}
+
 /* ---- Delivery journey ---------------------------------------------------- */
 
 .journeyCard {
@@ -319,6 +379,77 @@
   border-left: 2px solid var(--status-danger);
 }
 
+/* ---- Vertical journey checklist (CreatorJourney's opened-creator view) - */
+
+.journeyRow {
+  border-top: 1px solid var(--bcm-line);
+}
+
+.journeyRow:first-child {
+  border-top: none;
+}
+
+.journeyRowHead {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: var(--space-3) 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+}
+
+.journeyRowHead:disabled {
+  cursor: default;
+}
+
+.journeyRowIconDone {
+  flex-shrink: 0;
+  color: var(--status-success);
+}
+
+.journeyRowIconCurrent {
+  flex-shrink: 0;
+  width: 14px;
+  text-align: center;
+  color: var(--status-warning);
+  font-weight: 600;
+}
+
+.journeyRowIconPending {
+  flex-shrink: 0;
+  width: 14px;
+  text-align: center;
+  font-size: 10px;
+  color: var(--bcm-ash-dim);
+}
+
+.journeyRowLabel {
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--bcm-ash);
+}
+
+.journeyRowSummary {
+  margin-left: auto;
+  padding-left: var(--space-3);
+  font-size: var(--step--1);
+  font-weight: 400;
+  color: var(--bcm-ash-dim);
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.journeyRowBody {
+  padding: 0 0 var(--space-4) 1.5rem;
+}
+
 /* ---- Approvals queue ---------------------------------------------------- */
 
 .queueHead {
@@ -338,12 +469,29 @@
 }
 
 .queueRow {
+  display: block;
   padding: var(--space-4) 0;
   border-bottom: 1px solid var(--bcm-line);
 }
 
 .queueRow:last-child {
   border-bottom: none;
+}
+
+/* Only used where the whole row is a Link (AdminDashboard's "Needs you
+   next") — ActionRequiredQueue's own rows stay plain divs, since those
+   already carry interactive buttons a nested <a> couldn't contain. */
+.queueRowLink {
+  color: inherit;
+  text-decoration: none;
+  margin-inline: calc(-1 * var(--space-3));
+  padding-inline: var(--space-3);
+  border-radius: var(--radius);
+  transition: background var(--duration-fast) var(--ease);
+}
+
+.queueRowLink:hover {
+  background: var(--bcm-roast-hi);
 }
 
 .queueRowHead {

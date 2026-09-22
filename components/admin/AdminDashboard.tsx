@@ -1,5 +1,6 @@
+import Link from 'next/link';
 import Button from '@/components/shared/Button';
-import { formatDate } from '@/lib/utils';
+import { cx, formatDate } from '@/lib/utils';
 import type { ActionRequiredItem } from '@/lib/data/brief';
 import { ROUTES } from '@/lib/routes';
 import styles from './admin.module.css';
@@ -58,7 +59,11 @@ export default function AdminDashboard({
         ) : (
           <>
             {topItems.map((item) => (
-              <div key={`${item.kind}-${item.briefId}-${item.creatorId}`} className={styles.queueRow}>
+              <Link
+                key={`${item.kind}-${item.briefId}-${item.creatorId}`}
+                href={`${ROUTES.admin.brands}/${item.brandId}/briefs/${item.briefId}`}
+                className={cx(styles.queueRow, styles.queueRowLink)}
+              >
                 <div className={styles.queueRowHead}>
                   <span className={styles.name}>{item.creatorName}</span>
                   <span className={styles.queueBrand}>
@@ -67,7 +72,7 @@ export default function AdminDashboard({
                   <span className={styles.muted}>{formatDate(item.since)}</span>
                 </div>
                 <p className={styles.journeyStatusText}>{item.detail}</p>
-              </div>
+              </Link>
             ))}
             {actionItems.length > topItems.length && (
               <Button variant="ghost" size="small" href={ROUTES.admin.actionRequired}>

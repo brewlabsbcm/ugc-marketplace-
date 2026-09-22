@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import Logo from './Logo';
 import { cx } from '@/lib/utils';
 import styles from './DashboardShell.module.css';
 
@@ -62,9 +63,7 @@ export default function DashboardShell({
     <div className={cx(styles.shell, glass && styles.shellGlass)}>
       <aside className={cx(styles.sidebar, glass && 'glass')}>
         <div className={styles.brand}>
-          <span className={styles.wordmark}>
-            blackcoffee<span>.</span>
-          </span>
+          <Logo height={18} />
           <span className={styles.portalLabel}>{portalLabel}</span>
         </div>
 

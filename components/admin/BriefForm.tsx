@@ -180,30 +180,38 @@ export default function BriefForm({
           placeholder="A line or two of context for the brand — what this shortlist is for."
         />
 
-        <div className={styles.actions} style={{ marginTop: '1.4rem' }}>
-          <Button variant="secondary" disabled={isPending} onClick={save}>
-            {mode === 'create' ? (isSaving ? 'Creating' : 'Create brief') : isSaving ? 'Saving' : 'Save changes'}
-          </Button>
-          <Button variant="ghost" href={`${ROUTES.admin.brands}/${brandId}`}>
-            Back to brand
-          </Button>
-          {mode === 'edit' &&
-            (sharedAt ? (
-              <span className={styles.muted}>Shared with brand on {formatDate(sharedAt)}</span>
-            ) : (
+        {mode === 'edit' && sharedAt && (
+          <p className={styles.muted} style={{ marginTop: '1.4rem' }}>
+            Shared with brand on {formatDate(sharedAt)}
+          </p>
+        )}
+
+        <div className={styles.ctaBar} style={{ marginTop: mode === 'edit' && sharedAt ? '0.8rem' : '1.4rem' }}>
+          <div className={styles.ctaGroup}>
+            <Button variant="primary" disabled={isPending} onClick={save}>
+              {mode === 'create' ? (isSaving ? 'Creating' : 'Create brief') : isSaving ? 'Saving' : 'Save changes'}
+            </Button>
+            <Button variant="ghost" href={`${ROUTES.admin.brands}/${brandId}`}>
+              Back to brand
+            </Button>
+            {mode === 'edit' && !sharedAt && (
               <Button variant="secondary" disabled={isPending} onClick={share}>
                 {isSharing ? 'Sharing' : 'Share with brand'}
               </Button>
-            ))}
+            )}
+            {mode === 'edit' && (
+              <Button variant="secondary" disabled={isPending} onClick={duplicate}>
+                {isDuplicating ? 'Duplicating' : 'Duplicate for a new round'}
+              </Button>
+            )}
+          </div>
+
           {mode === 'edit' && (
-            <Button variant="secondary" disabled={isPending} onClick={duplicate}>
-              {isDuplicating ? 'Duplicating' : 'Duplicate for a new round'}
-            </Button>
-          )}
-          {mode === 'edit' && (
-            <Button variant="danger" disabled={isPending} onClick={remove}>
-              {isDeleting ? 'Deleting' : 'Delete brief'}
-            </Button>
+            <div className={styles.ctaDanger}>
+              <Button variant="danger" disabled={isPending} onClick={remove}>
+                {isDeleting ? 'Deleting' : 'Delete brief'}
+              </Button>
+            </div>
           )}
         </div>
       </div>

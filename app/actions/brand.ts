@@ -129,23 +129,3 @@ export async function resetBrandPassword(brandId: string, newPassword: string): 
   return { ok: true, message: 'Password reset.' };
 }
 
-export async function deleteBrand(brandId: string): Promise<BrandActionResult> {
-  const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
-
-  const admin = createAdminClient();
-  const { data: brand, error: fetchError } = await admin
-    .from('brands')
-    .select('auth_user_id')
-    .eq('id', brandId)
-    .maybeSingle();
-  if (fetchError || !brand) return { ok: false, message: 'Brand not found.' };
-
-  const { error } = await admin.from('brands').delete().eq('id', brandId);
-  if (error) return { ok: false, message: 'Could not delete this brand.' };
-
-  if (brand.auth_user_id) await admin.auth.admin.deleteUser(brand.auth_user_id);
-
-  revalidatePath(ROUTES.admin.brands);
-  return { ok: true, message: 'Deleted.' };
-}

@@ -16,7 +16,7 @@ const FAQS = [
   },
   {
     q: 'When do I actually get paid?',
-    a: "Fifteen days after you invoice us — not the brand. You're paid on that cycle whether their finance team is fast or slow.",
+    a: "Once you invoice us, payment is processed within 15 days.",
   },
   {
     q: 'Do I need professional equipment?',

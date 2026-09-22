@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import LetterField from '@/components/motion/LetterField';
 import MemeSlot from './MemeSlot';
+import Logo from './Logo';
 import { signOut } from '@/app/actions/auth';
 import { formatDate } from '@/lib/utils';
 import { ROUTES } from '@/lib/routes';
@@ -44,7 +45,7 @@ export default function PendingStage({ submittedAt }: { submittedAt: string }) {
     <div className={styles.stage}>
       <div className={styles.top}>
         <Link href={ROUTES.home} className={styles.brand}>
-          blackcoffee<span>.</span>
+          <Logo height={18} />
         </Link>
         <form action={signOut}>
           <button type="submit" className={styles.logout}>

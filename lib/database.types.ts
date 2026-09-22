@@ -309,6 +309,7 @@ export interface Database {
           rejected_by: DeliverableRejectedBy | null;
           feedback: string | null;
           submitted_at: string;
+          admin_review_started_at: string | null;
           admin_decided_at: string | null;
           brand_decided_at: string | null;
         };
@@ -323,6 +324,7 @@ export interface Database {
           rejected_by?: DeliverableRejectedBy | null;
           feedback?: string | null;
           submitted_at?: string;
+          admin_review_started_at?: string | null;
           admin_decided_at?: string | null;
           brand_decided_at?: string | null;
         };
@@ -337,6 +339,7 @@ export interface Database {
           rejected_by?: DeliverableRejectedBy | null;
           feedback?: string | null;
           submitted_at?: string;
+          admin_review_started_at?: string | null;
           admin_decided_at?: string | null;
           brand_decided_at?: string | null;
         };

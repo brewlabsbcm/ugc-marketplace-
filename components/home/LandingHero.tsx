@@ -6,22 +6,18 @@ import { ROUTES } from '@/lib/routes';
 import { cx } from '@/lib/utils';
 import styles from './LandingHero.module.css';
 
-const PALETTE: [string, string][] = [
-  ['#4A2A1B', '#150F0C'],
-  ['#5C3722', '#160F0C'],
-  ['#3E2A22', '#120C0A'],
-  ['#6B4126', '#1B1210'],
-  ['#33231C', '#0F0B09'],
-  ['#7A5233', '#1A1210'],
-  ['#2E1F19', '#100B09'],
-  ['#553120', '#141010'],
-];
-
-const INITIALS = ['AR', 'RK', 'MS', 'TJ', 'AM', 'FQ', 'KD', 'IP', 'NV', 'SB'];
+/**
+ * public/media/creators/<slug>.mp4 + <slug>.jpg — real BCM client work
+ * (see the 2026-09-22 entry in DECISIONS.md), transcoded down from the
+ * original drops (some multi-MB 1080p/HEVC exports) to small muted-loop
+ * clips: scaled to 480px wide, audio stripped (autoplay requires muted
+ * anyway), H.264/yuv420p for broad browser support, ~140KB-650KB each.
+ */
+const CREATOR_SLUGS = ['ugc1', 'ugc2', 'ugc3', 'ugc4', 'ugc5', 'ugc6'];
 
 /** Two identical copies back to back — the drift keyframe translates exactly
  *  -50%, so the seam is invisible as long as this stays a perfect loop. */
-const TILES = [...INITIALS, ...INITIALS];
+const TILES = [...CREATOR_SLUGS, ...CREATOR_SLUGS];
 
 export default function LandingHero({ ready }: { ready: boolean }) {
   const ctaRef = useRef<HTMLAnchorElement>(null);
@@ -74,17 +70,36 @@ export default function LandingHero({ ready }: { ready: boolean }) {
 
       <div className={cx(styles.striprow, ready && styles.striprowReady)}>
         <div className={styles.strip}>
-          {TILES.map((initials, i) => {
-            // Position within its half, not the global index — both halves
-            // of the strip must render byte-identical so the -50% drift
-            // loop has no seam.
-            const [p1, p2] = PALETTE[(i % INITIALS.length) % PALETTE.length];
-            return (
-              <div key={i} className={styles.tile} style={{ background: `linear-gradient(155deg, ${p1}, ${p2})` }}>
-                <b>{initials}</b>
-              </div>
-            );
-          })}
+          {TILES.map((slug, i) => (
+            <video
+              // Index, not slug — both halves of the strip render the same
+              // slugs, and React needs distinct keys across the full list
+              // for the -50% drift loop's duplicate tiles.
+              key={i}
+              className={styles.tile}
+              poster={`/media/creators/${slug}.jpg`}
+              src={`/media/creators/${slug}.mp4`}
+              muted
+              loop
+              playsInline
+              preload="auto"
+              // At rest every tile just shows its poster frame — nothing
+              // plays until that specific tile is hovered. `currentTarget`
+              // (not a ref) is enough since each handler only ever touches
+              // the one <video> it's actually attached to. `.play()` returns
+              // a promise that rejects if the hover ends before playback
+              // actually starts; swallowed on purpose; an unhandled
+              // rejection here is exactly what was surfacing as Next's dev
+              // overlay error earlier this session.
+              onMouseEnter={(e) => {
+                e.currentTarget.play().catch(() => {});
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.pause();
+                e.currentTarget.currentTime = 0;
+              }}
+            />
+          ))}
         </div>
       </div>
 

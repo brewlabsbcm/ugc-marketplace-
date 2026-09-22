@@ -203,6 +203,37 @@
   padding: var(--space-8) 0;
 }
 
+/* ---- Brief edit (same look as admin's BriefForm "Brief details" card) --- */
+
+.filterLabel {
+  font-size: var(--step--1);
+  color: var(--bcm-ash-dim);
+}
+
+.textarea {
+  width: 100%;
+  background: var(--bcm-roast);
+  border: 1px solid var(--bcm-line-strong);
+  border-radius: var(--radius);
+  padding: 0.7rem 0.9rem;
+  color: var(--bcm-crema);
+  font-size: var(--step--1);
+  font-family: inherit;
+  resize: vertical;
+  margin-top: 0.4rem;
+}
+
+.textarea:focus {
+  outline: none;
+  border-color: var(--bcm-accent);
+}
+
+.editBrief {
+  padding-top: var(--space-4);
+  margin-top: var(--space-4);
+  border-top: 1px solid var(--bcm-line);
+}
+
 /* ---- Settings ----------------------------------------------------------- */
 
 .section {

@@ -94,16 +94,6 @@
   }
 }
 
-.beat {
-  min-width: 0;
-}
-
-@media (max-width: 860px) {
-  .beat {
-    display: none;
-  }
-}
-
 /* ---- Right panel: the actual inputs ----------------------------------- */
 
 .panel {

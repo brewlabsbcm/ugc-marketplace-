@@ -47,6 +47,7 @@ export default async function EditCreatorPage({ params }: { params: { id: string
     >
       <CreatorEditForm
         creatorId={creator.id}
+        status={creator.status}
         defaultValues={defaultValues}
         categories={categories}
         contentStyles={contentStyles}

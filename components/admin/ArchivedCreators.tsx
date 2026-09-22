@@ -1,10 +1,9 @@
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
+import { useMemo, useState } from 'react';
 import DataTable, { type Column } from '@/components/shared/DataTable';
 import SocialHandleList from '@/components/admin/SocialHandleList';
 import Button from '@/components/shared/Button';
-import { reviewCreator } from '@/app/actions/review';
 import { languageLabel } from '@/lib/languages';
 import { formatDate } from '@/lib/utils';
 import { ROUTES } from '@/lib/routes';
@@ -14,16 +13,6 @@ import styles from './admin.module.css';
 /** Rejected creators, kept and visible rather than deleted. */
 export default function ArchivedCreators({ rows }: { rows: CreatorRow[] }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [error, setError] = useState('');
-  const [isPending, startTransition] = useTransition();
-
-  const restore = (id: string) => {
-    setError('');
-    startTransition(async () => {
-      const result = await reviewCreator(id, 'approved');
-      if (!result.ok) setError(result.message);
-    });
-  };
 
   const archived = useMemo(
     () =>
@@ -41,9 +30,6 @@ export default function ArchivedCreators({ rows }: { rows: CreatorRow[] }) {
       header: 'Action',
       cell: (c) => (
         <div className={styles.actions} onClick={(e) => e.stopPropagation()}>
-          <Button variant="secondary" size="small" disabled={isPending} onClick={() => restore(c.id)}>
-            Move to approved
-          </Button>
           <Button variant="ghost" size="small" href={`${ROUTES.admin.creators}/${c.id}/edit`}>
             Edit
           </Button>
@@ -54,8 +40,6 @@ export default function ArchivedCreators({ rows }: { rows: CreatorRow[] }) {
 
   return (
     <div>
-      {error && <p className={styles.queueError}>{error}</p>}
-
       <DataTable
         columns={columns}
         rows={archived}

@@ -38,13 +38,14 @@
   }
 }
 
-/* Dark card, matching this site's own card-surface token (.tile, etc.).
-   Every logo is forced to a flat white silhouette via the filter below,
-   which is what makes both the white-on-transparent exports (Zabella,
-   Nirmooha, Kalakaari Haath, Great Lakes, Sploot, Hyou, Wellbeing
-   Nutrition, Bill & Melinda Gates, Chalo Bus) and the dark/black ones read
-   correctly against it — a flat mid-gray card without that filter left
-   some logos low-contrast either way. */
+/* Dark card, matching this site's own card-surface token (.tile, etc.). At
+   rest every logo is a dim white silhouette via the filter below, which is
+   what makes both the white-on-transparent exports (Zabella, Nirmooha,
+   Kalakaari Haath, Great Lakes, Sploot, Hyou, Wellbeing Nutrition, Bill &
+   Melinda Gates, Chalo Bus) and the dark/black ones read correctly against
+   it — a flat mid-gray card without that filter left some logos
+   low-contrast either way. On hover the filter drops out entirely so the
+   logo's real brand color shows. */
 .card {
   flex: none;
   width: 150px;
@@ -71,7 +72,7 @@
 }
 
 .card:hover img {
-  filter: brightness(0) invert(1) opacity(1);
+  filter: none;
 }
 
 @media (max-width: 700px) {

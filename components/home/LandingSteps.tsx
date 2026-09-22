@@ -14,27 +14,27 @@ const STEPS: Step[] = [
   {
     k: '01',
     title: 'You apply',
-    say: 'Niches, formats, languages, rate. Two links to your best work.',
+    say: 'YOUR HANDLE, PORTFOLIO OR LINKS TO YOUR BEST WORK.',
   },
   {
     k: '02',
     title: 'You go on the roster',
-    say: 'Brands see the work. Your handle stays with us.',
+    say: "POOL WE SHORTLIST REAL BRIEFS FROM.",
   },
   {
     k: '03',
     title: 'A brief that fits lands',
-    say: 'Only when the category, language and format are already yours.',
+    say: 'ONLY WHEN THE CATEGORY, LANGUAGE AND FORMAT ARE ALREADY YOURS',
   },
   {
     k: '04',
     title: 'You shoot, we hold the client',
-    say: 'Scope, revisions and rights fixed before the camera comes out.',
+    say: "SCOPE, REVISIONS AND RIGHTS FIXED BEFORE THE CAMERA COMES OUT.",
   },
   {
     k: '05',
     title: "You're paid in fifteen days",
-    say: 'You invoice us, not the brand. On cycle, slow client or not.',
+    say: "YOU INVOICE US, NOT THE BRAND. ",
   },
 ];
 

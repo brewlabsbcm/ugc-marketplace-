@@ -8,7 +8,6 @@ import { Check } from 'lucide-react';
 import Button from '@/components/shared/Button';
 import FormField from '@/components/shared/FormField';
 import { OptionTileGroup, type Option } from '@/components/shared/OptionTile';
-import MemeBeat, { type Beat } from './MemeBeat';
 import SocialProfilesField from './SocialProfilesField';
 import SampleLinksField from './SampleLinksField';
 import { submitApplication } from '@/app/actions/application';
@@ -24,38 +23,12 @@ import { cx } from '@/lib/utils';
 import type { Category, ContentStyle } from '@/lib/types';
 import styles from './RegisterWizard.module.css';
 
-const STEPS: Array<{ label: string; beat: Beat; variant: 'card' | 'line' }> = [
-  {
-    label: 'Name & location',
-    beat: {
-      line: 'Every entry needs a little drama.',
-      caption: 'Scene 1: you, but main-character energy.',
-    },
-    variant: 'card',
-  },
-  {
-    label: 'Genre',
-    beat: { line: 'Your genre, your swag. No copy-paste allowed.' },
-    variant: 'line',
-  },
-  {
-    label: 'Languages',
-    beat: { line: 'The more languages, the more reach.' },
-    variant: 'line',
-  },
-  {
-    label: 'Setup & speed',
-    beat: { line: 'Big setup or small, speed is the real hero.' },
-    variant: 'line',
-  },
-  {
-    label: 'Show your work',
-    beat: {
-      line: 'Now show your real talent. Send links, not drama.',
-      caption: 'This is the item number of your application.',
-    },
-    variant: 'card',
-  },
+const STEPS: Array<{ label: string }> = [
+  { label: 'Name & location' },
+  { label: 'Genre' },
+  { label: 'Languages' },
+  { label: 'Setup & speed' },
+  { label: 'Show your work' },
 ];
 
 /** Which fields each step is allowed to complain about. */
@@ -180,10 +153,6 @@ export default function RegisterWizard({
             </li>
           ))}
         </ol>
-
-        <div className={styles.beat}>
-          <MemeBeat {...STEPS[step].beat} variant={STEPS[step].variant} />
-        </div>
       </aside>
 
       <div className={styles.panel}>

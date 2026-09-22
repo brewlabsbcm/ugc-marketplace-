@@ -4,14 +4,9 @@ import { useState, useTransition } from 'react';
 import Button from '@/components/shared/Button';
 import { submitDecision } from '@/app/actions/brand-portal';
 import { languageLabel } from '@/lib/languages';
-import { RATE_BAND_OPTIONS } from '@/lib/options';
 import { cx } from '@/lib/utils';
 import type { ShortlistEntry } from '@/lib/journeyStage';
 import styles from './brand.module.css';
-
-const RATE_BAND_LABEL: Record<string, string> = Object.fromEntries(
-  RATE_BAND_OPTIONS.map((o) => [o.value, o.label])
-);
 
 export interface PendingApproval {
   briefId: string;
@@ -54,7 +49,6 @@ function ApprovalRow({ item, onDecided }: { item: PendingApproval; onDecided: ()
         )}
         <p className={styles.meta}>{creator.contentStyles.join(', ') || 'No content styles listed'}</p>
         <p className={styles.meta}>{creator.languages.map(languageLabel).join(', ') || 'No languages listed'}</p>
-        {creator.rateBand && <p className={styles.meta}>{RATE_BAND_LABEL[creator.rateBand] ?? creator.rateBand}</p>}
       </div>
 
       {error && <p className={styles.authNoteError} style={{ padding: '0 var(--space-4)' }}>{error}</p>}

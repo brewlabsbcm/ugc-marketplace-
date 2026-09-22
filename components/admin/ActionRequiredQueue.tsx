@@ -12,7 +12,9 @@ import styles from './admin.module.css';
 type KindFilter = 'all' | ActionRequiredKind;
 
 const KIND_LABEL: Record<ActionRequiredKind, string> = {
-  deliverable: 'Script/video',
+  // Always video — a script is never a review item (see lib/data/brief.ts's
+  // getActionRequiredItems, filtered by type at the query itself).
+  deliverable: 'Video',
   brand_approval: 'Brand approval',
   mou: 'MOU',
   shipping: 'Shipping',
@@ -69,11 +71,12 @@ function QuickAction({ item, onDone }: { item: ActionRequiredItem; onDone: () =>
 }
 
 /**
- * Everything on admin's desk across every brief, not just script/video —
- * replaces the old ApprovalsQueue. Script/video rows reuse DeliverableReview
- * unchanged; the other three kinds are simple record-now actions, since
- * admin isn't reviewing anything there, just marking that something already
- * happened (or nudging the brand for a decision that's theirs to make).
+ * Everything on admin's desk across every brief, not just video review —
+ * replaces the old ApprovalsQueue. Video rows reuse DeliverableReview
+ * unchanged (script never appears here at all — see getActionRequiredItems);
+ * the other three kinds are simple record-now actions, since admin isn't
+ * reviewing anything there, just marking that something already happened
+ * (or nudging the brand for a decision that's theirs to make).
  */
 export default function ActionRequiredQueue({ items }: { items: ActionRequiredItem[] }) {
   const [list, setList] = useState(items);
@@ -102,7 +105,7 @@ export default function ActionRequiredQueue({ items }: { items: ActionRequiredIt
     return (
       <div className={styles.queueEmpty}>
         <p className={styles.name}>Nothing needs you right now.</p>
-        <p className={styles.muted}>Every brief is caught up — scripts, videos, MOUs, and shipping.</p>
+        <p className={styles.muted}>Every brief is caught up — videos, MOUs, and shipping.</p>
       </div>
     );
   }
@@ -114,7 +117,7 @@ export default function ActionRequiredQueue({ items }: { items: ActionRequiredIt
       <div className={styles.queueHead}>
         <div className={styles.queueCounts}>
           <span className={styles.pendingBadge}>{list.length} pending</span>
-          <span>{countOf('deliverable')} script/video</span>
+          <span>{countOf('deliverable')} video</span>
           <span>{countOf('brand_approval')} brand approval</span>
           <span>{countOf('mou')} MOU</span>
           <span>{countOf('shipping')} shipping</span>

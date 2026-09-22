@@ -32,8 +32,7 @@ export default function ScriptShare({
   };
 
   return (
-    <div className={styles.journeyTrack}>
-      <p className={styles.journeyTrackLabel}>Script</p>
+    <>
       <textarea
         className={styles.textarea}
         rows={6}
@@ -46,6 +45,6 @@ export default function ScriptShare({
       <Button variant="secondary" size="small" disabled={isPending || !content.trim()} onClick={submit}>
         {isPending ? 'Saving' : script ? 'Update script' : 'Share script'}
       </Button>
-    </div>
+    </>
   );
 }

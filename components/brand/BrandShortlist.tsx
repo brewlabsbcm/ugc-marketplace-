@@ -1,17 +1,16 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import DeliverableReview from './DeliverableReview';
+import FormField from '@/components/shared/FormField';
+import Button from '@/components/shared/Button';
+import { updateBriefAsBrand } from '@/app/actions/brand-portal';
 import { languageLabel } from '@/lib/languages';
-import { RATE_BAND_OPTIONS } from '@/lib/options';
 import { cx, formatDate } from '@/lib/utils';
 import type { BrandDashboardBrief } from '@/lib/data/brief';
 import { deriveJourneyStage, type ShortlistEntry } from '@/lib/journeyStage';
 import styles from './brand.module.css';
-
-const RATE_BAND_LABEL: Record<string, string> = Object.fromEntries(
-  RATE_BAND_OPTIONS.map((o) => [o.value, o.label])
-);
 
 function ProgressSummary({ entries }: { entries: ShortlistEntry[] }) {
   const accepted = entries.filter((e) => e.decision === 'accepted').length;
@@ -63,7 +62,6 @@ function CreatorDetail({ creator }: { creator: ShortlistEntry }) {
       {!creator.instagramHandle && creator.sampleLinks.length === 0 && <p className={styles.meta}>No portfolio on file</p>}
       <p className={styles.meta}>{creator.contentStyles.join(', ') || 'No content styles listed'}</p>
       <p className={styles.meta}>{creator.languages.map(languageLabel).join(', ') || 'No languages listed'}</p>
-      {creator.rateBand && <p className={styles.meta}>{RATE_BAND_LABEL[creator.rateBand] ?? creator.rateBand}</p>}
       {creator.decidedAt && <p className={styles.meta}>Accepted {formatDate(creator.decidedAt)}</p>}
 
       <DeliverableReview type="script" deliverable={creator.deliverables.script} />
@@ -100,6 +98,71 @@ function CreatorRow({
   );
 }
 
+/**
+ * Title and message only — the same "basic details" admin's own BriefForm
+ * edits, deliberately without its shortlist picker or creator journey.
+ * app/actions/brand-portal.ts's updateBriefAsBrand is the real boundary
+ * (RLS + a guard trigger, migration 0020), this is just the matching UI.
+ */
+function BriefEditForm({
+  briefId,
+  initialTitle,
+  initialMessage,
+  onSaved,
+  onCancel,
+}: {
+  briefId: string;
+  initialTitle: string;
+  initialMessage: string;
+  onSaved: () => void;
+  onCancel: () => void;
+}) {
+  const [title, setTitle] = useState(initialTitle);
+  const [message, setMessage] = useState(initialMessage);
+  const [error, setError] = useState('');
+  const [isPending, startTransition] = useTransition();
+
+  const save = () => {
+    setError('');
+    startTransition(async () => {
+      const result = await updateBriefAsBrand(briefId, { title, message });
+      if (!result.ok) setError(result.message);
+      else onSaved();
+    });
+  };
+
+  return (
+    <div className={styles.editBrief}>
+      <div style={{ marginBottom: '1rem' }}>
+        <FormField label="Brief title" value={title} onChange={(e) => setTitle(e.target.value)} disabled={isPending} />
+      </div>
+
+      <label className={styles.filterLabel} htmlFor={`brief-message-${briefId}`}>
+        Message
+      </label>
+      <textarea
+        id={`brief-message-${briefId}`}
+        className={styles.textarea}
+        value={message}
+        onChange={(e) => setMessage(e.target.value)}
+        disabled={isPending}
+        rows={4}
+      />
+
+      {error && <p className={styles.authNoteError}>{error}</p>}
+
+      <div className={styles.actions}>
+        <Button variant="secondary" size="small" disabled={isPending} onClick={save}>
+          {isPending ? 'Saving' : 'Save changes'}
+        </Button>
+        <Button variant="ghost" size="small" disabled={isPending} onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function BriefRow({
   brief,
   shortlist,
@@ -111,7 +174,9 @@ function BriefRow({
   isOpen: boolean;
   onToggle: () => void;
 }) {
+  const router = useRouter();
   const [openCreatorId, setOpenCreatorId] = useState<string | null>(null);
+  const [isEditing, setIsEditing] = useState(false);
 
   // A brief's ongoing status is only about creators actually doing the
   // work. A rejected creator has none — showing them here read as
@@ -131,6 +196,27 @@ function BriefRow({
           {isOpen ? '−' : '+'}
         </span>
       </button>
+
+      {!isEditing && (
+        <div style={{ padding: '0 var(--space-5)', marginTop: '-0.4rem' }} onClick={(e) => e.stopPropagation()}>
+          <Button variant="ghost" size="small" onClick={() => setIsEditing(true)}>
+            Edit brief
+          </Button>
+        </div>
+      )}
+
+      {isEditing && (
+        <BriefEditForm
+          briefId={brief.id}
+          initialTitle={brief.title}
+          initialMessage={brief.message}
+          onCancel={() => setIsEditing(false)}
+          onSaved={() => {
+            setIsEditing(false);
+            router.refresh();
+          }}
+        />
+      )}
 
       {isOpen && (
         <div className={styles.briefBody}>

@@ -231,8 +231,21 @@ async function getDeliverablesByCreator(
  * brand's own session silently returns nothing — not an error, just a
  * blank name. Escalating only this part is safe because the creator_ids
  * being looked up already passed the RLS-scoped authorization query above.
+ *
+ * `includePricing` gates `creators.rate_band` — a creator's self-declared
+ * asking rate, admin-only information. `getBrief` (admin) leaves it on;
+ * `getBrandDashboard` (brand) turns it off. The column is still fetched
+ * from Postgres either way (a single static `.select()` string keeps
+ * Supabase's typed query builder happy) — what actually keeps price out of
+ * a brand session is that `rateBand` is only ever placed on the returned
+ * `ShortlistEntry` when this is true, so the real value never crosses into
+ * the response a brand's client components receive.
  */
-async function getShortlist(authClient: SupabaseClient<Database>, briefId: string): Promise<ShortlistEntry[]> {
+async function getShortlist(
+  authClient: SupabaseClient<Database>,
+  briefId: string,
+  includePricing = true
+): Promise<ShortlistEntry[]> {
   const { data: links, error: linksError } = await authClient
     .from('brief_creators')
     .select(
@@ -282,7 +295,7 @@ async function getShortlist(authClient: SupabaseClient<Database>, briefId: strin
       sampleLinks: sampleLinksByCreator.get(l.creator_id) ?? [],
       contentStyles: details?.content_styles ?? [],
       languages: details?.languages ?? [],
-      rateBand: details?.rate_band ?? '',
+      rateBand: includePricing ? details?.rate_band ?? '' : '',
       decision: l.decision,
       decidedAt: l.decided_at,
       deliverables: deliverablesByCreator.get(l.creator_id) ?? { script: null, video: null },
@@ -351,7 +364,7 @@ export async function getBrandDashboard(): Promise<{ brand: Brand; briefs: Brand
   if (briefsError) throw briefsError;
 
   const briefs = await Promise.all(
-    briefRows.map(async (brief) => ({ brief, shortlist: await getShortlist(supabase, brief.id) }))
+    briefRows.map(async (brief) => ({ brief, shortlist: await getShortlist(supabase, brief.id, false) }))
   );
 
   return { brand, briefs };
@@ -442,11 +455,12 @@ export interface ActionRequiredItem {
 
 /**
  * Everything currently needing admin's attention, across every brief — not
- * just script/video (that was the whole of the old "Approvals" queue).
- * Four buckets, one shared enrichment pass: a script/video sitting in
- * pending_admin, a shortlist decision still pending on a brief that's
- * already been shared (the brand has it, hasn't decided), an MOU sent but
- * not yet received, and a finalized creator whose product hasn't shipped.
+ * just video review (that was the whole of the old "Approvals" queue).
+ * Four buckets, one shared enrichment pass: a video sitting in
+ * pending_admin (script is never a review item — see the query below), a
+ * shortlist decision still pending on a brief that's already been shared
+ * (the brand has it, hasn't decided), an MOU sent but not yet received,
+ * and a finalized creator whose product hasn't shipped.
  */
 export async function getActionRequiredItems(): Promise<ActionRequiredItem[]> {
   const supabase = createAdminClient();
@@ -457,7 +471,12 @@ export async function getActionRequiredItems(): Promise<ActionRequiredItem[]> {
     { data: mouPending, error: mouError },
     { data: shippingPending, error: shippingError },
   ] = await Promise.all([
-    supabase.from('deliverables').select('*').eq('status', 'pending_admin'),
+    // Video only — a script is admin-authored and shared straight to
+    // `approved` by shareScript() (see app/actions/brief.ts), so it never
+    // legitimately sits in pending_admin. Filtering by type here, not just
+    // by status, means a script can never surface as a review item even if
+    // some future/legacy write ever left one in a non-approved state.
+    supabase.from('deliverables').select('*').eq('status', 'pending_admin').eq('type', 'video'),
     supabase
       .from('brief_creators')
       .select('brief_id, creator_id, created_at, briefs!inner(shared_at)')
@@ -527,7 +546,7 @@ export async function getActionRequiredItems(): Promise<ActionRequiredItem[]> {
     items.push({
       kind: 'deliverable',
       ...context(d.brief_id, d.creator_id),
-      detail: d.type === 'script' ? 'Script pending your review' : 'Video pending your review',
+      detail: 'Video pending your review',
       since: d.submitted_at,
       deliverable: d,
     });

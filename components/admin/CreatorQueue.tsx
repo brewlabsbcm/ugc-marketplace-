@@ -40,11 +40,6 @@ export default function CreatorQueue({ rows }: { rows: CreatorRow[] }) {
       header: 'Action',
       cell: (c) => (
         <div className={styles.actions} onClick={(e) => e.stopPropagation()}>
-          {c.status === 'applied' && (
-            <Button variant="ghost" size="small" disabled={isPending} onClick={() => review(c.id, 'in_review')}>
-              Start review
-            </Button>
-          )}
           <Button variant="secondary" size="small" disabled={isPending} onClick={() => review(c.id, 'approved')}>
             Approve
           </Button>
