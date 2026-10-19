@@ -7,6 +7,8 @@ import { getAdminSession } from '@/lib/admin/guard';
 import { getCreatorContact } from '@/lib/data/admin';
 import { sendEmail } from '@/lib/email';
 import { shortlistedEmail, scriptSharedEmail, revisionRequestedEmail, videoApprovedEmail } from '@/lib/emails/creator';
+import { brandBriefReviewedEmail } from '@/lib/emails/brief';
+import { briefDetailsSchema } from '@/lib/schemas/brief';
 import { ROUTES } from '@/lib/routes';
 import type { BriefDecision } from '@/lib/types';
 
@@ -15,13 +17,34 @@ export interface BriefActionResult {
   message: string;
 }
 
-const briefInputSchema = z.object({
-  title: z.string().trim().min(2, 'Title is required.').max(120),
-  message: z.string().trim().max(4000),
-  creatorIds: z.array(z.string().uuid()).min(1, 'Shortlist at least one creator.'),
-});
+/** Shortlist is deliberately not part of this — creating/editing a brief's
+ *  own fields and curating who's on it are now two separate tabs (Brief vs.
+ *  Actions), so they're two separate server actions too (see
+ *  updateShortlist below). A brief can exist with nobody shortlisted yet. */
+const briefInputSchema = z
+  .object({
+    title: z.string().trim().min(2, 'Title is required.').max(120),
+    message: z.string().trim().max(4000),
+    openForApplications: z.boolean().default(false),
+    // Empty array means open to every category — same convention the RLS
+    // policies use (migration 0032).
+    targetCategoryIds: z.array(z.string().uuid()).default([]),
+  })
+  .merge(briefDetailsSchema);
 
 export type BriefFormInput = z.infer<typeof briefInputSchema>;
+
+/** `''`/empty-array reads as "not set" everywhere these optional fields get
+ *  written — same normalisation for create and update, admin and brand. */
+function detailColumns(parsed: z.infer<typeof briefDetailsSchema>) {
+  return {
+    deliverables: parsed.deliverables || null,
+    estimated_pay: parsed.estimatedPay || null,
+    content_format: parsed.contentFormat.length > 0 ? parsed.contentFormat : null,
+    deadline: parsed.deadline || null,
+    required_platform: parsed.requiredPlatform.length > 0 ? parsed.requiredPlatform : null,
+  };
+}
 
 /**
  * Emails only the creators newly added to the shortlist, never one already
@@ -29,6 +52,14 @@ export type BriefFormInput = z.infer<typeof briefInputSchema>;
  * that diff possible. On a brand-new brief the existing set is empty, so
  * everyone on it counts as "new" and gets emailed, which is the right
  * behavior for a first shortlist too.
+ *
+ * Inserted as `decision: 'accepted'` — brands no longer have their own
+ * approve/reject step (see app/actions/brand-portal.ts: submitDecision was
+ * removed), so admin shortlisting someone here is the whole approval now.
+ * `decision` stays a per-row admin override after this (the dropdown next
+ * to each shortlisted creator in BriefForm.tsx still calls
+ * adminSetDecision below), it just never starts at 'pending' waiting on
+ * anyone else.
  */
 async function replaceShortlist(briefId: string, briefTitle: string, creatorIds: string[]) {
   const admin = createAdminClient();
@@ -42,7 +73,7 @@ async function replaceShortlist(briefId: string, briefTitle: string, creatorIds:
 
   const { error: insertError } = await admin
     .from('brief_creators')
-    .insert(creatorIds.map((creator_id) => ({ brief_id: briefId, creator_id })));
+    .insert(creatorIds.map((creator_id) => ({ brief_id: briefId, creator_id, decision: 'accepted' as const })));
   if (insertError) throw insertError;
 
   for (const creatorId of newlyAdded) {
@@ -51,6 +82,23 @@ async function replaceShortlist(briefId: string, briefTitle: string, creatorIds:
     const { subject, html } = shortlistedEmail(contact.fullName, briefTitle);
     await sendEmail(contact.email, subject, html);
   }
+}
+
+/** Empty array = open to every category (delete-all, insert nothing) —
+ *  same convention as getBriefTargetCategoryIds and the RLS policies that
+ *  actually enforce this (migration 0032). */
+async function replaceTargetCategories(briefId: string, categoryIds: string[]) {
+  const admin = createAdminClient();
+
+  const { error: deleteError } = await admin.from('brief_target_categories').delete().eq('brief_id', briefId);
+  if (deleteError) throw deleteError;
+
+  if (categoryIds.length === 0) return;
+
+  const { error: insertError } = await admin
+    .from('brief_target_categories')
+    .insert(categoryIds.map((category_id) => ({ brief_id: briefId, category_id })));
+  if (insertError) throw insertError;
 }
 
 export async function createBrief(
@@ -71,6 +119,8 @@ export async function createBrief(
       title: parsed.data.title,
       message: parsed.data.message,
       created_by: session.email,
+      open_for_applications: parsed.data.openForApplications,
+      ...detailColumns(parsed.data),
     })
     .select('id')
     .single();
@@ -78,9 +128,9 @@ export async function createBrief(
   if (error || !data) return { ok: false, message: 'Could not create the brief.' };
 
   try {
-    await replaceShortlist(data.id, parsed.data.title, parsed.data.creatorIds);
+    await replaceTargetCategories(data.id, parsed.data.targetCategoryIds);
   } catch {
-    return { ok: false, message: 'Brief created, but the shortlist failed to save.' };
+    return { ok: false, message: 'Brief created, but its category targeting failed to save.' };
   }
 
   revalidatePath(`${ROUTES.admin.brands}/${brandId}`);
@@ -97,20 +147,47 @@ export async function updateBrief(briefId: string, brandId: string, input: Brief
   const admin = createAdminClient();
   const { error } = await admin
     .from('briefs')
-    .update({ title: parsed.data.title, message: parsed.data.message })
+    .update({
+      title: parsed.data.title,
+      message: parsed.data.message,
+      open_for_applications: parsed.data.openForApplications,
+      ...detailColumns(parsed.data),
+    })
     .eq('id', briefId);
 
   if (error) return { ok: false, message: 'Could not update the brief.' };
 
   try {
-    await replaceShortlist(briefId, parsed.data.title, parsed.data.creatorIds);
+    await replaceTargetCategories(briefId, parsed.data.targetCategoryIds);
   } catch {
-    return { ok: false, message: 'Brief updated, but the shortlist failed to save.' };
+    return { ok: false, message: 'Brief updated, but its category targeting failed to save.' };
   }
 
   revalidatePath(`${ROUTES.admin.brands}/${brandId}`);
   revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
   return { ok: true, message: 'Saved.' };
+}
+
+/** Curating who's on a brief's shortlist — its own action now, decoupled
+ *  from editing the brief's own fields (see briefInputSchema's comment and
+ *  the Brief/Actions tab split in BriefForm.tsx/BriefActions.tsx). */
+export async function updateShortlist(
+  briefId: string,
+  brandId: string,
+  briefTitle: string,
+  creatorIds: string[]
+): Promise<BriefActionResult> {
+  const session = await getAdminSession();
+  if (!session) return { ok: false, message: 'Not permitted.' };
+
+  try {
+    await replaceShortlist(briefId, briefTitle, creatorIds);
+  } catch {
+    return { ok: false, message: 'Could not save the shortlist.' };
+  }
+
+  revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
+  return { ok: true, message: 'Shortlist saved.' };
 }
 
 /** A fresh round for a repeat campaign: same shortlist, decisions reset to
@@ -219,6 +296,101 @@ export async function adminSetDecision(
 
   revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
   return { ok: true, message: 'Updated.' };
+}
+
+/**
+ * Admin deciding on a brief a brand submitted itself (migration 0026),
+ * rather than one admin created. Approving does nothing beyond flipping
+ * `review_status` — an approved brand-submitted brief behaves exactly like
+ * an admin-created one from this point on (shortlist, share, mark open for
+ * Opportunities, all unchanged). Declining leaves the row in place, visible
+ * to the brand as declined, rather than deleting their submission.
+ */
+export async function reviewBrandBrief(
+  briefId: string,
+  brandId: string,
+  decision: 'approved' | 'declined'
+): Promise<BriefActionResult> {
+  const session = await getAdminSession();
+  if (!session) return { ok: false, message: 'Not permitted.' };
+
+  const admin = createAdminClient();
+
+  const { data: brief } = await admin.from('briefs').select('title').eq('id', briefId).maybeSingle();
+  if (!brief) return { ok: false, message: 'Brief not found.' };
+
+  const { error } = await admin.from('briefs').update({ review_status: decision }).eq('id', briefId);
+  if (error) return { ok: false, message: 'Could not update this brief.' };
+
+  const { data: brand } = await admin.from('brands').select('name, contact_email').eq('id', brandId).maybeSingle();
+  if (brand) {
+    const { subject, html } = brandBriefReviewedEmail(brand.name, brief.title, decision);
+    await sendEmail(brand.contact_email, subject, html);
+  }
+
+  revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
+  revalidatePath(`${ROUTES.admin.brands}/${brandId}`);
+  revalidatePath(ROUTES.admin.briefs);
+  return { ok: true, message: decision === 'approved' ? 'Approved — now live for BCN to shortlist.' : 'Declined.' };
+}
+
+/**
+ * Admin accepting a creator's self-serve application (from the Opportunities
+ * tab, migration 0025) — this reuses the exact same `replaceShortlist` path
+ * admin's manual shortlist picker already goes through, so everything past
+ * this point (brand decision, MOU, shipping, deliverables, payment) is the
+ * existing, unmodified journey. The application row itself is just marked
+ * `shortlisted` for bookkeeping; it doesn't drive anything downstream.
+ */
+export async function addApplicantToShortlist(
+  applicationId: string,
+  briefId: string,
+  creatorId: string,
+  brandId: string
+): Promise<BriefActionResult> {
+  const session = await getAdminSession();
+  if (!session) return { ok: false, message: 'Not permitted.' };
+
+  const admin = createAdminClient();
+  const [{ data: brief }, { data: existingRows }] = await Promise.all([
+    admin.from('briefs').select('title').eq('id', briefId).single(),
+    admin.from('brief_creators').select('creator_id').eq('brief_id', briefId),
+  ]);
+
+  const ids = new Set((existingRows ?? []).map((r) => r.creator_id));
+  ids.add(creatorId);
+
+  try {
+    await replaceShortlist(briefId, brief?.title ?? '', Array.from(ids));
+  } catch {
+    return { ok: false, message: 'Could not add this applicant to the shortlist.' };
+  }
+
+  await admin
+    .from('brief_applications')
+    .update({ status: 'shortlisted', decided_at: new Date().toISOString() })
+    .eq('id', applicationId);
+
+  revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
+  revalidatePath(ROUTES.admin.approvals);
+  return { ok: true, message: 'Added to the shortlist.' };
+}
+
+export async function declineApplicant(applicationId: string, briefId: string, brandId: string): Promise<BriefActionResult> {
+  const session = await getAdminSession();
+  if (!session) return { ok: false, message: 'Not permitted.' };
+
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from('brief_applications')
+    .update({ status: 'declined', decided_at: new Date().toISOString() })
+    .eq('id', applicationId);
+
+  if (error) return { ok: false, message: 'Could not decline this application.' };
+
+  revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
+  revalidatePath(ROUTES.admin.approvals);
+  return { ok: true, message: 'Declined.' };
 }
 
 /**

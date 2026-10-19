@@ -30,7 +30,7 @@ export default function LoginForm() {
 
       <p className={styles.authHint}>
         <Lock size={14} aria-hidden="true" />
-        Don&rsquo;t have a login? Ask BCM to set one up.
+        Don&rsquo;t have a login? Ask BCN to set one up.
       </p>
     </form>
   );

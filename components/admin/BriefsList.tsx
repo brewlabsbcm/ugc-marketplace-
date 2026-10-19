@@ -1,5 +1,6 @@
 import DataTable, { type Column } from '@/components/shared/DataTable';
 import Button from '@/components/shared/Button';
+import StatusPill from '@/components/shared/StatusPill';
 import { formatDate } from '@/lib/utils';
 import type { BriefWithBrand } from '@/lib/data/brief';
 import { ROUTES } from '@/lib/routes';
@@ -12,9 +13,11 @@ export default function BriefsList({ briefs }: { briefs: BriefWithBrand[] }) {
     { header: 'Brand', cell: (b) => b.brandName },
     { header: 'Brief', cell: (b) => <span className={styles.name}>{b.title}</span> },
     {
-      header: 'Shared',
+      header: 'Status',
       cell: (b) =>
-        b.shared_at ? (
+        b.origin === 'brand' && b.review_status !== 'approved' ? (
+          <StatusPill status={b.review_status} />
+        ) : b.shared_at ? (
           <span className={styles.muted}>{formatDate(b.shared_at)}</span>
         ) : (
           <span className={styles.pendingBadge}>Not shared</span>

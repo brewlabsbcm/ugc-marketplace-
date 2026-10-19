@@ -19,7 +19,7 @@ const STEPS: Step[] = [
   {
     k: '02',
     title: 'You go on the roster',
-    say: "POOL WE SHORTLIST REAL BRIEFS FROM.",
+    say: 'OPEN BRIEFS LAND HERE FIRST — YOU DECIDE WHICH TO CHASE.',
   },
   {
     k: '03',

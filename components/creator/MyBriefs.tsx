@@ -1,5 +1,6 @@
 import ScriptView from './ScriptView';
 import DeliverableSection from './DeliverableSection';
+import AgreementView from './AgreementView';
 import ChecklistRow from '@/components/shared/ChecklistRow';
 import StatusPill from '@/components/shared/StatusPill';
 import { deriveChecklist, deriveJourneyStage, stageTone } from '@/lib/journeyStage';
@@ -15,7 +16,7 @@ export default function MyBriefs({ briefs }: { briefs: MyBriefView[] }) {
   return (
     <div>
       {briefs.map((b) => {
-        const stage = deriveJourneyStage(b, true);
+        const stage = deriveJourneyStage(b, true, true);
         return (
           <div key={b.briefId} className={cx(styles.briefCard, 'glass')} data-tone={stageTone(stage)}>
             <div className={styles.briefHead}>
@@ -27,15 +28,21 @@ export default function MyBriefs({ briefs }: { briefs: MyBriefView[] }) {
             </div>
             {b.message && <p className={styles.groupHint}>{b.message}</p>}
 
-            <ChecklistRow steps={deriveChecklist(b)} />
+            <ChecklistRow steps={deriveChecklist(b, true)} />
 
-            <ScriptView content={b.deliverables.script?.content ?? null} />
-            <DeliverableSection
-              briefId={b.briefId}
-              deliverable={b.deliverables.video}
-              locked={!b.deliverables.script}
-              lockedMessage="BCM will share a script here first — the video opens up once they do."
-            />
+            {b.journey.mouReceivedAt ? (
+              <>
+                <ScriptView content={b.deliverables.script?.content ?? null} />
+                <DeliverableSection
+                  briefId={b.briefId}
+                  deliverable={b.deliverables.video}
+                  locked={!b.deliverables.script}
+                  lockedMessage="BCN will share a script here first — the video opens up once they do."
+                />
+              </>
+            ) : (
+              <AgreementView link={b.journey.mouLink} sentAt={b.journey.mouSentAt} />
+            )}
           </div>
         );
       })}

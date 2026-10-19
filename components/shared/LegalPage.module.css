@@ -52,6 +52,14 @@
   margin-top: 0;
 }
 
+.body h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: var(--step-1);
+  margin-top: var(--space-6);
+  margin-bottom: 0.6rem;
+}
+
 .body p,
 .body li {
   color: var(--bcm-ash);
@@ -66,6 +74,40 @@
 .body ul {
   padding-left: 1.4rem;
   margin-bottom: 1rem;
+}
+
+.tableWrap {
+  overflow-x: auto;
+  margin-bottom: 1.4rem;
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius-lg);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--step--1);
+}
+
+.table th,
+.table td {
+  text-align: left;
+  padding: 0.7rem 0.9rem;
+  border-bottom: 1px solid var(--bcm-line);
+  color: var(--bcm-ash);
+  line-height: 1.5;
+  vertical-align: top;
+}
+
+.table th {
+  background: var(--bcm-roast);
+  color: var(--bcm-crema);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.table tr:last-child td {
+  border-bottom: none;
 }
 
 .body a {

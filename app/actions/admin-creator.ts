@@ -46,6 +46,7 @@ export async function updateCreatorProfile(
       rate_band: parsed.data.rateBand,
       bio: parsed.data.bio,
       availability: parsed.data.availability,
+      shoot_capacity: parsed.data.availability === 'Not available' ? null : parsed.data.shootCapacity,
     })
     .eq('id', creatorId);
 

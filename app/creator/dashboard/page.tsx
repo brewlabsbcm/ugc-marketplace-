@@ -3,6 +3,7 @@ import CreatorShell from '@/components/creator/CreatorShell';
 import DashboardOverview from '@/components/creator/DashboardOverview';
 import PendingStage from '@/components/shared/PendingStage';
 import { getCurrentCreator } from '@/lib/data/creator';
+import { hasAcceptedCurrentAgreement } from '@/lib/data/agreement';
 import { getMyBriefs } from '@/lib/data/deliverable';
 import { ROUTES } from '@/lib/routes';
 
@@ -19,6 +20,7 @@ export default async function CreatorDashboardPage() {
   const creator = await getCurrentCreator();
   if (!creator) redirect(ROUTES.creator.login);
   if (!creator.password_set_at) redirect(ROUTES.creator.createPassword);
+  if (!(await hasAcceptedCurrentAgreement(creator.id))) redirect(ROUTES.creator.agreement);
 
   if (creator.status !== 'approved') return <PendingStage submittedAt={creator.created_at} />;
 

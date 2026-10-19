@@ -6,10 +6,11 @@ import FormField from '@/components/shared/FormField';
 import Button from '@/components/shared/Button';
 import ConfirmDialog from '@/components/shared/ConfirmDialog';
 import { setCreatorPassword, deactivateAccount } from '@/app/actions/creator-settings';
+import { RATE_BAND_OPTIONS } from '@/lib/options';
 import { ROUTES } from '@/lib/routes';
 import styles from './creator.module.css';
 
-function PasswordSection() {
+function PasswordField() {
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -24,27 +25,60 @@ function PasswordSection() {
   };
 
   return (
-    <div className={styles.section}>
-      <p className={styles.sectionTitle}>Password</p>
-      <p className={styles.groupHint} style={{ marginBottom: '0.8rem' }}>
-        Change the password you log in with.
-      </p>
-      <div style={{ maxWidth: '360px' }}>
-        <FormField
-          label="New password"
-          type="password"
-          placeholder="At least 8 characters"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          disabled={isPending}
-        />
-      </div>
+    <div style={{ maxWidth: '360px' }}>
+      <FormField
+        label="New password"
+        type="password"
+        placeholder="At least 8 characters"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        disabled={isPending}
+      />
       {message && <p className={message.ok ? styles.authNoteOk : styles.authNoteError}>{message.text}</p>}
       <div style={{ marginTop: '0.8rem' }}>
         <Button variant="secondary" size="small" disabled={isPending || password.length < 8} onClick={submit}>
           {isPending ? 'Saving' : 'Change password'}
         </Button>
       </div>
+    </div>
+  );
+}
+
+/** Name and email are both display-only here (changing either is a BCN
+ *  concern, not something a creator edits from this page); only the
+ *  password has its own save action. */
+function AccountSection({ fullName, email }: { fullName: string; email: string }) {
+  return (
+    <div className={styles.section}>
+      <p className={styles.sectionTitle}>Account</p>
+
+      <div style={{ maxWidth: '360px', marginBottom: '1.2rem' }}>
+        <span className={styles.groupHint}>Name</span>
+        <p style={{ marginTop: '0.3rem' }}>{fullName}</p>
+      </div>
+
+      <div style={{ maxWidth: '360px', marginBottom: '1.2rem' }}>
+        <span className={styles.groupHint}>Email</span>
+        <p style={{ marginTop: '0.3rem' }}>{email}</p>
+      </div>
+
+      <PasswordField />
+    </div>
+  );
+}
+
+/** Read-only — the rate band is set by BCN when they review an
+ *  application, not something a creator can change from here. */
+function RateSection({ rateBand }: { rateBand: string | null }) {
+  const label = RATE_BAND_OPTIONS.find((o) => o.value === rateBand)?.label ?? 'Not set yet';
+
+  return (
+    <div className={styles.section}>
+      <p className={styles.sectionTitle}>Your rate</p>
+      <p className={styles.groupHint} style={{ marginBottom: '0.6rem' }}>
+        Set by BCN when your application was reviewed.
+      </p>
+      <p>{label}</p>
     </div>
   );
 }
@@ -72,7 +106,7 @@ function DeactivateSection() {
     <div className={styles.section}>
       <p className={styles.sectionTitle}>Deactivate account</p>
       <p className={styles.groupHint} style={{ marginBottom: '0.8rem' }}>
-        Signs you out and ends your access. Reach out to BCM if you want back in later.
+        Signs you out and ends your access. Reach out to BCN if you want back in later.
       </p>
       {error && <p className={styles.authNoteError}>{error}</p>}
       <Button variant="danger" size="small" disabled={isPending} onClick={() => setConfirmOpen(true)}>
@@ -82,7 +116,7 @@ function DeactivateSection() {
       <ConfirmDialog
         open={confirmOpen}
         title="Deactivate your account?"
-        message="You'll be signed out immediately and lose access to briefs, your profile, and everything else here. You can apply again later, but someone at BCM will need to help you get back in — this can't be undone from your side."
+        message="You'll be signed out immediately and lose access to briefs, your profile, and everything else here. You can apply again later, but someone at BCN will need to help you get back in — this can't be undone from your side."
         confirmLabel="Deactivate"
         danger
         isPending={isPending}
@@ -93,10 +127,19 @@ function DeactivateSection() {
   );
 }
 
-export default function SettingsPanel() {
+export default function SettingsPanel({
+  fullName,
+  email,
+  rateBand,
+}: {
+  fullName: string;
+  email: string;
+  rateBand: string | null;
+}) {
   return (
     <div>
-      <PasswordSection />
+      <AccountSection fullName={fullName} email={email} />
+      <RateSection rateBand={rateBand} />
       <DeactivateSection />
     </div>
   );

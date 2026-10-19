@@ -42,6 +42,21 @@ export default function AllCreators({ rows, categories }: { rows: CreatorRow[]; 
     { header: 'Creator', cell: (c) => <span className={styles.name}>{c.full_name}</span> },
     { header: 'Category', cell: (c) => c.categories.map((cat) => cat.label).join(', ') || 'None' },
     { header: 'Status', cell: (c) => <StatusPill status={c.status} /> },
+    {
+      header: 'Availability',
+      cell: (c) => {
+        if (c.status !== 'approved') return <span className={styles.muted}>—</span>;
+        return c.availability === 'Not available' ? (
+          <StatusPill status="not_available" tone="danger" label="Not available" />
+        ) : (
+          <StatusPill
+            status="available"
+            tone="success"
+            label={c.shoot_capacity ? `Available · ${c.shoot_capacity}` : 'Available'}
+          />
+        );
+      },
+    },
     { header: 'Decided', cell: (c) => (c.reviewed_at ? formatDate(c.reviewed_at) : '—') },
     {
       header: 'Action',

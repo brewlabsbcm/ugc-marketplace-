@@ -2,7 +2,7 @@ import { AGE_GROUPS, EQUIPMENT, GENDERS, RATE_BANDS, TURNAROUNDS } from '@/lib/s
 
 /**
  * Labels for the fixed enums. Categories and content styles are not here:
- * those are BCM-editable and read from the database.
+ * those are BCN-editable and read from the database.
  */
 
 export const GENDER_OPTIONS = [

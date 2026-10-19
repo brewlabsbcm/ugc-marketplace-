@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import DataTable, { type Column } from '@/components/shared/DataTable';
 import SocialHandleList from '@/components/admin/SocialHandleList';
 import Button from '@/components/shared/Button';
+import StatusPill from '@/components/shared/StatusPill';
 import { languageLabel } from '@/lib/languages';
 import { formatDate } from '@/lib/utils';
 import { ROUTES } from '@/lib/routes';
@@ -36,6 +37,19 @@ export default function ApprovedCreators({ rows, categories }: { rows: CreatorRo
     { header: 'Creator', cell: (c) => <span className={styles.name}>{c.full_name}</span> },
     { header: 'Category', cell: (c) => c.categories.map((cat) => cat.label).join(', ') || 'None' },
     { header: 'Approved', cell: (c) => (c.reviewed_at ? formatDate(c.reviewed_at) : '—') },
+    {
+      header: 'Availability',
+      cell: (c) =>
+        c.availability === 'Not available' ? (
+          <StatusPill status="not_available" tone="danger" label="Not available" />
+        ) : (
+          <StatusPill
+            status="available"
+            tone="success"
+            label={c.shoot_capacity ? `Available · ${c.shoot_capacity}` : 'Available'}
+          />
+        ),
+    },
     {
       header: 'Sample links',
       cell: (c) => `${c.sample_links.length} link${c.sample_links.length === 1 ? '' : 's'}`,

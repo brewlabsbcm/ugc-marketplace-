@@ -13,6 +13,7 @@ export const RATE_BANDS = ['under_10k', '10k_20k', '20k_plus'] as const;
 export const GENDERS = ['female', 'male', 'non_binary', 'prefer_not_to_say'] as const;
 export const AGE_GROUPS = ['under_18', '18_24', '25_34', '35_44', '45_plus'] as const;
 export const EQUIPMENT = ['smartphone_high_fps', 'lapel_mic', 'ring_light', 'camera_setup'] as const;
+export const SHOOT_CAPACITIES = ['1-2 shoots', '3-5 shoots', '6+ shoots'] as const;
 
 export const SOCIAL_PLATFORMS = [
   'instagram',
@@ -96,6 +97,7 @@ export type CreatorApplicationInput = z.input<typeof creatorApplicationSchema>;
 export const creatorProfileSchema = z.object({
   bio: z.string().trim().max(600, 'Keep it under 600 characters.').default(''),
   availability: z.string().trim().max(120).default(''),
+  shootCapacity: z.enum(SHOOT_CAPACITIES).nullable().default(null),
   categoryId: z.string().uuid('Choose your category.'),
   contentStyles: z.array(z.string()).min(1, 'Choose at least one content style.'),
   languages: z.array(z.string()).min(1, 'Choose at least one language.'),
@@ -133,6 +135,15 @@ export const adminCreatorEditSchema = z.object({
 
   bio: z.string().trim().max(600, 'Keep it under 600 characters.').default(''),
   availability: z.string().trim().max(120).default(''),
+  // A native <select> can only ever submit a string, so "not specified"
+  // arrives as '' — normalised to null here rather than in the action,
+  // so updateCreatorProfile only ever sees the same ShootCapacity | null
+  // shape saveProfile does.
+  shootCapacity: z
+    .union([z.enum(SHOOT_CAPACITIES), z.literal('')])
+    .nullable()
+    .default(null)
+    .transform((v) => (v ? v : null)),
 });
 
 export type AdminCreatorEdit = z.infer<typeof adminCreatorEditSchema>;

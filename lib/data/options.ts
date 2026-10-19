@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import type { Category, ContentStyle } from '@/lib/types';
 
-/** Option lists live in the database so BCM can edit them. Nothing in a
+/** Option lists live in the database so BCN can edit them. Nothing in a
  *  component hardcodes these. */
 
 export async function getCategories(): Promise<Category[]> {

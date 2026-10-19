@@ -23,7 +23,7 @@ const reviewSchema = z.object({
 });
 
 /**
- * BCM moves an application through the pipeline. The service-role client
+ * BCN moves an application through the pipeline. The service-role client
  * bypasses RLS, so the admin session check below is the primary permission
  * check. `guard_creator_review_fields()` (migration 0004) still refuses this
  * write from anything that isn't `auth.role() = 'service_role'` or an

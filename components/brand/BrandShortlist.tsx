@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import DeliverableReview from './DeliverableReview';
 import FormField from '@/components/shared/FormField';
 import Button from '@/components/shared/Button';
+import StatusPill from '@/components/shared/StatusPill';
 import { updateBriefAsBrand } from '@/app/actions/brand-portal';
 import { languageLabel } from '@/lib/languages';
 import { cx, formatDate } from '@/lib/utils';
@@ -25,11 +26,12 @@ function ProgressSummary({ entries }: { entries: ShortlistEntry[] }) {
 }
 
 /** Everything about one creator beyond name + decision — portfolio, rate,
- *  and (once accepted) the actual status of their work. Hidden until the
- *  creator's row is opened, which is the whole fix for "too cluttered": a
- *  brand with several shortlisted creators used to see all of this, for all
- *  of them, all the time. Purely informational — this page never decides
- *  anything on a creator anymore, see ApprovalsQueue for that. */
+ *  and the actual status of their work. Hidden until the creator's row is
+ *  opened, which is the whole fix for "too cluttered": a brand with several
+ *  shortlisted creators used to see all of this, for all of them, all the
+ *  time. Purely informational — a brand has no accept/reject decision to
+ *  make on a creator at all anymore; admin's own shortlist action is the
+ *  whole approval now (see replaceShortlist, app/actions/brief.ts). */
 function CreatorDetail({ creator }: { creator: ShortlistEntry }) {
   return (
     <div className={styles.creatorDetail}>
@@ -179,18 +181,30 @@ function BriefRow({
   const [isEditing, setIsEditing] = useState(false);
 
   // A brief's ongoing status is only about creators actually doing the
-  // work. A rejected creator has none — showing them here read as
-  // unexplained clutter (they're not coming back). A pending one doesn't
-  // have a work status yet either, and deciding on them is Approvals' job,
-  // not this page's — so both are left out, not just rejected.
+  // work. Every freshly-shortlisted creator is inserted as 'accepted'
+  // already (admin's shortlist action is the whole approval now — brands
+  // don't decide); 'rejected'/'pending' only ever happen via admin's own
+  // manual override, and a creator in either of those states has no work
+  // status to show here, so they're left out rather than shown as clutter.
   const working = shortlist.filter((c) => c.decision === 'accepted');
 
   return (
     <div className={cx(styles.briefCard, 'glass')}>
       <button type="button" className={styles.briefHead} onClick={onToggle} aria-expanded={isOpen}>
         <div>
-          <h2 className={styles.name}>{brief.title}</h2>
-          {shortlist.length > 0 ? <ProgressSummary entries={shortlist} /> : <p className={styles.meta}>Nothing shortlisted yet</p>}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+            <h2 className={styles.name}>{brief.title}</h2>
+            {brief.origin === 'brand' && brief.review_status !== 'approved' && (
+              <StatusPill status={brief.review_status} />
+            )}
+          </div>
+          {brief.review_status === 'pending' ? (
+            <p className={styles.meta}>Submitted — BCN is reviewing this request.</p>
+          ) : shortlist.length > 0 ? (
+            <ProgressSummary entries={shortlist} />
+          ) : (
+            <p className={styles.meta}>Nothing shortlisted yet</p>
+          )}
         </div>
         <span className={styles.chevron} aria-hidden="true">
           {isOpen ? '−' : '+'}
@@ -224,7 +238,7 @@ function BriefRow({
 
           {working.length === 0 ? (
             <p className={styles.empty}>
-              {shortlist.length === 0 ? 'Nothing shortlisted here yet.' : 'No creators accepted yet — check Approvals.'}
+              {shortlist.length === 0 ? 'Nothing shortlisted here yet.' : 'No creators actively working on this yet.'}
             </p>
           ) : (
             <div className={styles.creatorList}>
@@ -251,28 +265,29 @@ function BriefRow({
  *  to see everything, for everyone, at once; now landing here shows just
  *  brief titles and a one-line progress count.
  *
- *  Purely a status view — no Accept/Reject here. Mixing "here's your brief"
- *  with "decide on this creator" made the CTA read as if accepting/rejecting
- *  was part of browsing the brief; that decision now lives on its own,
- *  dedicated page (see ApprovalsQueue / /brand/approvals). */
+ *  Purely a status view — there's no Accept/Reject anywhere in the brand
+ *  portal at all anymore. Admin's own shortlist decision is the whole
+ *  approval now; a brand just watches what's happening on their brief. */
 export default function BrandShortlist({ briefs }: { briefs: BrandDashboardBrief[] }) {
   const [openBriefId, setOpenBriefId] = useState<string | null>(briefs.length === 1 ? briefs[0].brief.id : null);
 
-  if (briefs.length === 0) {
-    return <p className={styles.empty}>No briefs yet. BCM will add one when there&rsquo;s a shortlist for you.</p>;
-  }
-
   return (
     <div className={styles.briefList}>
-      {briefs.map(({ brief, shortlist }) => (
-        <BriefRow
-          key={brief.id}
-          brief={brief}
-          shortlist={shortlist}
-          isOpen={openBriefId === brief.id}
-          onToggle={() => setOpenBriefId((cur) => (cur === brief.id ? null : brief.id))}
-        />
-      ))}
+      {briefs.length === 0 ? (
+        <p className={styles.empty}>
+          No briefs yet. BCN will add one, or use Create Brief to request one yourself.
+        </p>
+      ) : (
+        briefs.map(({ brief, shortlist }) => (
+          <BriefRow
+            key={brief.id}
+            brief={brief}
+            shortlist={shortlist}
+            isOpen={openBriefId === brief.id}
+            onToggle={() => setOpenBriefId((cur) => (cur === brief.id ? null : brief.id))}
+          />
+        ))
+      )}
     </div>
   );
 }

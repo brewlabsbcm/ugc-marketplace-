@@ -6,10 +6,10 @@ import styles from './admin.module.css';
 /**
  * The brief-level "where are we" summary — campaign status, overall
  * progress, how much is pending, and the single next thing to do. Sits
- * above the existing Brief details/Shortlist/Creator journey cards so
- * admin doesn't have to read every creator card to answer that question.
- * Pure display: no actions live here, those stay on the per-creator cards
- * below and in Action Required.
+ * above the Brief/Actions tabs (BriefForm/BriefActions, switched by
+ * BriefTabs) so admin doesn't have to read every creator card to answer
+ * that question. Pure display: no actions live here, those stay on the
+ * per-creator cards in the Actions tab and in Action Required.
  */
 export default function BriefOverview({
   brief,

@@ -17,6 +17,19 @@ export type DeliverableType = 'script' | 'video';
 export type DeliverableStatus = 'pending_admin' | 'pending_brand' | 'approved' | 'rejected';
 export type DeliverableRejectedBy = 'admin' | 'brand';
 export type ShippingStatus = 'not_shipped' | 'shipped' | 'delivered';
+export type BriefApplicationStatus = 'pending' | 'shortlisted' | 'declined';
+export type BriefOrigin = 'admin' | 'brand';
+export type BriefReviewStatus = 'pending' | 'approved' | 'declined';
+export type BriefApprovalStatus = 'pending' | 'approved' | 'changes_requested';
+export type BrandInquiryHelpType =
+  | 'UGC Content Creation'
+  | 'Creator/Influencer Partnerships'
+  | 'Product Seeding & Gifting'
+  | 'UGC for Paid Ads (Whitelisting/Spark Ads)'
+  | 'Something else';
+export type BrandInquiryBusinessStatus = 'Business is currently active' | 'Business is not yet active';
+export type ShootCapacity = '1-2 shoots' | '3-5 shoots' | '6+ shoots';
+export type ContentFormat = 'reel' | 'story' | 'static_post' | 'youtube_short' | 'long_form_video' | 'other';
 export type SocialPlatform =
   | 'instagram'
   | 'youtube'
@@ -68,6 +81,7 @@ export interface Database {
           referred_by: string | null;
           bio: string;
           availability: string;
+          shoot_capacity: ShootCapacity | null;
           status: CreatorStatus;
           created_at: string;
           reviewed_at: string | null;
@@ -93,6 +107,7 @@ export interface Database {
           referred_by?: string | null;
           bio?: string;
           availability?: string;
+          shoot_capacity?: ShootCapacity | null;
           status?: CreatorStatus;
           created_at?: string;
           reviewed_at?: string | null;
@@ -118,6 +133,7 @@ export interface Database {
           referred_by?: string | null;
           bio?: string;
           availability?: string;
+          shoot_capacity?: ShootCapacity | null;
           status?: CreatorStatus;
           created_at?: string;
           reviewed_at?: string | null;
@@ -213,6 +229,14 @@ export interface Database {
           created_by: string;
           created_at: string;
           shared_at: string | null;
+          open_for_applications: boolean;
+          origin: BriefOrigin;
+          review_status: BriefReviewStatus;
+          deliverables: string | null;
+          estimated_pay: string | null;
+          content_format: ContentFormat[] | null;
+          deadline: string | null;
+          required_platform: SocialPlatform[] | null;
         };
         Insert: {
           id?: string;
@@ -222,6 +246,14 @@ export interface Database {
           created_by: string;
           created_at?: string;
           shared_at?: string | null;
+          open_for_applications?: boolean;
+          origin?: BriefOrigin;
+          review_status?: BriefReviewStatus;
+          deliverables?: string | null;
+          estimated_pay?: string | null;
+          content_format?: ContentFormat[] | null;
+          deadline?: string | null;
+          required_platform?: SocialPlatform[] | null;
         };
         Update: {
           id?: string;
@@ -231,6 +263,167 @@ export interface Database {
           created_by?: string;
           created_at?: string;
           shared_at?: string | null;
+          open_for_applications?: boolean;
+          origin?: BriefOrigin;
+          review_status?: BriefReviewStatus;
+          deliverables?: string | null;
+          estimated_pay?: string | null;
+          content_format?: ContentFormat[] | null;
+          deadline?: string | null;
+          required_platform?: SocialPlatform[] | null;
+        };
+        Relationships: [];
+      };
+      brief_applications: {
+        Row: {
+          id: string;
+          brief_id: string;
+          creator_id: string;
+          message: string | null;
+          status: BriefApplicationStatus;
+          applied_at: string;
+          decided_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          brief_id: string;
+          creator_id: string;
+          message?: string | null;
+          status?: BriefApplicationStatus;
+          applied_at?: string;
+          decided_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          brief_id?: string;
+          creator_id?: string;
+          message?: string | null;
+          status?: BriefApplicationStatus;
+          applied_at?: string;
+          decided_at?: string | null;
+        };
+        Relationships: [];
+      };
+      brief_target_categories: {
+        Row: { brief_id: string; category_id: string };
+        Insert: { brief_id: string; category_id: string };
+        Update: { brief_id?: string; category_id?: string };
+        Relationships: [];
+      };
+      creator_payout_details: {
+        Row: {
+          id: string;
+          creator_id: string;
+          account_holder_name: string;
+          bank_name: string;
+          account_number: string;
+          ifsc: string;
+          pan_number: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          creator_id: string;
+          account_holder_name: string;
+          bank_name: string;
+          account_number: string;
+          ifsc: string;
+          pan_number: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          creator_id?: string;
+          account_holder_name?: string;
+          bank_name?: string;
+          account_number?: string;
+          ifsc?: string;
+          pan_number?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      brief_approvals: {
+        Row: {
+          id: string;
+          brief_id: string;
+          creator_id: string;
+          stage_label: string;
+          link: string | null;
+          details: string | null;
+          status: BriefApprovalStatus;
+          brand_note: string | null;
+          created_at: string;
+          responded_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          brief_id: string;
+          creator_id: string;
+          stage_label: string;
+          link?: string | null;
+          details?: string | null;
+          status?: BriefApprovalStatus;
+          brand_note?: string | null;
+          created_at?: string;
+          responded_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          brief_id?: string;
+          creator_id?: string;
+          stage_label?: string;
+          link?: string | null;
+          details?: string | null;
+          status?: BriefApprovalStatus;
+          brand_note?: string | null;
+          created_at?: string;
+          responded_at?: string | null;
+        };
+        Relationships: [];
+      };
+      creator_shipping_addresses: {
+        Row: {
+          id: string;
+          creator_id: string;
+          recipient_name: string;
+          phone: string;
+          address_line1: string;
+          address_line2: string | null;
+          city: string;
+          state: string;
+          pincode: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          creator_id: string;
+          recipient_name: string;
+          phone: string;
+          address_line1: string;
+          address_line2?: string | null;
+          city: string;
+          state: string;
+          pincode: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          creator_id?: string;
+          recipient_name?: string;
+          phone?: string;
+          address_line1?: string;
+          address_line2?: string | null;
+          city?: string;
+          state?: string;
+          pincode?: string;
+          created_at?: string;
+          updated_at?: string;
         };
         Relationships: [];
       };
@@ -342,6 +535,63 @@ export interface Database {
           admin_review_started_at?: string | null;
           admin_decided_at?: string | null;
           brand_decided_at?: string | null;
+        };
+        Relationships: [];
+      };
+      brand_inquiries: {
+        Row: {
+          id: string;
+          company_name: string;
+          contact_name: string;
+          email: string;
+          phone: string | null;
+          message: string;
+          help_type: BrandInquiryHelpType;
+          business_status: BrandInquiryBusinessStatus;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          company_name: string;
+          contact_name: string;
+          email: string;
+          phone?: string | null;
+          message?: string;
+          help_type: BrandInquiryHelpType;
+          business_status: BrandInquiryBusinessStatus;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          company_name?: string;
+          contact_name?: string;
+          email?: string;
+          phone?: string | null;
+          message?: string;
+          help_type?: BrandInquiryHelpType;
+          business_status?: BrandInquiryBusinessStatus;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      creator_agreement_acceptances: {
+        Row: {
+          id: string;
+          creator_id: string;
+          agreement_version: number;
+          accepted_at: string;
+        };
+        Insert: {
+          id?: string;
+          creator_id: string;
+          agreement_version: number;
+          accepted_at?: string;
+        };
+        Update: {
+          id?: string;
+          creator_id?: string;
+          agreement_version?: number;
+          accepted_at?: string;
         };
         Relationships: [];
       };

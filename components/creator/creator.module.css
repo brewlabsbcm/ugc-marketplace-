@@ -361,6 +361,12 @@
   word-break: break-word;
 }
 
+.contentLink {
+  color: var(--bcm-accent);
+  text-decoration: underline;
+  word-break: break-word;
+}
+
 /* ---- Overview ------------------------------------------------------------ */
 
 .statRow {

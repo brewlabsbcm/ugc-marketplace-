@@ -4,7 +4,9 @@ import { signOut } from '@/app/actions/auth';
 import { ROUTES } from '@/lib/routes';
 
 const NAV: NavItem[] = [
-  { label: 'Briefs', href: ROUTES.brand.dashboard },
+  { label: 'Home', href: ROUTES.brand.home },
+  { label: 'Creator Status', href: ROUTES.brand.dashboard },
+  { label: 'Create Brief', href: ROUTES.brand.createBrief },
   { label: 'Approvals', href: ROUTES.brand.approvals },
   { label: 'Settings', href: ROUTES.brand.settings },
 ];

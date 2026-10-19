@@ -4,7 +4,7 @@ import type { AdminNote, Creator, SocialPlatform } from '@/lib/types';
 import type { Database } from '@/lib/database.types';
 
 /**
- * BCM-side reads. Admins have no Supabase session (see lib/admin/session.ts),
+ * BCN-side reads. Admins have no Supabase session (see lib/admin/session.ts),
  * so there's no RLS to lean on here — the service-role client bypasses it
  * entirely, and the admin session cookie (checked by middleware and by each
  * caller) is what actually gates access to these functions.

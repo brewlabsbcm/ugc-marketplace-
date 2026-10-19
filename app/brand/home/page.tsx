@@ -1,0 +1,26 @@
+import { redirect } from 'next/navigation';
+import BrandShell from '@/components/brand/BrandShell';
+import BrandHome from '@/components/brand/BrandHome';
+import { getBrandDashboard } from '@/lib/data/brief';
+import { getBrandApprovals } from '@/lib/data/approvals';
+import { ROUTES } from '@/lib/routes';
+
+export const metadata = { title: 'Home · Blackcoffee Creator Network' };
+
+export default async function BrandHomePage() {
+  const found = await getBrandDashboard();
+  if (!found || found.brand.status !== 'active') redirect(ROUTES.brand.login);
+
+  const approvals = await getBrandApprovals();
+
+  return (
+    <BrandShell
+      pageTitle={found.brand.name}
+      pageSub="What needs your attention right now."
+      sessionName={found.brand.name}
+      sessionEmail={found.brand.contact_email}
+    >
+      <BrandHome briefs={found.briefs} approvals={approvals} />
+    </BrandShell>
+  );
+}

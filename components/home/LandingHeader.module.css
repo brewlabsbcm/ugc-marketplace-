@@ -30,26 +30,11 @@
   font-style: normal;
 }
 
-.sup {
-  font-family: var(--font-mono);
-  font-size: 8px;
-  letter-spacing: 0.15em;
-}
-
-.clock {
-  margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--bcm-crema);
-}
-
 .actions {
   display: flex;
   align-items: center;
   gap: 22px;
-  margin-left: 26px;
+  margin-left: auto;
 }
 
 .login {
@@ -75,12 +60,3 @@
   padding-bottom: 2px;
 }
 
-@media (max-width: 640px) {
-  .clock {
-    display: none;
-  }
-
-  .actions {
-    margin-left: auto;
-  }
-}

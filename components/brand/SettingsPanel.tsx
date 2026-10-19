@@ -72,7 +72,7 @@ function DeactivateSection() {
     <div className={styles.section}>
       <p className={styles.sectionTitle}>Deactivate account</p>
       <p className={styles.groupHint} style={{ marginBottom: '0.8rem' }}>
-        Signs you out and ends access to every brief. Contact BCM if you want back in later.
+        Signs you out and ends access to every brief. Contact BCN if you want back in later.
       </p>
       {error && <p className={styles.authNoteError}>{error}</p>}
       <Button variant="danger" size="small" disabled={isPending} onClick={() => setConfirmOpen(true)}>
@@ -82,7 +82,7 @@ function DeactivateSection() {
       <ConfirmDialog
         open={confirmOpen}
         title="Deactivate your account?"
-        message="You'll be signed out immediately and lose access to every brief and shortlist here. Someone at BCM will need to reactivate you later — this can't be undone from your side."
+        message="You'll be signed out immediately and lose access to every brief and shortlist here. Someone at BCN will need to reactivate you later — this can't be undone from your side."
         confirmLabel="Deactivate"
         danger
         isPending={isPending}

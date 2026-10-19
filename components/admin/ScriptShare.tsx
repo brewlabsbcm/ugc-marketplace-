@@ -35,10 +35,10 @@ export default function ScriptShare({
     <>
       <textarea
         className={styles.textarea}
-        rows={6}
+        rows={2}
         value={content}
         onChange={(e) => setContent(e.target.value)}
-        placeholder="Write or paste the script to share with this creator."
+        placeholder="Paste a link to the script (Google Doc, Notion, Drive — link only, not the script text itself)."
         disabled={isPending}
       />
       {error && <p className={styles.queueError}>{error}</p>}

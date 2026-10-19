@@ -57,15 +57,25 @@ export async function middleware(request: NextRequest) {
     ROUTES.creator.dashboard,
     ROUTES.creator.profile,
     ROUTES.creator.briefs,
+    ROUTES.creator.opportunities,
+    ROUTES.creator.availability,
+    ROUTES.creator.payments,
     ROUTES.creator.settings,
     ROUTES.creator.createPassword,
     ROUTES.creator.resetPassword,
+    ROUTES.creator.agreement,
   ];
   if (!user && creatorOnly.some((route) => pathname.startsWith(route))) {
     return NextResponse.redirect(new URL(ROUTES.creator.login, request.url));
   }
 
-  const brandOnly = [ROUTES.brand.dashboard, ROUTES.brand.approvals, ROUTES.brand.settings];
+  const brandOnly = [
+    ROUTES.brand.home,
+    ROUTES.brand.dashboard,
+    ROUTES.brand.createBrief,
+    ROUTES.brand.approvals,
+    ROUTES.brand.settings,
+  ];
   if (!user && brandOnly.some((route) => pathname.startsWith(route))) {
     return NextResponse.redirect(new URL(ROUTES.brand.login, request.url));
   }

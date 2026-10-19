@@ -10,7 +10,12 @@ import ConfirmDialog from '@/components/shared/ConfirmDialog';
 import { OptionTileGroup, type Option } from '@/components/shared/OptionTile';
 import { updateCreatorProfile } from '@/app/actions/admin-creator';
 import { reviewCreator } from '@/app/actions/review';
-import { adminCreatorEditSchema, type AdminCreatorEdit, type AdminCreatorEditInput } from '@/lib/schemas/creator';
+import {
+  adminCreatorEditSchema,
+  SHOOT_CAPACITIES,
+  type AdminCreatorEdit,
+  type AdminCreatorEditInput,
+} from '@/lib/schemas/creator';
 import { AGE_GROUP_OPTIONS, EQUIPMENT_OPTIONS, GENDER_OPTIONS, RATE_BAND_OPTIONS, TURNAROUND_OPTIONS } from '@/lib/options';
 import { LANGUAGES } from '@/lib/languages';
 import { ROUTES } from '@/lib/routes';
@@ -123,6 +128,7 @@ export default function CreatorEditForm({
   const {
     register,
     control,
+    watch,
     handleSubmit,
     formState: { errors },
   } = useForm<AdminCreatorEditInput, unknown, AdminCreatorEdit>({
@@ -130,6 +136,8 @@ export default function CreatorEditForm({
     mode: 'onTouched',
     defaultValues,
   });
+
+  const availability = watch('availability');
 
   const onSubmit = (values: AdminCreatorEdit) => {
     setMessage(null);
@@ -312,7 +320,30 @@ export default function CreatorEditForm({
       <label className={styles.filterLabel} htmlFor="admin-availability" style={{ marginTop: '1rem', display: 'block' }}>
         Availability
       </label>
-      <textarea id="admin-availability" className={styles.textarea} rows={2} {...register('availability')} />
+      <select id="admin-availability" className={styles.filterSelect} {...register('availability')}>
+        <option value="Available">Available</option>
+        <option value="Not available">Not available</option>
+      </select>
+
+      {availability !== 'Not available' && (
+        <>
+          <label
+            className={styles.filterLabel}
+            htmlFor="admin-shoot-capacity"
+            style={{ marginTop: '1rem', display: 'block' }}
+          >
+            Shoot capacity
+          </label>
+          <select id="admin-shoot-capacity" className={styles.filterSelect} {...register('shootCapacity')}>
+            <option value="">Not specified</option>
+            {SHOOT_CAPACITIES.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
 
       <div className={styles.actions} style={{ marginTop: '1.6rem' }}>
         <Button type="submit" variant="primary" disabled={isPending}>

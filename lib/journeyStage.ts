@@ -1,5 +1,5 @@
 import type { CreatorCategoryTag } from '@/lib/data/admin';
-import type { BriefDecision, Deliverable, ShippingStatus } from '@/lib/types';
+import type { BriefApproval, BriefDecision, Deliverable, ShippingAddress, ShippingStatus } from '@/lib/types';
 import type { Tone } from '@/components/shared/StatusPill';
 
 /**
@@ -55,6 +55,14 @@ export interface ShortlistEntry {
   decidedAt: string | null;
   deliverables: CreatorDeliverables;
   journey: CreatorJourney;
+  /** Admin-only, same reasoning as `rateBand` — null on a brand's own read
+   *  of this shortlist (see getShortlist's `includePricing` gate). */
+  shippingAddress: ShippingAddress | null;
+  /** Every "sent to brand for approval" request raised from this creator's
+   *  journey rows, newest first — admin-only (same gate as above); the
+   *  brand's own equivalent view is the dedicated Approvals tab, not this
+   *  shortlist. */
+  approvals: BriefApproval[];
 }
 
 /**
@@ -67,7 +75,8 @@ export interface ShortlistEntry {
  */
 export function deriveJourneyStage(
   entry: Pick<ShortlistEntry, 'decision' | 'journey' | 'deliverables'>,
-  briefShared: boolean
+  briefShared: boolean,
+  forCreator = false
 ): string {
   const { decision, journey, deliverables } = entry;
 
@@ -84,13 +93,23 @@ export function deriveJourneyStage(
   if (deliverables.script) return 'Video pending';
 
   if (journey.deliveredAt) return 'Product delivered';
-  if (journey.shippedAt) return 'Product shipped';
+  if (journey.shippedAt) return forCreator ? 'Product received' : 'Product shipped';
   if (journey.finalizedAt) return 'Creator finalized';
-  if (journey.mouReceivedAt) return 'MOU received';
-  if (journey.mouSentAt) return 'MOU sent';
-  if (journey.commercialsAgreedAt) return 'Commercials agreed';
+  // Commercials and MOU are admin/brand's own granular tracking of a
+  // process that, for now, still happens over email outside the platform —
+  // a creator doesn't need three separate phrases for it, just that it's
+  // the thing currently in progress.
+  if (journey.mouReceivedAt) return forCreator ? 'Deliverables agreement in progress' : 'MOU received';
+  if (journey.mouSentAt) return forCreator ? 'Deliverables agreement in progress' : 'MOU sent';
+  if (journey.commercialsAgreedAt) return forCreator ? 'Deliverables agreement in progress' : 'Commercials agreed';
 
-  if (decision === 'accepted') return 'Brand approved';
+  // A creator only ever sees briefs they're already accepted on (RLS scopes
+  // `briefs` to decision='accepted' rows), so "Brand approved" is internal
+  // admin/brand vocabulary a creator would hit on every single project at
+  // this point — not a milestone worth naming to them. "Shortlisted" and
+  // "Brand rejected" are correspondingly unreachable from a creator's own
+  // view for the same reason; left in place for admin/brand callers.
+  if (decision === 'accepted') return forCreator ? 'Accepted' : 'Brand approved';
   if (decision === 'rejected') return 'Brand rejected';
   if (briefShared) return 'Shared — awaiting brand decision';
   return 'Shortlisted';
@@ -101,7 +120,13 @@ export function deriveJourneyStage(
  *  maps it to one directly, passed via `StatusPill`'s `tone` prop. */
 export function stageTone(stage: string): Tone {
   if (stage.includes('rejected')) return 'danger';
-  if (stage === 'Payment done' || stage === 'Completed' || stage.includes('approved') || stage.includes('delivered'))
+  if (
+    stage === 'Payment done' ||
+    stage === 'Completed' ||
+    stage === 'Accepted' ||
+    stage.includes('approved') ||
+    stage.includes('delivered')
+  )
     return 'success';
   if (stage === 'Shortlisted' || stage.includes('awaiting')) return 'warning';
   return 'info';
@@ -121,25 +146,53 @@ export function stageTone(stage: string): Tone {
  * commercials and the MOU are both in, the creator is finalized in every
  * way this checklist cares about; admin can still record the explicit
  * finalize timestamp elsewhere, it just isn't a separate visible step.
+ *
+ * The creator-facing order/wording (`forCreator`) matches the platform-first
+ * flow: Shortlisted → Deliverables agreement → Script shared → Product
+ * received → Video delivered → Completed → Payment. Admin/brand keep the
+ * original order and the separate "Brand approved" step, which is real
+ * signal for them (see deriveJourneyStage's forCreator note).
+ *
+ * "Deliverables agreement" done-ness is the same fact for everyone —
+ * admin's commercials/MOU tracking — just labeled differently for the
+ * creator. An earlier version gated this behind a creator on-platform
+ * acknowledgment step; reverted (migration 0033) since the real Creator
+ * Agreement and the MOU process already cover that ground.
  */
 export function deriveChecklist(
-  entry: Pick<ShortlistEntry, 'decision' | 'journey' | 'deliverables'>
+  entry: Pick<ShortlistEntry, 'decision' | 'journey' | 'deliverables'>,
+  forCreator = false
 ): { label: string; state: 'done' | 'current' | 'pending' }[] {
   const { journey, deliverables } = entry;
 
-  const sequence = [
-    { label: 'Shortlisted', done: true },
-    { label: 'Brand approved', done: entry.decision === 'accepted' },
-    {
-      label: 'Commercials & MOU agreed',
-      done: Boolean(journey.commercialsAgreedAt) && Boolean(journey.mouReceivedAt),
-    },
-    { label: 'Product shipped', done: journey.shippingStatus !== 'not_shipped' },
-    { label: 'Script shared', done: Boolean(deliverables.script) },
-    { label: 'Video submitted', done: deliverables.video?.status === 'approved' },
-    { label: 'Completed', done: Boolean(journey.completedAt) },
-    { label: 'Payment done', done: Boolean(journey.paymentCompletedAt) },
-  ];
+  const deliverablesAgreement = {
+    label: forCreator ? 'Deliverables agreement' : 'Commercials & MOU agreed',
+    done: Boolean(journey.commercialsAgreedAt) && Boolean(journey.mouReceivedAt),
+  };
+  const productShipped = {
+    label: forCreator ? 'Product received' : 'Product shipped',
+    done: journey.shippingStatus !== 'not_shipped',
+  };
+  const scriptShared = { label: 'Script shared', done: Boolean(deliverables.script) };
+  const videoStep = {
+    label: forCreator ? 'Video delivered' : 'Video submitted',
+    done: deliverables.video?.status === 'approved',
+  };
+  const completed = { label: 'Completed', done: Boolean(journey.completedAt) };
+  const paymentDone = { label: 'Payment done', done: Boolean(journey.paymentCompletedAt) };
+
+  const sequence = forCreator
+    ? [{ label: 'Shortlisted', done: true }, deliverablesAgreement, scriptShared, productShipped, videoStep, completed, paymentDone]
+    : [
+        { label: 'Shortlisted', done: true },
+        { label: 'Brand approved', done: entry.decision === 'accepted' },
+        deliverablesAgreement,
+        productShipped,
+        scriptShared,
+        videoStep,
+        completed,
+        paymentDone,
+      ];
 
   let currentAssigned = false;
   return sequence.map(({ label, done }) => {

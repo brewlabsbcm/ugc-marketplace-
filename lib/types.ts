@@ -15,6 +15,12 @@ export type {
   DeliverableRejectedBy,
   ShippingStatus,
   SocialPlatform,
+  BriefApplicationStatus,
+  BriefOrigin,
+  BriefReviewStatus,
+  ShootCapacity,
+  ContentFormat,
+  BriefApprovalStatus,
 } from './database.types';
 
 type Tables = Database['public']['Tables'];
@@ -37,3 +43,10 @@ export type SocialProfile = Tables['creator_social_profiles']['Row'];
 export type SampleLink = Tables['creator_sample_links']['Row'];
 
 export type AdminNote = Tables['admin_notes']['Row'];
+
+export type AgreementAcceptance = Tables['creator_agreement_acceptances']['Row'];
+
+export type PayoutDetails = Tables['creator_payout_details']['Row'];
+export type ShippingAddress = Tables['creator_shipping_addresses']['Row'];
+export type BriefApproval = Tables['brief_approvals']['Row'];
+export type BriefApplication = Tables['brief_applications']['Row'];

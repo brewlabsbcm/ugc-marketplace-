@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { ROUTES } from '@/lib/routes';
-import { useClock } from './useClock';
 import styles from './LandingFooter.module.css';
 
 const EMAIL = 'brew@blackcoffee.media';
@@ -22,8 +21,6 @@ function ShakeLetters({ text }: { text: string }) {
 }
 
 export default function LandingFooter() {
-  const time = useClock();
-
   return (
     <footer className={styles.footer}>
       <div className={styles.fgrid}>
@@ -40,6 +37,7 @@ export default function LandingFooter() {
           <span className={styles.colLabel}>Get started</span>
           <Link href={ROUTES.becomeCreator}>Apply to the roster</Link>
           <Link href={ROUTES.creator.login}>Creator login</Link>
+          <Link href={ROUTES.forBrands}>Work with us</Link>
         </div>
 
         <div className={styles.fcol}>
@@ -52,8 +50,6 @@ export default function LandingFooter() {
       </div>
       <div className={styles.fbase}>
         <span>&copy; {new Date().getFullYear()} BlackCoffee Media LLP</span>
-        <span>Vadodara &middot; Mumbai</span>
-        <span>{time ? `IST ${time}` : ''}</span>
         <span className={styles.legal}>
           <Link href={ROUTES.privacy}>Privacy</Link>
           <Link href={ROUTES.terms}>Terms</Link>

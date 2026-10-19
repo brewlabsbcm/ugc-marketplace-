@@ -2,16 +2,16 @@ import type { Deliverable, DeliverableType } from '@/lib/types';
 import styles from './brand.module.css';
 
 const VIDEO_STATUS_TEXT: Record<Deliverable['status'], string> = {
-  pending_admin: 'BCM is reviewing this',
-  pending_brand: 'BCM is reviewing this',
+  pending_admin: 'BCN is reviewing this',
+  pending_brand: 'BCN is reviewing this',
   approved: 'Approved',
   rejected: 'Changes requested',
 };
 
 /**
- * Read-only — BCM owns the whole review now (see migration 0016), the
+ * Read-only — BCN owns the whole review now (see migration 0016), the
  * brand just watches it happen. Nothing renders for a deliverable that
- * doesn't exist yet, or one BCM hasn't cleared (RLS hides pending_admin
+ * doesn't exist yet, or one BCN hasn't cleared (RLS hides pending_admin
  * entirely).
  *
  * Script and video are deliberately NOT symmetric here. A script is

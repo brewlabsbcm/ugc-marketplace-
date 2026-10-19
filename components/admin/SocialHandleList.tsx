@@ -2,7 +2,7 @@ import type { SocialPlatform } from '@/lib/types';
 import styles from './admin.module.css';
 
 /** Instagram opens straight to the profile — it's the platform every
- *  creator is asked for and the one BCM actually clicks through during
+ *  creator is asked for and the one BCN actually clicks through during
  *  review. When it's missing (or blank), the first portfolio/sample link
  *  stands in for it instead, so there's still something to click through
  *  to rather than a dead end. */

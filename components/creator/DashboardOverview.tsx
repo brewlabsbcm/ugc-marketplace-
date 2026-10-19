@@ -55,7 +55,7 @@ export default function DashboardOverview({ briefs }: { briefs: MyBriefView[] })
 
       <div className={styles.overviewList}>
         {briefs.map((b) => {
-          const stage = deriveJourneyStage(b, true);
+          const stage = deriveJourneyStage(b, true, true);
           return (
             <Link key={b.briefId} href={ROUTES.creator.briefs} className={cx(styles.overviewRow, 'glass')}>
               <div>

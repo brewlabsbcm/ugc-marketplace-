@@ -6,7 +6,6 @@ import Button from '@/components/shared/Button';
 import { receiveMou, updateShipping } from '@/app/actions/journey';
 import type { ActionRequiredItem, ActionRequiredKind } from '@/lib/data/brief';
 import { formatDate } from '@/lib/utils';
-import { ROUTES } from '@/lib/routes';
 import styles from './admin.module.css';
 
 type KindFilter = 'all' | ActionRequiredKind;
@@ -15,7 +14,6 @@ const KIND_LABEL: Record<ActionRequiredKind, string> = {
   // Always video — a script is never a review item (see lib/data/brief.ts's
   // getActionRequiredItems, filtered by type at the query itself).
   deliverable: 'Video',
-  brand_approval: 'Brand approval',
   mou: 'MOU',
   shipping: 'Shipping',
 };
@@ -23,14 +21,6 @@ const KIND_LABEL: Record<ActionRequiredKind, string> = {
 function QuickAction({ item, onDone }: { item: ActionRequiredItem; onDone: () => void }) {
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
-
-  if (item.kind === 'brand_approval') {
-    return (
-      <Button variant="ghost" size="small" href={`${ROUTES.admin.brands}/${item.brandId}/briefs/${item.briefId}`}>
-        Open brief
-      </Button>
-    );
-  }
 
   if (item.kind === 'mou') {
     const markReceived = () => {
@@ -71,12 +61,11 @@ function QuickAction({ item, onDone }: { item: ActionRequiredItem; onDone: () =>
 }
 
 /**
- * Everything on admin's desk across every brief, not just video review —
- * replaces the old ApprovalsQueue. Video rows reuse DeliverableReview
- * unchanged (script never appears here at all — see getActionRequiredItems);
- * the other three kinds are simple record-now actions, since admin isn't
- * reviewing anything there, just marking that something already happened
- * (or nudging the brand for a decision that's theirs to make).
+ * Everything on admin's desk across every brief, not just video review.
+ * Video rows reuse DeliverableReview unchanged (script never appears here
+ * at all — see getActionRequiredItems); the other two kinds are simple
+ * record-now actions, since admin isn't reviewing anything there, just
+ * marking that something already happened.
  */
 export default function ActionRequiredQueue({ items }: { items: ActionRequiredItem[] }) {
   const [list, setList] = useState(items);
@@ -118,7 +107,6 @@ export default function ActionRequiredQueue({ items }: { items: ActionRequiredIt
         <div className={styles.queueCounts}>
           <span className={styles.pendingBadge}>{list.length} pending</span>
           <span>{countOf('deliverable')} video</span>
-          <span>{countOf('brand_approval')} brand approval</span>
           <span>{countOf('mou')} MOU</span>
           <span>{countOf('shipping')} shipping</span>
         </div>

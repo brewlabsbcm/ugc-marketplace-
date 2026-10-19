@@ -9,8 +9,8 @@ import type { Deliverable } from '@/lib/types';
 import styles from './creator.module.css';
 
 const STATUS_LABEL: Record<Deliverable['status'], string> = {
-  pending_admin: 'Waiting on BCM review',
-  pending_brand: 'Waiting on BCM review',
+  pending_admin: 'Waiting on BCN review',
+  pending_brand: 'Waiting on BCN review',
   approved: 'Approved',
   rejected: 'Changes requested',
 };
@@ -78,7 +78,7 @@ export default function DeliverableSection({
 
       {deliverable?.status === 'rejected' && (
         <p className={styles.feedbackBox}>
-          BCM asked for changes{deliverable.feedback ? `: ${deliverable.feedback}` : '.'}
+          BCN asked for changes{deliverable.feedback ? `: ${deliverable.feedback}` : '.'}
         </p>
       )}
 
@@ -91,7 +91,7 @@ export default function DeliverableSection({
             rows={2}
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder="Paste your video link (Drive, YouTube unlisted, wherever it lives)."
+            placeholder="Paste your video link (Drive, YouTube unlisted, wherever it lives) — link only, not the video file."
             disabled={isPending}
           />
           {error && <span className={styles.fieldError}>{error}</span>}

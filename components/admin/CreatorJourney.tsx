@@ -15,9 +15,11 @@ import {
   markCreatorCompleted,
   markPaymentComplete,
 } from '@/app/actions/journey';
+import { sendBriefApprovalRequest } from '@/app/actions/approvals';
 import ChecklistRow from '@/components/shared/ChecklistRow';
+import StatusPill from '@/components/shared/StatusPill';
 import { deriveChecklist, type ShortlistEntry, type CreatorJourney as Journey } from '@/lib/journeyStage';
-import type { Deliverable, ShippingStatus } from '@/lib/types';
+import type { BriefApproval, Deliverable, ShippingStatus } from '@/lib/types';
 import { formatDate } from '@/lib/utils';
 import styles from './admin.module.css';
 
@@ -145,6 +147,105 @@ interface StageProps {
   creatorId: string;
   brandId: string;
   journey: Journey;
+}
+
+/**
+ * The "Send to brand for approval" affordance every journey stage gets —
+ * admin shares a link/details for this specific stage, the brand sees it
+ * in their own Approvals tab and approves or requests changes with a note.
+ * Genuinely new (migration 0035), not a revival of the brand deliverable
+ * review or shortlist accept/reject removed earlier — both stay gone.
+ */
+function SendApprovalControl({
+  briefId,
+  creatorId,
+  brandId,
+  stageLabel,
+  approvals,
+}: {
+  briefId: string;
+  creatorId: string;
+  brandId: string;
+  stageLabel: string;
+  approvals: BriefApproval[];
+}) {
+  const [open, setOpen] = useState(false);
+  const [link, setLink] = useState('');
+  const [details, setDetails] = useState('');
+  const [error, setError] = useState('');
+  const [isPending, startTransition] = useTransition();
+
+  // `approvals` is sorted newest-first (see getApprovalsByCreator), so the
+  // first match for this stage is the latest request raised for it.
+  const latest = approvals.find((a) => a.stage_label === stageLabel);
+
+  const send = () => {
+    setError('');
+    startTransition(async () => {
+      const result = await sendBriefApprovalRequest(briefId, creatorId, brandId, stageLabel, link, details);
+      if (!result.ok) setError(result.message);
+      else {
+        setOpen(false);
+        setLink('');
+        setDetails('');
+      }
+    });
+  };
+
+  return (
+    <div style={{ marginTop: '0.8rem', borderTop: '1px solid var(--bcm-line)', paddingTop: '0.6rem' }}>
+      {latest?.status === 'pending' && (
+        <StatusPill status="pending" tone="warning" label="Sent to brand — awaiting response" />
+      )}
+      {latest?.status === 'approved' && (
+        <p className={styles.journeyStatusText} style={{ marginTop: 0 }}>
+          Brand approved {formatDate(latest.responded_at!)}
+        </p>
+      )}
+      {latest?.status === 'changes_requested' && (
+        <p className={styles.journeyFeedback}>
+          Brand requested changes{latest.brand_note ? `: "${latest.brand_note}"` : '.'}
+        </p>
+      )}
+
+      {(!latest || latest.status !== 'pending') &&
+        (!open ? (
+          <Button variant="secondary" size="small" onClick={() => setOpen(true)}>
+            Send to brand for approval
+          </Button>
+        ) : (
+          <>
+            <div className={styles.actions}>
+              <input
+                className={styles.filterSelect}
+                style={{ flex: 1 }}
+                placeholder="Link for the brand (optional)"
+                value={link}
+                onChange={(e) => setLink(e.target.value)}
+                disabled={isPending}
+              />
+            </div>
+            <div className={styles.actions} style={{ marginTop: '0.5rem' }}>
+              <input
+                className={styles.filterSelect}
+                style={{ flex: 1 }}
+                placeholder="Details for the brand (optional)"
+                value={details}
+                onChange={(e) => setDetails(e.target.value)}
+                disabled={isPending}
+              />
+              <Button variant="secondary" size="small" disabled={isPending} onClick={send}>
+                {isPending ? 'Sending' : 'Send'}
+              </Button>
+              <Button variant="secondary" size="small" disabled={isPending} onClick={() => setOpen(false)}>
+                Cancel
+              </Button>
+            </div>
+          </>
+        ))}
+      {error && <p className={styles.queueError}>{error}</p>}
+    </div>
+  );
 }
 
 function CommercialsFields({ briefId, creatorId, brandId, journey }: StageProps) {
@@ -290,7 +391,13 @@ function FinalizeFields({ briefId, creatorId, brandId, journey }: StageProps) {
   );
 }
 
-function ShippingFields({ briefId, creatorId, brandId, journey }: StageProps) {
+function ShippingFields({
+  briefId,
+  creatorId,
+  brandId,
+  journey,
+  shippingAddress,
+}: StageProps & { shippingAddress: ShortlistEntry['shippingAddress'] }) {
   const [status, setStatus] = useState<ShippingStatus>(journey.shippingStatus);
   const [tracking, setTracking] = useState(journey.shippingTracking ?? '');
   const [error, setError] = useState('');
@@ -306,6 +413,17 @@ function ShippingFields({ briefId, creatorId, brandId, journey }: StageProps) {
 
   return (
     <>
+      {shippingAddress ? (
+        <p className={styles.journeyStatusText} style={{ marginTop: 0 }}>
+          Ship to: {shippingAddress.recipient_name}, {shippingAddress.address_line1}
+          {shippingAddress.address_line2 ? `, ${shippingAddress.address_line2}` : ''}, {shippingAddress.city},{' '}
+          {shippingAddress.state} {shippingAddress.pincode} · {shippingAddress.phone}
+        </p>
+      ) : (
+        <p className={styles.muted} style={{ marginTop: 0 }}>
+          Creator hasn&rsquo;t added a shipping address yet.
+        </p>
+      )}
       <div className={styles.actions}>
         <select
           className={styles.filterSelect}
@@ -437,7 +555,13 @@ function CreatorJourneyDetail({
   brandId,
   journey,
   deliverables,
-}: StageProps & { deliverables: ShortlistEntry['deliverables'] }) {
+  shippingAddress,
+  approvals,
+}: StageProps & {
+  deliverables: ShortlistEntry['deliverables'];
+  shippingAddress: ShortlistEntry['shippingAddress'];
+  approvals: ShortlistEntry['approvals'];
+}) {
   const scriptShared = Boolean(deliverables.script);
   const videoApproved = deliverables.video?.status === 'approved';
 
@@ -482,6 +606,7 @@ function CreatorJourneyDetail({
   status.payment = stageDone.payment ? 'done' : 'current';
 
   const props: StageProps = { briefId, creatorId, brandId, journey };
+  const approvalProps = { briefId, creatorId, brandId, approvals };
 
   return (
     <div>
@@ -491,6 +616,7 @@ function CreatorJourneyDetail({
         summary={journey.commercialsAgreedAt ? `Agreed ${formatDate(journey.commercialsAgreedAt)}` : undefined}
       >
         <CommercialsFields {...props} />
+        <SendApprovalControl {...approvalProps} stageLabel="Commercials" />
       </JourneyRow>
 
       <JourneyRow
@@ -505,6 +631,7 @@ function CreatorJourneyDetail({
         }
       >
         <MouFields {...props} />
+        <SendApprovalControl {...approvalProps} stageLabel="MOU" />
       </JourneyRow>
 
       <JourneyRow
@@ -513,6 +640,7 @@ function CreatorJourneyDetail({
         summary={journey.finalizedAt ? `Finalized ${formatDate(journey.finalizedAt)}` : undefined}
       >
         <FinalizeFields {...props} />
+        <SendApprovalControl {...approvalProps} stageLabel="Creator finalized" />
       </JourneyRow>
 
       <JourneyRow
@@ -524,11 +652,13 @@ function CreatorJourneyDetail({
             : undefined
         }
       >
-        <ShippingFields {...props} />
+        <ShippingFields {...props} shippingAddress={shippingAddress} />
+        <SendApprovalControl {...approvalProps} stageLabel="Product shipping" />
       </JourneyRow>
 
       <JourneyRow label="Script" status={status.script} summary={scriptShared ? 'Shared' : undefined}>
         <ScriptShare script={deliverables.script} creatorId={creatorId} brandId={brandId} briefId={briefId} />
+        <SendApprovalControl {...approvalProps} stageLabel="Script" />
       </JourneyRow>
 
       <JourneyRow
@@ -539,6 +669,7 @@ function CreatorJourneyDetail({
         lockedMessage="🔒 Locked — unlocks once a script has been shared"
       >
         <VideoFields deliverable={deliverables.video} brandId={brandId} briefId={briefId} />
+        <SendApprovalControl {...approvalProps} stageLabel="Video" />
       </JourneyRow>
 
       <JourneyRow
@@ -547,6 +678,7 @@ function CreatorJourneyDetail({
         summary={journey.completedAt ? `Completed ${formatDate(journey.completedAt)}` : undefined}
       >
         <CompleteFields {...props} />
+        <SendApprovalControl {...approvalProps} stageLabel="Completed" />
       </JourneyRow>
 
       <JourneyRow
@@ -560,6 +692,7 @@ function CreatorJourneyDetail({
         summary={journey.paymentCompletedAt ? `Paid ${formatDate(journey.paymentCompletedAt)}` : undefined}
       >
         <PaymentFields {...props} />
+        <SendApprovalControl {...approvalProps} stageLabel="Payment" />
       </JourneyRow>
     </div>
   );
@@ -630,6 +763,8 @@ export default function CreatorJourney({
                 brandId={brandId}
                 journey={s.journey}
                 deliverables={s.deliverables}
+                shippingAddress={s.shippingAddress}
+                approvals={s.approvals}
               />
             )}
           </div>

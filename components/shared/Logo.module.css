@@ -1,0 +1,23 @@
+.wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4em;
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--bcm-crema);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.dot {
+  color: var(--bcm-accent);
+}
+
+.sub {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 0.56em;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--bcm-ash);
+}

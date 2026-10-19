@@ -1,0 +1,35 @@
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-family: var(--font-display);
+  font-weight: 700;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.avatar[data-tone='0'] {
+  background: var(--bcm-accent-wash);
+  color: var(--bcm-accent-hi);
+}
+
+.avatar[data-tone='1'] {
+  background: var(--status-success-wash);
+  color: var(--status-success);
+}
+
+.avatar[data-tone='2'] {
+  background: var(--status-info-wash);
+  color: var(--status-info);
+}
+
+.avatar[data-tone='3'] {
+  background: var(--status-warning-wash);
+  color: var(--status-warning);
+}
+
+.avatar[data-tone='4'] {
+  background: var(--status-danger-wash);
+  color: var(--status-danger);
+}

@@ -84,7 +84,11 @@ export default function RegisterWizard({
       languages: [],
       equipment: [],
       turnaround: undefined,
-      socialProfiles: [{ platform: 'instagram', handle: '', followerCount: null }],
+      // Prefilled so a creator never has to type the "@" themselves —
+      // normaliseHandle() (lib/social.ts) strips it back off on submit
+      // either way, so this is purely a typing shortcut, not a stored
+      // default.
+      socialProfiles: [{ platform: 'instagram', handle: '@', followerCount: null }],
       sampleLinks: [],
     },
   });

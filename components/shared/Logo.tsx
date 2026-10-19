@@ -1,18 +1,19 @@
+import { cx } from '@/lib/utils';
+import styles from './Logo.module.css';
+
 /**
- * The real blackcoffee. Media wordmark, sourced from blackcoffee.media's
- * own site (public/media/brand/bcm-logo.png — the "Dark BG" export, built
- * for exactly the near-black canvas this app already uses everywhere).
- * Replaces the old CSS-styled "blackcoffee." text approximation used in
- * the landing header, auth pages, the pending stage, and every dashboard
- * sidebar — see the 2026-09-21 entry in DECISIONS.md.
+ * Text wordmark for Blackcoffee Creator Network — replaces the image logo
+ * (public/media/brand/bcm-logo.png, blackcoffee.media's own "blackcoffee."
+ * mark) since that image only ever said "blackcoffee.", not the platform's
+ * actual name. `height` is kept as the sizing prop every call site already
+ * passes (header, auth pages, dashboard sidebars, legal pages); it now
+ * scales the wordmark's font-size instead of an <img> height.
  */
 export default function Logo({ className, height = 22 }: { className?: string; height?: number }) {
   return (
-    <img
-      src="/media/brand/bcm-logo.png"
-      alt="blackcoffee Media"
-      className={className}
-      style={{ height, width: 'auto' }}
-    />
+    <span className={cx(styles.wordmark, className)} style={{ fontSize: height * 0.72 }}>
+      blackcoffee<span className={styles.dot}>.</span>
+      <span className={styles.sub}>creator network</span>
+    </span>
   );
 }

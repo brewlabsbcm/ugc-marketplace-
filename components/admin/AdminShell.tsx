@@ -9,8 +9,11 @@ import { ROUTES } from '@/lib/routes';
  * already on it (Campaigns), then a cross-brief "what needs me right now"
  * queue and Settings, both top-level. See the 2026-09-09 entries in
  * DECISIONS.md. "All Creators" replaces separate Approved/Rejected pages
- * with one filterable list; "Action Required" replaces "Approvals" with a
- * queue spanning MOU/brand-approval/shipping, not just script/video.
+ * with one filterable list; "Action Required" is the MOU/shipping/payment
+ * queue, unrelated to Campaigns' own "Approvals" — that one is specifically
+ * every creator's self-serve application to an open brief (migration
+ * 0025), reviewed across every brief in one place instead of having to
+ * open each brief individually.
  */
 const NAV: NavEntry[] = [
   { label: 'Dashboard', href: ROUTES.admin.dashboard },
@@ -26,6 +29,7 @@ const NAV: NavEntry[] = [
     items: [
       { label: 'Brands', href: ROUTES.admin.brands },
       { label: 'Briefs', href: ROUTES.admin.briefs },
+      { label: 'Approvals', href: ROUTES.admin.approvals },
     ],
   },
   { label: 'Action Required', href: ROUTES.admin.actionRequired },
@@ -47,7 +51,7 @@ export default function AdminShell({
     <DashboardShell
       portalLabel="Admin"
       navItems={NAV}
-      sessionName="BCM"
+      sessionName="BCN"
       sessionEmail={sessionEmail ?? ''}
       onLogout={adminSignOut}
       pageTitle={pageTitle}

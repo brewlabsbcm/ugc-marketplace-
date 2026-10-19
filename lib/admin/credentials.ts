@@ -12,6 +12,10 @@ const ADMIN_ACCOUNTS = [
   { email: 'nupur@blackcoffee.media', passwordHashEnvVar: 'ADMIN_NUPUR_PASSWORD_HASH' },
 ] as const;
 
+/** For notifying admin by email (e.g. a new brand inquiry) — reuses the
+ *  same two real addresses rather than a separately-configured list. */
+export const ADMIN_EMAILS: readonly string[] = ADMIN_ACCOUNTS.map((a) => a.email);
+
 export function isAllowedAdminEmail(email: string): boolean {
   const normalized = email.trim().toLowerCase();
   return ADMIN_ACCOUNTS.some((account) => account.email === normalized);

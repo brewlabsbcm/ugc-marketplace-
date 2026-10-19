@@ -104,6 +104,13 @@
   color: var(--bcm-ash);
 }
 
+.ctaGroup {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
 .cta {
   position: relative;
   display: inline-flex;
@@ -120,6 +127,25 @@
   will-change: transform;
   background: var(--bcm-roast);
   color: var(--bcm-crema);
+}
+
+.ctaSecondary {
+  display: inline-flex;
+  align-items: center;
+  padding: 17px 26px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--bcm-line);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--bcm-ash);
+  transition: color var(--duration-base) var(--ease), border-color var(--duration-base) var(--ease);
+}
+
+.ctaSecondary:hover {
+  color: var(--bcm-crema);
+  border-color: var(--bcm-line-strong);
 }
 
 .cta span {

@@ -5,7 +5,7 @@ function wrap(name: string, bodyHtml: string, ctaHtml = ''): string {
       <p style="margin:0 0 16px;">Hi ${name},</p>
       ${bodyHtml}
       ${ctaHtml}
-      <p style="margin:32px 0 0;font-size:13px;color:#8a8a8a;">— BCM</p>
+      <p style="margin:32px 0 0;font-size:13px;color:#8a8a8a;">— BCN</p>
     </div>
   `;
 }
@@ -61,24 +61,6 @@ export function shortlistedEmail(fullName: string, briefTitle: string) {
       `<p style="margin:0;">You've been shortlisted for <strong>${briefTitle}</strong>. Log in to your dashboard to see the details.</p>`
     ),
   };
-}
-
-export function brandDecisionEmail(fullName: string, briefTitle: string, decision: 'accepted' | 'rejected') {
-  return decision === 'accepted'
-    ? {
-        subject: `You're confirmed for ${briefTitle}`,
-        html: wrap(
-          fullName,
-          `<p style="margin:0;">The brand has confirmed you for <strong>${briefTitle}</strong>. We'll be in touch with next steps.</p>`
-        ),
-      }
-    : {
-        subject: `Update on ${briefTitle}`,
-        html: wrap(
-          fullName,
-          `<p style="margin:0;">The brand went a different way for <strong>${briefTitle}</strong> this time. There'll be other campaigns.</p>`
-        ),
-      };
 }
 
 export function mouReadyEmail(fullName: string, briefTitle: string, mouLink: string) {

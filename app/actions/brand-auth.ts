@@ -55,8 +55,8 @@ export async function brandSignIn(_prev: BrandAuthResult | null, formData: FormD
 
   if (brand.status !== 'active') {
     await supabase.auth.signOut();
-    return { ok: false, message: 'This account is inactive. Contact BCM.' };
+    return { ok: false, message: 'This account is inactive. Contact BCN.' };
   }
 
-  redirect(ROUTES.brand.dashboard);
+  redirect(ROUTES.brand.home);
 }

@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import CreatorShell from '@/components/creator/CreatorShell';
 import ProfileEditor from '@/components/creator/ProfileEditor';
 import { getCurrentCreator, getSampleLinks, getSocialProfiles } from '@/lib/data/creator';
+import { hasAcceptedCurrentAgreement } from '@/lib/data/agreement';
 import { getCategories, getContentStyles } from '@/lib/data/options';
 import { ROUTES } from '@/lib/routes';
 import type { CreatorProfileInput } from '@/lib/schemas/creator';
@@ -12,6 +13,7 @@ export default async function CreatorProfilePage() {
   const creator = await getCurrentCreator();
   if (!creator) redirect(ROUTES.creator.login);
   if (!creator.password_set_at) redirect(ROUTES.creator.createPassword);
+  if (!(await hasAcceptedCurrentAgreement(creator.id))) redirect(ROUTES.creator.agreement);
   if (creator.status !== 'approved') redirect(ROUTES.creator.dashboard);
 
   const [socialProfiles, sampleLinks, categories, contentStyles] = await Promise.all([
@@ -38,7 +40,7 @@ export default async function CreatorProfilePage() {
   return (
     <CreatorShell
       pageTitle="Profile"
-      pageSub="What BCM sees when matching you to work."
+      pageSub="What BCN sees when matching you to work."
       sessionName={creator.full_name}
       sessionEmail={creator.email}
     >

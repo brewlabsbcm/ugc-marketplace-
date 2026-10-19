@@ -1,59 +1,78 @@
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import FormField from '@/components/shared/FormField';
 import Button from '@/components/shared/Button';
-import CreatorJourney from './CreatorJourney';
+import StatusPill from '@/components/shared/StatusPill';
 import {
   createBrief,
   updateBrief,
   deleteBrief,
   duplicateBrief,
-  adminSetDecision,
   shareBriefWithBrand,
+  reviewBrandBrief,
   type BriefFormInput,
 } from '@/app/actions/brief';
-import type { CreatorRow } from '@/lib/data/admin';
-import type { ShortlistEntry } from '@/lib/data/brief';
-import type { Category, BriefDecision } from '@/lib/types';
+import type { Category, BriefOrigin, BriefReviewStatus, ContentFormat, SocialPlatform } from '@/lib/types';
+import { CONTENT_FORMATS, CONTENT_FORMAT_LABELS } from '@/lib/schemas/brief';
+import { SOCIAL_PLATFORMS } from '@/lib/schemas/creator';
+import { PLATFORM_LABELS } from '@/lib/options';
 import { ROUTES } from '@/lib/routes';
 import { formatDate } from '@/lib/utils';
 import styles from './admin.module.css';
 
-const DECISION_LABEL: Record<BriefDecision, string> = {
-  pending: 'Pending',
-  accepted: 'Accepted',
-  rejected: 'Rejected',
-};
-
+/** Just the brief's own fields — title, message, eligibility, deliverables,
+ *  format/platform. Who's shortlisted and the per-creator communication
+ *  actions (MOU, shipping, script, etc.) live in their own "Actions" tab
+ *  now (see BriefActions.tsx) — two separate concerns, two separate
+ *  components, each with its own save action. */
 export default function BriefForm({
   mode,
   brandId,
   briefId,
   initialValues,
-  shortlist,
-  approvedCreators,
   categories,
   sharedAt,
+  origin,
+  reviewStatus,
 }: {
   mode: 'create' | 'edit';
   brandId: string;
   briefId?: string;
-  initialValues?: { title: string; message: string; creatorIds: string[] };
-  shortlist?: ShortlistEntry[];
-  approvedCreators: CreatorRow[];
+  initialValues?: {
+    title: string;
+    message: string;
+    openForApplications?: boolean;
+    deliverables?: string | null;
+    estimatedPay?: string | null;
+    contentFormat?: ContentFormat[] | null;
+    deadline?: string | null;
+    requiredPlatform?: SocialPlatform[] | null;
+    targetCategoryIds?: string[];
+  };
   categories: Category[];
   sharedAt?: string | null;
+  origin?: BriefOrigin;
+  reviewStatus?: BriefReviewStatus;
 }) {
   const router = useRouter();
   const [title, setTitle] = useState(initialValues?.title ?? '');
   const [message, setMessage] = useState(initialValues?.message ?? '');
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set(initialValues?.creatorIds ?? []));
-  const [decisions, setDecisions] = useState<Record<string, BriefDecision>>(
-    Object.fromEntries((shortlist ?? []).map((s) => [s.creatorId, s.decision]))
+  const [openForApplications, setOpenForApplications] = useState(initialValues?.openForApplications ?? false);
+  const [deliverables, setDeliverables] = useState(initialValues?.deliverables ?? '');
+  const [estimatedPay, setEstimatedPay] = useState(initialValues?.estimatedPay ?? '');
+  const [contentFormats, setContentFormats] = useState<Set<ContentFormat>>(new Set(initialValues?.contentFormat ?? []));
+  const [deadline, setDeadline] = useState(initialValues?.deadline ?? '');
+  const [requiredPlatforms, setRequiredPlatforms] = useState<Set<SocialPlatform>>(
+    new Set(initialValues?.requiredPlatform ?? [])
   );
-  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [targetCategoryIds, setTargetCategoryIds] = useState<Set<string>>(
+    new Set(initialValues?.targetCategoryIds ?? [])
+  );
+  const [openToAllCategories, setOpenToAllCategories] = useState((initialValues?.targetCategoryIds ?? []).length === 0);
+  const [localReviewStatus, setLocalReviewStatus] = useState(reviewStatus);
+  const [isReviewingBrief, startReviewingBrief] = useTransition();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [isSaving, startSaving] = useTransition();
@@ -61,16 +80,8 @@ export default function BriefForm({
   const [isDuplicating, startDuplicating] = useTransition();
   const [isSharing, startSharing] = useTransition();
 
-  const visibleCreators = useMemo(
-    () =>
-      categoryFilter === 'all'
-        ? approvedCreators
-        : approvedCreators.filter((c) => c.categories.some((cat) => cat.id === categoryFilter)),
-    [approvedCreators, categoryFilter]
-  );
-
-  const toggle = (id: string) => {
-    setSelectedIds((prev) => {
+  const toggleTargetCategory = (id: string) => {
+    setTargetCategoryIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -78,10 +89,38 @@ export default function BriefForm({
     });
   };
 
+  const toggleContentFormat = (format: ContentFormat) => {
+    setContentFormats((prev) => {
+      const next = new Set(prev);
+      if (next.has(format)) next.delete(format);
+      else next.add(format);
+      return next;
+    });
+  };
+
+  const toggleRequiredPlatform = (platform: SocialPlatform) => {
+    setRequiredPlatforms((prev) => {
+      const next = new Set(prev);
+      if (next.has(platform)) next.delete(platform);
+      else next.add(platform);
+      return next;
+    });
+  };
+
   const save = () => {
     setError('');
     setNotice('');
-    const input: BriefFormInput = { title, message, creatorIds: Array.from(selectedIds) };
+    const input: BriefFormInput = {
+      title,
+      message,
+      openForApplications,
+      deliverables,
+      estimatedPay,
+      contentFormat: Array.from(contentFormats),
+      deadline,
+      requiredPlatform: Array.from(requiredPlatforms),
+      targetCategoryIds: openToAllCategories ? [] : Array.from(targetCategoryIds),
+    };
 
     startSaving(async () => {
       if (mode === 'create') {
@@ -100,10 +139,18 @@ export default function BriefForm({
     });
   };
 
-  const overrideDecision = (creatorId: string, decision: BriefDecision) => {
+  const reviewBrief = (decision: 'approved' | 'declined') => {
     if (!briefId) return;
-    setDecisions((prev) => ({ ...prev, [creatorId]: decision }));
-    void adminSetDecision(briefId, creatorId, decision, brandId);
+    setError('');
+    setNotice('');
+    startReviewingBrief(async () => {
+      const result = await reviewBrandBrief(briefId, brandId, decision);
+      if (!result.ok) setError(result.message);
+      else {
+        setLocalReviewStatus(decision);
+        setNotice(result.message);
+      }
+    });
   };
 
   const remove = () => {
@@ -143,17 +190,31 @@ export default function BriefForm({
 
   const isPending = isSaving || isDeleting || isDuplicating || isSharing;
 
-  // The picker's decision override is local state until the page refreshes
-  // — the journey below needs to reflect it live, not the stale prop value.
-  const effectiveShortlist = useMemo(
-    () => (shortlist ?? []).map((s) => ({ ...s, decision: decisions[s.creatorId] ?? s.decision })),
-    [shortlist, decisions]
-  );
-
   return (
     <div>
       {error && <p className={styles.queueError}>{error}</p>}
       {notice && !error && <p className={styles.authNoteOk}>{notice}</p>}
+
+      {mode === 'edit' && origin === 'brand' && (
+        <div className={styles.card}>
+          <div className={styles.sectionHead}>
+            <p className={styles.cardTitle} style={{ marginBottom: 0 }}>
+              Submitted by this brand
+            </p>
+            <StatusPill status={localReviewStatus ?? 'pending'} />
+          </div>
+          {localReviewStatus === 'pending' && (
+            <div className={styles.ctaGroup} style={{ marginTop: '1rem' }}>
+              <Button variant="secondary" size="small" disabled={isReviewingBrief} onClick={() => reviewBrief('declined')}>
+                Decline
+              </Button>
+              <Button variant="primary" size="small" disabled={isReviewingBrief} onClick={() => reviewBrief('approved')}>
+                {isReviewingBrief ? 'Working' : 'Approve'}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className={styles.card}>
         <p className={styles.cardTitle}>Brief details</p>
@@ -179,6 +240,125 @@ export default function BriefForm({
           rows={5}
           placeholder="A line or two of context for the brand — what this shortlist is for."
         />
+
+        <label className={styles.pickerRow} style={{ marginTop: '1.2rem' }}>
+          <input
+            type="checkbox"
+            checked={openForApplications}
+            onChange={(e) => setOpenForApplications(e.target.checked)}
+            disabled={isPending}
+          />
+          <span className={styles.name}>Open for applications</span>
+          <span className={styles.muted}>Approved creators can see and apply to this brief from Opportunities.</span>
+        </label>
+
+        {openForApplications && (
+          <div style={{ marginTop: '1rem' }}>
+            <label className={styles.pickerRow}>
+              <input
+                type="checkbox"
+                checked={openToAllCategories}
+                onChange={(e) => setOpenToAllCategories(e.target.checked)}
+                disabled={isPending}
+              />
+              <span className={styles.name}>Open to all categories</span>
+              <span className={styles.muted}>
+                Uncheck to restrict which categories of creator can see and apply to this brief.
+              </span>
+            </label>
+
+            {!openToAllCategories && (
+              <div className={styles.pickerList} style={{ marginTop: '0.6rem' }}>
+                {categories.length === 0 && <p className={styles.muted}>No categories configured.</p>}
+                {categories.map((c) => (
+                  <label key={c.id} className={styles.pickerRow}>
+                    <input
+                      type="checkbox"
+                      checked={targetCategoryIds.has(c.id)}
+                      onChange={() => toggleTargetCategory(c.id)}
+                      disabled={isPending}
+                    />
+                    <span className={styles.name}>{c.label}</span>
+                  </label>
+                ))}
+                {targetCategoryIds.size === 0 && (
+                  <p className={styles.muted} style={{ marginTop: '0.4rem' }}>
+                    No categories selected — pick at least one, or leave &ldquo;Open to all categories&rdquo; checked.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        <label className={styles.filterLabel} htmlFor="brief-deliverables" style={{ marginTop: '1.2rem', display: 'block' }}>
+          Deliverables
+        </label>
+        <textarea
+          id="brief-deliverables"
+          className={styles.textarea}
+          value={deliverables}
+          onChange={(e) => setDeliverables(e.target.value)}
+          disabled={isPending}
+          rows={2}
+          placeholder="e.g. 2 Instagram Reels + 1 Story"
+        />
+
+        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginTop: '1.2rem' }}>
+          <div style={{ flex: '1 1 200px' }}>
+            <FormField
+              label="Estimated pay"
+              value={estimatedPay}
+              onChange={(e) => setEstimatedPay(e.target.value)}
+              disabled={isPending}
+              placeholder="e.g. ₹15,000 - ₹25,000"
+            />
+          </div>
+          <div style={{ flex: '1 1 200px' }}>
+            <FormField
+              label="Deadline"
+              type="date"
+              value={deadline}
+              onChange={(e) => setDeadline(e.target.value)}
+              disabled={isPending}
+            />
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', marginTop: '1.2rem' }}>
+          <div style={{ flex: '1 1 200px' }}>
+            <span className={styles.filterLabel}>Content format</span>
+            <div className={styles.pickerList} style={{ marginTop: '0.4rem' }}>
+              {CONTENT_FORMATS.map((f) => (
+                <label key={f} className={styles.pickerRow}>
+                  <input
+                    type="checkbox"
+                    checked={contentFormats.has(f)}
+                    onChange={() => toggleContentFormat(f)}
+                    disabled={isPending}
+                  />
+                  <span className={styles.name}>{CONTENT_FORMAT_LABELS[f]}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+          <div style={{ flex: '1 1 200px' }}>
+            <span className={styles.filterLabel}>Required platform</span>
+            <div className={styles.pickerList} style={{ marginTop: '0.4rem' }}>
+              {SOCIAL_PLATFORMS.map((p) => (
+                <label key={p} className={styles.pickerRow}>
+                  <input
+                    type="checkbox"
+                    checked={requiredPlatforms.has(p)}
+                    onChange={() => toggleRequiredPlatform(p)}
+                    disabled={isPending}
+                  />
+                  <span className={styles.name}>{PLATFORM_LABELS[p]}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        </div>
 
         {mode === 'edit' && sharedAt && (
           <p className={styles.muted} style={{ marginTop: '1.4rem' }}>
@@ -215,58 +395,6 @@ export default function BriefForm({
           )}
         </div>
       </div>
-
-      <div className={styles.card}>
-        <div className={styles.sectionHead}>
-          <p className={styles.cardTitle} style={{ marginBottom: 0 }}>
-            Shortlist ({selectedIds.size} selected)
-          </p>
-          <select
-            className={styles.filterSelect}
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-          >
-            <option value="all">All categories</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className={styles.pickerList}>
-          {visibleCreators.length === 0 && <p className={styles.muted}>No approved creators in this category.</p>}
-          {visibleCreators.map((c) => (
-            <label key={c.id} className={styles.pickerRow}>
-              <input type="checkbox" checked={selectedIds.has(c.id)} onChange={() => toggle(c.id)} />
-              <span className={styles.name}>{c.full_name}</span>
-              <span className={styles.muted}>{c.categories.map((cat) => cat.label).join(', ') || 'None'}</span>
-              {decisions[c.id] !== undefined && (
-                <select
-                  className={styles.filterSelect}
-                  value={decisions[c.id]}
-                  onClick={(e) => e.stopPropagation()}
-                  onChange={(e) => overrideDecision(c.id, e.target.value as BriefDecision)}
-                >
-                  {Object.entries(DECISION_LABEL).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </label>
-          ))}
-        </div>
-      </div>
-
-      {mode === 'edit' && (
-        <div className={styles.card}>
-          <p className={styles.cardTitle}>Creator journey</p>
-          <CreatorJourney shortlist={effectiveShortlist} brandId={brandId} briefId={briefId!} />
-        </div>
-      )}
     </div>
   );
 }

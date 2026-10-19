@@ -2,6 +2,8 @@ import { notFound, redirect } from 'next/navigation';
 import AdminShell from '@/components/admin/AdminShell';
 import BriefOverview from '@/components/admin/BriefOverview';
 import BriefForm from '@/components/admin/BriefForm';
+import BriefActions from '@/components/admin/BriefActions';
+import BriefTabs from '@/components/admin/BriefTabs';
 import { getAdminSession } from '@/lib/admin/guard';
 import { getCreatorQueue } from '@/lib/data/admin';
 import { getCategories } from '@/lib/data/options';
@@ -28,19 +30,39 @@ export default async function EditBriefPage({ params }: { params: { id: string; 
   return (
     <AdminShell pageTitle={found.brief.title} pageSub={found.brand.name} sessionEmail={session.email}>
       <BriefOverview brief={found.brief} shortlist={found.shortlist} pendingItems={pendingItems} />
-      <BriefForm
-        mode="edit"
-        brandId={found.brand.id}
-        briefId={found.brief.id}
-        initialValues={{
-          title: found.brief.title,
-          message: found.brief.message,
-          creatorIds: found.shortlist.map((s) => s.creatorId),
-        }}
-        shortlist={found.shortlist}
-        approvedCreators={approvedCreators}
-        categories={categories}
-        sharedAt={found.brief.shared_at}
+      <BriefTabs
+        brief={
+          <BriefForm
+            mode="edit"
+            brandId={found.brand.id}
+            briefId={found.brief.id}
+            initialValues={{
+              title: found.brief.title,
+              message: found.brief.message,
+              openForApplications: found.brief.open_for_applications,
+              deliverables: found.brief.deliverables,
+              estimatedPay: found.brief.estimated_pay,
+              contentFormat: found.brief.content_format,
+              deadline: found.brief.deadline,
+              requiredPlatform: found.brief.required_platform,
+              targetCategoryIds: found.targetCategoryIds,
+            }}
+            categories={categories}
+            sharedAt={found.brief.shared_at}
+            origin={found.brief.origin}
+            reviewStatus={found.brief.review_status}
+          />
+        }
+        actions={
+          <BriefActions
+            briefId={found.brief.id}
+            brandId={found.brand.id}
+            briefTitle={found.brief.title}
+            shortlist={found.shortlist}
+            approvedCreators={approvedCreators}
+            categories={categories}
+          />
+        }
       />
     </AdminShell>
   );
