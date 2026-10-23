@@ -45,8 +45,6 @@ export async function updateCreatorProfile(
       turnaround: parsed.data.turnaround,
       rate_band: parsed.data.rateBand,
       bio: parsed.data.bio,
-      availability: parsed.data.availability,
-      shoot_capacity: parsed.data.availability === 'Not available' ? null : parsed.data.shootCapacity,
     })
     .eq('id', creatorId);
 
@@ -61,8 +59,6 @@ export async function updateCreatorProfile(
   if (insertError) return { ok: false, message: 'Saved the profile, but the categories failed to update.' };
 
   revalidatePath(ROUTES.admin.creators);
-  revalidatePath(ROUTES.admin.approved);
-  revalidatePath(ROUTES.admin.archived);
   revalidatePath(`${ROUTES.admin.creators}/${creatorId}/edit`);
 
   return { ok: true, message: 'Saved.' };

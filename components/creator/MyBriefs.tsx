@@ -41,7 +41,7 @@ export default function MyBriefs({ briefs }: { briefs: MyBriefView[] }) {
                 />
               </>
             ) : (
-              <AgreementView link={b.journey.mouLink} sentAt={b.journey.mouSentAt} />
+              <AgreementView briefId={b.briefId} link={b.journey.mouLink} sentAt={b.journey.mouSentAt} />
             )}
           </div>
         );

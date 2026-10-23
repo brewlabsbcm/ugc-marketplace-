@@ -3,9 +3,10 @@
 import { useMemo, useState, useTransition } from 'react';
 import Button from '@/components/shared/Button';
 import CreatorJourney from './CreatorJourney';
+import BriefApplicationsList from './BriefApplicationsList';
 import { adminSetDecision, updateShortlist } from '@/app/actions/brief';
 import type { CreatorRow } from '@/lib/data/admin';
-import type { ShortlistEntry } from '@/lib/data/brief';
+import type { AdminApplicationRow, ShortlistEntry } from '@/lib/data/brief';
 import type { Category, BriefDecision } from '@/lib/types';
 import styles from './admin.module.css';
 
@@ -29,6 +30,7 @@ export default function BriefActions({
   shortlist,
   approvedCreators,
   categories,
+  applications,
 }: {
   briefId: string;
   brandId: string;
@@ -36,6 +38,7 @@ export default function BriefActions({
   shortlist: ShortlistEntry[];
   approvedCreators: CreatorRow[];
   categories: Category[];
+  applications: AdminApplicationRow[];
 }) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set(shortlist.map((s) => s.creatorId)));
   const [decisions, setDecisions] = useState<Record<string, BriefDecision>>(
@@ -90,6 +93,8 @@ export default function BriefActions({
       {error && <p className={styles.queueError}>{error}</p>}
       {notice && !error && <p className={styles.authNoteOk}>{notice}</p>}
 
+      <BriefApplicationsList briefId={briefId} brandId={brandId} applications={applications} />
+
       <div className={styles.card}>
         <div className={styles.sectionHead}>
           <p className={styles.cardTitle} style={{ marginBottom: 0 }}>
@@ -142,7 +147,9 @@ export default function BriefActions({
       </div>
 
       <div className={styles.card}>
-        <p className={styles.cardTitle}>Creator journey</p>
+        <p className={styles.cardTitle}>
+          Creator journey ({effectiveShortlist.filter((s) => s.decision === 'accepted').length})
+        </p>
         <CreatorJourney shortlist={effectiveShortlist} brandId={brandId} briefId={briefId} />
       </div>
     </div>

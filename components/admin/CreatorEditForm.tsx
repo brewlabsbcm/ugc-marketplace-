@@ -12,7 +12,6 @@ import { updateCreatorProfile } from '@/app/actions/admin-creator';
 import { reviewCreator } from '@/app/actions/review';
 import {
   adminCreatorEditSchema,
-  SHOOT_CAPACITIES,
   type AdminCreatorEdit,
   type AdminCreatorEditInput,
 } from '@/lib/schemas/creator';
@@ -31,11 +30,13 @@ const LANGUAGE_OPTIONS: Option[] = LANGUAGES.map((l) => ({
 
 /**
  * Archive (approved -> rejected) and restore (rejected -> approved) used to
- * be a single click on the list — no confirmation — on ApprovedCreators.tsx
- * / ArchivedCreators.tsx respectively. Both status flips now live only
- * here, gated behind the same ConfirmDialog pattern creator-side account
- * deactivation already uses (components/creator/SettingsPanel.tsx), since
- * both are the same kind of consequential, hard-to-notice status change.
+ * be a single click on the list — no confirmation — on the now-deleted
+ * ApprovedCreators.tsx/ArchivedCreators.tsx pages. Both status flips now
+ * live only here, gated behind the same ConfirmDialog pattern creator-side
+ * account deactivation already uses (components/creator/SettingsPanel.tsx),
+ * since both are the same kind of consequential, hard-to-notice status
+ * change. `?tab=all` lands back on Creators already showing the All
+ * Creators tab (see CreatorsTabs.tsx) instead of defaulting to Applications.
  */
 function StatusActionSection({ creatorId, status }: { creatorId: string; status: CreatorStatus }) {
   const router = useRouter();
@@ -46,7 +47,10 @@ function StatusActionSection({ creatorId, status }: { creatorId: string; status:
   if (status !== 'approved' && status !== 'rejected') return null;
 
   const target = status === 'approved' ? 'rejected' : 'approved';
-  const destination = target === 'rejected' ? ROUTES.admin.archived : ROUTES.admin.approved;
+  // Both outcomes land on the same merged list now — the dedicated
+  // Approved/Archived pages were replaced by this filterable one and are
+  // gone (see lib/routes.ts).
+  const destination = `${ROUTES.admin.creators}?tab=all`;
 
   const change = () => {
     setError('');
@@ -136,8 +140,6 @@ export default function CreatorEditForm({
     mode: 'onTouched',
     defaultValues,
   });
-
-  const availability = watch('availability');
 
   const onSubmit = (values: AdminCreatorEdit) => {
     setMessage(null);
@@ -316,34 +318,6 @@ export default function CreatorEditForm({
         Bio
       </label>
       <textarea id="admin-bio" className={styles.textarea} rows={3} {...register('bio')} />
-
-      <label className={styles.filterLabel} htmlFor="admin-availability" style={{ marginTop: '1rem', display: 'block' }}>
-        Availability
-      </label>
-      <select id="admin-availability" className={styles.filterSelect} {...register('availability')}>
-        <option value="Available">Available</option>
-        <option value="Not available">Not available</option>
-      </select>
-
-      {availability !== 'Not available' && (
-        <>
-          <label
-            className={styles.filterLabel}
-            htmlFor="admin-shoot-capacity"
-            style={{ marginTop: '1rem', display: 'block' }}
-          >
-            Shoot capacity
-          </label>
-          <select id="admin-shoot-capacity" className={styles.filterSelect} {...register('shootCapacity')}>
-            <option value="">Not specified</option>
-            {SHOOT_CAPACITIES.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        </>
-      )}
 
       <div className={styles.actions} style={{ marginTop: '1.6rem' }}>
         <Button type="submit" variant="primary" disabled={isPending}>

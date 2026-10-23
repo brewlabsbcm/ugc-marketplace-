@@ -36,8 +36,6 @@ export default async function EditCreatorPage({ params }: { params: { id: string
     turnaround: creator.turnaround as AdminCreatorEditInput['turnaround'],
     rateBand: creator.rate_band as AdminCreatorEditInput['rateBand'],
     bio: creator.bio,
-    availability: creator.availability,
-    shootCapacity: creator.shoot_capacity ?? '',
   };
 
   return (

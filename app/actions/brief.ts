@@ -372,7 +372,6 @@ export async function addApplicantToShortlist(
     .eq('id', applicationId);
 
   revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
-  revalidatePath(ROUTES.admin.approvals);
   return { ok: true, message: 'Added to the shortlist.' };
 }
 
@@ -389,44 +388,7 @@ export async function declineApplicant(applicationId: string, briefId: string, b
   if (error) return { ok: false, message: 'Could not decline this application.' };
 
   revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
-  revalidatePath(ROUTES.admin.approvals);
   return { ok: true, message: 'Declined.' };
-}
-
-/**
- * The explicit "I'm looking at this now" action a submitted video was
- * missing — before this, `status` went straight to `pending_admin` on
- * submission (migration 0009's trigger) and the 3-stage tracker showed
- * "Admin review" as already current, Approve/Reject already available,
- * with nothing admin ever actually clicked to get there. `status` itself
- * is untouched here on purpose (still `pending_admin` throughout — RLS, the
- * Action Required queue, and every "needs admin attention" query keep
- * working exactly as before); this only stamps the new
- * admin_review_started_at marker so the UI can tell "just submitted" apart
- * from "someone's actually reviewing it."
- */
-export async function markDeliverableUnderReview(
-  deliverableId: string,
-  brandId: string,
-  briefId: string
-): Promise<BriefActionResult> {
-  const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
-
-  const admin = createAdminClient();
-  const { data: updated, error } = await admin
-    .from('deliverables')
-    .update({ admin_review_started_at: new Date().toISOString() })
-    .eq('id', deliverableId)
-    .eq('type', 'video')
-    .eq('status', 'pending_admin')
-    .select('id')
-    .single();
-
-  if (error || !updated) return { ok: false, message: 'Could not mark this under review.' };
-
-  revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
-  return { ok: true, message: 'Marked under review.' };
 }
 
 /**

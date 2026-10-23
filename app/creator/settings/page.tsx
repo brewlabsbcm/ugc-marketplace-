@@ -21,7 +21,7 @@ export default async function CreatorSettingsPage() {
       sessionName={creator.full_name}
       sessionEmail={creator.email}
     >
-      <SettingsPanel fullName={creator.full_name} email={creator.email} rateBand={creator.rate_band} />
+      <SettingsPanel fullName={creator.full_name} email={creator.email} />
     </CreatorShell>
   );
 }

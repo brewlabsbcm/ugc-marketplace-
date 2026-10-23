@@ -5,12 +5,9 @@ import { ROUTES } from '@/lib/routes';
 
 const NAV: NavItem[] = [
   { label: 'Home', href: ROUTES.creator.dashboard },
-  { label: 'My Availability', href: ROUTES.creator.availability },
   { label: 'Projects', href: ROUTES.creator.briefs },
   { label: 'Opportunities', href: ROUTES.creator.opportunities },
   { label: 'Profile', href: ROUTES.creator.profile },
-  { label: 'Payments', href: ROUTES.creator.payments },
-  { label: 'Address', href: ROUTES.creator.address },
   { label: 'Account', href: ROUTES.creator.settings },
 ];
 

@@ -9,6 +9,7 @@ import StatusPill from '@/components/shared/StatusPill';
 import { updateBriefAsBrand } from '@/app/actions/brand-portal';
 import { languageLabel } from '@/lib/languages';
 import { cx, formatDate } from '@/lib/utils';
+import { ROUTES } from '@/lib/routes';
 import type { BrandDashboardBrief } from '@/lib/data/brief';
 import { deriveJourneyStage, type ShortlistEntry } from '@/lib/journeyStage';
 import styles from './brand.module.css';
@@ -26,12 +27,16 @@ function ProgressSummary({ entries }: { entries: ShortlistEntry[] }) {
 }
 
 /** Everything about one creator beyond name + decision — portfolio, rate,
- *  and the actual status of their work. Hidden until the creator's row is
- *  opened, which is the whole fix for "too cluttered": a brand with several
- *  shortlisted creators used to see all of this, for all of them, all the
- *  time. Purely informational — a brand has no accept/reject decision to
- *  make on a creator at all anymore; admin's own shortlist action is the
- *  whole approval now (see replaceShortlist, app/actions/brief.ts). */
+ *  and the script (video is deliberately not shown here any more — the
+ *  Approvals tab, driven by admin's "Send to brand for approval," is the
+ *  one place a brand sees and acts on a video now; this passive duplicate
+ *  copy of the same status was a second source of truth with no action
+ *  attached to it). Hidden until the creator's row is opened, which is the
+ *  whole fix for "too cluttered": a brand with several shortlisted
+ *  creators used to see all of this, for all of them, all the time.
+ *  Purely informational — a brand has no accept/reject decision to make on
+ *  a creator at all anymore; admin's own shortlist action is the whole
+ *  approval now (see replaceShortlist, app/actions/brief.ts). */
 function CreatorDetail({ creator }: { creator: ShortlistEntry }) {
   return (
     <div className={styles.creatorDetail}>
@@ -66,8 +71,7 @@ function CreatorDetail({ creator }: { creator: ShortlistEntry }) {
       <p className={styles.meta}>{creator.languages.map(languageLabel).join(', ') || 'No languages listed'}</p>
       {creator.decidedAt && <p className={styles.meta}>Accepted {formatDate(creator.decidedAt)}</p>}
 
-      <DeliverableReview type="script" deliverable={creator.deliverables.script} />
-      <DeliverableReview type="video" deliverable={creator.deliverables.video} />
+      <DeliverableReview deliverable={creator.deliverables.script} />
     </div>
   );
 }
@@ -273,10 +277,14 @@ export default function BrandShortlist({ briefs }: { briefs: BrandDashboardBrief
 
   return (
     <div className={styles.briefList}>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--space-4)' }}>
+        <Button variant="secondary" size="small" href={ROUTES.brand.createBrief}>
+          + New brief
+        </Button>
+      </div>
+
       {briefs.length === 0 ? (
-        <p className={styles.empty}>
-          No briefs yet. BCN will add one, or use Create Brief to request one yourself.
-        </p>
+        <p className={styles.empty}>No briefs yet. BCN will add one, or start one yourself above.</p>
       ) : (
         briefs.map(({ brief, shortlist }) => (
           <BriefRow

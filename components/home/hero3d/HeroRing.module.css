@@ -1,0 +1,87 @@
+/* Absolute, not fixed — fills the hero section and scrolls away with it. */
+.stage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  background: var(--bcm-black);
+  perspective: var(--ring-perspective, 1000px);
+  perspective-origin: 50% 50%;
+  /* Vertical swipes scroll the page; horizontal ones reach the ring. */
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.stage:active {
+  cursor: grabbing;
+}
+
+/* The loader's white page. Under the ring, never over it — the deal plays
+   out on top of it, then it fades while the cards keep moving. */
+.whitePage {
+  position: absolute;
+  inset: 0;
+  background: #f4f1ec;
+  pointer-events: none;
+  transition: opacity 0.9s ease;
+}
+
+.ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  /* Camera only: anchor, tilt, roll. The ring's spin is NOT applied here —
+     it's already in every card's pose (angle = slot + rotation). Rotating
+     this element too would turn each card by twice the spin, while the
+     visibility/video logic assumes once — the two drift apart as the
+     spin accumulates and cards end up hidden exactly where they should
+     show. translateY is outermost so it cancels the far side's vertical
+     drift as tilt flattens (see sceneForExpansion's anchorY). */
+  transform: translateY(var(--ring-anchor-y, 0px)) rotateX(var(--ring-tilt, 0deg)) rotateZ(var(--ring-roll, 0deg));
+}
+
+.card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 270px;
+  height: 480px;
+  margin: -240px 0 0 -135px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--bcm-grounds);
+  box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.6);
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  /* Hidden until the ring's first frame poses it — otherwise the 16 cards
+     paint as an unpositioned stack before JS runs. */
+  opacity: 0;
+  transition: filter 0.4s ease;
+}
+
+.card[data-hover='true'] {
+  filter: brightness(1.12) saturate(1.1);
+}
+
+.cardLink {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.cardLink:focus-visible {
+  outline: 2px solid var(--bcm-accent);
+  outline-offset: -4px;
+}
+
+.cardVideo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  background: var(--bcm-grounds);
+  pointer-events: none;
+}

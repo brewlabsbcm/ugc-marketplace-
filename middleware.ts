@@ -58,8 +58,6 @@ export async function middleware(request: NextRequest) {
     ROUTES.creator.profile,
     ROUTES.creator.briefs,
     ROUTES.creator.opportunities,
-    ROUTES.creator.availability,
-    ROUTES.creator.payments,
     ROUTES.creator.settings,
     ROUTES.creator.createPassword,
     ROUTES.creator.resetPassword,
@@ -73,6 +71,7 @@ export async function middleware(request: NextRequest) {
     ROUTES.brand.home,
     ROUTES.brand.dashboard,
     ROUTES.brand.createBrief,
+    ROUTES.brand.createPassword,
     ROUTES.brand.approvals,
     ROUTES.brand.settings,
   ];

@@ -28,7 +28,6 @@ export type BrandInquiryHelpType =
   | 'UGC for Paid Ads (Whitelisting/Spark Ads)'
   | 'Something else';
 export type BrandInquiryBusinessStatus = 'Business is currently active' | 'Business is not yet active';
-export type ShootCapacity = '1-2 shoots' | '3-5 shoots' | '6+ shoots';
 export type ContentFormat = 'reel' | 'story' | 'static_post' | 'youtube_short' | 'long_form_video' | 'other';
 export type SocialPlatform =
   | 'instagram'
@@ -80,8 +79,6 @@ export interface Database {
           age_group: string | null;
           referred_by: string | null;
           bio: string;
-          availability: string;
-          shoot_capacity: ShootCapacity | null;
           status: CreatorStatus;
           created_at: string;
           reviewed_at: string | null;
@@ -106,8 +103,6 @@ export interface Database {
           age_group?: string | null;
           referred_by?: string | null;
           bio?: string;
-          availability?: string;
-          shoot_capacity?: ShootCapacity | null;
           status?: CreatorStatus;
           created_at?: string;
           reviewed_at?: string | null;
@@ -132,8 +127,6 @@ export interface Database {
           age_group?: string | null;
           referred_by?: string | null;
           bio?: string;
-          availability?: string;
-          shoot_capacity?: ShootCapacity | null;
           status?: CreatorStatus;
           created_at?: string;
           reviewed_at?: string | null;
@@ -198,6 +191,7 @@ export interface Database {
           contact_email: string;
           contact_phone: string | null;
           status: BrandStatus;
+          password_set_at: string | null;
           created_at: string;
         };
         Insert: {
@@ -207,6 +201,7 @@ export interface Database {
           contact_email: string;
           contact_phone?: string | null;
           status?: BrandStatus;
+          password_set_at?: string | null;
           created_at?: string;
         };
         Update: {
@@ -216,6 +211,7 @@ export interface Database {
           contact_email?: string;
           contact_phone?: string | null;
           status?: BrandStatus;
+          password_set_at?: string | null;
           created_at?: string;
         };
         Relationships: [];

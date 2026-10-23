@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import LandingLoader from './LandingLoader';
+import { LayoutGroup } from 'motion/react';
 import LandingHeader from './LandingHeader';
 import LandingHero from './LandingHero';
 import LandingStatement from './LandingStatement';
@@ -12,38 +12,41 @@ import LandingFooter from './LandingFooter';
 import styles from './HomePage.module.css';
 
 /**
- * The full marketing landing page. Loader gates first paint, everything
- * else reads a single `ready` flag once it lifts.
- *
- * Deliberately has no continuously-running animation of any kind — this
- * page used to run up to four perpetual rAF/CSS loops at once (a cursor
- * follower, a whole-page scroll-skew, a grain-texture overlay built on an
- * SVG turbulence filter, a per-frame word-highlight) and still felt laggy
- * after throttling each individually. Removed outright rather than tuned
- * further — see the 2026-09-12 entry in DECISIONS.md.
+ * The full marketing landing page. The loader and the hero are one 3D
+ * scene (LandingHero → hero3d/HeroScene). Two signals come out of it:
+ * `loaderCleared` (the brand word flies into the header's wordmark — the
+ * LayoutGroup is what lets two components share that layoutId) and
+ * `chromeReady` (header, headline and frame start, while the ring is
+ * still settling).
  */
 export default function HomePage() {
-  const [ready, setReady] = useState(false);
+  const [loaderCleared, setLoaderCleared] = useState(false);
+  const [chromeReady, setChromeReady] = useState(false);
 
-  const onLoaderComplete = useCallback(() => setReady(true), []);
+  const onLoaderCleared = useCallback(() => setLoaderCleared(true), []);
+  const onChromeReady = useCallback(() => setChromeReady(true), []);
 
   return (
-    <div className={styles.root}>
-      <LandingLoader onComplete={onLoaderComplete} />
+    <LayoutGroup>
+      <div className={styles.root}>
+        <div className={styles.vignette} />
 
-      <div className={styles.vignette} />
-
-      <div>
-        <LandingHeader />
-        <main>
-          <LandingHero ready={ready} />
-          <LandingStatement />
-          <LandingSteps />
-          <LandingBrands />
-          <LandingFAQ />
-        </main>
-        <LandingFooter />
+        <div>
+          <LandingHeader active="creator" loaderCleared={loaderCleared} chromeReady={chromeReady} />
+          <main>
+            <LandingHero
+              chromeReady={chromeReady}
+              onLoaderCleared={onLoaderCleared}
+              onChromeReady={onChromeReady}
+            />
+            <LandingStatement />
+            <LandingSteps />
+            <LandingBrands />
+            <LandingFAQ />
+          </main>
+          <LandingFooter />
+        </div>
       </div>
-    </div>
+    </LayoutGroup>
   );
 }

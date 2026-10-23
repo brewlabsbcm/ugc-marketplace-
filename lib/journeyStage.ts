@@ -99,9 +99,9 @@ export function deriveJourneyStage(
   // process that, for now, still happens over email outside the platform —
   // a creator doesn't need three separate phrases for it, just that it's
   // the thing currently in progress.
-  if (journey.mouReceivedAt) return forCreator ? 'Deliverables agreement in progress' : 'MOU received';
-  if (journey.mouSentAt) return forCreator ? 'Deliverables agreement in progress' : 'MOU sent';
-  if (journey.commercialsAgreedAt) return forCreator ? 'Deliverables agreement in progress' : 'Commercials agreed';
+  if (journey.mouReceivedAt) return forCreator ? 'Campaign agreement signed' : 'MOU received';
+  if (journey.mouSentAt) return forCreator ? 'Campaign agreement — awaiting your signature' : 'MOU sent';
+  if (journey.commercialsAgreedAt) return forCreator ? 'Campaign agreement in progress' : 'Commercials agreed';
 
   // A creator only ever sees briefs they're already accepted on (RLS scopes
   // `briefs` to decision='accepted' rows), so "Brand approved" is internal
@@ -166,7 +166,7 @@ export function deriveChecklist(
   const { journey, deliverables } = entry;
 
   const deliverablesAgreement = {
-    label: forCreator ? 'Deliverables agreement' : 'Commercials & MOU agreed',
+    label: forCreator ? 'Campaign agreement' : 'Commercials & MOU agreed',
     done: Boolean(journey.commercialsAgreedAt) && Boolean(journey.mouReceivedAt),
   };
   const productShipped = {

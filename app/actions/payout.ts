@@ -34,6 +34,6 @@ export async function upsertPayoutDetails(input: PayoutDetailsInput): Promise<Ac
 
   if (error) return { ok: false, message: 'Could not save your bank details — please check them and try again.' };
 
-  revalidatePath(ROUTES.creator.payments);
+  revalidatePath(ROUTES.creator.profile);
   return { ok: true, message: 'Bank details saved.' };
 }

@@ -424,55 +424,49 @@ export interface AdminApplicationRow {
   brandName: string;
 }
 
-/** The admin "Approvals" page's whole dataset — every pending self-serve
- *  application (migration 0025) across every brief, so admin reviews these
- *  in one place instead of having to open each brief individually. */
-export async function getAllPendingApplications(): Promise<AdminApplicationRow[]> {
+/** Every pending self-serve application (migration 0025) to one specific
+ *  brief — lives inside that brief's own Actions tab (BriefActions.tsx)
+ *  now, next to the shortlist it feeds into, rather than on a separate
+ *  cross-brief /admin/approvals page admin had to cross-reference against
+ *  whichever brief each row belonged to. */
+export async function getApplicationsForBrief(briefId: string): Promise<AdminApplicationRow[]> {
   const supabase = createAdminClient();
 
-  const { data: applications, error } = await supabase
-    .from('brief_applications')
-    .select('id, brief_id, creator_id, message, status, applied_at')
-    .eq('status', 'pending')
-    .order('applied_at', { ascending: true });
+  const [{ data: applications, error }, { data: brief, error: briefError }] = await Promise.all([
+    supabase
+      .from('brief_applications')
+      .select('id, brief_id, creator_id, message, status, applied_at')
+      .eq('brief_id', briefId)
+      .eq('status', 'pending')
+      .order('applied_at', { ascending: true }),
+    supabase.from('briefs').select('title, brand_id').eq('id', briefId).single(),
+  ]);
   if (error) throw error;
+  if (briefError) throw briefError;
   if (applications.length === 0) return [];
 
-  const briefIds = [...new Set(applications.map((a) => a.brief_id))];
   const creatorIds = [...new Set(applications.map((a) => a.creator_id))];
-
-  const [{ data: briefs, error: briefsError }, { data: creators, error: creatorsError }] = await Promise.all([
-    supabase.from('briefs').select('id, title, brand_id').in('id', briefIds),
-    supabase.from('creators').select('id, full_name').in('id', creatorIds),
-  ]);
-  if (briefsError) throw briefsError;
+  const { data: creators, error: creatorsError } = await supabase
+    .from('creators')
+    .select('id, full_name')
+    .in('id', creatorIds);
   if (creatorsError) throw creatorsError;
 
-  const brandIds = [...new Set((briefs as { id: string; title: string; brand_id: string }[]).map((b) => b.brand_id))];
-  const { data: brands, error: brandsError } = await supabase.from('brands').select('id, name').in('id', brandIds);
-  if (brandsError) throw brandsError;
-
-  const briefById = new Map(
-    (briefs as { id: string; title: string; brand_id: string }[]).map((b) => [b.id, b])
-  );
+  const { data: brand } = await supabase.from('brands').select('name').eq('id', brief.brand_id).maybeSingle();
   const nameByCreatorId = new Map((creators as { id: string; full_name: string }[]).map((c) => [c.id, c.full_name]));
-  const nameByBrandId = new Map((brands as { id: string; name: string }[]).map((b) => [b.id, b.name]));
 
-  return applications.map((a) => {
-    const brief = briefById.get(a.brief_id);
-    return {
-      id: a.id,
-      briefId: a.brief_id,
-      briefTitle: brief?.title ?? '',
-      brandId: brief?.brand_id ?? '',
-      brandName: brief ? nameByBrandId.get(brief.brand_id) ?? '' : '',
-      creatorId: a.creator_id,
-      creatorName: nameByCreatorId.get(a.creator_id) ?? 'Unknown',
-      message: a.message,
-      status: a.status,
-      appliedAt: a.applied_at,
-    };
-  });
+  return applications.map((a) => ({
+    id: a.id,
+    briefId: a.brief_id,
+    briefTitle: brief.title,
+    brandId: brief.brand_id,
+    brandName: brand?.name ?? '',
+    creatorId: a.creator_id,
+    creatorName: nameByCreatorId.get(a.creator_id) ?? 'Unknown',
+    message: a.message,
+    status: a.status,
+    appliedAt: a.applied_at,
+  }));
 }
 
 export interface BrandDashboardBrief {

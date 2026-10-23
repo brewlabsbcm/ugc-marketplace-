@@ -12,8 +12,8 @@ export default async function BrandDashboardPage() {
 
   return (
     <BrandShell
-      pageTitle="Creator Status"
-      pageSub="Open a brief to see its shortlist."
+      pageTitle="Briefs"
+      pageSub="Open a brief to see its shortlist, or start a new one."
       sessionName={found.brand.name}
       sessionEmail={found.brand.contact_email}
     >

@@ -4,8 +4,7 @@
    ========================================================================== */
 
 :root {
-  --font-display: var(--font-display-loaded), 'Hanken Grotesk', system-ui, sans-serif;
-  --font-body: var(--font-body-loaded), system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-display-loaded), 'Hanken Grotesk', system-ui, sans-serif;  --font-body: var(--font-body-loaded), system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-mono-loaded), ui-monospace, 'SF Mono', monospace;
 
   /* Indic and Arabic scripts. --font-body carries no glyphs for any of these,

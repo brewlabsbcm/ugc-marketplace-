@@ -6,7 +6,6 @@ import FormField from '@/components/shared/FormField';
 import Button from '@/components/shared/Button';
 import ConfirmDialog from '@/components/shared/ConfirmDialog';
 import { setCreatorPassword, deactivateAccount } from '@/app/actions/creator-settings';
-import { RATE_BAND_OPTIONS } from '@/lib/options';
 import { ROUTES } from '@/lib/routes';
 import styles from './creator.module.css';
 
@@ -67,22 +66,6 @@ function AccountSection({ fullName, email }: { fullName: string; email: string }
   );
 }
 
-/** Read-only — the rate band is set by BCN when they review an
- *  application, not something a creator can change from here. */
-function RateSection({ rateBand }: { rateBand: string | null }) {
-  const label = RATE_BAND_OPTIONS.find((o) => o.value === rateBand)?.label ?? 'Not set yet';
-
-  return (
-    <div className={styles.section}>
-      <p className={styles.sectionTitle}>Your rate</p>
-      <p className={styles.groupHint} style={{ marginBottom: '0.6rem' }}>
-        Set by BCN when your application was reviewed.
-      </p>
-      <p>{label}</p>
-    </div>
-  );
-}
-
 function DeactivateSection() {
   const router = useRouter();
   const [error, setError] = useState('');
@@ -130,16 +113,13 @@ function DeactivateSection() {
 export default function SettingsPanel({
   fullName,
   email,
-  rateBand,
 }: {
   fullName: string;
   email: string;
-  rateBand: string | null;
 }) {
   return (
     <div>
       <AccountSection fullName={fullName} email={email} />
-      <RateSection rateBand={rateBand} />
       <DeactivateSection />
     </div>
   );

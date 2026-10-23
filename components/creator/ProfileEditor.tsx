@@ -3,11 +3,12 @@
 import { useState, useTransition } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import FormField from '@/components/shared/FormField';
 import Button from '@/components/shared/Button';
 import { OptionTileGroup, type Option } from '@/components/shared/OptionTile';
 import SocialProfilesField from './SocialProfilesField';
 import SampleLinksField from './SampleLinksField';
+import PayoutDetailsForm from './PayoutDetailsForm';
+import AddressForm from './AddressForm';
 import { saveProfile } from '@/app/actions/profile';
 import {
   creatorProfileSchema,
@@ -15,7 +16,7 @@ import {
   type CreatorProfileInput,
 } from '@/lib/schemas/creator';
 import { LANGUAGES } from '@/lib/languages';
-import type { Category, ContentStyle } from '@/lib/types';
+import type { Category, ContentStyle, PayoutDetails, ShippingAddress } from '@/lib/types';
 import styles from './creator.module.css';
 
 const LANGUAGE_OPTIONS: Option[] = LANGUAGES.map((l) => ({
@@ -29,10 +30,14 @@ export default function ProfileEditor({
   profile,
   categories,
   contentStyles,
+  payoutDetails,
+  address,
 }: {
   profile: CreatorProfileInput;
   categories: Category[];
   contentStyles: ContentStyle[];
+  payoutDetails: PayoutDetails | null;
+  address: ShippingAddress | null;
 }) {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -67,14 +72,13 @@ export default function ProfileEditor({
     : undefined;
 
   return (
+    <>
     <form onSubmit={handleSubmit(onSubmit)} className={styles.profileForm} noValidate>
       <label className={styles.textareaField}>
         <span className={styles.textareaLabel}>Bio</span>
         <textarea rows={3} className={styles.textarea} {...register('bio')} />
         {errors.bio && <span className={styles.fieldError}>{errors.bio.message}</span>}
       </label>
-
-      <FormField label="Availability" error={errors.availability?.message} {...register('availability')} />
 
       <fieldset className={styles.group}>
         <legend className={styles.groupLabel}>Your main category</legend>
@@ -164,5 +168,16 @@ export default function ProfileEditor({
         </Button>
       </div>
     </form>
+
+    <div className={styles.section}>
+      <p className={styles.sectionTitle}>Bank details</p>
+      <PayoutDetailsForm existing={payoutDetails} />
+    </div>
+
+    <div className={styles.section}>
+      <p className={styles.sectionTitle}>Shipping address</p>
+      <AddressForm existing={address} />
+    </div>
+    </>
   );
 }

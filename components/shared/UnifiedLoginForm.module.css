@@ -1,0 +1,34 @@
+/* Same shape as the per-role auth forms (components/creator/creator.module.css,
+   components/brand/brand.module.css, components/admin/admin.module.css) —
+   copied rather than imported since this form isn't scoped to any one role. */
+
+.authForm {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 420px;
+  margin-inline: auto;
+}
+
+.authNoteOk,
+.authNoteError {
+  font-size: var(--step--1);
+  line-height: 1.5;
+}
+
+.authNoteOk {
+  color: var(--status-success);
+}
+
+.authNoteError {
+  color: var(--status-danger);
+}
+
+.authHint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  font-size: var(--step--1);
+  color: var(--bcm-ash-dim);
+  text-align: center;
+}

@@ -31,8 +31,6 @@ export async function saveProfile(input: CreatorProfile): Promise<SaveResult> {
     .from('creators')
     .update({
       bio: profile.bio,
-      availability: profile.availability,
-      shoot_capacity: profile.availability === 'Not available' ? null : profile.shootCapacity,
       category_id: profile.categoryId,
       content_styles: profile.contentStyles,
       languages: profile.languages,

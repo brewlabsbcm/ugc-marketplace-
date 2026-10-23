@@ -4,6 +4,8 @@ import ProfileEditor from '@/components/creator/ProfileEditor';
 import { getCurrentCreator, getSampleLinks, getSocialProfiles } from '@/lib/data/creator';
 import { hasAcceptedCurrentAgreement } from '@/lib/data/agreement';
 import { getCategories, getContentStyles } from '@/lib/data/options';
+import { getPayoutDetails } from '@/lib/data/payout';
+import { getShippingAddress } from '@/lib/data/address';
 import { ROUTES } from '@/lib/routes';
 import type { CreatorProfileInput } from '@/lib/schemas/creator';
 
@@ -16,16 +18,17 @@ export default async function CreatorProfilePage() {
   if (!(await hasAcceptedCurrentAgreement(creator.id))) redirect(ROUTES.creator.agreement);
   if (creator.status !== 'approved') redirect(ROUTES.creator.dashboard);
 
-  const [socialProfiles, sampleLinks, categories, contentStyles] = await Promise.all([
+  const [socialProfiles, sampleLinks, categories, contentStyles, payoutDetails, address] = await Promise.all([
     getSocialProfiles(creator.id),
     getSampleLinks(creator.id),
     getCategories(),
     getContentStyles(),
+    getPayoutDetails(),
+    getShippingAddress(),
   ]);
 
   const profile: CreatorProfileInput = {
     bio: creator.bio,
-    availability: creator.availability,
     categoryId: creator.category_id ?? '',
     contentStyles: creator.content_styles,
     languages: creator.languages,
@@ -44,7 +47,13 @@ export default async function CreatorProfilePage() {
       sessionName={creator.full_name}
       sessionEmail={creator.email}
     >
-      <ProfileEditor profile={profile} categories={categories} contentStyles={contentStyles} />
+      <ProfileEditor
+        profile={profile}
+        categories={categories}
+        contentStyles={contentStyles}
+        payoutDetails={payoutDetails}
+        address={address}
+      />
     </CreatorShell>
   );
 }

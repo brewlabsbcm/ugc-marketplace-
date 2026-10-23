@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import FormField from '@/components/shared/FormField';
 import Button from '@/components/shared/Button';
 import StatusPill from '@/components/shared/StatusPill';
+import ConfirmDialog from '@/components/shared/ConfirmDialog';
 import {
   createBrief,
   updateBrief,
@@ -75,6 +76,7 @@ export default function BriefForm({
   const [isReviewingBrief, startReviewingBrief] = useTransition();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [isSaving, startSaving] = useTransition();
   const [isDeleting, startDeleting] = useTransition();
   const [isDuplicating, startDuplicating] = useTransition();
@@ -155,11 +157,14 @@ export default function BriefForm({
 
   const remove = () => {
     if (!briefId) return;
-    if (!window.confirm(`Delete "${title}"? This removes its whole shortlist.`)) return;
     startDeleting(async () => {
       const result = await deleteBrief(briefId, brandId);
-      if (!result.ok) setError(result.message);
-      else router.push(`${ROUTES.admin.brands}/${brandId}`);
+      if (!result.ok) {
+        setDeleteConfirmOpen(false);
+        setError(result.message);
+      } else {
+        router.push(`${ROUTES.admin.brands}/${brandId}`);
+      }
     });
   };
 
@@ -374,27 +379,48 @@ export default function BriefForm({
             <Button variant="ghost" href={`${ROUTES.admin.brands}/${brandId}`}>
               Back to brand
             </Button>
-            {mode === 'edit' && !sharedAt && (
-              <Button variant="secondary" disabled={isPending} onClick={share}>
-                {isSharing ? 'Sharing' : 'Share with brand'}
-              </Button>
-            )}
-            {mode === 'edit' && (
+          </div>
+        </div>
+      </div>
+
+      {/* Editing the brief's own fields vs. managing what happens to the
+          brief as a whole (share it, clone it, delete it) are different
+          kinds of actions — kept in their own card so they don't read as
+          one long row of equally-weighted buttons under the form. */}
+      {mode === 'edit' && (
+        <div className={styles.card}>
+          <p className={styles.cardTitle}>Brief actions</p>
+          <div className={styles.ctaBar}>
+            <div className={styles.ctaGroup}>
+              {!sharedAt && (
+                <Button variant="secondary" disabled={isPending} onClick={share}>
+                  {isSharing ? 'Sharing' : 'Share with brand'}
+                </Button>
+              )}
               <Button variant="secondary" disabled={isPending} onClick={duplicate}>
                 {isDuplicating ? 'Duplicating' : 'Duplicate for a new round'}
               </Button>
-            )}
-          </div>
+            </div>
 
-          {mode === 'edit' && (
             <div className={styles.ctaDanger}>
-              <Button variant="danger" disabled={isPending} onClick={remove}>
+              <Button variant="danger" disabled={isPending} onClick={() => setDeleteConfirmOpen(true)}>
                 {isDeleting ? 'Deleting' : 'Delete brief'}
               </Button>
+
+              <ConfirmDialog
+                open={deleteConfirmOpen}
+                title="Delete this brief?"
+                message={`Delete "${title}"? This removes its whole shortlist. This can't be undone.`}
+                confirmLabel="Delete brief"
+                danger
+                isPending={isDeleting}
+                onConfirm={remove}
+                onCancel={() => setDeleteConfirmOpen(false)}
+              />
             </div>
-          )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

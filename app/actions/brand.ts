@@ -52,6 +52,10 @@ export async function createBrand(
       contact_email: parsed.data.contactEmail,
       contact_phone: parsed.data.contactPhone || null,
       status: parsed.data.status,
+      // Set directly here, not left for a create-password flow — admin
+      // already chose the password above, same as the account being
+      // immediately usable.
+      password_set_at: new Date().toISOString(),
     })
     .select('id')
     .single();
@@ -125,6 +129,11 @@ export async function resetBrandPassword(brandId: string, newPassword: string): 
 
   const { error } = await admin.auth.admin.updateUserById(brand.auth_user_id, { password: parsed.data });
   if (error) return { ok: false, message: 'Could not reset the password.' };
+
+  // Covers a brand that self-serve-signed-up but never finished setting a
+  // password themselves — admin setting one here makes the account usable
+  // immediately either way, same as createBrand() above.
+  await admin.from('brands').update({ password_set_at: new Date().toISOString() }).eq('id', brandId);
 
   return { ok: true, message: 'Password reset.' };
 }

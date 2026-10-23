@@ -4,6 +4,7 @@
  */
 export const ROUTES = {
   home: '/',
+  login: '/login',
   becomeCreator: '/become-a-creator',
   becomeCreatorApply: '/become-a-creator/apply',
   forBrands: '/for-brands',
@@ -21,9 +22,6 @@ export const ROUTES = {
     profile: '/creator/profile',
     briefs: '/creator/briefs',
     opportunities: '/creator/opportunities',
-    availability: '/creator/availability',
-    payments: '/creator/payments',
-    address: '/creator/address',
     settings: '/creator/settings',
   },
 
@@ -31,18 +29,16 @@ export const ROUTES = {
     login: '/admin/login',
     dashboard: '/admin/dashboard',
     creators: '/admin/creators',
-    approved: '/admin/creators/approved',
-    archived: '/admin/creators/archived',
-    allCreators: '/admin/creators/all',
     brands: '/admin/brands',
     briefs: '/admin/briefs',
-    approvals: '/admin/approvals',
     actionRequired: '/admin/action-required',
     settings: '/admin/settings',
   },
 
   brand: {
     login: '/brand/login',
+    signup: '/brand/signup',
+    createPassword: '/brand/create-password',
     home: '/brand/home',
     dashboard: '/brand/dashboard',
     createBrief: '/brand/briefs/new',

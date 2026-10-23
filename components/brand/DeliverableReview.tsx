@@ -1,40 +1,23 @@
-import type { Deliverable, DeliverableType } from '@/lib/types';
+import type { Deliverable } from '@/lib/types';
 import styles from './brand.module.css';
 
-const VIDEO_STATUS_TEXT: Record<Deliverable['status'], string> = {
-  pending_admin: 'BCN is reviewing this',
-  pending_brand: 'BCN is reviewing this',
-  approved: 'Approved',
-  rejected: 'Changes requested',
-};
-
 /**
- * Read-only — BCN owns the whole review now (see migration 0016), the
- * brand just watches it happen. Nothing renders for a deliverable that
- * doesn't exist yet, or one BCN hasn't cleared (RLS hides pending_admin
- * entirely).
- *
- * Script and video are deliberately NOT symmetric here. A script is
- * admin-authored and handed over finalized — shareScript() only ever
- * writes it as `approved`, there's no pending/rejected state for a script
- * to ever be in from the brand's side, so it's shown as a plain "Script"
- * with no status line at all: no approval, review, or revision language
- * that would imply a workflow that doesn't exist for it. Video keeps the
- * real pending/approved/rejected cycle unchanged, since that one does
- * involve creator resubmission and admin review.
+ * Script only now — video was dropped from here on purpose. A script is
+ * admin-authored and handed over finalized (shareScript() only ever writes
+ * it as `approved`), so it's shown as a plain "Script" with no status
+ * line: no approval/review/revision language that would imply a workflow
+ * that doesn't exist for it. Video used to render here too (read-only,
+ * duplicating what admin's "Send to brand for approval" already shows on
+ * the Approvals tab) — removed as a second, actionless source of truth for
+ * the same status; the Approvals tab is the one place a brand now sees
+ * and acts on a video.
  */
-export default function DeliverableReview({
-  type,
-  deliverable,
-}: {
-  type: DeliverableType;
-  deliverable: Deliverable | null;
-}) {
+export default function DeliverableReview({ deliverable }: { deliverable: Deliverable | null }) {
   if (!deliverable) return null;
 
   return (
     <div style={{ marginTop: '0.6rem' }}>
-      <p className={styles.meta}>{type === 'script' ? 'Script' : `Video — ${VIDEO_STATUS_TEXT[deliverable.status]}`}</p>
+      <p className={styles.meta}>Script</p>
       <p className={styles.meta} style={{ whiteSpace: 'pre-wrap', color: 'var(--bcm-crema)' }}>
         {deliverable.content}
       </p>

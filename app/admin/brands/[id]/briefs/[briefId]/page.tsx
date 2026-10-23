@@ -7,7 +7,7 @@ import BriefTabs from '@/components/admin/BriefTabs';
 import { getAdminSession } from '@/lib/admin/guard';
 import { getCreatorQueue } from '@/lib/data/admin';
 import { getCategories } from '@/lib/data/options';
-import { getBrief, getActionRequiredItems } from '@/lib/data/brief';
+import { getBrief, getActionRequiredItems, getApplicationsForBrief } from '@/lib/data/brief';
 import { ROUTES } from '@/lib/routes';
 
 export const metadata = { title: 'Edit brief · blackcoffee. UGC' };
@@ -16,11 +16,12 @@ export default async function EditBriefPage({ params }: { params: { id: string; 
   const session = await getAdminSession();
   if (!session) redirect(ROUTES.admin.login);
 
-  const [found, rows, categories, actionItems] = await Promise.all([
+  const [found, rows, categories, actionItems, applications] = await Promise.all([
     getBrief(params.briefId),
     getCreatorQueue(),
     getCategories(),
     getActionRequiredItems(),
+    getApplicationsForBrief(params.briefId),
   ]);
   if (!found || found.brand.id !== params.id) notFound();
 
@@ -61,6 +62,7 @@ export default async function EditBriefPage({ params }: { params: { id: string; 
             shortlist={found.shortlist}
             approvedCreators={approvedCreators}
             categories={categories}
+            applications={applications}
           />
         }
       />

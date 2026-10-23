@@ -5,8 +5,7 @@ import { ROUTES } from '@/lib/routes';
 
 const NAV: NavItem[] = [
   { label: 'Home', href: ROUTES.brand.home },
-  { label: 'Creator Status', href: ROUTES.brand.dashboard },
-  { label: 'Create Brief', href: ROUTES.brand.createBrief },
+  { label: 'Briefs', href: ROUTES.brand.dashboard },
   { label: 'Approvals', href: ROUTES.brand.approvals },
   { label: 'Settings', href: ROUTES.brand.settings },
 ];

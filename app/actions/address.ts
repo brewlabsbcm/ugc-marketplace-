@@ -36,6 +36,6 @@ export async function upsertShippingAddress(input: ShippingAddressInput): Promis
 
   if (error) return { ok: false, message: 'Could not save your address — please check it and try again.' };
 
-  revalidatePath(ROUTES.creator.address);
+  revalidatePath(ROUTES.creator.profile);
   return { ok: true, message: 'Address saved.' };
 }

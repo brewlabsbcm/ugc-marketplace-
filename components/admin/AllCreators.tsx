@@ -15,11 +15,11 @@ import styles from './admin.module.css';
 type StatusFilter = 'all' | 'approved' | 'rejected';
 
 /** Approved and rejected creators together, one filterable list — replaces
- *  the separate Approved/Rejected pages (ApprovedCreators.tsx,
- *  ArchivedCreators.tsx are unchanged and still reachable directly, this
- *  is the merged view the nav now points at). Applications (applied/
- *  in_review) stay their own page — reviewing a new applicant is a
- *  different task from browsing who's already on the roster. */
+ *  the separate Approved/Rejected pages (ApprovedCreators.tsx and
+ *  ArchivedCreators.tsx, since deleted — this merged view is the only one
+ *  left). Applications (applied/in_review) stay their own page — reviewing
+ *  a new applicant is a different task from browsing who's already on the
+ *  roster. */
 export default function AllCreators({ rows, categories }: { rows: CreatorRow[]; categories: Category[] }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('approved');
@@ -42,21 +42,6 @@ export default function AllCreators({ rows, categories }: { rows: CreatorRow[]; 
     { header: 'Creator', cell: (c) => <span className={styles.name}>{c.full_name}</span> },
     { header: 'Category', cell: (c) => c.categories.map((cat) => cat.label).join(', ') || 'None' },
     { header: 'Status', cell: (c) => <StatusPill status={c.status} /> },
-    {
-      header: 'Availability',
-      cell: (c) => {
-        if (c.status !== 'approved') return <span className={styles.muted}>—</span>;
-        return c.availability === 'Not available' ? (
-          <StatusPill status="not_available" tone="danger" label="Not available" />
-        ) : (
-          <StatusPill
-            status="available"
-            tone="success"
-            label={c.shoot_capacity ? `Available · ${c.shoot_capacity}` : 'Available'}
-          />
-        );
-      },
-    },
     { header: 'Decided', cell: (c) => (c.reviewed_at ? formatDate(c.reviewed_at) : '—') },
     {
       header: 'Action',

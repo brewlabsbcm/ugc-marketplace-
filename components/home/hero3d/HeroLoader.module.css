@@ -1,0 +1,104 @@
+/* Just the loader's chrome, floating over the scene. The white page is in
+   HeroRing, under the cards — so the deal is the loading visual. */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+}
+
+.chrome {
+  position: absolute;
+  inset: 0;
+}
+
+.skip {
+  position: absolute;
+  /* Below the header bar, which stays on top during the loader. */
+  top: calc(var(--landing-header-h) + 16px);
+  right: var(--gutter);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #4a4540;
+  background: none;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  border-radius: var(--radius-full);
+  padding: 8px 16px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.skip:hover,
+.skip:focus-visible {
+  color: var(--bcm-black);
+  border-color: var(--bcm-black);
+}
+
+.counterRow {
+  position: absolute;
+  bottom: 28px;
+  right: var(--gutter);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.caption {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #6b655e;
+  min-width: 14ch;
+  text-align: right;
+}
+
+.counter {
+  display: flex;
+  align-items: flex-end;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: 56px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--bcm-black);
+}
+
+.digitWindow {
+  display: inline-block;
+  overflow: hidden;
+  width: 0.62em;
+  position: relative;
+}
+
+.digitStrip {
+  display: flex;
+  flex-direction: column;
+}
+
+.digitCell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.percentSign {
+  margin-left: 4px;
+  font-size: 0.45em;
+  align-self: flex-start;
+  margin-top: 6px;
+  color: #6b655e;
+}
+
+@media (max-width: 700px) {
+  .counter {
+    font-size: 38px;
+  }
+
+  .caption {
+    font-size: 10px;
+  }
+}

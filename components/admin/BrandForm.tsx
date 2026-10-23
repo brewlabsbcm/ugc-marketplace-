@@ -102,6 +102,13 @@ export default function BrandForm({
       <div className={styles.card}>
         <p className={styles.cardTitle}>Brand details</p>
 
+        {mode === 'create' && (
+          <p className={styles.muted} style={{ marginBottom: '1.2rem' }}>
+            Brands can now create their own account at /brand/signup — most don&rsquo;t need this form any more.
+            Use it only for a white-glove setup where you&rsquo;d rather hand someone a ready-made login yourself.
+          </p>
+        )}
+
         <div className={styles.expandBody} style={{ marginBottom: mode === 'create' ? '1.4rem' : 0 }}>
           <FormField label="Brand name" value={name} onChange={(e) => setName(e.target.value)} disabled={isPending} />
           <FormField

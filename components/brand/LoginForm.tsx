@@ -1,10 +1,11 @@
 'use client';
 
 import { useFormState, useFormStatus } from 'react-dom';
-import { Lock } from 'lucide-react';
+import Link from 'next/link';
 import FormField from '@/components/shared/FormField';
 import Button from '@/components/shared/Button';
 import { brandSignIn, type BrandAuthResult } from '@/app/actions/brand-auth';
+import { ROUTES } from '@/lib/routes';
 import styles from './brand.module.css';
 
 function SubmitButton() {
@@ -29,8 +30,7 @@ export default function LoginForm() {
       <SubmitButton />
 
       <p className={styles.authHint}>
-        <Lock size={14} aria-hidden="true" />
-        Don&rsquo;t have a login? Ask BCN to set one up.
+        <Link href={ROUTES.brand.signup}>Don&rsquo;t have an account? Create one</Link>
       </p>
     </form>
   );

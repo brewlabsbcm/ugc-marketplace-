@@ -1,62 +1,135 @@
-.header {
+/* Layout only — shared by the real header and the hero loader's brand
+   word, so the loader's word sits exactly where the header's will. */
+.bar {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  z-index: 70;
-  padding: 22px var(--gutter);
+  height: var(--landing-header-h);
+  padding: 0 var(--gutter);
   display: flex;
   align-items: center;
-  gap: 16px;
-  mix-blend-mode: difference;
 }
 
-.brand {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 16px;
-  letter-spacing: -0.04em;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/* The page's own near-black, slightly translucent with a soft blur so the
+   reels slide faintly under it instead of the bar reading as a separate
+   strip — plus the same fine grain, as light speckle on dark. Static
+   texture: a tiny inline SVG tile, nothing animating. */
+.header {
+  z-index: 80;
+  background-color: rgba(11, 9, 8, 0.78);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  backdrop-filter: blur(14px) saturate(1.1);
+  border-bottom: 1px solid var(--bcm-line);
+  transition: background-color 0.9s ease;
+}
+
+/* While the loader's white page is up, translucency over white reads as a
+   muddy grey — fully opaque until the loader clears, then it eases into
+   the translucent bar above. */
+.headerOpaque {
+  background-color: #0b0908;
+}
+
+.logoLink {
+  display: inline-flex;
   color: var(--bcm-crema);
 }
 
-.dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
-  background: var(--bcm-crema);
-  font-style: normal;
+/* Sized by height; width follows the trimmed image's 593:56 ratio. */
+.wordmark {
+  display: block;
+  height: var(--landing-logo-h);
+  width: auto;
 }
 
-.actions {
+/* Same type as the hero's "For creators / Applications open" eyebrow —
+   mono, 10.5px, uppercase, 0.2em tracking, ash grey, the active one in
+   the accent (the eyebrow's lead colour). */
+.tabs {
   display: flex;
   align-items: center;
-  gap: 22px;
-  margin-left: auto;
-}
-
-.login {
+  margin-left: 22px;
   font-family: var(--font-mono);
   font-size: 10.5px;
-  letter-spacing: 0.18em;
+  line-height: 1;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+
+.tabsReady {
+  opacity: 1;
+}
+
+/* Slash plus its margins ≈ the eyebrow's own 26px gap between items. */
+.slash {
+  margin: 0 9px;
+  letter-spacing: 0;
+  color: rgba(151, 141, 131, 0.45);
+}
+
+.tab {
+  position: relative;
   color: var(--bcm-ash);
-  transition: color var(--duration-base) var(--ease);
+  transition: color 0.25s ease;
 }
 
-.login:hover {
+.tab:hover,
+.tab:focus-visible {
   color: var(--bcm-crema);
 }
 
-.apply {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--bcm-crema);
-  border-bottom: 1px solid currentColor;
-  padding-bottom: 2px;
+.tab:focus-visible {
+  outline: 1px solid var(--bcm-accent);
+  outline-offset: 5px;
+  border-radius: 2px;
 }
 
+.tabActive,
+.tabActive:hover {
+  color: var(--bcm-accent);
+}
+
+/* Thin rule under the active tab, in the same accent. `right` trims the
+   trailing letter-spacing so the line ends where the last letter does. */
+.tabActive::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0.2em;
+  bottom: -7px;
+  height: 1px;
+  background: var(--bcm-accent);
+}
+
+@media (max-width: 560px) {
+  .tabs {
+    margin-left: 14px;
+  }
+
+  .slash {
+    margin: 0 6px;
+  }
+}
+
+/* Narrow phones: a touch less tracking so LOGIN keeps the gutter. */
+@media (max-width: 420px) {
+  .tabs {
+    margin-left: 10px;
+    letter-spacing: 0.14em;
+  }
+
+  .slash {
+    margin: 0 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabs {
+    transition: none;
+  }
+}

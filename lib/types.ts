@@ -18,7 +18,6 @@ export type {
   BriefApplicationStatus,
   BriefOrigin,
   BriefReviewStatus,
-  ShootCapacity,
   ContentFormat,
   BriefApprovalStatus,
 } from './database.types';

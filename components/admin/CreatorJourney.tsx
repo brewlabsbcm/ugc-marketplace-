@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useTransition, type ReactNode } from 'react';
-import { Check, BadgeIndianRupee } from 'lucide-react';
+import { Check, BadgeIndianRupee, FileSignature, Package, FileText, Video, CheckCircle2, type LucideIcon } from 'lucide-react';
 import Button from '@/components/shared/Button';
 import StepTracker, { type Step } from '@/components/shared/StepTracker';
 import DeliverableReview from './DeliverableReview';
@@ -34,10 +34,10 @@ const SHIPPING_LABEL: Record<ShippingStatus, string> = {
  * Maps the deliverable's real status/revision/rejected_by onto step states
  * — the tracker itself has no idea what any of this means, this is the one
  * place that translates the DB's state machine into a visual sequence.
- * "Admin review" only shows as current once `admin_review_started_at` is
- * actually set — a submission that hasn't been picked up yet shows as
- * pending there instead, since Submitted and "someone is reviewing this"
- * are no longer the same instant (see markDeliverableUnderReview).
+ * "Admin review" shows as current the moment a video is submitted — the
+ * in-between "Mark as under review" claim-step this used to distinguish
+ * (`admin_review_started_at`) never gated anything beyond its own button
+ * text, so it's gone; see DeliverableReview.tsx.
  */
 function stepsForDeliverable(d: Deliverable): Step[] {
   if (d.status === 'approved') {
@@ -46,7 +46,7 @@ function stepsForDeliverable(d: Deliverable): Step[] {
   if (d.status === 'pending_admin' || d.status === 'pending_brand') {
     return [
       { label: 'Submitted', state: 'done' },
-      { label: 'Admin review', state: d.admin_review_started_at ? 'current' : 'pending' },
+      { label: 'Admin review', state: 'current' },
       { label: 'Approved', state: 'pending' },
     ];
   }
@@ -60,7 +60,7 @@ function stepsForDeliverable(d: Deliverable): Step[] {
 function statusText(d: Deliverable): string {
   switch (d.status) {
     case 'pending_admin':
-      return d.admin_review_started_at ? 'Under review' : 'Submitted — waiting to be reviewed';
+      return 'Submitted — awaiting review';
     case 'pending_brand':
       return 'Waiting for your review';
     case 'approved':
@@ -68,6 +68,18 @@ function statusText(d: Deliverable): string {
     case 'rejected':
       return 'Awaiting creator resubmission';
   }
+}
+
+/** An icon in front of every stage name — purely a scanning aid, same
+ *  pattern Payment's label already used on its own; pulled out once here
+ *  instead of repeating the inline style per row. */
+function StageLabel({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
+  return (
+    <>
+      <Icon size={14} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: '0.35rem' }} />
+      {children}
+    </>
+  );
 }
 
 type RowStatus = 'done' | 'current' | 'pending';
@@ -95,26 +107,23 @@ function RowIcon({ status }: { status: RowStatus }) {
  * One stage, one row. Opens by default only when it's the current stage —
  * every other row starts collapsed to a one-line summary, and re-collapses
  * automatically the moment its own status turns 'done' (handing focus to
- * whichever stage becomes current next). Still fully clickable regardless
- * of status, so going back to edit an already-done stage — e.g. updating a
+ * whichever stage becomes current next). Fully clickable regardless of
+ * status, so going back to edit an already-done stage — e.g. updating a
  * tracking link after marking shipped — still works exactly as before;
- * this only changes what's open by default, not what's reachable. `locked`
- * is the one real functional gate (Video before a script exists), carried
- * over unchanged from the previous layout.
+ * this only changes what's open by default, not what's reachable. Video
+ * used to be hard-locked here until a script existed — removed, admin can
+ * always open and review it regardless of script state (the creator-side
+ * gate on actually submitting one, in DeliverableSection.tsx, is untouched).
  */
 function JourneyRow({
   label,
   status,
   summary,
-  locked,
-  lockedMessage,
   children,
 }: {
   label: ReactNode;
   status: RowStatus;
   summary?: ReactNode;
-  locked?: boolean;
-  lockedMessage?: string;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(status === 'current');
@@ -125,19 +134,13 @@ function JourneyRow({
 
   return (
     <div className={styles.journeyRow}>
-      <button
-        type="button"
-        className={styles.journeyRowHead}
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        disabled={locked}
-      >
+      <button type="button" className={styles.journeyRowHead} onClick={() => setOpen((o) => !o)} aria-expanded={open}>
         <RowIcon status={status} />
         <span className={styles.journeyRowLabel}>{label}</span>
-        {!open && <span className={styles.journeyRowSummary}>{locked ? lockedMessage : summary}</span>}
+        {!open && <span className={styles.journeyRowSummary}>{summary}</span>}
       </button>
 
-      {open && !locked && <div className={styles.journeyRowBody}>{children}</div>}
+      {open && <div className={styles.journeyRowBody}>{children}</div>}
     </div>
   );
 }
@@ -150,11 +153,16 @@ interface StageProps {
 }
 
 /**
- * The "Send to brand for approval" affordance every journey stage gets —
- * admin shares a link/details for this specific stage, the brand sees it
- * in their own Approvals tab and approves or requests changes with a note.
- * Genuinely new (migration 0035), not a revival of the brand deliverable
- * review or shortlist accept/reject removed earlier — both stay gone.
+ * The "Send to brand for approval" affordance — admin shares a link/
+ * details for this specific stage, the brand sees it in their own
+ * Approvals tab and approves or requests changes with a note. Only wired
+ * up on Script and Video now (the two stages a brand actually has real
+ * creative feedback to give on) — it used to be offered on every stage
+ * (Commercials, MOU, Finalize, Shipping, Completed, Payment too), which
+ * was mostly internal bookkeeping with no real brand decision attached;
+ * removed from those. Genuinely new (migration 0035), not a revival of
+ * the brand deliverable review or shortlist accept/reject removed
+ * earlier — both stay gone.
  */
 function SendApprovalControl({
   briefId,
@@ -363,6 +371,44 @@ function MouFields({ briefId, creatorId, brandId, journey }: StageProps) {
   );
 }
 
+/**
+ * Commercials, MOU, and Finalize merged into one stage — three fields that
+ * used to be three separate collapsible rows (and three separate
+ * "current" slots to walk through one at a time). They're one real-world
+ * event (agree the deal, send/sign the paperwork, confirm the creator is
+ * locked in), so admin doesn't have to open/close three rows to get
+ * through what is, in practice, always done as one sitting. No "send to
+ * brand for approval" here on purpose — that control now lives only on
+ * Script and Video, the two stages a brand actually has real creative
+ * feedback to give on; Commercials/MOU/Finalize are internal bookkeeping
+ * admin and the creator settle between themselves, with no real brand
+ * decision to raise.
+ */
+function AgreementFields({ briefId, creatorId, brandId, journey }: StageProps) {
+  return (
+    <>
+      <p className={styles.groupLabel}>Commercials</p>
+      <CommercialsFields briefId={briefId} creatorId={creatorId} brandId={brandId} journey={journey} />
+
+      <p
+        className={styles.groupLabel}
+        style={{ marginTop: '1.2rem', paddingTop: '1rem', borderTop: '1px solid var(--bcm-line)' }}
+      >
+        MOU
+      </p>
+      <MouFields briefId={briefId} creatorId={creatorId} brandId={brandId} journey={journey} />
+
+      <p
+        className={styles.groupLabel}
+        style={{ marginTop: '1.2rem', paddingTop: '1rem', borderTop: '1px solid var(--bcm-line)' }}
+      >
+        Finalize
+      </p>
+      <FinalizeFields briefId={briefId} creatorId={creatorId} brandId={brandId} journey={journey} />
+    </>
+  );
+}
+
 function FinalizeFields({ briefId, creatorId, brandId, journey }: StageProps) {
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
@@ -540,10 +586,11 @@ function PaymentFields({ briefId, creatorId, brandId, journey }: StageProps) {
 }
 
 /**
- * A vertical checklist for one accepted creator: commercials -> MOU ->
- * finalized -> shipping -> script -> video -> completed -> payment, each as
- * a single JourneyRow. Only the row admin actually needs to act on next is
- * open by default; every other row is collapsed to its one-line summary.
+ * A vertical checklist for one accepted creator: agreement (commercials +
+ * MOU + finalize, merged into one row) -> shipping -> script -> video ->
+ * completed -> payment, each as a single JourneyRow. Only the row admin
+ * actually needs to act on next is open by default; every other row is
+ * collapsed to its one-line summary.
  * `firstIncomplete` finds that row the same way deriveChecklist already
  * does for the overview above it — first not-done, not-locked stage in
  * order — nothing here changes what any action does, only what's open when
@@ -566,9 +613,7 @@ function CreatorJourneyDetail({
   const videoApproved = deliverables.video?.status === 'approved';
 
   const stageDone = {
-    commercials: Boolean(journey.commercialsAgreedAt),
-    mou: Boolean(journey.mouReceivedAt),
-    finalize: Boolean(journey.finalizedAt),
+    agreement: Boolean(journey.commercialsAgreedAt) && Boolean(journey.mouReceivedAt) && Boolean(journey.finalizedAt),
     shipping: journey.shippingStatus !== 'not_shipped',
     script: scriptShared,
     video: videoApproved,
@@ -582,9 +627,7 @@ function CreatorJourneyDetail({
   // instead of competing for the single "current" slot the other stages
   // share.
   const order: { key: keyof typeof stageDone; locked?: boolean }[] = [
-    { key: 'commercials' },
-    { key: 'mou' },
-    { key: 'finalize' },
+    { key: 'agreement' },
     { key: 'shipping' },
     { key: 'script' },
     { key: 'video', locked: !scriptShared },
@@ -608,43 +651,28 @@ function CreatorJourneyDetail({
   const props: StageProps = { briefId, creatorId, brandId, journey };
   const approvalProps = { briefId, creatorId, brandId, approvals };
 
+  const agreementSummary = journey.finalizedAt
+    ? `Finalized ${formatDate(journey.finalizedAt)}`
+    : journey.mouReceivedAt
+      ? `MOU signed ${formatDate(journey.mouReceivedAt)}`
+      : journey.mouSentAt
+        ? `MOU sent ${formatDate(journey.mouSentAt)} — awaiting signature`
+        : journey.commercialsAgreedAt
+          ? `Commercials agreed ${formatDate(journey.commercialsAgreedAt)}`
+          : undefined;
+
   return (
     <div>
       <JourneyRow
-        label="Commercials"
-        status={status.commercials}
-        summary={journey.commercialsAgreedAt ? `Agreed ${formatDate(journey.commercialsAgreedAt)}` : undefined}
+        label={<StageLabel icon={FileSignature}>Agreement</StageLabel>}
+        status={status.agreement}
+        summary={agreementSummary}
       >
-        <CommercialsFields {...props} />
-        <SendApprovalControl {...approvalProps} stageLabel="Commercials" />
+        <AgreementFields {...props} />
       </JourneyRow>
 
       <JourneyRow
-        label="MOU"
-        status={status.mou}
-        summary={
-          journey.mouReceivedAt
-            ? `Sent ${formatDate(journey.mouSentAt!)}, received ${formatDate(journey.mouReceivedAt)}`
-            : journey.mouSentAt
-              ? `Sent ${formatDate(journey.mouSentAt)}`
-              : undefined
-        }
-      >
-        <MouFields {...props} />
-        <SendApprovalControl {...approvalProps} stageLabel="MOU" />
-      </JourneyRow>
-
-      <JourneyRow
-        label="Creator finalized"
-        status={status.finalize}
-        summary={journey.finalizedAt ? `Finalized ${formatDate(journey.finalizedAt)}` : undefined}
-      >
-        <FinalizeFields {...props} />
-        <SendApprovalControl {...approvalProps} stageLabel="Creator finalized" />
-      </JourneyRow>
-
-      <JourneyRow
-        label="Product shipping"
+        label={<StageLabel icon={Package}>Product shipping</StageLabel>}
         status={status.shipping}
         summary={
           journey.shippedAt
@@ -653,55 +681,50 @@ function CreatorJourneyDetail({
         }
       >
         <ShippingFields {...props} shippingAddress={shippingAddress} />
-        <SendApprovalControl {...approvalProps} stageLabel="Product shipping" />
       </JourneyRow>
 
-      <JourneyRow label="Script" status={status.script} summary={scriptShared ? 'Shared' : undefined}>
+      <JourneyRow
+        label={<StageLabel icon={FileText}>Script</StageLabel>}
+        status={status.script}
+        summary={scriptShared ? 'Shared' : undefined}
+      >
         <ScriptShare script={deliverables.script} creatorId={creatorId} brandId={brandId} briefId={briefId} />
         <SendApprovalControl {...approvalProps} stageLabel="Script" />
       </JourneyRow>
 
       <JourneyRow
-        label="Video"
+        label={<StageLabel icon={Video}>Video</StageLabel>}
         status={status.video}
         summary={deliverables.video ? statusText(deliverables.video) : undefined}
-        locked={!scriptShared}
-        lockedMessage="🔒 Locked — unlocks once a script has been shared"
       >
         <VideoFields deliverable={deliverables.video} brandId={brandId} briefId={briefId} />
         <SendApprovalControl {...approvalProps} stageLabel="Video" />
       </JourneyRow>
 
       <JourneyRow
-        label="Completed"
+        label={<StageLabel icon={CheckCircle2}>Completed</StageLabel>}
         status={status.complete}
         summary={journey.completedAt ? `Completed ${formatDate(journey.completedAt)}` : undefined}
       >
         <CompleteFields {...props} />
-        <SendApprovalControl {...approvalProps} stageLabel="Completed" />
       </JourneyRow>
 
       <JourneyRow
-        label={
-          <>
-            <BadgeIndianRupee size={14} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: '0.35rem' }} />
-            Payment
-          </>
-        }
+        label={<StageLabel icon={BadgeIndianRupee}>Payment</StageLabel>}
         status={status.payment}
         summary={journey.paymentCompletedAt ? `Paid ${formatDate(journey.paymentCompletedAt)}` : undefined}
       >
         <PaymentFields {...props} />
-        <SendApprovalControl {...approvalProps} stageLabel="Payment" />
       </JourneyRow>
     </div>
   );
 }
 
 /**
- * One creator's whole campaign journey, not just script/video: commercials
- * -> MOU -> finalized -> shipping -> script -> video -> completed ->
- * payment. Collapsed overview (unchanged) is the compact ChecklistRow every
+ * One creator's whole campaign journey, not just script/video: agreement
+ * (commercials -> MOU -> finalized, one merged stage) -> shipping -> script
+ * -> video -> completed -> payment. Collapsed overview (unchanged) is the
+ * compact ChecklistRow every
  * creator card always shows; opening a card swaps in
  * CreatorJourneyDetail's vertical checklist, one stage per row, so the
  * whole journey is scannable at a glance and only the stage that actually

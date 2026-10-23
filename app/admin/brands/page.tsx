@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import AdminShell from '@/components/admin/AdminShell';
 import BrandList from '@/components/admin/BrandList';
+import BrandsBriefsTabBar from '@/components/admin/BrandsBriefsTabBar';
 import { getAdminSession } from '@/lib/admin/guard';
 import { getBrands } from '@/lib/data/brand';
 import { ROUTES } from '@/lib/routes';
@@ -15,10 +16,11 @@ export default async function AdminBrandsPage() {
 
   return (
     <AdminShell
-      pageTitle="Brands"
+      pageTitle="Brands & Briefs"
       pageSub="Brand accounts, their shortlists, and accept/reject decisions."
       sessionEmail={session.email}
     >
+      <BrandsBriefsTabBar active="brands" />
       <BrandList brands={brands} />
     </AdminShell>
   );
