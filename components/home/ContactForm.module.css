@@ -1,0 +1,95 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+/* Matches FormField's input exactly, which has no textarea of its own. */
+.textarea {
+  width: 100%;
+  min-height: 7.5rem;
+  resize: vertical;
+  background: var(--bcm-roast);
+  border: 1px solid var(--bcm-line-strong);
+  border-radius: var(--radius);
+  padding: 0.85rem 1rem;
+  color: var(--bcm-crema);
+  font-size: var(--step-0);
+  line-height: 1.5;
+  transition: border-color var(--duration-fast) var(--ease);
+}
+
+.textarea:focus {
+  outline: none;
+  border-color: var(--bcm-accent);
+}
+
+.textarea::placeholder {
+  color: var(--bcm-ash-dim);
+}
+
+.trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.submitRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-5);
+  margin-top: var(--space-2);
+}
+
+.submit:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.fineprint {
+  font-size: var(--lp-text-xs);
+  color: var(--lp-muted);
+}
+
+.error {
+  font-size: var(--lp-text-sm);
+  color: var(--status-danger);
+}
+
+.sent {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding-block: var(--space-6);
+}
+
+.sentTitle {
+  font-size: var(--lp-title-md);
+  line-height: 1.02;
+  letter-spacing: -0.028em;
+}
+
+.sentTitle:focus {
+  outline: none;
+}
+
+.sentText {
+  max-width: 40ch;
+  font-size: var(--lp-text-lg);
+  color: var(--lp-muted);
+  margin-bottom: var(--space-3);
+}

@@ -1,89 +1,94 @@
 .brands {
-  padding: clamp(56px, 8vw, 110px) 0;
+  padding-top: var(--space-8);
 }
 
-.eyebrow {
-  font-family: var(--font-mono);
-  font-weight: 700;
-  font-size: 10.5px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--bcm-accent);
-  text-align: left;
-  margin-bottom: clamp(28px, 4vw, 48px);
-  padding-inline: var(--gutter);
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  gap: var(--space-7) var(--space-8);
+  align-items: start;
 }
 
-.row {
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 24rem;
+}
+
+.title {
+  font-size: var(--lp-title-sm);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+
+/* Hairlines between cells only: the grid's outer edge stays open. */
+.grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
 }
 
-.track {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  width: max-content;
-  animation: drift 42s linear infinite;
+.cell {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  box-shadow:
+    1px 0 0 0 var(--lp-line),
+    0 1px 0 0 var(--lp-line);
+  margin: 0 -1px -1px 0;
 }
 
-.row:hover .track {
-  animation-play-state: paused;
+.slot {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
 }
 
-@keyframes drift {
-  to {
-    transform: translateX(-50%);
-  }
-}
-
-/* Dark card, matching this site's own card-surface token (.tile, etc.). At
-   rest every logo is a dim white silhouette via the filter below, which is
-   what makes both the white-on-transparent exports (Zabella, Nirmooha,
-   Kalakaari Haath, Great Lakes, Sploot, Hyou, Wellbeing Nutrition, Bill &
-   Melinda Gates, Chalo Bus) and the dark/black ones read correctly against
-   it — a flat mid-gray card without that filter left some logos
-   low-contrast either way. On hover the filter drops out entirely so the
-   logo's real brand color shows. */
-.card {
-  flex: none;
-  width: 150px;
-  height: 72px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 14px 18px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--bcm-line);
-  background: var(--bcm-roast);
-}
-
-.card img {
-  max-width: 100%;
-  max-height: 100%;
+.logo {
+  display: block;
+  width: 58%;
+  height: 36%;
   object-fit: contain;
-  filter: brightness(0) invert(1) opacity(0.55);
-  transition: filter 0.3s;
 }
 
-.card:hover {
-  background: var(--bcm-roast-hi);
+/* Each logo in its own colours on the theme it was made for. On the other
+   theme it is flipped in lightness with its hues kept: invert turns white
+   to black and navy to pale, hue-rotate(180deg) swings the inverted hues
+   back, so red stays red and orange stays orange. Dark is the default
+   theme, so the bare rule is the dark one. */
+.logo[data-on='light'] {
+  filter: invert(1) hue-rotate(180deg);
 }
 
-.card:hover img {
+:global([data-theme='light']) .logo[data-on='light'] {
   filter: none;
 }
 
-@media (max-width: 700px) {
-  .card {
-    width: 120px;
-    height: 60px;
+:global([data-theme='light']) .logo[data-on='dark'] {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+.gridAll {
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+}
+
+@media (max-width: 960px) {
+  .layout {
+    grid-template-columns: 1fr;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .track {
-    animation: none;
+@media (max-width: 560px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .logo {
+    width: 68%;
+    height: 40%;
   }
 }

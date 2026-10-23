@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useMotionValue, animate } from 'motion/react';
 import { prefersReducedMotion } from '@/lib/animation/gsapConfig';
+import { setScrollLocked } from '@/components/motion/SmoothScroll';
 import HeroLoader from './HeroLoader';
 import HeroRing from './HeroRing';
-import { REELS } from './reels';
+import { pickSource, type Reel } from './reels';
+import { firstSeenReels } from './assignReels';
 
 const FORMATION_DURATION = 2.6; // seconds, linear — reelPose eases each card itself
 const EXPANSION_DURATION = 1.9; // seconds
@@ -16,6 +18,10 @@ const CHROME_DELAY = 1.05;
 /** Absolute ceiling on the entrance. Nobody is ever stuck on the loader. */
 const HARD_SAFETY_MS = 7000;
 const ASSET_TIMEOUT_MS = 5000;
+/** The loader waits on this many preview clips at most: the ones on
+ *  screen when the ring settles on a wide screen. The rest stream in as it
+ *  turns, so adding clips never lengthens the wait. */
+const PRELOAD_VIDEO_LIMIT = 7;
 
 /** Poster ("cover") preload. Image() is reliable even off-DOM. */
 function loadCover(url: string, done: () => void): () => void {
@@ -69,24 +75,23 @@ function once(timeoutMs: number, start: (done: () => void) => () => void, onDone
  * views of this same state — nothing is handed off or remounted.
  */
 export default function HeroScene({
-  intro = true,
+  reels,
+  frameRef,
   onLoaderCleared,
   onChromeReady,
 }: {
-  /** false: no loader, no deal — the wall is simply there, settled (the
-   *  brand landing page). Same path prefers-reduced-motion takes. */
-  intro?: boolean;
+  reels: Reel[];
+  /** The box the settled ring is framed in (see HeroRing). */
+  frameRef: RefObject<HTMLDivElement>;
   /** Fires the instant the loader clears — the brand word's flight. */
   onLoaderCleared: () => void;
   /** Fires CHROME_DELAY into the expansion — header, frame, headline. */
   onChromeReady: () => void;
 }) {
-  // Without an intro, start fully formed and expanded so the very first
-  // painted frame is already the settled wall — nothing to jump from.
-  const formation = useMotionValue(intro ? 0 : 1);
-  const expansion = useMotionValue(intro ? 0 : 1);
-  const [entranceDone, setEntranceDone] = useState(!intro);
-  const [loaderVisible, setLoaderVisible] = useState(intro);
+  const formation = useMotionValue(0);
+  const expansion = useMotionValue(0);
+  const [entranceDone, setEntranceDone] = useState(false);
+  const [loaderVisible, setLoaderVisible] = useState(true);
   const [progress, setProgress] = useState(0);
   const skipRef = useRef<() => void>(() => {});
 
@@ -96,16 +101,12 @@ export default function HeroScene({
     let assetsReady = false;
     let chromeTimer: ReturnType<typeof setTimeout> | undefined;
 
-    const unlockScroll = () => {
-      document.body.style.overflow = '';
-    };
-
     const settle = (instant: boolean) => {
       if (settled) return;
       settled = true;
-      unlockScroll();
+      setScrollLocked(false);
 
-      // Same tick, on purpose: the white page fades, the brand word flies,
+      // Same tick, on purpose: the loader page fades, the brand word flies,
       // and the ring opens all at once — overlapped, never queued.
       setLoaderVisible(false);
       setEntranceDone(true);
@@ -121,21 +122,26 @@ export default function HeroScene({
       }
     };
 
-    if (!intro || prefersReducedMotion()) {
+    if (prefersReducedMotion()) {
       settle(true);
       return;
     }
 
-    document.body.style.overflow = 'hidden';
+    setScrollLocked(true);
 
     const tryReveal = () => {
       if (formed && assetsReady) settle(false);
     };
 
-    const tasks = REELS.flatMap((reel) => [
-      (done: () => void) => loadCover(reel.poster, done),
-      (done: () => void) => loadPreview(reel.video, done),
-    ]);
+    // The same file the card will ask for: WebM where it plays, else MP4.
+    const probe = document.createElement('video');
+    const previews = firstSeenReels(reels.length, PRELOAD_VIDEO_LIMIT)
+      .map((index) => pickSource(probe, reels[index].preview))
+      .filter((src): src is string => src !== null);
+    const tasks = [
+      ...reels.flatMap((reel) => (reel.poster ? [(done: () => void) => loadCover(reel.poster as string, done)] : [])),
+      ...previews.map((src) => (done: () => void) => loadPreview(src, done)),
+    ];
     let loaded = 0;
     const cleanups = tasks.map((start) =>
       once(ASSET_TIMEOUT_MS, start, () => {
@@ -147,6 +153,10 @@ export default function HeroScene({
         }
       })
     );
+    if (tasks.length === 0) {
+      assetsReady = true;
+      setProgress(1);
+    }
 
     // The deal always runs its full length, so the loader never flashes
     // by on a fast connection; the reveal still waits for real assets.
@@ -173,7 +183,7 @@ export default function HeroScene({
     const hardSafety = setTimeout(skip, HARD_SAFETY_MS);
 
     return () => {
-      unlockScroll();
+      setScrollLocked(false);
       window.removeEventListener('keydown', onKeyDown);
       formationAnim.stop();
       clearTimeout(hardSafety);
@@ -186,12 +196,14 @@ export default function HeroScene({
   return (
     <>
       <HeroRing
+        reels={reels}
+        frameRef={frameRef}
         formation={formation}
         expansion={expansion}
         entranceDone={entranceDone}
         backdropVisible={loaderVisible}
       />
-      {intro && <HeroLoader progress={progress} visible={loaderVisible} onSkip={() => skipRef.current()} />}
+      <HeroLoader progress={progress} visible={loaderVisible} onSkip={() => skipRef.current()} />
     </>
   );
 }

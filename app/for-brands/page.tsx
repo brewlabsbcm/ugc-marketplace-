@@ -1,7 +1,8 @@
-import BrandLanding from '@/components/home/BrandLanding';
+import { redirect } from 'next/navigation';
+import { ROUTES } from '@/lib/routes';
 
-export const metadata = { title: 'For Brands · blackcoffee. UGC' };
-
+/** The home page is the brand landing page now, contact form included.
+ *  This keeps old /for-brands links working by landing them on the form. */
 export default function ForBrandsPage() {
-  return <BrandLanding />;
+  redirect(`${ROUTES.home}#contact`);
 }

@@ -1,0 +1,113 @@
+/* Primitives shared by every landing section. Tokens live in
+   HomePage.module.css; this file only arranges them. */
+
+/* The one content width. The header's inner row uses it too, so the logo
+   and every section's left edge line up at any screen size. */
+.shell {
+  width: 100%;
+  max-width: var(--lp-measure);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.section {
+  position: relative;
+  padding-block: var(--lp-section-y);
+}
+
+/* Anchor targets clear the fixed header. */
+.section[id] {
+  scroll-margin-top: var(--lp-header-h);
+}
+
+.title {
+  font-size: var(--lp-title-md);
+  line-height: 1.02;
+  letter-spacing: -0.028em;
+  max-width: 16ch;
+}
+
+.lede {
+  margin-top: var(--space-5);
+  max-width: 44ch;
+  font-size: var(--lp-text-lg);
+  line-height: 1.55;
+  color: var(--lp-muted);
+}
+
+/* Small sentence-case caption: a section's context line, never a shouted
+   label. */
+.note {
+  font-size: var(--lp-text-sm);
+  color: var(--lp-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--lp-control);
+  padding: 0 var(--space-5);
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  font-family: var(--lp-font-sans);
+  font-size: var(--lp-text-sm);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background-color var(--duration-base) var(--ease),
+    border-color var(--duration-base) var(--ease),
+    color var(--duration-base) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+
+.button:active {
+  transform: translateY(1px);
+}
+
+.primary {
+  background: var(--lp-accent);
+  color: var(--lp-on-accent);
+}
+
+.primary:hover {
+  background: color-mix(in srgb, var(--lp-accent) 84%, var(--lp-ink));
+}
+
+.secondary {
+  border-color: var(--lp-line-strong);
+  color: var(--lp-ink);
+}
+
+.secondary:hover {
+  border-color: var(--lp-ink);
+}
+
+/* Over moving video: a frosted fill so the label never sits on a busy
+   frame. */
+.onMedia {
+  background: color-mix(in srgb, var(--lp-canvas) 55%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.textLink {
+  color: var(--lp-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--lp-line-strong);
+  text-underline-offset: 0.25em;
+  transition: text-decoration-color var(--duration-base) var(--ease);
+}
+
+.textLink:hover {
+  text-decoration-color: var(--lp-accent-text);
+}

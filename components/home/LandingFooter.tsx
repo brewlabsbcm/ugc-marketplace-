@@ -1,59 +1,54 @@
 import Link from 'next/link';
 import { ROUTES } from '@/lib/routes';
+import Wordmark from './Wordmark';
+import { CONTACT_EMAIL, CONTACT_PHONE } from './LandingContact';
+import landing from './landing.module.css';
 import styles from './LandingFooter.module.css';
-
-const EMAIL = 'brew@blackcoffee.media';
-
-function ShakeLetters({ text }: { text: string }) {
-  return (
-    <span className={styles.shake}>
-      {Array.from(text).map((char, i) =>
-        char === ' ' ? (
-          ' '
-        ) : (
-          <span key={i} className={styles.letter} style={{ '--i': i } as React.CSSProperties}>
-            {char}
-          </span>
-        )
-      )}
-    </span>
-  );
-}
 
 export default function LandingFooter() {
   return (
     <footer className={styles.footer}>
-      <div className={styles.fgrid}>
-        <div className={styles.fmain}>
-          <span className={styles.mono}>Ready when you are</span>
-          <br />
-          <a className={styles.big} href={`mailto:${EMAIL}`}>
-            <ShakeLetters text={EMAIL} />
-          </a>
-          <p className={styles.tagline}>We bring the brands, the brief and the money. You bring the camera.</p>
+      <div className={landing.shell}>
+        <div className={styles.grid}>
+          <p className={styles.about}>
+            A managed UGC creator network by Blackcoffee Media. Vetted creators, run end to end, for brands across
+            India.
+          </p>
+
+          <nav className={styles.col} aria-label="For brands">
+            <span className={styles.colTitle}>Brands</span>
+            <a href="#contact">Start a campaign</a>
+            <Link href={ROUTES.login}>Brand log in</Link>
+          </nav>
+
+          <nav className={styles.col} aria-label="For creators">
+            <span className={styles.colTitle}>Creators</span>
+            <Link href={ROUTES.becomeCreator}>Apply to join</Link>
+            <Link href={ROUTES.login}>Creator log in</Link>
+          </nav>
+
+          <div className={styles.col}>
+            <span className={styles.colTitle}>Contact</span>
+            <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+            <a href={CONTACT_PHONE.href}>{CONTACT_PHONE.display}</a>
+            <span className={styles.plain}>Mumbai and Vadodara</span>
+          </div>
         </div>
 
-        <div className={styles.fcol}>
-          <span className={styles.colLabel}>Get started</span>
-          <Link href={ROUTES.becomeCreator}>Apply to the roster</Link>
-          <Link href={ROUTES.creator.login}>Creator login</Link>
-          <Link href={ROUTES.forBrands}>Work with us</Link>
+        <div className={styles.mark}>
+          <Wordmark size="fill" />
         </div>
 
-        <div className={styles.fcol}>
-          <span className={styles.colLabel}>Find us</span>
-          <a href="tel:+919920713935">+91 99207 13935</a>
-          <a href="https://blackcoffee.media/" target="_blank" rel="noopener noreferrer">
-            blackcoffee.media
-          </a>
+        <div className={styles.base}>
+          <span>&copy; {new Date().getFullYear()} Blackcoffee Media LLP</span>
+          <span className={styles.legal}>
+            <a href="https://blackcoffee.media/" target="_blank" rel="noopener noreferrer">
+              blackcoffee.media
+            </a>
+            <Link href={ROUTES.privacy}>Privacy</Link>
+            <Link href={ROUTES.terms}>Terms</Link>
+          </span>
         </div>
-      </div>
-      <div className={styles.fbase}>
-        <span>&copy; {new Date().getFullYear()} BlackCoffee Media LLP</span>
-        <span className={styles.legal}>
-          <Link href={ROUTES.privacy}>Privacy</Link>
-          <Link href={ROUTES.terms}>Terms</Link>
-        </span>
       </div>
     </footer>
   );

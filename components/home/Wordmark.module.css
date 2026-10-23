@@ -1,0 +1,15 @@
+/* 1856 x 150 is the mask's own pixel size. 59.11% is where the space
+   between the two words falls, measured from the artwork. */
+.wordmark {
+  display: block;
+  height: var(--lp-logo-h);
+  aspect-ratio: 1856 / 150;
+  background: linear-gradient(90deg, var(--lp-ink) 59.11%, var(--lp-orange) 59.11%);
+  -webkit-mask: url('/media/brand/bcn-wordmark.png') center / 100% 100% no-repeat;
+  mask: url('/media/brand/bcn-wordmark.png') center / 100% 100% no-repeat;
+}
+
+.fill {
+  width: 100%;
+  height: auto;
+}

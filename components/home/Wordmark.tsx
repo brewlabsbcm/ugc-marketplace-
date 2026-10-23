@@ -1,25 +1,16 @@
-import Image from 'next/image';
-import styles from './LandingHeader.module.css';
+import { cx } from '@/lib/utils';
+import styles from './Wordmark.module.css';
 
 /**
- * The Blackcoffee Media logo, as used on blackcoffee.media's own header
- * (their "Dark BG" version — white "black"/"Media", gold "coffee").
- * bcm-logo.png is byte-identical to their file; bcm-logo-trimmed.png is
- * that same image cropped to the artwork's edges (theirs carries ~12%
- * empty transparent padding per side, which indented the logo past the
- * page gutter). Rendered by both the landing header and the hero loader
- * at the same spot and size, so the loader's brand word flies into an
- * identical shape. Decorative here: the header link carries the name.
+ * The blackcoffee network logo. bcn-wordmark.png is an alpha mask cut from
+ * the brand's own artwork, so one file serves both themes: the mask gives
+ * the letterforms, a hard-stop gradient paints "blackcoffee" in the page's
+ * ink and "network" in the logo orange.
+ *
+ * Decorative: whatever wraps it (the header's home link) carries the name.
+ * `header` is sized by --lp-logo-h, which the hero loader shares so its
+ * brand word flies into an identical shape; `fill` spans its container.
  */
-export default function Wordmark() {
-  return (
-    <Image
-      src="/media/brand/bcm-logo-trimmed.png"
-      alt=""
-      width={593}
-      height={56}
-      priority
-      className={styles.wordmark}
-    />
-  );
+export default function Wordmark({ size = 'header' }: { size?: 'header' | 'fill' }) {
+  return <span className={cx(styles.wordmark, size === 'fill' && styles.fill)} aria-hidden="true" />;
 }

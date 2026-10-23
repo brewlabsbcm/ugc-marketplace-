@@ -1,0 +1,83 @@
+/* The one raised band on the page: it marks the switch of audience from
+   brands to creators. */
+.band {
+  background: var(--lp-raised);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--space-8);
+  align-items: start;
+}
+
+.pitch {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.actions {
+  margin-top: var(--space-6);
+}
+
+.reel {
+  width: min(15rem, 60%);
+  aspect-ratio: 9 / 16;
+  margin-top: var(--space-7);
+  border-radius: var(--lp-radius-card);
+  overflow: hidden;
+  background: var(--lp-field-hi);
+  box-shadow: var(--lp-card-shadow);
+}
+
+.reelVideo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.journey {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--lp-line);
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  gap: var(--space-4);
+  padding-block: var(--space-6);
+  border-bottom: 1px solid var(--lp-line);
+}
+
+.number {
+  font-family: var(--lp-font-display);
+  font-size: var(--lp-title-sm);
+  line-height: 1.15;
+  font-variant-numeric: lining-nums;
+  color: var(--lp-accent-text);
+}
+
+.stepTitle {
+  font-size: var(--lp-title-sm);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+
+.stepText {
+  margin-top: var(--space-2);
+  color: var(--lp-muted);
+}
+
+@media (max-width: 960px) {
+  .layout {
+    grid-template-columns: 1fr;
+    gap: var(--space-7);
+  }
+
+  .reel {
+    display: none;
+  }
+}

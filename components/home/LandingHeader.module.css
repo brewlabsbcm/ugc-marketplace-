@@ -5,131 +5,146 @@
   top: 0;
   left: 0;
   right: 0;
-  height: var(--landing-header-h);
-  padding: 0 var(--gutter);
+  height: var(--lp-header-h);
   display: flex;
   align-items: center;
 }
 
-/* The page's own near-black, slightly translucent with a soft blur so the
-   reels slide faintly under it instead of the bar reading as a separate
-   strip — plus the same fine grain, as light speckle on dark. Static
-   texture: a tiny inline SVG tile, nothing animating. */
-.header {
-  z-index: 80;
-  background-color: rgba(11, 9, 8, 0.78);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  -webkit-backdrop-filter: blur(14px) saturate(1.1);
-  backdrop-filter: blur(14px) saturate(1.1);
-  border-bottom: 1px solid var(--bcm-line);
-  transition: background-color 0.9s ease;
+.inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
 }
 
-/* While the loader's white page is up, translucency over white reads as a
-   muddy grey — fully opaque until the loader clears, then it eases into
-   the translucent bar above. */
-.headerOpaque {
-  background-color: #0b0908;
+.header {
+  z-index: 80;
+  border-bottom: 1px solid transparent;
+  transition:
+    background-color 0.5s ease,
+    border-color 0.5s ease;
+}
+
+.solid {
+  background-color: color-mix(in srgb, var(--lp-canvas) 78%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+  border-bottom-color: var(--lp-line);
+}
+
+/* While the loader page is up the bar is solid, so the brand word reads
+   against the canvas rather than the loader's inverted page. */
+.opaque {
+  background-color: var(--lp-canvas);
 }
 
 .logoLink {
   display: inline-flex;
-  color: var(--bcm-crema);
+  flex-shrink: 0;
+  border-radius: 2px;
 }
 
-/* Sized by height; width follows the trimmed image's 593:56 ratio. */
-.wordmark {
-  display: block;
-  height: var(--landing-logo-h);
-  width: auto;
+.logoSlot {
+  display: inline-flex;
 }
 
-/* Same type as the hero's "For creators / Applications open" eyebrow —
-   mono, 10.5px, uppercase, 0.2em tracking, ash grey, the active one in
-   the accent (the eyebrow's lead colour). */
-.tabs {
+.logoHeld {
+  visibility: hidden;
+}
+
+.chrome {
   display: flex;
   align-items: center;
-  margin-left: 22px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  line-height: 1;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  white-space: nowrap;
+  gap: var(--space-5);
+  margin-left: auto;
   opacity: 0;
   transition: opacity 0.8s ease;
 }
 
-.tabsReady {
+.chromeReady {
   opacity: 1;
 }
 
-/* Slash plus its margins ≈ the eyebrow's own 26px gap between items. */
-.slash {
-  margin: 0 9px;
-  letter-spacing: 0;
-  color: rgba(151, 141, 131, 0.45);
+.nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  margin-right: var(--space-3);
 }
 
-.tab {
-  position: relative;
-  color: var(--bcm-ash);
-  transition: color 0.25s ease;
+.navLink {
+  font-size: var(--lp-text-sm);
+  color: var(--lp-muted);
+  white-space: nowrap;
+  transition: color var(--duration-base) var(--ease);
 }
 
-.tab:hover,
-.tab:focus-visible {
-  color: var(--bcm-crema);
+.navLink:hover {
+  color: var(--lp-ink);
 }
 
-.tab:focus-visible {
-  outline: 1px solid var(--bcm-accent);
-  outline-offset: 5px;
-  border-radius: 2px;
+.login {
+  color: var(--lp-ink);
 }
 
-.tabActive,
-.tabActive:hover {
-  color: var(--bcm-accent);
+.themeToggle {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--lp-line-strong);
+  color: var(--lp-ink);
+  transition: border-color var(--duration-base) var(--ease);
 }
 
-/* Thin rule under the active tab, in the same accent. `right` trims the
-   trailing letter-spacing so the line ends where the last letter does. */
-.tabActive::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0.2em;
-  bottom: -7px;
-  height: 1px;
-  background: var(--bcm-accent);
+.themeToggle:hover {
+  border-color: var(--lp-ink);
+}
+
+/* Scoped under .chrome so it outranks the shared .button size whichever
+   stylesheet loads first. */
+.chrome .cta {
+  min-height: 40px;
+  padding-inline: var(--space-5);
+}
+
+.ctaShort {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .nav {
+    display: none;
+  }
 }
 
 @media (max-width: 560px) {
-  .tabs {
-    margin-left: 14px;
+  .chrome {
+    gap: var(--space-3);
   }
 
-  .slash {
-    margin: 0 6px;
-  }
-}
-
-/* Narrow phones: a touch less tracking so LOGIN keeps the gutter. */
-@media (max-width: 420px) {
-  .tabs {
-    margin-left: 10px;
-    letter-spacing: 0.14em;
+  .login,
+  .ctaLong {
+    display: none;
   }
 
-  .slash {
-    margin: 0 4px;
+  .ctaShort {
+    display: inline;
+  }
+
+  .chrome .cta {
+    min-height: 36px;
+    padding-inline: var(--space-4);
+  }
+
+  .themeToggle {
+    width: 36px;
+    height: 36px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tabs {
+  .chrome {
     transition: none;
   }
 }

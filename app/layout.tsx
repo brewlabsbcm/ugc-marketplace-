@@ -3,8 +3,9 @@ import type { ReactNode } from 'react';
 import {
   Hanken_Grotesk,
   Bricolage_Grotesque,
-  Instrument_Sans,
   JetBrains_Mono,
+  Newsreader,
+  Schibsted_Grotesk,
   Noto_Sans_Devanagari,
   Noto_Sans_Tamil,
   Noto_Sans_Telugu,
@@ -21,13 +22,22 @@ const body = Hanken_Grotesk({ subsets: ['latin'], weight: ['400', '500', '600'],
 const display = Bricolage_Grotesque({ subsets: ['latin'], variable: '--font-display-loaded', display: 'swap' });
 const mono = JetBrains_Mono({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-mono-loaded', display: 'swap' });
 
-/** Home page only — the rest of the product reads body copy in Hanken
- *  Grotesk via --font-body. Kept as its own variable so it never leaks. */
-const landingBody = Instrument_Sans({
+/** Home page only. The portals read Bricolage and Hanken Grotesk through
+ *  --font-display/--font-body; these two are their own variables so they
+ *  never leak into them. Newsreader carries the headlines (its opsz axis
+ *  keeps it crisp at display sizes), Schibsted Grotesk everything else. */
+const landingDisplay = Newsreader({
   subsets: ['latin'],
-  weight: ['400', '500', '600'],
-  style: ['normal', 'italic'],
-  variable: '--font-landing-body-loaded',
+  axes: ['opsz'],
+  variable: '--font-landing-display-loaded',
+  display: 'swap',
+  // next/font ships no fallback metrics for Newsreader and errors on every
+  // build trying to find them; the Georgia fallback is close enough.
+  adjustFontFallback: false,
+});
+const landingSans = Schibsted_Grotesk({
+  subsets: ['latin'],
+  variable: '--font-landing-sans-loaded',
   display: 'swap',
 });
 
@@ -47,7 +57,7 @@ const kannada = Noto_Sans_Kannada({ subsets: ['kannada'], variable: '--font-kann
 const arabic = Noto_Sans_Arabic({ subsets: ['arabic'], variable: '--font-arabic', display: 'swap' });
 
 const fontVariables = [
-  body, display, mono, landingBody,
+  body, display, mono, landingDisplay, landingSans,
   devanagari, tamil, telugu, bengali, gujarati, malayalam, gurmukhi, kannada, arabic,
 ].map((f) => f.variable).join(' ');
 

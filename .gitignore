@@ -21,6 +21,10 @@ yarn-error.log*
 .env*.local
 .env
 
+# Original reel footage (hundreds of MB). Only the compressed output in
+# public/media/reels/ is committed; see scripts/compress-reels.mjs.
+/media-source/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

@@ -1,4 +1,4 @@
-/* Just the loader's chrome, floating over the scene. The white page is in
+/* Just the loader's chrome, floating over the scene. The loader page is in
    HeroRing, under the cards — so the deal is the loading visual. */
 .overlay {
   position: fixed;
@@ -15,43 +15,43 @@
 .skip {
   position: absolute;
   /* Below the header bar, which stays on top during the loader. */
-  top: calc(var(--landing-header-h) + 16px);
+  top: calc(var(--lp-header-h) + var(--space-4));
   right: var(--gutter);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: #4a4540;
+  font-family: var(--lp-font-sans);
+  font-size: var(--lp-text-xs);
+  color: var(--lp-loader-muted);
   background: none;
-  border: 1px solid rgba(0, 0, 0, 0.18);
+  border: 1px solid var(--lp-loader-line);
   border-radius: var(--radius-full);
-  padding: 8px 16px;
+  padding: var(--space-2) var(--space-4);
   cursor: pointer;
   pointer-events: auto;
+  transition:
+    color var(--duration-base) var(--ease),
+    border-color var(--duration-base) var(--ease);
 }
 
 .skip:hover,
 .skip:focus-visible {
-  color: var(--bcm-black);
-  border-color: var(--bcm-black);
+  color: var(--lp-loader-ink);
+  border-color: var(--lp-loader-ink);
 }
 
 .counterRow {
   position: absolute;
-  bottom: 28px;
+  bottom: var(--space-6);
   right: var(--gutter);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 10px;
+  gap: var(--space-2);
 }
 
 .caption {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: #6b655e;
+  font-family: var(--lp-font-sans);
+  font-size: var(--lp-text-xs);
+  letter-spacing: 0.04em;
+  color: var(--lp-loader-muted);
   min-width: 14ch;
   text-align: right;
 }
@@ -59,18 +59,19 @@
 .counter {
   display: flex;
   align-items: flex-end;
-  font-family: var(--font-mono);
-  font-weight: 600;
-  font-size: 56px;
+  font-family: var(--lp-font-sans);
+  font-weight: 500;
+  font-size: clamp(2.5rem, 2rem + 2vw, 3.75rem);
   line-height: 1;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
-  color: var(--bcm-black);
+  color: var(--lp-loader-ink);
 }
 
 .digitWindow {
   display: inline-block;
   overflow: hidden;
-  width: 0.62em;
+  width: 0.56em;
   position: relative;
 }
 
@@ -86,19 +87,9 @@
 }
 
 .percentSign {
-  margin-left: 4px;
+  margin-left: var(--space-1);
   font-size: 0.45em;
   align-self: flex-start;
-  margin-top: 6px;
-  color: #6b655e;
-}
-
-@media (max-width: 700px) {
-  .counter {
-    font-size: 38px;
-  }
-
-  .caption {
-    font-size: 10px;
-  }
+  margin-top: 0.2em;
+  color: var(--lp-loader-muted);
 }

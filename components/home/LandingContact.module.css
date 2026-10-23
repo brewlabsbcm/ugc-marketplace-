@@ -1,0 +1,56 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--space-7) var(--space-8);
+  align-items: start;
+}
+
+.intro {
+  position: sticky;
+  top: calc(var(--lp-header-h) + var(--space-6));
+}
+
+.direct {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5) var(--space-7);
+  margin: var(--space-7) 0 0;
+}
+
+.direct dt {
+  font-size: var(--lp-text-sm);
+  color: var(--lp-muted);
+}
+
+.direct dd {
+  margin: var(--space-1) 0 0;
+}
+
+.panel {
+  padding: clamp(var(--space-5), 3vw, var(--space-7));
+  border: 1px solid var(--lp-line);
+  border-radius: var(--lp-radius-panel);
+  background: var(--lp-raised);
+}
+
+/* Holds the form's height until its code arrives, so nothing below jumps
+   when it does. */
+.formSpace {
+  min-height: 44rem;
+}
+
+@media (max-width: 640px) {
+  .formSpace {
+    min-height: 62rem;
+  }
+}
+
+@media (max-width: 960px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .intro {
+    position: static;
+  }
+}

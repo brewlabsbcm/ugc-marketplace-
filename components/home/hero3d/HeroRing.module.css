@@ -1,12 +1,17 @@
-/* Absolute, not fixed — fills the hero section and scrolls away with it. */
+/* Absolute, not fixed — fills the hero section and scrolls away with it.
+   HeroRing's loop drives three things here: the clip (whole hero during
+   the loader, the rounded frame once the ring has opened), and the ring's
+   centre (--ring-x/--ring-y), which the camera's perspective origin
+   follows so the wall stays symmetric wherever the frame sits. */
 .stage {
   position: absolute;
   inset: 0;
   z-index: 1;
   overflow: hidden;
-  background: var(--bcm-black);
+  clip-path: var(--stage-clip, none);
+  background: var(--lp-frame-bg);
   perspective: var(--ring-perspective, 1000px);
-  perspective-origin: 50% 50%;
+  perspective-origin: var(--ring-x, 50%) var(--ring-y, 50%);
   /* Vertical swipes scroll the page; horizontal ones reach the ring. */
   touch-action: pan-y;
   cursor: grab;
@@ -16,20 +21,20 @@
   cursor: grabbing;
 }
 
-/* The loader's white page. Under the ring, never over it — the deal plays
-   out on top of it, then it fades while the cards keep moving. */
-.whitePage {
+/* The loader's page. Under the ring, never over it — the deal plays out on
+   top of it, then it fades while the cards keep moving. */
+.loaderPage {
   position: absolute;
   inset: 0;
-  background: #f4f1ec;
+  background: var(--lp-loader-page);
   pointer-events: none;
   transition: opacity 0.9s ease;
 }
 
 .ring {
   position: absolute;
-  top: 50%;
-  left: 50%;
+  top: var(--ring-y, 50%);
+  left: var(--ring-x, 50%);
   width: 0;
   height: 0;
   transform-style: preserve-3d;
@@ -43,6 +48,8 @@
   transform: translateY(var(--ring-anchor-y, 0px)) rotateX(var(--ring-tilt, 0deg)) rotateZ(var(--ring-roll, 0deg));
 }
 
+/* No shadow and no filter: on sixteen moving 3D layers each playing video,
+   both cost a repaint every frame, which is where stutter comes from. */
 .card {
   position: absolute;
   top: 0;
@@ -50,31 +57,29 @@
   width: 270px;
   height: 480px;
   margin: -240px 0 0 -135px;
-  border-radius: 14px;
+  border-radius: var(--lp-radius-card);
   overflow: hidden;
-  background: var(--bcm-grounds);
-  box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.6);
-  will-change: transform, opacity;
+  background: var(--lp-field-hi);
+  will-change: transform;
   backface-visibility: hidden;
   /* Hidden until the ring's first frame poses it — otherwise the 16 cards
      paint as an unpositioned stack before JS runs. */
   opacity: 0;
-  transition: filter 0.4s ease;
 }
 
-.card[data-hover='true'] {
-  filter: brightness(1.12) saturate(1.1);
-}
-
-.cardLink {
+.cardButton {
+  position: relative;
   display: block;
   width: 100%;
   height: 100%;
+  padding: 0;
+  cursor: pointer;
 }
 
-.cardLink:focus-visible {
-  outline: 2px solid var(--bcm-accent);
-  outline-offset: -4px;
+.cardButton:focus-visible {
+  outline: 3px solid var(--lp-focus);
+  outline-offset: -6px;
+  border-radius: var(--lp-radius-card);
 }
 
 .cardVideo {
@@ -82,6 +87,35 @@
   height: 100%;
   object-fit: cover;
   display: block;
-  background: var(--bcm-grounds);
+  background: var(--lp-field-hi);
   pointer-events: none;
+}
+
+/* The play mark only shows on the card under the cursor or in focus: it
+   says "this opens", without dotting every card in the wall. */
+.cardPlay {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  border-radius: 50%;
+  padding-left: 3px;
+  background: rgba(0, 0, 0, 0.5);
+  color: #ffffff;
+  opacity: 0;
+  transform: scale(0.85);
+  transition:
+    opacity var(--duration-base) var(--ease),
+    transform var(--duration-base) var(--ease);
+  pointer-events: none;
+}
+
+.card[data-hover='true'] .cardPlay,
+.cardButton:focus-visible .cardPlay {
+  opacity: 1;
+  transform: none;
 }

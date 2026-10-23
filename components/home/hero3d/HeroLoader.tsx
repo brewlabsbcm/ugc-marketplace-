@@ -5,12 +5,14 @@ import Wordmark from '../Wordmark';
 import DigitColumn from './DigitColumn';
 import { useScrambleText } from './useScrambleText';
 import { BRAND_LAYOUT_ID } from './constants';
+import { cx } from '@/lib/utils';
+import landing from '../landing.module.css';
 import headerStyles from '../LandingHeader.module.css';
 import styles from './HeroLoader.module.css';
 
 /**
  * The loader's UI chrome — brand word, skip button, counter, caption. The
- * white page itself lives in HeroRing, under the cards. The brand word is
+ * loader page itself lives in HeroRing, under the cards. The brand word is
  * only mounted while the loader is up: the moment it unmounts, the
  * header's wordmark (same layoutId, see LandingHeader) mounts in the same
  * commit and Motion flies one into the other's position and size.
@@ -25,7 +27,7 @@ export default function HeroLoader({
   visible: boolean;
   onSkip: () => void;
 }) {
-  const caption = useScrambleText('Loading Reels', visible);
+  const caption = useScrambleText('Loading reels', visible);
   const percent = Math.min(Math.round(progress * 100), 100);
   const digits = String(percent).padStart(3, '0').split('').map(Number);
 
@@ -35,9 +37,11 @@ export default function HeroLoader({
           exactly where the header's will — the flight is a clean handoff. */}
       {visible && (
         <div className={headerStyles.bar}>
-          <motion.span layoutId={BRAND_LAYOUT_ID} style={{ display: 'inline-flex' }}>
-            <Wordmark />
-          </motion.span>
+          <div className={cx(landing.shell, headerStyles.inner)}>
+            <motion.span layoutId={BRAND_LAYOUT_ID} className={headerStyles.logoSlot}>
+              <Wordmark />
+            </motion.span>
+          </div>
         </div>
       )}
 

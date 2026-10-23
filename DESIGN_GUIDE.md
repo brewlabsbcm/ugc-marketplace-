@@ -10,7 +10,9 @@ Companion docs: [RULES.md](./RULES.md) (what cannot change), [PROJECT_REPORT.md]
 
 ## 1. Color
 
-All color lives in `styles/tokens.css` as CSS custom properties on `:root`. Dark, warm-neutral canvas throughout. There is no light theme.
+All color lives in `styles/tokens.css` as CSS custom properties on `:root`. Dark, warm-neutral canvas throughout. There is no light theme in the portals.
+
+The landing page (`/`) is the one exception: its own palette (the logo orange `#F2802E` on true black or white), its own type (Newsreader and Schibsted Grotesk) and a light/dark switch, all defined as `--lp-*` tokens in `components/home/HomePage.module.css` and scoped to the landing root. Inside that root the `--bcm-*` tokens below are re-pointed at the landing theme, so shared components rendered there follow it. Nothing outside the landing page sees any of this.
 
 ### Canvas & surface
 

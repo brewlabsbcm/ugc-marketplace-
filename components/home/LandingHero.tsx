@@ -1,87 +1,66 @@
 'use client';
 
 import { useRef } from 'react';
-import Link from 'next/link';
-import { ROUTES } from '@/lib/routes';
+import { MousePointerClick } from 'lucide-react';
 import { cx } from '@/lib/utils';
 import HeroScene from './hero3d/HeroScene';
+import type { Reel } from './hero3d/reels';
+import landing from './landing.module.css';
 import styles from './LandingHero.module.css';
 
+/** From the project's own records: roughly 100 creators managed before the
+ *  platform existed (PROJECT_REPORT), the 38 client logos below, and the
+ *  15-day creator pay cycle. */
+const STATS = [
+  { value: '100+', label: 'Creators on the roster' },
+  { value: '38', label: 'Brands worked with' },
+  { value: '15 days', label: 'To pay every creator' },
+];
+
 /**
- * The hero section and the loader are one scene (HeroScene) filling this
- * section's background. The headline, eyebrow, copy and CTAs are held
- * back until `chromeReady`, which HeroScene fires partway into the ring's
- * expansion — so they arrive while the cards are still settling.
+ * The reels get the frame to themselves; the words sit below it, never on
+ * top of the footage. The frame is an empty box: HeroRing measures it and
+ * closes the 3D stage in to it as the ring opens out of the loader. The
+ * text is held back until `chromeReady`, which HeroScene fires partway
+ * into that opening.
  */
 export default function LandingHero({
+  reels,
   chromeReady,
   onLoaderCleared,
   onChromeReady,
 }: {
+  reels: Reel[];
   chromeReady: boolean;
   onLoaderCleared: () => void;
   onChromeReady: () => void;
 }) {
-  const ctaRef = useRef<HTMLAnchorElement>(null);
-
-  const onCtaMove = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    const el = ctaRef.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    const x = (e.clientX - r.left - r.width / 2) * 0.22;
-    const y = (e.clientY - r.top - r.height / 2) * 0.32;
-    el.style.transition = '';
-    el.style.transform = `translate(${x}px, ${y}px)`;
-  };
-
-  const onCtaLeave = () => {
-    const el = ctaRef.current;
-    if (!el) return;
-    el.style.transition = 'transform .6s cubic-bezier(.19,1,.22,1)';
-    el.style.transform = '';
-  };
-
-  const intro = cx(styles.intro, chromeReady && styles.introReady);
+  const frameRef = useRef<HTMLDivElement>(null);
 
   return (
-    <section className={styles.hero}>
-      <HeroScene onLoaderCleared={onLoaderCleared} onChromeReady={onChromeReady} />
+    <section id="top" className={styles.hero}>
+      <HeroScene reels={reels} frameRef={frameRef} onLoaderCleared={onLoaderCleared} onChromeReady={onChromeReady} />
+      <div ref={frameRef} className={cx(styles.frame, chromeReady && styles.frameReady)} aria-hidden="true" />
 
-      <div className={styles.hwrap}>
-        <div className={cx(styles.heyebrow, intro)}>
-          <span className={styles.lead}>For creators</span>
-          <span>Applications open</span>
+      <div className={cx(landing.shell, styles.intro, chromeReady && styles.introReady)}>
+        <div className={styles.lead}>
+          <h1 className={styles.title}>Content that sounds like your customers.</h1>
+          {reels.length > 0 && (
+            <p className={styles.hint}>
+              <MousePointerClick size={15} strokeWidth={1.75} aria-hidden="true" />
+              Select any reel to watch it with sound
+            </p>
+          )}
         </div>
 
-        <h1 className={cx(styles.big, intro)}>
-          <span className={styles.line}>Shoot.</span>
-          <span className={styles.line}>Get paid.</span>
-          <span className={cx(styles.line, styles.stroke)}>Skip the rest.</span>
-        </h1>
-
-        <div className={cx(styles.hfoot, chromeReady && styles.hfootReady)}>
-          <p>We bring the brands, the brief and the money. You bring the camera.</p>
-          <div className={styles.ctaGroup}>
-            <Link href={ROUTES.forBrands} className={styles.ctaSecondary}>
-              <span>Work with us</span>
-            </Link>
-            <Link
-              href={ROUTES.becomeCreator}
-              className={styles.cta}
-              ref={ctaRef}
-              onMouseMove={onCtaMove}
-              onMouseLeave={onCtaLeave}
-            >
-              <span>Apply to the roster</span>
-              <span>&rarr;</span>
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      <div className={cx(styles.cue, intro)}>
-        <i />
-        Scroll
+        <dl className={styles.stats}>
+          {STATS.map((stat) => (
+            <div key={stat.label} className={styles.stat}>
+              <dt>{stat.label}</dt>
+              <dd>{stat.value}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
     </section>
   );

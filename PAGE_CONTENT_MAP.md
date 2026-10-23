@@ -9,28 +9,33 @@ Companion to [SITEMAP.md](./SITEMAP.md) (structure), [DESIGN_GUIDE.md](./DESIGN_
 ## Home
 
 ### `/`
-`app/page.tsx`, `components/home/HomePage.tsx`, `IntroOverlay.tsx`, `Header.tsx`, `ComingSoon.tsx`, `Footer.tsx`
+`app/page.tsx`, `components/home/HomePage.tsx` and the `Landing*.tsx` sections beside it, `ContactForm.tsx`, `hero3d/*`
+
+The blackcoffee network landing page. Written for brands first, with one section for creators. `/for-brands` redirects to `/#contact`.
 
 **Copy**
 
 | Where | Text |
 |---|---|
-| Entrance overlay | "welcome to blackcoffee.ugc" |
-| Body, the only line | "Something good is brewing." |
-| Menu | "Become a creator", "Admin login" |
-| Footer tagline | "We reject most people who apply. That's the point." |
-| Footer, Creators | "Become a partner", "Log in" |
-| Footer, Contact | "brew@blackcoffee.media", "Mumbai · Vadodara" |
-| Footer, bottom | "© {year} blackcoffee. media", "Built to be the standard, not another option." |
+| Header | "Services", "How it works", "For creators", "Log in", "Start a campaign" ("Contact us" on phones) |
+| Loader | "Loading reels", "Skip intro" |
+| Hero, under the reel frame | "Content that sounds like your customers." / "Select any reel to watch it with sound" / stats: "100+ Creators on the roster", "38 Brands worked with", "15 days To pay every creator" |
+| Brands | "Brands that trust us to drive growth" / "A few of the teams we have worked with, from first launches to household names." |
+| Services | "What we make for brands": UGC videos, Creator partnerships, Product seeding, UGC for paid ads, each with one line |
+| Process | "How a campaign runs" / "You approve at the stages that matter. Everything in between is on us." / Brief, Cast, Script and ship, Review, Deliver |
+| Creators | "Creators, get paid to shoot." / "Join a roster we vet by hand. We bring the brands and the briefs, hold the client, and pay you directly." / "Apply to join", "Creator log in" / journey: You apply, You go on the roster, A brief that fits lands, You shoot, we hold the client, You're paid in fifteen days |
+| Contact | "Start a campaign." / "Tell us what you're launching. We'll come back with creator options and a plan for your first batch of content." / "Send enquiry", then "Enquiry sent." |
+| Footer | "A managed UGC creator network by Blackcoffee Media. Vetted creators, run end to end, for brands across India." / brew@blackcoffee.media, +91 99207 13935, "Mumbai and Vadodara" / "© {year} Blackcoffee Media LLP" |
 
 **Features**
-- GSAP entrance: the three words stagger up out of a clipped mask, hold, then the black screen lifts.
-- Runs once per browser session. `sessionStorage` is read **during the first render**, not in an effect, so a repeat visit or a client-side navigation back to home never mounts the overlay and never flashes black.
-- Skipped entirely under `prefers-reduced-motion`.
-- The one line reveals after the entrance completes.
-- Header: logo left, hamburger right, at every breakpoint including desktop. It never becomes a horizontal nav. Escape closes the menu. The bar darkens and blurs past 12px of scroll.
-
-No email capture, decided. Creators already have a route in through the menu.
+- Loader and hero are one 3D scene: the reel cards deal onto the loader page, centred on the screen, then the ring opens and the scene closes in to a rounded frame with the headline and stats below it. Nothing is written over the footage. The loader page is the theme inverted. Skippable (button, Escape, Tab), capped at 7 seconds, skipped under `prefers-reduced-motion`.
+- The ring spins slowly, stops while the cursor is over it, and turns on a horizontal drag or sideways swipe. Selecting a card glides it to the centre and opens it in a player with sound, starting on the frame the card was showing: play and pause, seek, mute, previous and next, close (Escape, the close button or the backdrop). Space or K, M and the arrow keys work inside it. Closing shrinks the player back into the card.
+- Only the five cards nearest the centre play at once (three on phones), and none until the ring has finished opening: video decoding is the expensive part, not the 3D.
+- **Reels:** put original videos in `media-source/reels/` (not committed, any size, 4K and HDR fine) and run `npm run reels` (needs ffmpeg). `scripts/compress-reels.mjs` writes a 720p WebM and MP4 for the player, a 6-second 432p silent preview of each for the ring, and a WebP poster into `public/media/reels/`, which the page picks up with no code change. The loader waits on posters and the first five previews only.
+- Light and dark themes, following the system setting until someone picks one with the header switch; the choice is remembered in `localStorage`.
+- Smooth scrolling (Lenis); header links glide to their section.
+- Client logos show in their own colours. Each is tagged with the background its artwork was made for (measured from its pixels); on the other theme it is flipped in lightness with its hues kept, so white wordmarks turn dark on the light theme and navy ones turn pale on the dark. Twelve show at a time and one cell cross-fades to the next brand every couple of seconds while the grid is on screen. Under reduced motion all 38 are laid out instead.
+- **The contact form is email only.** It sends the enquiry to the two admin addresses with reply-to set to the brand, and a confirmation to the brand. It writes nothing to the database. Fields: name, brand name, brand email, website, phone (optional), what they need help with (one or more), monthly budget (optional), message (optional), plus a hidden honeypot. If the team's email cannot be sent (no `RESEND_API_KEY`, or Resend refuses it), the brand is told it didn't send and given the email address instead. Rate limited to five per ten minutes per IP.
 
 ---
 

@@ -94,6 +94,23 @@ section[id] {
   background: var(--bcm-grounds);
 }
 
+/* Lenis (components/motion/SmoothScroll.tsx) adds these classes to <html>
+   only while it runs. Without the scroll-behavior override, the native
+   smooth scroll above eases every frame Lenis already eased, and scrolling
+   drags behind the wheel. */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-stopped {
+  overflow: clip;
+}
+
 /* ------------------------------------------------------------- utilities -- */
 
 .sr-only {

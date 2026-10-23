@@ -1,26 +1,32 @@
 import { z } from 'zod';
+import { BUDGETS, SERVICES } from './brand-inquiry-options';
 
-/** Defined once, imported by both the form and the server action that
- *  writes it — same pattern as lib/schemas/creator.ts. */
+/** Defined once, imported by both the landing page's contact form and the
+ *  server action that emails it, the same pattern as lib/schemas/creator.ts. */
 
-export const HELP_TYPES = [
-  'UGC Content Creation',
-  'Creator/Influencer Partnerships',
-  'Product Seeding & Gifting',
-  'UGC for Paid Ads (Whitelisting/Spark Ads)',
-  'Something else',
-] as const;
+export { BUDGETS, SERVICES };
 
-export const BUSINESS_STATUSES = ['Business is currently active', 'Business is not yet active'] as const;
+/** A bare domain is fine ("brand.com"); so is a full URL or a social
+ *  profile link, for brands that live on Instagram. */
+const WEBSITE = /^(https?:\/\/)?([\w-]+\.)+[a-z]{2,}(:\d+)?(\/\S*)?$/i;
+const PHONE = /^\+?[\d\s()-]{7,20}$/;
 
 export const brandInquirySchema = z.object({
-  name: z.string().trim().min(1, 'Name is required').max(200),
-  companyName: z.string().trim().min(1, 'Company name is required').max(200),
-  workEmail: z.string().trim().min(3).max(200).email('Enter a valid email'),
-  phone: z.string().trim().min(6, 'Phone number is required').max(20),
-  helpType: z.enum(HELP_TYPES, { message: 'Choose one.' }),
-  businessStatus: z.enum(BUSINESS_STATUSES, { message: 'Choose one.' }),
-  message: z.string().trim().max(4000).optional().or(z.literal('')),
+  name: z.string().trim().min(1, 'Enter your name').max(200),
+  brandName: z.string().trim().min(1, 'Enter your brand name').max(200),
+  email: z.string().trim().max(200).email('Enter an email like you@brand.com'),
+  website: z.string().trim().max(300).regex(WEBSITE, 'Enter your website, like brand.com'),
+  phone: z
+    .string()
+    .trim()
+    .max(20)
+    .refine((v) => v === '' || PHONE.test(v), 'Enter a phone number, or leave this empty'),
+  services: z.array(z.enum(SERVICES)).min(1, 'Choose at least one'),
+  budget: z.enum(BUDGETS).optional(),
+  message: z.string().trim().max(4000, 'Keep this under 4,000 characters'),
+  /** Honeypot. Hidden from people; bots fill every field they find. A
+   *  filled one is dropped without sending anything. */
+  nickname: z.string().max(200),
 });
 
 export type BrandInquiryInput = z.infer<typeof brandInquirySchema>;

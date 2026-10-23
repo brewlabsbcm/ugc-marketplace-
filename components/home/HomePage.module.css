@@ -1,31 +1,153 @@
+/* ==========================================================================
+   Landing page tokens. "lp" = landing page. Every colour, type size and
+   layout value the landing page uses is defined here, once per theme, and
+   scoped to the landing root so the portals never see any of it.
+   ========================================================================== */
+
 .root {
-  --font-landing-body: var(--font-landing-body-loaded), 'Instrument Sans', var(--font-body);
-  /* Shared by LandingHeader and the hero loader's brand word. */
-  --landing-header-h: 76px;
-  --landing-logo-h: 20px;
-  background: var(--bcm-black);
-  color: var(--bcm-crema);
-  font-family: var(--font-landing-body);
-  overflow-x: hidden;
+  /* ---- Palette. The orange is sampled from the wordmark artwork. ---- */
+  --lp-orange: #f2802e;
+  /* Orange for small text on white: the logo orange is 2.6:1 there, this is 5:1. */
+  --lp-orange-deep: #b4500a;
+
+  /* ---- Theme roles: dark is the default --------------------------- */
+  --lp-canvas: #000000;
+  --lp-raised: #0d0d0c;
+  --lp-field: #141413;
+  --lp-field-hi: #1c1c1a;
+  --lp-ink: #f4f4f0;
+  --lp-muted: #92928b;
+  --lp-faint: #5e5e59;
+  --lp-line: rgba(244, 244, 240, 0.12);
+  --lp-line-strong: rgba(244, 244, 240, 0.26);
+  --lp-accent: var(--lp-orange);
+  --lp-accent-text: var(--lp-orange);
+  --lp-on-accent: #000000;
+  --lp-focus: var(--lp-orange);
+  --lp-card-shadow: 0 30px 60px -24px rgba(0, 0, 0, 0.7);
+  /* Behind the reel wall: a dark room with the logo orange rising from
+     the floor, so the cards read as lit from below. */
+  --lp-frame-bg:
+    radial-gradient(110% 70% at 50% 108%, rgba(242, 128, 46, 0.5), rgba(242, 128, 46, 0.12) 45%, transparent 70%),
+    radial-gradient(80% 50% at 50% -10%, rgba(255, 226, 196, 0.08), transparent 70%),
+    linear-gradient(180deg, #0c0907 0%, #160e09 60%, #23130a 100%);
+  /* The loader is the theme inverted: a paper page before a dark site,
+     an ink page before a light one. */
+  --lp-loader-page: #f4f4f0;
+  --lp-loader-ink: #000000;
+  --lp-loader-muted: #66665f;
+  --lp-loader-line: rgba(0, 0, 0, 0.18);
+
+  /* ---- Type --------------------------------------------------------- */
+  --lp-font-display: var(--font-landing-display-loaded), Georgia, serif;
+  --lp-font-sans: var(--font-landing-sans-loaded), system-ui, sans-serif;
+  --lp-text-xs: 0.8125rem;
+  --lp-text-sm: 0.9375rem;
+  --lp-text-md: clamp(1rem, 0.96rem + 0.2vw, 1.0625rem);
+  --lp-text-lg: clamp(1.0625rem, 0.98rem + 0.4vw, 1.3125rem);
+  --lp-title-sm: clamp(1.375rem, 1.2rem + 0.8vw, 1.875rem);
+  --lp-title-md: clamp(2.25rem, 1.6rem + 2.8vw, 4rem);
+  --lp-title-lg: clamp(2.75rem, 1.6rem + 5vw, 6.5rem);
+  --lp-statement: clamp(1.75rem, 1.2rem + 2.3vw, 3.375rem);
+
+  /* ---- Layout ------------------------------------------------------- */
+  --lp-measure: 1440px;
+  --lp-header-h: 72px;
+  --lp-logo-h: 20px;
+  --lp-section-y: clamp(4.5rem, 3rem + 4.5vw, 7.5rem);
+  --lp-radius-card: 14px;
+  --lp-radius-panel: 20px;
+  --lp-radius-frame: 24px;
+  /* The reel frame sits almost edge to edge, like a screen within the
+     screen; the content shell keeps the wider gutter. */
+  --lp-frame-inset: clamp(0.5rem, 1.2vw, 1.25rem);
+  --lp-control: 48px;
+
+  /* ---- Shared product tokens, re-pointed at the landing theme --------
+     FormField, OptionTile, the global focus ring and text selection all
+     read these, so inside this page (and only here) they follow the
+     landing palette and the light/dark switch. */
+  --bcm-black: var(--lp-canvas);
+  --bcm-grounds: var(--lp-raised);
+  --bcm-roast: var(--lp-field);
+  --bcm-roast-hi: var(--lp-field-hi);
+  --bcm-crema: var(--lp-ink);
+  --bcm-ash: var(--lp-muted);
+  --bcm-ash-dim: var(--lp-faint);
+  --bcm-accent: var(--lp-accent);
+  --bcm-accent-wash: color-mix(in srgb, var(--lp-orange) 12%, transparent);
+  --bcm-accent-wash-strong: color-mix(in srgb, var(--lp-orange) 22%, transparent);
+  --bcm-line: var(--lp-line);
+  --bcm-line-strong: var(--lp-line-strong);
+
+  color-scheme: dark;
+  min-height: 100vh;
+  background: var(--lp-canvas);
+  color: var(--lp-ink);
+  font-family: var(--lp-font-sans);
+  font-size: var(--lp-text-md);
+  line-height: 1.6;
+  overflow-x: clip;
+}
+
+.root[data-theme='light'] {
+  --lp-canvas: #ffffff;
+  --lp-raised: #f4f4f1;
+  --lp-field: #ffffff;
+  --lp-field-hi: #f4f4f1;
+  --lp-ink: #0b0b0b;
+  --lp-muted: #64645e;
+  --lp-faint: #9a9a93;
+  --lp-line: rgba(11, 11, 11, 0.1);
+  --lp-line-strong: rgba(11, 11, 11, 0.22);
+  --lp-accent-text: var(--lp-orange-deep);
+  --lp-focus: var(--lp-orange-deep);
+  --lp-card-shadow: 0 30px 50px -28px rgba(0, 0, 0, 0.35);
+  --lp-frame-bg:
+    radial-gradient(110% 70% at 50% 108%, rgba(242, 128, 46, 0.42), rgba(242, 128, 46, 0.1) 45%, transparent 70%),
+    linear-gradient(180deg, #f5f1ec 0%, #f6ebe0 60%, #f8dfc8 100%);
+  --lp-loader-page: #0b0b0b;
+  --lp-loader-ink: #f4f4f0;
+  --lp-loader-muted: #92928b;
+  --lp-loader-line: rgba(244, 244, 240, 0.26);
+
+  color-scheme: light;
 }
 
 @media (max-width: 560px) {
   .root {
-    --landing-header-h: 60px;
-    --landing-logo-h: 15px;
+    --lp-header-h: 60px;
+    --lp-logo-h: 15px;
+    --lp-radius-frame: 18px;
   }
 }
 
-@media (max-width: 420px) {
+@media (max-width: 380px) {
   .root {
-    --landing-logo-h: 13px;
+    --lp-logo-h: 13px;
   }
 }
 
-.vignette {
-  position: fixed;
-  inset: 0;
-  z-index: 79;
-  pointer-events: none;
-  background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.5));
+/* Rubber-band overscroll shows the body, not the root: match it. */
+:global(body):has(.root) {
+  background: #000000;
+}
+
+:global(body):has(.root[data-theme='light']) {
+  background: #ffffff;
+}
+
+.root :is(h1, h2, h3, h4) {
+  font-family: var(--lp-font-display);
+  font-weight: 400;
+  letter-spacing: -0.022em;
+}
+
+.root :focus-visible {
+  outline-color: var(--lp-focus);
+}
+
+.root ::selection {
+  background: var(--lp-orange);
+  color: #000000;
 }
