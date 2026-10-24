@@ -5,8 +5,34 @@
 .authForm {
   display: grid;
   gap: var(--space-4);
-  max-width: 420px;
-  margin-inline: auto;
+
+}
+
+/* The landing page's primary button: /login is dressed as the landing
+   page (components/home/LandingLogin), so its tokens are in scope. */
+.submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--lp-control);
+  border-radius: var(--radius-full);
+  background: var(--lp-accent);
+  color: var(--lp-on-accent);
+  font-family: var(--lp-font-sans);
+  font-size: var(--lp-text-sm);
+  font-weight: 500;
+  transition: background-color var(--duration-base) var(--ease);
+}
+
+.submit:hover {
+  background: color-mix(in srgb, var(--lp-accent) 84%, var(--lp-ink));
+}
+
+.submit:disabled {
+  opacity: 0.6;
+  cursor: progress;
 }
 
 .authNoteOk,

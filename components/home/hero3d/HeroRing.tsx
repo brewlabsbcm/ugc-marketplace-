@@ -141,6 +141,9 @@ function HeroRing({
   const videoElRefs = useRef<(HTMLVideoElement | null)[]>(Array(SLOT_COUNT).fill(null));
   const cachedPoses = useRef<(CachedPose | null)[]>(Array(SLOT_COUNT).fill(null));
   const playingSlots = useRef<boolean[]>(Array(SLOT_COUNT).fill(false));
+  /** False once the frame has scrolled off screen: its previews pause, so
+   *  the page further down (the creator reel wall) has the decoders. */
+  const frameOnScreen = useRef(true);
   const wasNearBack = useRef<boolean[]>(Array(SLOT_COUNT).fill(false));
   const cachedVars = useRef<Record<string, string>>({});
   const frameBox = useRef<FrameBox | null>(null);
@@ -228,7 +231,14 @@ function HeroRing({
     const observer = new ResizeObserver(measure);
     observer.observe(stage);
     observer.observe(frame);
-    return () => observer.disconnect();
+    const visibility = new IntersectionObserver(([entry]) => {
+      frameOnScreen.current = entry.isIntersecting;
+    });
+    visibility.observe(frame);
+    return () => {
+      observer.disconnect();
+      visibility.disconnect();
+    };
   }, [frameRef]);
 
   useEffect(() => {
@@ -389,10 +399,12 @@ function HeroRing({
 
       // Playback: every card on screen loops its silent preview, so the
       // wall is always moving. Nothing plays until the ring has finished
-      // opening, and nothing while the player is up (the clip being watched
-      // has the stage to itself). Pausing is cheap and immediate; starting
+      // opening, nothing while the player is up (the clip being watched
+      // has the stage to itself), and nothing once the frame is scrolled
+      // off screen. Pausing is cheap and immediate; starting
       // is rationed, nearest the centre first (see START_GAP_MS).
-      const canPlay = entranceDoneRef.current && !playerOpen.current && expansionValue >= 0.999;
+      const canPlay =
+        entranceDoneRef.current && !playerOpen.current && frameOnScreen.current && expansionValue >= 0.999;
       let next = -1;
       for (let i = 0; i < SLOT_COUNT; i++) {
         const shouldPlay = canPlay && visible[i];

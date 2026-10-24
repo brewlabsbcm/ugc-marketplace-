@@ -114,17 +114,23 @@
   color-scheme: light;
 }
 
+@media (max-width: 860px) {
+  .root {
+    --lp-logo-h: 15px;
+  }
+}
+
 @media (max-width: 560px) {
   .root {
     --lp-header-h: 60px;
-    --lp-logo-h: 15px;
+    --lp-logo-h: 12px;
     --lp-radius-frame: 18px;
   }
 }
 
-@media (max-width: 380px) {
+@media (max-width: 420px) {
   .root {
-    --lp-logo-h: 13px;
+    --lp-logo-h: 10px;
   }
 }
 

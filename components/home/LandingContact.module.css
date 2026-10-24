@@ -10,22 +10,6 @@
   top: calc(var(--lp-header-h) + var(--space-6));
 }
 
-.direct {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-5) var(--space-7);
-  margin: var(--space-7) 0 0;
-}
-
-.direct dt {
-  font-size: var(--lp-text-sm);
-  color: var(--lp-muted);
-}
-
-.direct dd {
-  margin: var(--space-1) 0 0;
-}
-
 .panel {
   padding: clamp(var(--space-5), 3vw, var(--space-7));
   border: 1px solid var(--lp-line);

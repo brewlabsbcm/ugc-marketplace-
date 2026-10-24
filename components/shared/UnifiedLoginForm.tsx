@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useFormState, useFormStatus } from 'react-dom';
 import FormField from '@/components/shared/FormField';
-import Button from '@/components/shared/Button';
 import { unifiedSignIn } from '@/app/actions/unified-auth';
 import type { ActionResult } from '@/app/actions/auth';
 import { ROUTES } from '@/lib/routes';
@@ -12,9 +11,9 @@ import styles from './UnifiedLoginForm.module.css';
 function SubmitButton() {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" variant="primary" block arrow disabled={pending}>
-      {pending ? 'Signing in' : 'Log in'}
-    </Button>
+    <button type="submit" className={styles.submit} disabled={pending}>
+      {pending ? 'Signing in' : 'Log in'} <span aria-hidden="true">→</span>
+    </button>
   );
 }
 

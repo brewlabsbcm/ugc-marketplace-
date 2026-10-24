@@ -1,0 +1,87 @@
+/* Numbered cards that pin under the header and pile up as the page
+   scrolls. Shared by the creator Questions and the brand's How a campaign runs. */
+
+/* `.eyebrow.eyebrow` outranks the landing root's serif rule for headings. */
+.eyebrow.eyebrow {
+  margin-bottom: clamp(28px, 4vw, 44px);
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-size: 10.5px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--lp-accent-text);
+}
+
+.lede {
+  max-width: 44ch;
+  margin: calc(-1 * clamp(14px, 2vw, 24px)) 0 clamp(28px, 4vw, 44px);
+  font-size: var(--lp-text-lg);
+  line-height: 1.5;
+  color: var(--lp-muted);
+}
+
+.stack {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each card pins a little lower than the one before, so as the page
+   scrolls they pile up with their tops showing. */
+.stackCard {
+  position: sticky;
+  top: calc(var(--lp-header-h) + 24px + var(--i) * 22px);
+  display: grid;
+  grid-template-columns: clamp(48px, 8vw, 120px) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+  min-height: clamp(11rem, 28vh, 16rem);
+  margin-bottom: clamp(14px, 2.5vh, 28px);
+  padding: clamp(24px, 3.4vw, 48px);
+  border: 1px solid var(--lp-line);
+  border-radius: var(--lp-radius-panel);
+  background: var(--lp-raised);
+  box-shadow: 0 -18px 40px -24px rgba(0, 0, 0, 0.6);
+}
+
+/* On the light page a shadow that dark reads as a grey smear. */
+:global([data-theme='light']) .stackCard {
+  box-shadow: 0 -12px 30px -20px rgba(0, 0, 0, 0.14);
+}
+
+.stackCard:last-child {
+  margin-bottom: 0;
+  background: var(--lp-frame-bg);
+}
+
+.stackK {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  color: var(--lp-accent-text);
+}
+
+.stack .stackTitle {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(1.375rem, 0.95rem + 1.5vw, 2.25rem);
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+
+.stackText {
+  margin-top: var(--space-4);
+  max-width: 52ch;
+  font-size: var(--lp-text-md);
+  line-height: 1.5;
+  color: var(--lp-muted);
+}
+
+/* Phones: the number sits above the question instead of beside it, so
+   the text gets the card's full width. */
+@media (max-width: 560px) {
+  .stackCard {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+}

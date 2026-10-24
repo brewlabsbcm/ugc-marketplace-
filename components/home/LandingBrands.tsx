@@ -151,7 +151,7 @@ export default function LandingBrands() {
   const shown = showAll ? BRANDS.map((_, i) => i) : cells;
 
   return (
-    <section className={cx(landing.section, styles.brands)} aria-labelledby="brands-title">
+    <section id="brands" className={cx(landing.section, styles.brands)} aria-labelledby="brands-title">
       <div className={cx(landing.shell, styles.layout)}>
         <div className={styles.intro}>
           <h2 id="brands-title" className={styles.title}>

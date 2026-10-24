@@ -10,9 +10,20 @@ export const CONTACT_EMAIL = 'brew@blackcoffee.media';
 export const CONTACT_PHONE = { display: '+91 99207 13935', href: 'tel:+919920713935' };
 
 /** The form brings Zod and react-hook-form with it, the heaviest code on
- *  the page, for a section at the very bottom. It loads once the section
- *  is within a screen or so of the viewport instead of with the page. */
-const ContactForm = dynamic(() => import('./ContactForm'), { ssr: false });
+ *  the page, for a section near the bottom. It loads once the browser is
+ *  idle after first paint, or when the section comes within a screen or so
+ *  of the viewport, whichever is first, never with the page itself.
+ *
+ *  The idle load matters because the form's height depends on the screen
+ *  width (about 880px to 1460px), so no placeholder matches it. If the form
+ *  only arrived when someone scrolled near it, the section would grow in
+ *  the middle of that scroll, and a jump to a section below it would land
+ *  short. Loaded early, any growth
+ *  happens off screen before anyone scrolls there. */
+const ContactForm = dynamic(() => import('./ContactForm'), {
+  ssr: false,
+  loading: () => <div className={styles.formSpace} aria-hidden="true" />,
+});
 
 export default function LandingContact() {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -30,7 +41,18 @@ export default function LandingContact() {
       { rootMargin: '1200px 0px' }
     );
     observer.observe(panel);
-    return () => observer.disconnect();
+
+    // Safari has no requestIdleCallback.
+    const idle =
+      typeof window.requestIdleCallback === 'function'
+        ? window.requestIdleCallback(() => setNear(true))
+        : window.setTimeout(() => setNear(true), 3000);
+
+    return () => {
+      observer.disconnect();
+      if (typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idle);
+      else window.clearTimeout(idle);
+    };
   }, []);
 
   return (
@@ -44,25 +66,6 @@ export default function LandingContact() {
             Tell us what you&rsquo;re launching. We&rsquo;ll come back with creator options and a plan for your first
             batch of content.
           </p>
-
-          <dl className={styles.direct}>
-            <div>
-              <dt>Prefer email?</dt>
-              <dd>
-                <a className={landing.textLink} href={`mailto:${CONTACT_EMAIL}`}>
-                  {CONTACT_EMAIL}
-                </a>
-              </dd>
-            </div>
-            <div>
-              <dt>Or call</dt>
-              <dd>
-                <a className={landing.textLink} href={CONTACT_PHONE.href}>
-                  {CONTACT_PHONE.display}
-                </a>
-              </dd>
-            </div>
-          </dl>
         </div>
 
         <div ref={panelRef} className={styles.panel}>

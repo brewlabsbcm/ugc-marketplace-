@@ -8,18 +8,15 @@ import ThemeToggle from './ThemeToggle';
 import { BRAND_LAYOUT_ID } from './hero3d/constants';
 import { ROUTES } from '@/lib/routes';
 import { cx } from '@/lib/utils';
+import { ViewLink, useLandingView } from './landingView';
 import landing from './landing.module.css';
 import styles from './LandingHeader.module.css';
 
-const SECTIONS = [
-  { href: '#services', label: 'Services' },
-  { href: '#process', label: 'How it works' },
-  { href: '#creators', label: 'For creators' },
-];
-
 /**
- * Wordmark left; section links, theme switch, log in and the one primary
- * action right. Clear over the hero, frosted once the page moves.
+ * Wordmark and the Creator / Brand / Login tabs left; theme switch and the
+ * two actions right. Creator and Brand switch the page's view (Creator is
+ * the default); the active one carries the accent and underline. Clear
+ * over the hero, frosted once the page moves.
  *
  * While the hero loader is up the wordmark is held as an invisible
  * placeholder; when the loader clears, its own brand word unmounts and
@@ -34,6 +31,7 @@ export default function LandingHeader({
   chromeReady: boolean;
 }) {
   const [scrolled, setScrolled] = useState(false);
+  const { view } = useLandingView();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -61,22 +59,41 @@ export default function LandingHeader({
           )}
         </a>
 
-        <div className={cx(styles.chrome, chromeReady && styles.chromeReady)}>
-          <nav className={styles.nav} aria-label="Sections">
-            {SECTIONS.map((section) => (
-              <a key={section.href} href={section.href} className={styles.navLink}>
-                {section.label}
-              </a>
-            ))}
-          </nav>
-          <ThemeToggle />
-          <Link href={ROUTES.login} className={cx(styles.navLink, styles.login)}>
-            Log in
+        <nav className={cx(styles.tabs, styles.chrome, chromeReady && styles.chromeReady)} aria-label="Primary">
+          <ViewLink
+            view="creator"
+            className={cx(styles.tab, view === 'creator' && styles.tabActive)}
+            aria-current={view === 'creator' ? 'location' : undefined}
+          >
+            Creator
+          </ViewLink>
+          <span className={styles.slash} aria-hidden="true">
+            /
+          </span>
+          <ViewLink
+            view="brand"
+            className={cx(styles.tab, view === 'brand' && styles.tabActive)}
+            aria-current={view === 'brand' ? 'location' : undefined}
+          >
+            Brand
+          </ViewLink>
+          <span className={styles.slash} aria-hidden="true">
+            /
+          </span>
+          <Link href={ROUTES.login} className={styles.tab}>
+            Login
           </Link>
-          <a href="#contact" className={cx(landing.button, landing.primary, styles.cta)}>
+        </nav>
+
+        <div className={cx(styles.chrome, styles.actions, chromeReady && styles.chromeReady)}>
+          <ThemeToggle />
+          <Link href={ROUTES.becomeCreator} className={cx(landing.button, landing.secondary, styles.cta, styles.apply)}>
+            Apply
+          </Link>
+          <ViewLink view="brand" anchor="contact" className={cx(landing.button, landing.primary, styles.cta)}>
             <span className={styles.ctaLong}>Start a campaign</span>
             <span className={styles.ctaShort}>Contact us</span>
-          </a>
+          </ViewLink>
         </div>
       </div>
     </header>

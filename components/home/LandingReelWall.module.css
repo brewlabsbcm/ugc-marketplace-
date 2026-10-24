@@ -1,0 +1,157 @@
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-8);
+  margin-bottom: var(--space-7);
+}
+
+.head p {
+  max-width: 40ch;
+}
+
+/* The hero frame's warm panel. Columns are taller than it and centred, so
+   they overflow both edges; the mask fades them out at the top and bottom
+   instead of cutting them off. */
+.wall {
+  position: relative;
+  height: clamp(36rem, 92vh, 60rem);
+  overflow: hidden;
+  border: 1px solid var(--lp-line);
+  border-radius: var(--lp-radius-frame);
+  background: var(--lp-frame-bg);
+}
+
+.track {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: clamp(10px, 1.4vw, 20px);
+  align-items: center;
+  height: 100%;
+  padding-inline: clamp(10px, 1.6vw, 24px);
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 14%, #000 86%, transparent);
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 1.4vw, 20px);
+  will-change: transform;
+}
+
+/* Every other column sits half a card lower: the staggered wall. A card
+   is 16/9 of the column's width tall, and a percentage margin is measured
+   against that width, so 89% is half a card. */
+.offset {
+  margin-top: 89%;
+}
+
+.card {
+  position: relative;
+  aspect-ratio: 9 / 16;
+  border-radius: var(--lp-radius-card);
+  overflow: hidden;
+  background: var(--lp-field-hi);
+  box-shadow: var(--lp-card-shadow);
+  transition:
+    transform 0.6s cubic-bezier(0.19, 1, 0.22, 1),
+    opacity 0.5s ease,
+    box-shadow 0.6s ease;
+}
+
+.media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Hovering one card lifts it and quiets the rest. */
+.track:has(.card:hover) .card:not(:hover) {
+  opacity: 0.45;
+}
+
+.card:hover {
+  transform: scale(1.04);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--lp-accent) 70%, transparent),
+    0 30px 60px -20px color-mix(in srgb, var(--lp-accent) 45%, transparent);
+}
+
+/* The open slot: an empty card waiting for the reader's reel. */
+.open {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: clamp(14px, 1.6vw, 24px);
+  border: 1.5px dashed color-mix(in srgb, var(--lp-accent) 75%, transparent);
+  background:
+    radial-gradient(120% 70% at 50% 110%, color-mix(in srgb, var(--lp-accent) 38%, transparent), transparent 70%),
+    color-mix(in srgb, var(--lp-canvas) 70%, transparent);
+  box-shadow: none;
+  animation: glow 3.2s ease-in-out infinite;
+}
+
+.openTitle {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(1.25rem, 0.8rem + 1.4vw, 2.25rem);
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+  color: var(--lp-ink);
+}
+
+.openCta {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--lp-accent-text);
+}
+
+@keyframes glow {
+  50% {
+    box-shadow: 0 0 46px -6px color-mix(in srgb, var(--lp-accent) 55%, transparent);
+  }
+}
+
+/* Fewer, wider columns on smaller screens; the wall drops them from the
+   right, so the open slot (second column) always stays. */
+@media (max-width: 960px) {
+  .track {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .column:nth-child(n + 4) {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .wall {
+    height: clamp(30rem, 80vh, 40rem);
+  }
+
+  .track {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .column:nth-child(n + 3) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+
+  .open {
+    animation: none;
+  }
+}

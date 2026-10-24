@@ -1,0 +1,130 @@
+.page {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+
+.bar {
+  height: var(--lp-header-h);
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--lp-line);
+}
+
+.barInner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+}
+
+.logo {
+  display: inline-flex;
+}
+
+.barRight {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.back {
+  font-size: var(--lp-text-sm);
+  color: var(--lp-muted);
+  transition: color var(--duration-base) var(--ease);
+}
+
+.back:hover {
+  color: var(--lp-ink);
+}
+
+/* Heading left, form right; stacked on narrow screens. */
+.main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-8);
+  align-items: center;
+  padding-block: clamp(2.5rem, 6vw, 5rem);
+}
+
+/* The hero heading's type. `.intro .title` outranks the landing root's
+   serif rule for headings. */
+.intro .title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(2.75rem, 1.6rem + 4.5vw, 6rem);
+  line-height: 0.92;
+  letter-spacing: -0.035em;
+}
+
+.line {
+  display: block;
+}
+
+.accent {
+  color: var(--lp-accent-text);
+}
+
+/* The hero frame's warm panel, with the form on a frosted card. */
+.panel {
+  display: grid;
+  place-items: center;
+  padding: clamp(16px, 4vw, 56px);
+  border: 1px solid var(--lp-line);
+  border-radius: var(--lp-radius-frame);
+  background: var(--lp-frame-bg);
+}
+
+.card {
+  width: min(100%, 26rem);
+  padding: clamp(22px, 3vw, 36px);
+  border: 1px solid var(--lp-line);
+  border-radius: var(--lp-radius-panel);
+  background: color-mix(in srgb, var(--lp-canvas) 84%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+/* Inputs in the landing's rounder shape. FormField is shared with the
+   portals, so it is reshaped only here. */
+.card :global(input) {
+  min-height: var(--lp-control);
+  border-radius: 12px;
+  font-family: var(--lp-font-sans);
+}
+
+.card :global(input:focus) {
+  border-color: var(--lp-accent);
+  outline: none;
+}
+
+.foot {
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--lp-line);
+  font-size: var(--lp-text-sm);
+  line-height: 1.6;
+  text-align: center;
+  color: var(--lp-muted);
+}
+
+.foot a {
+  color: var(--lp-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--lp-accent);
+  text-underline-offset: 0.25em;
+}
+
+@media (max-width: 860px) {
+  .main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-7);
+  }
+}
+
+@media (max-width: 560px) {
+  .back {
+    display: none;
+  }
+}

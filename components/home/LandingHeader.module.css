@@ -52,10 +52,6 @@
 }
 
 .chrome {
-  display: flex;
-  align-items: center;
-  gap: var(--space-5);
-  margin-left: auto;
   opacity: 0;
   transition: opacity 0.8s ease;
 }
@@ -64,26 +60,55 @@
   opacity: 1;
 }
 
-.nav {
+/* Creator / Brand / Login, in the creator eyebrow's mono type. */
+.tabs {
   display: flex;
-  align-items: center;
-  gap: var(--space-6);
-  margin-right: var(--space-3);
+  align-items: baseline;
+  margin-left: var(--space-3);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
-.navLink {
-  font-size: var(--lp-text-sm);
+.tab {
+  position: relative;
   color: var(--lp-muted);
-  white-space: nowrap;
   transition: color var(--duration-base) var(--ease);
 }
 
-.navLink:hover {
+.tab:hover {
   color: var(--lp-ink);
 }
 
-.login {
-  color: var(--lp-ink);
+/* The underline stops short of the trailing letter-spacing so it sits
+   under the glyphs only. */
+.tabActive,
+.tabActive:hover {
+  color: var(--lp-accent-text);
+}
+
+.tabActive::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0.2em;
+  bottom: -7px;
+  height: 1px;
+  background: currentColor;
+}
+
+.slash {
+  margin-inline: 9px;
+  color: var(--lp-faint);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-left: auto;
 }
 
 .themeToggle {
@@ -113,17 +138,26 @@
 }
 
 @media (max-width: 960px) {
-  .nav {
+  .actions .apply {
     display: none;
   }
 }
 
-@media (max-width: 560px) {
-  .chrome {
+/* Tablets: the tabs tighten and the campaign button shortens. */
+@media (max-width: 860px) {
+  .inner {
     gap: var(--space-3);
   }
 
-  .login,
+  .tabs {
+    font-size: 9.5px;
+    letter-spacing: 0.1em;
+  }
+
+  .slash {
+    margin-inline: 5px;
+  }
+
   .ctaLong {
     display: none;
   }
@@ -138,8 +172,37 @@
   }
 
   .themeToggle {
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
+  }
+}
+
+/* Phones: the logo, the three tabs and the theme switch fill the row, so
+   the campaign button gives way. Contact and Apply are on the page itself. */
+@media (max-width: 560px) {
+  .tabs {
+    margin-left: auto;
+  }
+
+  .actions {
+    margin-left: 0;
+  }
+
+  .actions .cta {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .tabs {
+    font-size: 9px;
+    letter-spacing: 0.08em;
+  }
+}
+
+@media (max-width: 355px) {
+  .themeToggle {
+    display: none;
   }
 }
 

@@ -1,10 +1,10 @@
 'use client';
 
 import { useRef } from 'react';
-import { MousePointerClick } from 'lucide-react';
 import { cx } from '@/lib/utils';
 import HeroScene from './hero3d/HeroScene';
 import type { Reel } from './hero3d/reels';
+import type { LandingView } from './landingView';
 import landing from './landing.module.css';
 import styles from './LandingHero.module.css';
 
@@ -18,18 +18,22 @@ const STATS = [
 ];
 
 /**
- * The reels get the frame to themselves; the words sit below it, never on
+ * The heading follows the view: the creator line by default, the brand
+ * line on the Brand tab, both in the same stacked type with the last line
+ * in the accent. The reels get the frame to themselves; the words sit below it, never on
  * top of the footage. The frame is an empty box: HeroRing measures it and
  * closes the 3D stage in to it as the ring opens out of the loader. The
  * text is held back until `chromeReady`, which HeroScene fires partway
  * into that opening.
  */
 export default function LandingHero({
+  view,
   reels,
   chromeReady,
   onLoaderCleared,
   onChromeReady,
 }: {
+  view: LandingView;
   reels: Reel[];
   chromeReady: boolean;
   onLoaderCleared: () => void;
@@ -44,12 +48,18 @@ export default function LandingHero({
 
       <div className={cx(landing.shell, styles.intro, chromeReady && styles.introReady)}>
         <div className={styles.lead}>
-          <h1 className={styles.title}>Content that sounds like your customers.</h1>
-          {reels.length > 0 && (
-            <p className={styles.hint}>
-              <MousePointerClick size={15} strokeWidth={1.75} aria-hidden="true" />
-              Select any reel to watch it with sound
-            </p>
+          {view === 'brand' ? (
+            <h1 className={styles.title}>
+              <span className={styles.line}>Content that</span>
+              <span className={styles.line}>sounds like</span>
+              <span className={cx(styles.line, styles.accent)}>your customers.</span>
+            </h1>
+          ) : (
+            <h1 className={styles.title}>
+              <span className={styles.line}>Shoot.</span>
+              <span className={styles.line}>Get paid.</span>
+              <span className={cx(styles.line, styles.accent)}>Skip the rest.</span>
+            </h1>
           )}
         </div>
 

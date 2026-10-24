@@ -1,22 +1,21 @@
 import { cx } from '@/lib/utils';
 import { SERVICES } from '@/lib/schemas/brand-inquiry-options';
+import LandingSteps from './LandingSteps';
 import landing from './landing.module.css';
 import styles from './LandingServices.module.css';
 
 /** Same names, same order as the contact form's "What do you need help
  *  with?" options (SERVICES), so what a brand reads here is exactly what
- *  it can pick there. */
+ *  it can pick there. Kept short: they sit in the list's mono note column. */
 const DESCRIPTIONS: Record<Exclude<(typeof SERVICES)[number], 'Something else'>, string> = {
-  'UGC videos':
-    'Phone-first videos for Reels, Shorts, product pages and ads, shot by creators who match your category and language.',
-  'Creator partnerships':
-    'Creators who feature your brand on their own handles, picked for the audience they reach rather than the follower count.',
-  'Product seeding':
-    'Your product in the hands of the right creators. We handle shipping, tracking and the follow up.',
-  'UGC for paid ads':
-    'Ad-ready cuts with usage rights agreed upfront, cleared for whitelisting and Spark Ads.',
+  'UGC videos': 'Phone-first videos for Reels, Shorts, product pages and ads.',
+  'Creator partnerships': 'Creators who feature you on their own handles, picked for their audience.',
+  'Product seeding': 'Your product with the right creators. Shipping and follow-up on us.',
+  'UGC for paid ads': 'Ad-ready cuts, usage rights agreed upfront, cleared for Spark Ads.',
 };
 
+/** The brand view's services, in the same numbered rows as the creator
+ *  view's Application to payout; every row glides to the contact form. */
 export default function LandingServices() {
   return (
     <section id="services" className={landing.section} aria-labelledby="services-title">
@@ -27,14 +26,11 @@ export default function LandingServices() {
           </h2>
         </div>
 
-        <ul className={styles.list}>
-          {Object.entries(DESCRIPTIONS).map(([name, description]) => (
-            <li key={name} className={styles.row}>
-              <h3 className={styles.name}>{name}</h3>
-              <p className={styles.description}>{description}</p>
-            </li>
-          ))}
-        </ul>
+        <LandingSteps
+          eyebrow="Services"
+          items={Object.entries(DESCRIPTIONS).map(([title, say]) => ({ title, say }))}
+          href="#contact"
+        />
       </div>
     </section>
   );

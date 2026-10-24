@@ -1,0 +1,62 @@
+/* `.eyebrow.eyebrow` outranks the landing root's serif rule for headings. */
+.eyebrow.eyebrow {
+  margin-bottom: clamp(28px, 4vw, 44px);
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-size: 10.5px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--lp-accent-text);
+}
+
+.never {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.neverLine {
+  padding-block: 0.08em;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(1.875rem, 1rem + 3.3vw, 4.25rem);
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--lp-ink);
+  transition: color 0.8s ease 0.35s;
+}
+
+/* The strike: an orange bar drawn left to right through the line. It is
+   a background rather than a pseudo-element so a line that wraps gets a
+   bar on each of its lines (box-decoration-break: clone). */
+.neverText {
+  background: linear-gradient(var(--lp-accent), var(--lp-accent)) no-repeat 0 56% / 0% 0.09em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-size 0.7s cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.struck {
+  color: var(--lp-faint);
+}
+
+.struck .neverText {
+  background-size: 100% 0.09em;
+}
+
+.neverEnd {
+  margin-top: var(--space-6);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(1.875rem, 1rem + 3.3vw, 4.25rem);
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--lp-accent-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .neverLine,
+  .neverText {
+    transition: none;
+  }
+}

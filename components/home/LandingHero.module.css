@@ -56,20 +56,25 @@
   min-width: 0;
 }
 
-.title {
-  max-width: 24ch;
-  font-size: clamp(2rem, 1.2rem + 2.4vw, 3.5rem);
-  line-height: 1;
+/* The original hero heading, in its original type: Bricolage Grotesque
+   (--font-display) at 800, tight tracking, three stacked lines. `.lead .title` outranks the landing root's own
+   `h1 { font-family: serif; font-weight: 400 }` rule. */
+.lead .title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(2.25rem, 1.4rem + 3vw, 4.5rem);
+  line-height: 0.92;
   letter-spacing: -0.03em;
 }
 
-.hint {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--lp-text-xs);
-  color: var(--lp-muted);
+.line {
+  display: block;
 }
+
+.accent {
+  color: var(--lp-accent-text);
+}
+
 
 .stats {
   display: flex;

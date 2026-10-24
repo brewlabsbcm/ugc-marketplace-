@@ -23,6 +23,20 @@ export function setScrollLocked(next: boolean) {
 }
 
 /**
+ * Scrolls the page to `y`, through Lenis when it is running so the glide
+ * matches every other in-page jump. `immediate` jumps without a glide.
+ * Lenis is resized first: called right after content changes, its scroll
+ * limit would otherwise still be the old page's and clamp the target.
+ */
+export function scrollPageTo(y: number, immediate = false) {
+  if (lenis) {
+    lenis.resize();
+    lenis.scrollTo(y, { immediate, force: true });
+  }
+  else window.scrollTo({ top: y, behavior: 'auto' });
+}
+
+/**
  * Smooth scrolling, driven off the GSAP ticker rather than its own rAF loop
  * so ScrollTrigger and Lenis advance in the same frame. Two loops is what
  * makes reveals land a frame behind the scroll position and read as
