@@ -3,10 +3,14 @@
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { checkReferenceFile, storeReferenceFile, MAX_REFERENCE_FILES, REFERENCES_BUCKET } from '@/lib/briefReferences';
 import { sendEmail } from '@/lib/email';
-import { brandBriefSubmittedEmail, adminBriefSubmittedNotifyEmail } from '@/lib/emails/brief';
+import { brandBriefSubmittedEmail, adminBriefSubmittedNotifyEmail, briefMessageToBcnEmail } from '@/lib/emails/brief';
 import { ADMIN_EMAILS } from '@/lib/admin/credentials';
 import { briefDetailsSchema } from '@/lib/schemas/brief';
+import { logBriefEvent } from '@/lib/activity';
+import { isMissingSchema } from '@/lib/data/schemaGuard';
 import { ROUTES } from '@/lib/routes';
 
 export interface BrandPortalResult {
@@ -16,7 +20,7 @@ export interface BrandPortalResult {
 
 // submitDecision (brand accept/reject per creator) was removed — brands no
 // longer approve shortlisted creators at all. Admin's own shortlist action
-// (replaceShortlist, app/actions/brief.ts) inserts every creator already
+// (addCreatorsToBrief, app/actions/brief.ts) inserts every creator already
 // `decision: 'accepted'`; the only remaining way to change it is admin's
 // manual override (adminSetDecision, same file).
 
@@ -80,9 +84,205 @@ export type BrandBriefCreateInput = z.infer<typeof brandBriefCreateSchema>;
  * Invisible to creators and to admin's normal "everything's fine" view
  * until reviewBrandBrief() (app/actions/brief.ts) approves it.
  */
-export async function submitBriefAsBrand(input: BrandBriefCreateInput): Promise<BrandPortalResult> {
+export interface BrandBriefResult extends BrandPortalResult {
+  briefId?: string;
+}
+
+/** Every column the brand's brief form writes. */
+function brandBriefColumns(d: BrandBriefCreateInput) {
+  return {
+    title: d.title,
+    message: d.message,
+    deliverables: d.deliverables || null,
+    creators_needed: d.creatorsNeeded,
+    videos_needed: d.videosNeeded,
+    max_budget: d.maxBudget,
+    estimated_pay: d.estimatedPay || null,
+    content_format: d.contentFormat.length > 0 ? d.contentFormat : null,
+    deadline: d.deadline || null,
+    required_platform: d.requiredPlatform.length > 0 ? d.requiredPlatform : null,
+    product_needed: d.productNeeded,
+    product_details: d.productNeeded ? d.productDetails || null : null,
+    product_units: d.productNeeded ? d.productUnits : null,
+    product_return: d.productNeeded ? d.productReturn : false,
+    reference_links: d.referenceLinks,
+  };
+}
+
+async function currentBrand(supabase: ReturnType<typeof createClient>) {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+  const { data: brand } = await supabase
+    .from('brands')
+    .select('id, name, contact_email')
+    .eq('auth_user_id', user.id)
+    .maybeSingle();
+  return brand;
+}
+
+/** The brief has gone to BCN: tell the brand it arrived and the team it's
+ *  waiting, and start its timeline. */
+async function announceSent(brand: { id: string; name: string; contact_email: string }, briefId: string, d: BrandBriefCreateInput) {
+  const context = { briefId, brandId: brand.id };
+  await logBriefEvent({ briefId, actor: brand.name, summary: `${brand.name} sent this request` });
+  const confirmation = brandBriefSubmittedEmail(brand.name);
+  await sendEmail(brand.contact_email, confirmation.subject, confirmation.html, { context });
+  const notify = adminBriefSubmittedNotifyEmail({ brandName: brand.name, title: d.title, message: d.message });
+  await Promise.all(ADMIN_EMAILS.map((email) => sendEmail(email, notify.subject, notify.html, { context })));
+}
+
+/**
+ * A brand creating a brief: saved as a draft (BCN doesn't see it) or sent
+ * to BCN for review. Inserted under the brand's own session — RLS ("brand
+ * submits own brief for review", migrations 0026/0043) only lets a brand
+ * insert its own brief as a draft or pending, never approved or open.
+ */
+export async function submitBriefAsBrand(input: BrandBriefCreateInput, send = true): Promise<BrandBriefResult> {
   const parsed = brandBriefCreateSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+
+  const supabase = createClient();
+  const brand = await currentBrand(supabase);
+  if (!brand) return { ok: false, message: 'Not signed in.' };
+
+  const { data: created, error } = await supabase
+    .from('briefs')
+    .insert({
+      brand_id: brand.id,
+      created_by: brand.contact_email,
+      origin: 'brand',
+      review_status: send ? 'pending' : 'draft',
+      ...brandBriefColumns(parsed.data),
+    })
+    .select('id')
+    .single();
+  if (isMissingSchema(error)) return { ok: false, message: 'Saving drafts needs migration 0043. Ask BCN to apply it.' };
+  if (error || !created) return { ok: false, message: 'Could not save your brief — please try again.' };
+
+  if (send) await announceSent(brand, created.id, parsed.data);
+
+  revalidatePath(ROUTES.brand.dashboard);
+  revalidatePath(ROUTES.brand.home);
+  return {
+    ok: true,
+    briefId: created.id,
+    message: send ? 'Sent — BCN will review it shortly.' : 'Draft saved. Send it to BCN when it is ready.',
+  };
+}
+
+/**
+ * A brand changing its brief while it's still a draft or waiting for BCN,
+ * and optionally sending a draft. The guard trigger (migration 0043) is the
+ * real boundary: once BCN accepts a brief, what it asks for can't change.
+ */
+export async function saveBrandBrief(briefId: string, input: BrandBriefCreateInput, send = false): Promise<BrandBriefResult> {
+  const parsed = brandBriefCreateSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+
+  const supabase = createClient();
+  const brand = await currentBrand(supabase);
+  if (!brand) return { ok: false, message: 'Not signed in.' };
+
+  const { data: current } = await supabase.from('briefs').select('review_status').eq('id', briefId).maybeSingle();
+  if (!current) return { ok: false, message: 'Not permitted.' };
+  if (current.review_status !== 'draft' && current.review_status !== 'pending') {
+    return { ok: false, message: 'BCN has already accepted this brief. Message BCN to change it.' };
+  }
+  const sending = send && current.review_status === 'draft';
+
+  const { error } = await supabase
+    .from('briefs')
+    .update({ ...brandBriefColumns(parsed.data), ...(sending ? { review_status: 'pending' as const } : {}) })
+    .eq('id', briefId);
+  if (error) return { ok: false, message: 'Could not save those changes.' };
+
+  if (sending) await announceSent(brand, briefId, parsed.data);
+  else if (current.review_status === 'pending') {
+    await logBriefEvent({ briefId, actor: brand.name, summary: `${brand.name} edited the request` });
+  }
+
+  revalidatePath(ROUTES.brand.dashboard);
+  revalidatePath(ROUTES.brand.home);
+  return {
+    ok: true,
+    briefId,
+    message: sending ? 'Sent — BCN will review it shortly.' : current.review_status === 'draft' ? 'Draft saved.' : 'Saved. BCN sees the update.',
+  };
+}
+
+/** Throws away one of the brand's own drafts (RLS only allows drafts). */
+export async function deleteBrandDraft(briefId: string): Promise<BrandPortalResult> {
+  const supabase = createClient();
+  const { data, error } = await supabase.from('briefs').delete().eq('id', briefId).eq('review_status', 'draft').select('id');
+  if (error || !data?.length) return { ok: false, message: 'Could not delete this draft.' };
+  revalidatePath(ROUTES.brand.dashboard);
+  revalidatePath(ROUTES.brand.home);
+  return { ok: true, message: 'Draft deleted.' };
+}
+
+/** Checks the signed-in brand owns this brief and it's still editable. */
+async function editableOwnBrief(briefId: string): Promise<boolean> {
+  const supabase = createClient();
+  const brand = await currentBrand(supabase);
+  if (!brand) return false;
+  const { data } = await supabase
+    .from('briefs')
+    .select('id')
+    .eq('id', briefId)
+    .eq('brand_id', brand.id)
+    .in('review_status', ['draft', 'pending'])
+    .maybeSingle();
+  return Boolean(data);
+}
+
+/** A reference file (photo or PDF) attached to the brand's own brief. */
+export async function uploadBriefReference(formData: FormData): Promise<BrandPortalResult> {
+  const briefId = String(formData.get('briefId') ?? '');
+  if (!(await editableOwnBrief(briefId))) return { ok: false, message: 'Not permitted.' };
+  const checked = checkReferenceFile(formData.get('file'));
+  if (!checked.ok) return checked;
+
+  const admin = createAdminClient();
+  const { count } = await admin.from('brief_reference_files').select('id', { count: 'exact', head: true }).eq('brief_id', briefId);
+  if ((count ?? 0) >= MAX_REFERENCE_FILES) return { ok: false, message: `Up to ${MAX_REFERENCE_FILES} files per brief.` };
+
+  const path = await storeReferenceFile(admin, briefId, checked.file, checked.ext);
+  if (!path) return { ok: false, message: `Could not upload ${checked.file.name}. Try again.` };
+  const { error } = await admin.from('brief_reference_files').insert({
+    brief_id: briefId,
+    path,
+    name: checked.file.name.slice(0, 200),
+    size: checked.file.size,
+    content_type: checked.file.type,
+  });
+  if (error) return { ok: false, message: `Could not save ${checked.file.name}.` };
+
+  revalidatePath(ROUTES.brand.dashboard);
+  return { ok: true, message: 'Attached.' };
+}
+
+export async function removeBriefReference(fileId: string): Promise<BrandPortalResult> {
+  const admin = createAdminClient();
+  const { data: file } = await admin.from('brief_reference_files').select('brief_id, path').eq('id', fileId).maybeSingle();
+  if (!file || !(await editableOwnBrief(file.brief_id))) return { ok: false, message: 'Not permitted.' };
+  await admin.storage.from(REFERENCES_BUCKET).remove([file.path]);
+  await admin.from('brief_reference_files').delete().eq('id', fileId);
+  revalidatePath(ROUTES.brand.dashboard);
+  return { ok: true, message: 'Removed.' };
+}
+
+
+/**
+ * The brand replying on a brief's thread with BCN (migration 0042). Written
+ * under the brand's own session: RLS only lets a brand post, as itself, on
+ * its own briefs. The BCN team is emailed and it lands in admin's Inbox.
+ */
+export async function sendBriefMessageAsBrand(briefId: string, body: string): Promise<BrandPortalResult> {
+  const text = body.trim();
+  if (!text) return { ok: false, message: 'Write a message first.' };
+  if (text.length > 4000) return { ok: false, message: 'Keep it under 4,000 characters.' };
 
   const supabase = createClient();
   const {
@@ -97,33 +297,21 @@ export async function submitBriefAsBrand(input: BrandBriefCreateInput): Promise<
     .maybeSingle();
   if (!brand) return { ok: false, message: 'Not permitted.' };
 
-  const { error } = await supabase.from('briefs').insert({
-    brand_id: brand.id,
-    title: parsed.data.title,
-    message: parsed.data.message,
-    created_by: brand.contact_email,
-    origin: 'brand',
-    review_status: 'pending',
-    deliverables: parsed.data.deliverables || null,
-    estimated_pay: parsed.data.estimatedPay || null,
-    content_format: parsed.data.contentFormat.length > 0 ? parsed.data.contentFormat : null,
-    deadline: parsed.data.deadline || null,
-    required_platform: parsed.data.requiredPlatform.length > 0 ? parsed.data.requiredPlatform : null,
-  });
-  if (error) return { ok: false, message: 'Could not submit your brief — please try again.' };
+  const { error } = await supabase
+    .from('brief_messages')
+    .insert({ brief_id: briefId, author: 'brand', author_email: brand.contact_email, body: text });
+  if (isMissingSchema(error)) return { ok: false, message: 'Messages are not switched on yet. Email BCN instead.' };
+  if (error) return { ok: false, message: 'Could not send your message. Try again.' };
 
-  const confirmation = brandBriefSubmittedEmail(brand.name);
-  await sendEmail(brand.contact_email, confirmation.subject, confirmation.html);
-
-  const notify = adminBriefSubmittedNotifyEmail({
-    brandName: brand.name,
-    title: parsed.data.title,
-    message: parsed.data.message,
-  });
-  await Promise.all(ADMIN_EMAILS.map((email) => sendEmail(email, notify.subject, notify.html)));
+  const { data: brief } = await supabase.from('briefs').select('title').eq('id', briefId).maybeSingle();
+  const notify = briefMessageToBcnEmail(brand.name, brief?.title ?? 'a brief', text);
+  await Promise.all(
+    ADMIN_EMAILS.map((email) =>
+      sendEmail(email, notify.subject, notify.html, { replyTo: brand.contact_email, context: { briefId, brandId: brand.id } })
+    )
+  );
+  await logBriefEvent({ briefId, actor: brand.name, summary: `${brand.name} replied on the thread` });
 
   revalidatePath(ROUTES.brand.dashboard);
-  revalidatePath(ROUTES.brand.home);
-  return { ok: true, message: "Submitted — BCN will review it shortly." };
+  return { ok: true, message: 'Sent to BCN.' };
 }
-

@@ -5,17 +5,17 @@
 }
 
 .top {
-  padding: var(--space-5) var(--gutter);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  height: var(--lp-header-h);
+  padding-inline: var(--gutter);
+  border-bottom: 1px solid var(--lp-line);
 }
 
 .brand {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.1rem;
-}
-
-.brand span {
-  color: var(--bcm-accent);
+  display: inline-flex;
 }
 
 .body {

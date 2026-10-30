@@ -1,26 +1,29 @@
 import Link from 'next/link';
 import Button from '@/components/shared/Button';
 import { cx, formatDate } from '@/lib/utils';
-import type { ActionRequiredItem } from '@/lib/data/brief';
+import { ageLabel, type RankedInboxItem } from '@/lib/inbox';
 import { ROUTES } from '@/lib/routes';
 import styles from './admin.module.css';
 
 /**
  * The landing page: a few real counts, and the top of the same queue
  * Action Required shows in full — this page doesn't compute anything of
- * its own, it's a summary view over getCreatorQueue/getActionRequiredItems/
+ * its own, it's a summary view over getCreatorQueue/getInboxItems/
  * getAllBriefs, which the page component already fetched.
  */
 export default function AdminDashboard({
   pendingApplications,
+  briefRequestCount,
   liveBriefCount,
   totalBriefCount,
   actionItems,
 }: {
   pendingApplications: number;
+  /** Briefs brands sent that BCN hasn't reviewed yet. */
+  briefRequestCount: number;
   liveBriefCount: number;
   totalBriefCount: number;
-  actionItems: ActionRequiredItem[];
+  actionItems: RankedInboxItem[];
 }) {
   const topItems = actionItems.slice(0, 5);
 
@@ -35,19 +38,35 @@ export default function AdminDashboard({
           </Button>
         </div>
         <div className={styles.card} style={{ marginBottom: 0 }}>
-          <p className={styles.detailLabel}>Action required</p>
-          <p className={styles.cardTitle}>{actionItems.length}</p>
-          <Button variant="ghost" size="small" href={ROUTES.admin.actionRequired}>
-            Open queue
+          <p className={styles.detailLabel}>Brief requests</p>
+          <p className={styles.cardTitle} style={briefRequestCount > 0 ? { color: 'var(--status-warning)' } : undefined}>
+            {briefRequestCount}
+          </p>
+          <Button variant="ghost" size="small" href={`${ROUTES.admin.briefs}?tab=requests`}>
+            Review requests
           </Button>
         </div>
         <div className={styles.card} style={{ marginBottom: 0 }}>
-          <p className={styles.detailLabel}>Live briefs</p>
+          <p className={styles.detailLabel}>Inbox</p>
+          <p className={styles.cardTitle}>
+            {actionItems.length}
+            {actionItems.some((i) => i.overdueDays > 0) && (
+              <span className={styles.overdueBadge} style={{ marginLeft: '0.6rem', fontSize: 'var(--step--1)' }}>
+                {actionItems.filter((i) => i.overdueDays > 0).length} overdue
+              </span>
+            )}
+          </p>
+          <Button variant="ghost" size="small" href={ROUTES.admin.inbox}>
+            Open inbox
+          </Button>
+        </div>
+        <div className={styles.card} style={{ marginBottom: 0 }}>
+          <p className={styles.detailLabel}>Published in Find work</p>
           <p className={styles.cardTitle}>
             {liveBriefCount} / {totalBriefCount}
           </p>
-          <Button variant="ghost" size="small" href={ROUTES.admin.briefs}>
-            View all
+          <Button variant="ghost" size="small" href={`${ROUTES.admin.briefs}?tab=published`}>
+            View
           </Button>
         </div>
       </div>
@@ -59,23 +78,23 @@ export default function AdminDashboard({
         ) : (
           <>
             {topItems.map((item) => (
-              <Link
-                key={`${item.kind}-${item.briefId}-${item.creatorId}`}
-                href={`${ROUTES.admin.brands}/${item.brandId}/briefs/${item.briefId}`}
-                className={cx(styles.queueRow, styles.queueRowLink)}
-              >
+              <Link key={item.key} href={item.href} className={cx(styles.queueRow, styles.queueRowLink)}>
                 <div className={styles.queueRowHead}>
-                  <span className={styles.name}>{item.creatorName}</span>
+                  <span className={styles.name}>{item.title}</span>
                   <span className={styles.queueBrand}>
                     {item.brandName} · {item.briefTitle}
                   </span>
-                  <span className={styles.muted}>{formatDate(item.since)}</span>
+                  {item.overdueDays > 0 ? (
+                    <span className={styles.overdueBadge}>Overdue {ageLabel(item.overdueDays).toLowerCase()}</span>
+                  ) : (
+                    <span className={styles.muted}>{ageLabel(item.ageDays)}</span>
+                  )}
                 </div>
-                <p className={styles.journeyStatusText}>{item.detail}</p>
+                {item.detail && <p className={styles.journeyStatusText}>{item.detail}</p>}
               </Link>
             ))}
             {actionItems.length > topItems.length && (
-              <Button variant="ghost" size="small" href={ROUTES.admin.actionRequired}>
+              <Button variant="ghost" size="small" href={ROUTES.admin.inbox}>
                 See all {actionItems.length}
               </Button>
             )}

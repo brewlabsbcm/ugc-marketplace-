@@ -13,6 +13,10 @@ const csp = [
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
+  // Admin's creator preview plays sample work in place (CreatorPreview.tsx):
+  // video files from anywhere, and the hosts lib/sampleLinks.ts embeds.
+  "media-src 'self' https:",
+  "frame-src https://www.youtube-nocookie.com https://www.instagram.com https://drive.google.com https://player.vimeo.com",
   "font-src 'self'",
   `connect-src 'self'${supabaseOrigin ? ` ${supabaseOrigin}` : ''}`,
   "frame-ancestors 'none'",
@@ -23,6 +27,11 @@ const csp = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  experimental: {
+    // Campaign agreements are uploaded through server actions (up to 10 MB,
+    // lib/agreements.ts); the default limit is 1 MB.
+    serverActions: { bodySizeLimit: '11mb' },
+  },
   async redirects() {
     return [
       // The only one of the original three that still points at a route

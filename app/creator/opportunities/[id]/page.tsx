@@ -6,7 +6,7 @@ import { hasAcceptedCurrentAgreement } from '@/lib/data/agreement';
 import { getOpportunityDetail } from '@/lib/data/opportunities';
 import { ROUTES } from '@/lib/routes';
 
-export const metadata = { title: 'Opportunity · Blackcoffee Creator Network' };
+export const metadata = { title: 'Brief · blackcoffee network' };
 
 export default async function OpportunityDetailPage({ params }: { params: { id: string } }) {
   const creator = await getCurrentCreator();

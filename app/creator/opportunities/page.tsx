@@ -6,9 +6,9 @@ import { hasAcceptedCurrentAgreement } from '@/lib/data/agreement';
 import { getOpportunities } from '@/lib/data/opportunities';
 import { ROUTES } from '@/lib/routes';
 
-export const metadata = { title: 'Opportunities · Blackcoffee Creator Network' };
+export const metadata = { title: 'Find work · blackcoffee network' };
 
-export default async function CreatorOpportunitiesPage() {
+export default async function CreatorOpportunitiesPage({ searchParams }: { searchParams: { tab?: string } }) {
   const creator = await getCurrentCreator();
   if (!creator) redirect(ROUTES.creator.login);
   if (!creator.password_set_at) redirect(ROUTES.creator.createPassword);
@@ -18,8 +18,11 @@ export default async function CreatorOpportunitiesPage() {
   const opportunities = await getOpportunities();
 
   return (
-    <CreatorShell pageTitle="Opportunities" pageSub="Open briefs you can put yourself forward for.">
-      <OpportunitiesList opportunities={opportunities} />
+    <CreatorShell
+      pageTitle="Find work"
+      pageSub="Open briefs from brands. Apply to the ones that fit you, then follow them under Applied. If the brand picks you, the brief moves to My campaigns."
+    >
+      <OpportunitiesList opportunities={opportunities} tab={searchParams.tab === 'applied' ? 'applied' : 'open'} />
     </CreatorShell>
   );
 }

@@ -2,100 +2,151 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { Check } from 'lucide-react';
 import FormField from '@/components/shared/FormField';
 import Button from '@/components/shared/Button';
-import StatusPill from '@/components/shared/StatusPill';
 import ConfirmDialog from '@/components/shared/ConfirmDialog';
+import { useConfirm } from '@/components/shared/useConfirm';
+import BriefStatusPill from './BriefStatusPill';
 import {
-  createBrief,
   updateBrief,
   deleteBrief,
-  duplicateBrief,
-  shareBriefWithBrand,
   reviewBrandBrief,
   type BriefFormInput,
+  type BriefSaveIntent,
 } from '@/app/actions/brief';
 import type { Category, BriefOrigin, BriefReviewStatus, ContentFormat, SocialPlatform } from '@/lib/types';
-import { CONTENT_FORMATS, CONTENT_FORMAT_LABELS } from '@/lib/schemas/brief';
+import { CONTENT_FORMAT_LABELS, parseWholeNumber } from '@/lib/schemas/brief';
 import { SOCIAL_PLATFORMS } from '@/lib/schemas/creator';
 import { PLATFORM_LABELS } from '@/lib/options';
 import { ROUTES } from '@/lib/routes';
-import { formatDate } from '@/lib/utils';
+import { adminBriefStatus } from '@/lib/nextStep';
+import { cx, formatDate, formatINR } from '@/lib/utils';
 import styles from './admin.module.css';
 
-/** Just the brief's own fields — title, message, eligibility, deliverables,
- *  format/platform. Who's shortlisted and the per-creator communication
- *  actions (MOU, shipping, script, etc.) live in their own "Actions" tab
- *  now (see BriefActions.tsx) — two separate concerns, two separate
- *  components, each with its own save action. */
+/** What the brand asked for when it sent the brief. Shown to admin as
+ *  read-only facts, never as inputs: these are the brand's answers. */
+export interface BrandAsk {
+  creatorsNeeded: number | null;
+  videosNeeded: number | null;
+  maxBudget: number | null;
+  estimatedPay: string | null;
+  contentFormat: ContentFormat[] | null;
+  productNeeded: boolean;
+  productDetails: string | null;
+  productUnits: number | null;
+  productReturn: boolean;
+  referenceLinks: string[];
+  referenceFiles: { id: string; name: string }[];
+}
+
+type StepState = 'done' | 'current' | 'pending';
+
+/** Review, price, publish: the three things BCN does to a brief, with the
+ *  first one not done marked as where it stands. */
+function FlowSteps({ steps }: { steps: { label: string; state: StepState }[] }) {
+  return (
+    <ol className={styles.flowSteps}>
+      {steps.map((step, i) => (
+        <li key={step.label} className={styles.flowStep} data-state={step.state}>
+          <span className={styles.flowDot} aria-hidden="true">
+            {step.state === 'done' ? <Check size={12} strokeWidth={3} /> : i + 1}
+          </span>
+          <span>{step.label}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Facts({ facts }: { facts: [string, string][] }) {
+  return (
+    <dl className={styles.brandAskList}>
+      {facts.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/**
+ * One brief as BCN works on it, top to bottom in the order of the job: what
+ * the brand asked for, the brief creators will read, BCN's price, who sees
+ * it, then the one button for the next step (Publish to Find work, Close,
+ * Reopen). Every button saves the form too, so edits are never lost to a
+ * step. Briefs come from brands (or from BCN's New brief page); who's
+ * shortlisted and each creator's journey live in the "Actions" tab
+ * (BriefActions.tsx).
+ */
 export default function BriefForm({
-  mode,
   brandId,
   briefId,
   initialValues,
   categories,
-  sharedAt,
   origin,
   reviewStatus,
+  openForApplications,
+  acceptedCount,
+  createdAt,
+  brandAsk,
 }: {
-  mode: 'create' | 'edit';
   brandId: string;
-  briefId?: string;
-  initialValues?: {
+  briefId: string;
+  initialValues: {
     title: string;
     message: string;
-    openForApplications?: boolean;
     deliverables?: string | null;
-    estimatedPay?: string | null;
-    contentFormat?: ContentFormat[] | null;
     deadline?: string | null;
     requiredPlatform?: SocialPlatform[] | null;
     targetCategoryIds?: string[];
+    creatorPay: number | null;
   };
   categories: Category[];
-  sharedAt?: string | null;
-  origin?: BriefOrigin;
-  reviewStatus?: BriefReviewStatus;
+  origin: BriefOrigin;
+  reviewStatus: BriefReviewStatus;
+  openForApplications: boolean;
+  acceptedCount: number;
+  createdAt: string;
+  brandAsk: BrandAsk;
 }) {
   const router = useRouter();
-  const [title, setTitle] = useState(initialValues?.title ?? '');
-  const [message, setMessage] = useState(initialValues?.message ?? '');
-  const [openForApplications, setOpenForApplications] = useState(initialValues?.openForApplications ?? false);
-  const [deliverables, setDeliverables] = useState(initialValues?.deliverables ?? '');
-  const [estimatedPay, setEstimatedPay] = useState(initialValues?.estimatedPay ?? '');
-  const [contentFormats, setContentFormats] = useState<Set<ContentFormat>>(new Set(initialValues?.contentFormat ?? []));
-  const [deadline, setDeadline] = useState(initialValues?.deadline ?? '');
+  const [title, setTitle] = useState(initialValues.title);
+  const [message, setMessage] = useState(initialValues.message);
+  const [deliverables, setDeliverables] = useState(initialValues.deliverables ?? '');
+  const [deadline, setDeadline] = useState(initialValues.deadline ?? '');
   const [requiredPlatforms, setRequiredPlatforms] = useState<Set<SocialPlatform>>(
-    new Set(initialValues?.requiredPlatform ?? [])
+    new Set(initialValues.requiredPlatform ?? [])
   );
   const [targetCategoryIds, setTargetCategoryIds] = useState<Set<string>>(
-    new Set(initialValues?.targetCategoryIds ?? [])
+    new Set(initialValues.targetCategoryIds ?? [])
   );
-  const [openToAllCategories, setOpenToAllCategories] = useState((initialValues?.targetCategoryIds ?? []).length === 0);
-  const [localReviewStatus, setLocalReviewStatus] = useState(reviewStatus);
-  const [isReviewingBrief, startReviewingBrief] = useTransition();
+  const [openToAllCategories, setOpenToAllCategories] = useState((initialValues.targetCategoryIds ?? []).length === 0);
+  const [creatorPay, setCreatorPay] = useState(
+    initialValues.creatorPay === null ? '' : initialValues.creatorPay.toLocaleString('en-IN')
+  );
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [declineConfirmOpen, setDeclineConfirmOpen] = useState(false);
+  const [declineReason, setDeclineReason] = useState('');
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [busy, setBusy] = useState<BriefSaveIntent | 'decline' | null>(null);
   const [isSaving, startSaving] = useTransition();
   const [isDeleting, startDeleting] = useTransition();
-  const [isDuplicating, startDuplicating] = useTransition();
-  const [isSharing, startSharing] = useTransition();
+
+  const status = adminBriefStatus({ origin, review_status: reviewStatus, open_for_applications: openForApplications }, acceptedCount);
+  const isRequest = status.key === 'request';
+  const isDeclined = status.key === 'declined';
+  const pay = parseWholeNumber(creatorPay);
+  const savedPay = initialValues.creatorPay;
 
   const toggleTargetCategory = (id: string) => {
     setTargetCategoryIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
-      return next;
-    });
-  };
-
-  const toggleContentFormat = (format: ContentFormat) => {
-    setContentFormats((prev) => {
-      const next = new Set(prev);
-      if (next.has(format)) next.delete(format);
-      else next.add(format);
       return next;
     });
   };
@@ -109,30 +160,58 @@ export default function BriefForm({
     });
   };
 
-  const save = () => {
+  const [confirm, confirmDialog] = useConfirm();
+
+  /** Saving is an edit; the steps reach the brand or creators, so they ask. */
+  const ask = (intent: Exclude<BriefSaveIntent, 'save'>) => {
+    const payLine = pay !== null ? ` Creators see ${formatINR(pay)} per creator.` : '';
+    const options = {
+      accept: {
+        title: 'Accept this request?',
+        message: "The brand is emailed that BCN has accepted their brief. It isn't published to creators yet.",
+        confirmLabel: 'Accept and email the brand',
+      },
+      publish: {
+        title: status.key === 'closed' ? 'Reopen in Find work?' : 'Publish to Find work?',
+        message:
+          (isRequest ? 'This accepts the request and emails the brand. ' : '') +
+          (status.key === 'closed'
+            ? 'Approved creators can see and apply to it again.'
+            : 'Approved creators can see and apply to it in Find work right away.') +
+          payLine,
+        confirmLabel: status.key === 'closed' ? 'Reopen' : 'Publish',
+      },
+      close: {
+        title: 'Close applications?',
+        message: 'It leaves Find work, so no new creator can apply. Creators already on it carry on.',
+        confirmLabel: 'Close applications',
+        danger: true,
+      },
+    }[intent];
+    confirm(options, () => run(intent));
+  };
+
+  const run = (intent: BriefSaveIntent) => {
     setError('');
     setNotice('');
+    if (creatorPay.trim() && pay === null) {
+      setError('Creator pay: use numbers only, e.g. 8,000.');
+      return;
+    }
     const input: BriefFormInput = {
       title,
       message,
-      openForApplications,
+      creatorPay: pay,
       deliverables,
-      estimatedPay,
-      contentFormat: Array.from(contentFormats),
       deadline,
       requiredPlatform: Array.from(requiredPlatforms),
       targetCategoryIds: openToAllCategories ? [] : Array.from(targetCategoryIds),
     };
 
+    setBusy(intent);
     startSaving(async () => {
-      if (mode === 'create') {
-        const result = await createBrief(brandId, input);
-        if (!result.ok) setError(result.message);
-        else if (result.briefId) router.push(`${ROUTES.admin.brands}/${brandId}/briefs/${result.briefId}`);
-        return;
-      }
-
-      const result = await updateBrief(briefId!, brandId, input);
+      const result = await updateBrief(briefId, brandId, input, intent);
+      setBusy(null);
       if (!result.ok) setError(result.message);
       else {
         setNotice(result.message);
@@ -141,96 +220,136 @@ export default function BriefForm({
     });
   };
 
-  const reviewBrief = (decision: 'approved' | 'declined') => {
-    if (!briefId) return;
+  const decline = () => {
     setError('');
     setNotice('');
-    startReviewingBrief(async () => {
-      const result = await reviewBrandBrief(briefId, brandId, decision);
+    setBusy('decline');
+    startSaving(async () => {
+      const result = await reviewBrandBrief(briefId, brandId, 'declined', declineReason);
+      setBusy(null);
+      setDeclineConfirmOpen(false);
       if (!result.ok) setError(result.message);
       else {
-        setLocalReviewStatus(decision);
         setNotice(result.message);
+        router.refresh();
       }
     });
   };
 
   const remove = () => {
-    if (!briefId) return;
     startDeleting(async () => {
       const result = await deleteBrief(briefId, brandId);
       if (!result.ok) {
         setDeleteConfirmOpen(false);
         setError(result.message);
       } else {
-        router.push(`${ROUTES.admin.brands}/${brandId}`);
+        router.push(ROUTES.admin.briefs);
       }
     });
   };
 
-  const share = () => {
-    if (!briefId) return;
-    setError('');
-    setNotice('');
-    startSharing(async () => {
-      const result = await shareBriefWithBrand(briefId, brandId);
-      if (!result.ok) setError(result.message);
-      else {
-        setNotice(result.message);
-        router.refresh();
-      }
-    });
-  };
+  const isPending = isSaving || isDeleting;
 
-  const duplicate = () => {
-    if (!briefId) return;
-    setError('');
-    setNotice('');
-    startDuplicating(async () => {
-      const result = await duplicateBrief(briefId, brandId);
-      if (!result.ok) setError(result.message);
-      else if (result.briefId) router.push(`${ROUTES.admin.brands}/${brandId}/briefs/${result.briefId}`);
-    });
-  };
+  // In order: the first step not done is the current one, and nothing
+  // after it shows as done yet.
+  const stepDone = [!isRequest, savedPay !== null, status.key === 'published' || status.key === 'closed'];
+  const firstOpen = stepDone.indexOf(false);
+  const stepLabels = [
+    origin === 'brand' ? 'Review the request' : 'Brief created',
+    'Edit and set creator pay',
+    status.key === 'closed' ? 'Published, now closed' : 'Publish to Find work',
+  ];
+  const steps: { label: string; state: StepState }[] = stepLabels.map((label, i) => ({
+    label,
+    state: firstOpen === -1 || i < firstOpen ? 'done' : i === firstOpen ? 'current' : 'pending',
+  }));
 
-  const isPending = isSaving || isDeleting || isDuplicating || isSharing;
+  const askFacts: [string, string][] = [];
+  if (brandAsk.creatorsNeeded !== null) askFacts.push(['Creators', String(brandAsk.creatorsNeeded)]);
+  if (brandAsk.videosNeeded !== null) askFacts.push(['Videos', String(brandAsk.videosNeeded)]);
+  if (brandAsk.contentFormat?.length) {
+    askFacts.push(['Content format', brandAsk.contentFormat.map((f) => CONTENT_FORMAT_LABELS[f]).join(', ')]);
+  }
+  if (brandAsk.productNeeded) {
+    askFacts.push([
+      'Product',
+      [
+        brandAsk.productDetails,
+        brandAsk.productUnits !== null && `${brandAsk.productUnits} unit${brandAsk.productUnits === 1 ? '' : 's'}`,
+        brandAsk.productReturn ? 'returned after the shoot' : 'creators keep it',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    ]);
+  }
+  const hasReferences = brandAsk.referenceLinks.length > 0 || brandAsk.referenceFiles.length > 0;
+
+  const brandPriceFacts: [string, string][] = [];
+  if (brandAsk.estimatedPay) brandPriceFacts.push(['Pay per creator', brandAsk.estimatedPay]);
+  if (brandAsk.maxBudget !== null) brandPriceFacts.push(['Max budget', formatINR(brandAsk.maxBudget)]);
+
+  // "5 creators × ₹8,000 = ₹40,000 · leaves ₹1,10,000 of the ₹1,50,000 budget"
+  const creatorsForTotal = brandAsk.creatorsNeeded ?? (acceptedCount > 0 ? acceptedCount : null);
+  const total = pay !== null && creatorsForTotal !== null ? pay * creatorsForTotal : null;
+  const margin = total !== null && brandAsk.maxBudget !== null ? brandAsk.maxBudget - total : null;
+
+  const publishBlocked = pay === null;
 
   return (
     <div>
       {error && <p className={styles.queueError}>{error}</p>}
       {notice && !error && <p className={styles.authNoteOk}>{notice}</p>}
 
-      {mode === 'edit' && origin === 'brand' && (
-        <div className={styles.card}>
-          <div className={styles.sectionHead}>
-            <p className={styles.cardTitle} style={{ marginBottom: 0 }}>
-              Submitted by this brand
-            </p>
-            <StatusPill status={localReviewStatus ?? 'pending'} />
-          </div>
-          {localReviewStatus === 'pending' && (
-            <div className={styles.ctaGroup} style={{ marginTop: '1rem' }}>
-              <Button variant="secondary" size="small" disabled={isReviewingBrief} onClick={() => reviewBrief('declined')}>
-                Decline
-              </Button>
-              <Button variant="primary" size="small" disabled={isReviewingBrief} onClick={() => reviewBrief('approved')}>
-                {isReviewingBrief ? 'Working' : 'Approve'}
-              </Button>
-            </div>
-          )}
+      <div className={styles.card}>
+        <div className={styles.sectionHead}>
+          <p className={styles.cardTitle} style={{ marginBottom: 0 }}>
+            {origin === 'brand' ? `Request from the brand · ${formatDate(createdAt)}` : `Created by BCN · ${formatDate(createdAt)}`}
+          </p>
+          <BriefStatusPill
+            brief={{ origin, review_status: reviewStatus, open_for_applications: openForApplications }}
+            acceptedCount={acceptedCount}
+          />
         </div>
-      )}
+
+        {isDeclined ? (
+          <p className={styles.muted} style={{ marginTop: '0.8rem' }}>
+            You declined this request and the brand was told. It stays here for the record.
+          </p>
+        ) : (
+          <FlowSteps steps={steps} />
+        )}
+
+        {origin === 'brand' && (askFacts.length > 0 || hasReferences) && (
+          <div className={styles.brandAsk}>
+            <p className={styles.filterLabel}>What the brand asked for</p>
+            <Facts facts={askFacts} />
+            {hasReferences && (
+              <div className={styles.refLinks}>
+                <span className={styles.muted}>References:</span>
+                {brandAsk.referenceLinks.map((link) => (
+                  <a key={link} href={link} target="_blank" rel="noopener noreferrer" className={styles.applicantLink}>
+                    {link.replace(/^https?:\/\//, '')} ↗
+                  </a>
+                ))}
+                {brandAsk.referenceFiles.map((f) => (
+                  <a key={f.id} href={`/api/brief-references/${f.id}`} target="_blank" rel="noreferrer" className={styles.applicantLink}>
+                    {f.name} ↗
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
       <div className={styles.card}>
-        <p className={styles.cardTitle}>Brief details</p>
+        <p className={styles.cardTitle}>The brief</p>
+        <p className={styles.muted} style={{ marginTop: '-0.4rem', marginBottom: '1.2rem' }}>
+          Creators read this in Find work. Tidy the brand&rsquo;s wording here before publishing.
+        </p>
 
         <div style={{ marginBottom: '1.4rem' }}>
-          <FormField
-            label="Brief title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            disabled={isPending}
-          />
+          <FormField label="Brief title" value={title} onChange={(e) => setTitle(e.target.value)} disabled={isPending} />
         </div>
 
         <label className={styles.filterLabel} htmlFor="brief-message">
@@ -243,58 +362,8 @@ export default function BriefForm({
           onChange={(e) => setMessage(e.target.value)}
           disabled={isPending}
           rows={5}
-          placeholder="A line or two of context for the brand — what this shortlist is for."
+          placeholder="What the brand needs, in a few lines a creator can act on."
         />
-
-        <label className={styles.pickerRow} style={{ marginTop: '1.2rem' }}>
-          <input
-            type="checkbox"
-            checked={openForApplications}
-            onChange={(e) => setOpenForApplications(e.target.checked)}
-            disabled={isPending}
-          />
-          <span className={styles.name}>Open for applications</span>
-          <span className={styles.muted}>Approved creators can see and apply to this brief from Opportunities.</span>
-        </label>
-
-        {openForApplications && (
-          <div style={{ marginTop: '1rem' }}>
-            <label className={styles.pickerRow}>
-              <input
-                type="checkbox"
-                checked={openToAllCategories}
-                onChange={(e) => setOpenToAllCategories(e.target.checked)}
-                disabled={isPending}
-              />
-              <span className={styles.name}>Open to all categories</span>
-              <span className={styles.muted}>
-                Uncheck to restrict which categories of creator can see and apply to this brief.
-              </span>
-            </label>
-
-            {!openToAllCategories && (
-              <div className={styles.pickerList} style={{ marginTop: '0.6rem' }}>
-                {categories.length === 0 && <p className={styles.muted}>No categories configured.</p>}
-                {categories.map((c) => (
-                  <label key={c.id} className={styles.pickerRow}>
-                    <input
-                      type="checkbox"
-                      checked={targetCategoryIds.has(c.id)}
-                      onChange={() => toggleTargetCategory(c.id)}
-                      disabled={isPending}
-                    />
-                    <span className={styles.name}>{c.label}</span>
-                  </label>
-                ))}
-                {targetCategoryIds.size === 0 && (
-                  <p className={styles.muted} style={{ marginTop: '0.4rem' }}>
-                    No categories selected — pick at least one, or leave &ldquo;Open to all categories&rdquo; checked.
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
-        )}
 
         <label className={styles.filterLabel} htmlFor="brief-deliverables" style={{ marginTop: '1.2rem', display: 'block' }}>
           Deliverables
@@ -309,16 +378,7 @@ export default function BriefForm({
           placeholder="e.g. 2 Instagram Reels + 1 Story"
         />
 
-        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginTop: '1.2rem' }}>
-          <div style={{ flex: '1 1 200px' }}>
-            <FormField
-              label="Estimated pay"
-              value={estimatedPay}
-              onChange={(e) => setEstimatedPay(e.target.value)}
-              disabled={isPending}
-              placeholder="e.g. ₹15,000 - ₹25,000"
-            />
-          </div>
+        <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', marginTop: '1.2rem' }}>
           <div style={{ flex: '1 1 200px' }}>
             <FormField
               label="Deadline"
@@ -327,25 +387,6 @@ export default function BriefForm({
               onChange={(e) => setDeadline(e.target.value)}
               disabled={isPending}
             />
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', marginTop: '1.2rem' }}>
-          <div style={{ flex: '1 1 200px' }}>
-            <span className={styles.filterLabel}>Content format</span>
-            <div className={styles.pickerList} style={{ marginTop: '0.4rem' }}>
-              {CONTENT_FORMATS.map((f) => (
-                <label key={f} className={styles.pickerRow}>
-                  <input
-                    type="checkbox"
-                    checked={contentFormats.has(f)}
-                    onChange={() => toggleContentFormat(f)}
-                    disabled={isPending}
-                  />
-                  <span className={styles.name}>{CONTENT_FORMAT_LABELS[f]}</span>
-                </label>
-              ))}
-            </div>
           </div>
           <div style={{ flex: '1 1 200px' }}>
             <span className={styles.filterLabel}>Required platform</span>
@@ -364,63 +405,189 @@ export default function BriefForm({
             </div>
           </div>
         </div>
+      </div>
 
-        {mode === 'edit' && sharedAt && (
-          <p className={styles.muted} style={{ marginTop: '1.4rem' }}>
-            Shared with brand on {formatDate(sharedAt)}
-          </p>
-        )}
+      <div className={styles.card}>
+        <p className={styles.cardTitle}>Pricing</p>
+        <div className={styles.priceGrid}>
+          <div className={styles.priceSide}>
+            <p className={styles.filterLabel}>The brand&rsquo;s price</p>
+            {brandPriceFacts.length > 0 ? (
+              <Facts facts={brandPriceFacts} />
+            ) : (
+              <p className={styles.muted} style={{ marginTop: '0.5rem' }}>
+                {origin === 'brand' ? 'The brand did not give a price.' : 'BCN created this brief, so there is no brand price.'}
+              </p>
+            )}
+            <p className={styles.muted} style={{ marginTop: '0.8rem' }}>
+              What the brand offered. Creators never see it.
+            </p>
+          </div>
 
-        <div className={styles.ctaBar} style={{ marginTop: mode === 'edit' && sharedAt ? '0.8rem' : '1.4rem' }}>
-          <div className={styles.ctaGroup}>
-            <Button variant="primary" disabled={isPending} onClick={save}>
-              {mode === 'create' ? (isSaving ? 'Creating' : 'Create brief') : isSaving ? 'Saving' : 'Save changes'}
-            </Button>
-            <Button variant="ghost" href={`${ROUTES.admin.brands}/${brandId}`}>
-              Back to brand
-            </Button>
+          <div className={cx(styles.priceSide, styles.priceOurs)}>
+            <FormField
+              label="Creator pay (₹ per creator)"
+              inputMode="numeric"
+              value={creatorPay}
+              onChange={(e) => setCreatorPay(e.target.value)}
+              disabled={isPending}
+              placeholder="e.g. 8,000"
+            />
+            <p className={styles.muted} style={{ marginTop: '0.6rem' }}>
+              BCN&rsquo;s price. The only one creators see, in Find work. The brand never sees it.
+            </p>
+            {total !== null && (
+              <p className={styles.priceSummary}>
+                {creatorsForTotal} creator{creatorsForTotal === 1 ? '' : 's'} × {formatINR(pay!)} ={' '}
+                <strong>{formatINR(total)}</strong>
+                {margin !== null &&
+                  (margin < 0 ? (
+                    <>
+                      {' '}
+                      · <strong className={styles.priceOver}>{formatINR(-margin)} over</strong> the{' '}
+                      {formatINR(brandAsk.maxBudget!)} budget
+                    </>
+                  ) : (
+                    <>
+                      {' '}
+                      · leaves <strong>{formatINR(margin)}</strong> of the {formatINR(brandAsk.maxBudget!)} budget
+                    </>
+                  ))}
+              </p>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Editing the brief's own fields vs. managing what happens to the
-          brief as a whole (share it, clone it, delete it) are different
-          kinds of actions — kept in their own card so they don't read as
-          one long row of equally-weighted buttons under the form. */}
-      {mode === 'edit' && (
-        <div className={styles.card}>
-          <p className={styles.cardTitle}>Brief actions</p>
-          <div className={styles.ctaBar}>
-            <div className={styles.ctaGroup}>
-              {!sharedAt && (
-                <Button variant="secondary" disabled={isPending} onClick={share}>
-                  {isSharing ? 'Sharing' : 'Share with brand'}
-                </Button>
-              )}
-              <Button variant="secondary" disabled={isPending} onClick={duplicate}>
-                {isDuplicating ? 'Duplicating' : 'Duplicate for a new round'}
-              </Button>
-            </div>
+      <div className={styles.card}>
+        <p className={styles.cardTitle}>Who sees it in Find work</p>
+        <label className={styles.pickerRow}>
+          <input
+            type="checkbox"
+            checked={openToAllCategories}
+            onChange={(e) => setOpenToAllCategories(e.target.checked)}
+            disabled={isPending}
+          />
+          <span className={styles.name}>Every approved creator</span>
+          <span className={styles.muted}>Untick to show it only to creators in some categories.</span>
+        </label>
 
-            <div className={styles.ctaDanger}>
-              <Button variant="danger" disabled={isPending} onClick={() => setDeleteConfirmOpen(true)}>
-                {isDeleting ? 'Deleting' : 'Delete brief'}
-              </Button>
+        {!openToAllCategories && (
+          <div className={styles.pickerList} style={{ marginTop: '0.6rem' }}>
+            {categories.length === 0 && <p className={styles.muted}>No categories configured.</p>}
+            {categories.map((c) => (
+              <label key={c.id} className={styles.pickerRow}>
+                <input
+                  type="checkbox"
+                  checked={targetCategoryIds.has(c.id)}
+                  onChange={() => toggleTargetCategory(c.id)}
+                  disabled={isPending}
+                />
+                <span className={styles.name}>{c.label}</span>
+              </label>
+            ))}
+            {targetCategoryIds.size === 0 && (
+              <p className={styles.muted} style={{ marginTop: '0.4rem' }}>
+                No categories selected — pick at least one, or tick &ldquo;Every approved creator&rdquo;.
+              </p>
+            )}
+          </div>
+        )}
+      </div>
 
-              <ConfirmDialog
-                open={deleteConfirmOpen}
-                title="Delete this brief?"
-                message={`Delete "${title}"? This removes its whole shortlist. This can't be undone.`}
-                confirmLabel="Delete brief"
-                danger
-                isPending={isDeleting}
-                onConfirm={remove}
-                onCancel={() => setDeleteConfirmOpen(false)}
-              />
-            </div>
+      {/* The next step for this brief, saving the form with it. */}
+      <div className={cx(styles.card, styles.actionBar)}>
+        <p className={styles.muted}>
+          {isDeclined
+            ? 'Declined. You can still keep notes on it here.'
+            : status.key === 'published'
+              ? 'Live in Find work. Saving updates what creators see.'
+              : status.key === 'closed'
+                ? 'Closed to new applications. Creators already on it carry on.'
+                : publishBlocked
+                  ? 'Set the creator pay to publish.'
+                  : isRequest
+                    ? 'Publishing accepts the request, tells the brand, and puts it in Find work.'
+                    : 'Ready to publish to Find work.'}
+        </p>
+
+        <div className={styles.ctaGroup}>
+          {isRequest && (
+            <Button variant="danger" size="small" disabled={isPending} onClick={() => setDeclineConfirmOpen(true)}>
+              Decline
+            </Button>
+          )}
+          {isRequest && (
+            <Button variant="ghost" size="small" disabled={isPending} onClick={() => ask('accept')}>
+              {busy === 'accept' ? 'Accepting' : 'Accept, publish later'}
+            </Button>
+          )}
+          <Button variant="secondary" size="small" disabled={isPending} onClick={() => run('save')}>
+            {busy === 'save' ? 'Saving' : isRequest ? 'Save draft' : 'Save changes'}
+          </Button>
+          {status.key === 'published' && (
+            <Button variant="secondary" size="small" disabled={isPending} onClick={() => ask('close')}>
+              {busy === 'close' ? 'Closing' : 'Close applications'}
+            </Button>
+          )}
+          {!isDeclined && status.key !== 'published' && (
+            <Button variant="primary" size="small" disabled={isPending || publishBlocked} onClick={() => ask('publish')}>
+              {busy === 'publish' ? 'Publishing' : status.key === 'closed' ? 'Reopen in Find work' : 'Publish to Find work'}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {confirmDialog}
+
+      <ConfirmDialog
+        open={declineConfirmOpen}
+        title="Decline this request?"
+        message={`The brand is emailed that BCN can't take "${title}" on, with your reason. It also goes on the brief's thread so they can reply.`}
+        confirmLabel="Decline request"
+        danger
+        isPending={busy === 'decline'}
+        onConfirm={decline}
+        onCancel={() => setDeclineConfirmOpen(false)}
+      >
+        <textarea
+          className={styles.textarea}
+          rows={3}
+          value={declineReason}
+          onChange={(e) => setDeclineReason(e.target.value)}
+          placeholder="Reason for the brand (recommended), e.g. budget is too low for 10 videos"
+          aria-label="Reason for declining"
+          style={{ marginBottom: '1rem' }}
+        />
+      </ConfirmDialog>
+
+      {/* Deleting the whole brief is kept apart from the steps above, so it
+          never reads as one of them. */}
+      <div className={styles.card}>
+        <p className={styles.cardTitle}>Brief actions</p>
+        <div className={styles.ctaBar}>
+          <Button variant="ghost" href={`${ROUTES.admin.brands}/${brandId}`}>
+            Back to brand
+          </Button>
+
+          <div className={styles.ctaDanger}>
+            <Button variant="danger" disabled={isPending} onClick={() => setDeleteConfirmOpen(true)}>
+              {isDeleting ? 'Deleting' : 'Delete brief'}
+            </Button>
+
+            <ConfirmDialog
+              open={deleteConfirmOpen}
+              title="Delete this brief?"
+              message={`Delete "${title}"? This removes its whole shortlist. This can't be undone.`}
+              confirmLabel="Delete brief"
+              danger
+              isPending={isDeleting}
+              onConfirm={remove}
+              onCancel={() => setDeleteConfirmOpen(false)}
+            />
           </div>
         </div>
-      )}
+      </div>
     </div>
   );
 }

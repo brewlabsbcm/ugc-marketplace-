@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentCreator } from '@/lib/data/creator';
+import { logBriefEvent } from '@/lib/activity';
 import { ROUTES } from '@/lib/routes';
 
 export interface DeliverableActionResult {
@@ -51,6 +52,13 @@ export async function submitDeliverable(briefId: string, content: string): Promi
     });
     if (error) return { ok: false, message: 'The script needs to be shared first.' };
   }
+
+  await logBriefEvent({
+    briefId,
+    creatorId: creator.id,
+    actor: creator.full_name,
+    summary: `${creator.full_name} ${existing ? 'sent a new video link' : 'submitted their video'}`,
+  });
 
   revalidatePath(ROUTES.creator.briefs);
   return { ok: true, message: 'Submitted.' };

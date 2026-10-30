@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutGroup } from 'motion/react';
 import SmoothScroll, { scrollPageTo } from '@/components/motion/SmoothScroll';
 import LandingHeader from './LandingHeader';
@@ -28,6 +28,10 @@ function scrollToSection(id: string | null) {
   scrollPageTo(el.getBoundingClientRect().top + window.scrollY - margin);
 }
 
+/** Reels never picked for the side videos: the FixMyScore ads (ugc4 to
+ *  ugc6). They still play in the hero and on the reel wall. */
+const SIDE_REEL_EXCLUDED = new Set(['ugc4', 'ugc5', 'ugc6']);
+
 /**
  * The blackcoffee network landing page. The loader and the hero are one 3D
  * scene (LandingHero → hero3d/HeroScene). Two signals come out of it:
@@ -49,6 +53,28 @@ export default function HomePage({ reels }: { reels: Reel[] }) {
   /** Where to scroll once the next view has rendered: a section id, or
    *  null for the top. Undefined when nothing is waiting. */
   const pendingScroll = useRef<string | null | undefined>(undefined);
+
+  // The reels beside "Creators, get paid to shoot." and "What we make for
+  // brands": two different clips, picked at random on every visit from
+  // every reel except SIDE_REEL_EXCLUDED. Picked after mount, since the page
+  // is static HTML and the server render must match; both sections sit far
+  // below the hero and their videos load only once in view, so the swap is
+  // never seen.
+  const sidePool = useMemo(() => {
+    const pool = reels.filter((reel) => !SIDE_REEL_EXCLUDED.has(reel.slug));
+    return pool.length > 0 ? pool : reels;
+  }, [reels]);
+  const [sideReels, setSideReels] = useState<[Reel | null, Reel | null]>(() => [
+    sidePool[0] ?? null,
+    sidePool[1] ?? sidePool[0] ?? null,
+  ]);
+  useEffect(() => {
+    if (sidePool.length < 2) return;
+    const first = Math.floor(Math.random() * sidePool.length);
+    let second = Math.floor(Math.random() * (sidePool.length - 1));
+    if (second >= first) second += 1;
+    setSideReels([sidePool[first], sidePool[second]]);
+  }, [sidePool]);
 
   const onLoaderCleared = useCallback(() => setLoaderCleared(true), []);
   const onChromeReady = useCallback(() => setChromeReady(true), []);
@@ -113,7 +139,7 @@ export default function HomePage({ reels }: { reels: Reel[] }) {
               <>
                 <LandingNeverAgain key="brand" view="brand" />
                 <LandingBrands />
-                <LandingServices />
+                <LandingServices reel={sideReels[1]} />
                 <LandingProcess />
                 <LandingContact />
               </>
@@ -121,7 +147,7 @@ export default function HomePage({ reels }: { reels: Reel[] }) {
               <>
                 <LandingNeverAgain key="creator" view="creator" />
                 <LandingBrands />
-                <LandingCreators reel={reels[1] ?? reels[0] ?? null} />
+                <LandingCreators reel={sideReels[0]} />
                 <LandingReelWall reels={reels} />
                 <LandingFAQ />
               </>

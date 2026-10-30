@@ -5,9 +5,10 @@ import PendingStage from '@/components/shared/PendingStage';
 import { getCurrentCreator } from '@/lib/data/creator';
 import { hasAcceptedCurrentAgreement } from '@/lib/data/agreement';
 import { getMyBriefs } from '@/lib/data/deliverable';
+import { getOpportunities } from '@/lib/data/opportunities';
 import { ROUTES } from '@/lib/routes';
 
-export const metadata = { title: 'Overview · blackcoffee. UGC' };
+export const metadata = { title: 'Home · blackcoffee network' };
 
 /**
  * The real landing page for an approved creator now (see DECISIONS.md
@@ -24,16 +25,17 @@ export default async function CreatorDashboardPage() {
 
   if (creator.status !== 'approved') return <PendingStage submittedAt={creator.created_at} />;
 
-  const briefs = await getMyBriefs();
+  const [briefs, opportunities] = await Promise.all([getMyBriefs(), getOpportunities()]);
+  const openToApply = opportunities.filter((o) => !o.applicationStatus).length;
 
   return (
     <CreatorShell
-      pageTitle="Overview"
-      pageSub="Where every campaign you're on actually stands."
+      pageTitle={`Hi, ${creator.full_name.split(' ')[0]}`}
+      pageSub="Here's what to do next."
       sessionName={creator.full_name}
       sessionEmail={creator.email}
     >
-      <DashboardOverview briefs={briefs} />
+      <DashboardOverview briefs={briefs} openToApply={openToApply} />
     </CreatorShell>
   );
 }

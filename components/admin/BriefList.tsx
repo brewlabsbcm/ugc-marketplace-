@@ -1,5 +1,6 @@
 import DataTable, { type Column } from '@/components/shared/DataTable';
 import Button from '@/components/shared/Button';
+import BriefStatusPill from './BriefStatusPill';
 import { formatDate } from '@/lib/utils';
 import type { BriefRow } from '@/lib/data/brief';
 import { ROUTES } from '@/lib/routes';
@@ -10,6 +11,7 @@ export default function BriefList({ brandId, briefs }: { brandId: string; briefs
 
   const columns: Column<BriefRow>[] = [
     { header: 'Title', cell: (b) => <span className={styles.name}>{b.title}</span> },
+    { header: 'Status', cell: (b) => <BriefStatusPill brief={b} acceptedCount={b.accepted_count} /> },
     { header: 'Shortlist', cell: (b) => `${b.shortlist_count} creator${b.shortlist_count === 1 ? '' : 's'}` },
     {
       header: 'Progress',
@@ -46,7 +48,7 @@ export default function BriefList({ brandId, briefs }: { brandId: string; briefs
         <p className={styles.sectionTitle}>
           {briefs.length} brief{briefs.length === 1 ? '' : 's'}
         </p>
-        <Button href={`${base}/new`} size="small">
+        <Button href={`${ROUTES.admin.briefs}/new?brand=${brandId}`} size="small">
           New brief
         </Button>
       </div>

@@ -7,6 +7,7 @@ import StatusPill from '@/components/shared/StatusPill';
 import Button from '@/components/shared/Button';
 import { languageLabel } from '@/lib/languages';
 import { formatDate } from '@/lib/utils';
+import { formatFollowers } from '@/lib/sampleLinks';
 import { ROUTES } from '@/lib/routes';
 import type { CreatorRow } from '@/lib/data/admin';
 import type { Category } from '@/lib/types';
@@ -24,29 +25,59 @@ export default function AllCreators({ rows, categories }: { rows: CreatorRow[]; 
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('approved');
   const [categoryId, setCategoryId] = useState('all');
+  const [query, setQuery] = useState('');
+  const [language, setLanguage] = useState('all');
+  const [minFollowers, setMinFollowers] = useState(0);
 
   const decided = useMemo(() => rows.filter((c) => c.status === 'approved' || c.status === 'rejected'), [rows]);
 
   const sortIndex = useMemo(() => new Map(categories.map((c, i) => [c.id, i])), [categories]);
 
+  const languages = useMemo(() => Array.from(new Set(decided.flatMap((c) => c.languages))).sort(), [decided]);
+  const followersOf = (c: CreatorRow) => Math.max(0, ...c.social_profiles.map((p) => p.follower_count ?? 0));
+
   const visible = useMemo(() => {
     let filtered = statusFilter === 'all' ? decided : decided.filter((c) => c.status === statusFilter);
     if (categoryId !== 'all') filtered = filtered.filter((c) => c.categories.some((cat) => cat.id === categoryId));
+    if (language !== 'all') filtered = filtered.filter((c) => c.languages.includes(language));
+    if (minFollowers > 0) filtered = filtered.filter((c) => followersOf(c) >= minFollowers);
+    const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean).map((t) => t.replace(/^@/, ''));
+    if (terms.length) {
+      filtered = filtered.filter((c) => {
+        const text = [c.full_name, c.email, c.city, ...c.social_profiles.map((p) => p.handle)].join(' ').toLowerCase();
+        return terms.every((t) => text.includes(t));
+      });
+    }
 
     const indexOf = (c: CreatorRow) =>
       Math.min(categories.length, ...c.categories.map((cat) => sortIndex.get(cat.id) ?? categories.length));
     return [...filtered].sort((a, b) => indexOf(a) - indexOf(b) || a.full_name.localeCompare(b.full_name));
-  }, [decided, statusFilter, categoryId, sortIndex, categories.length]);
+  }, [decided, statusFilter, categoryId, language, minFollowers, query, sortIndex, categories.length]);
 
   const columns: Column<CreatorRow>[] = [
-    { header: 'Creator', cell: (c) => <span className={styles.name}>{c.full_name}</span> },
+    {
+      header: 'Creator',
+      cell: (c) => (
+        <span>
+          <span className={styles.name}>{c.full_name}</span>
+          <div className={styles.muted}>{c.city}</div>
+        </span>
+      ),
+    },
     { header: 'Category', cell: (c) => c.categories.map((cat) => cat.label).join(', ') || 'None' },
+    {
+      header: 'Followers',
+      cell: (c) => (followersOf(c) ? formatFollowers(followersOf(c)) : <span className={styles.muted}>—</span>),
+    },
     { header: 'Status', cell: (c) => <StatusPill status={c.status} /> },
     { header: 'Decided', cell: (c) => (c.reviewed_at ? formatDate(c.reviewed_at) : '—') },
     {
       header: 'Action',
       cell: (c) => (
         <div className={styles.actions} onClick={(e) => e.stopPropagation()}>
+          <Button variant="ghost" size="small" href={`${ROUTES.admin.creators}/${c.id}`}>
+            History
+          </Button>
           <Button variant="ghost" size="small" href={`${ROUTES.admin.creators}/${c.id}/edit`}>
             Edit
           </Button>
@@ -58,6 +89,15 @@ export default function AllCreators({ rows, categories }: { rows: CreatorRow[]; 
   return (
     <div>
       <div className={styles.filterBar}>
+        <input
+          type="search"
+          className={styles.filterSelect}
+          style={{ flex: '1 1 220px' }}
+          placeholder="Search name, email, city or @handle"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          aria-label="Search creators"
+        />
         <label htmlFor="status-filter" className={styles.filterLabel}>
           Status
         </label>
@@ -88,7 +128,32 @@ export default function AllCreators({ rows, categories }: { rows: CreatorRow[]; 
             </option>
           ))}
         </select>
+
+        <select className={styles.filterSelect} value={language} onChange={(e) => setLanguage(e.target.value)} aria-label="Language">
+          <option value="all">Any language</option>
+          {languages.map((l) => (
+            <option key={l} value={l}>
+              {languageLabel(l)}
+            </option>
+          ))}
+        </select>
+
+        <select
+          className={styles.filterSelect}
+          value={minFollowers}
+          onChange={(e) => setMinFollowers(Number(e.target.value))}
+          aria-label="Followers"
+        >
+          <option value={0}>Any followers</option>
+          <option value={5000}>5K+</option>
+          <option value={10000}>10K+</option>
+          <option value={50000}>50K+</option>
+          <option value={100000}>100K+</option>
+        </select>
       </div>
+      <p className={styles.muted} style={{ marginBottom: '0.8rem' }}>
+        {visible.length} creator{visible.length === 1 ? '' : 's'}
+      </p>
 
       <DataTable
         columns={columns}

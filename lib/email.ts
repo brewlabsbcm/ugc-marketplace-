@@ -1,4 +1,5 @@
 import { Resend } from 'resend';
+import { logEmail, type EmailContext } from '@/lib/activity';
 
 const FROM = process.env.RESEND_FROM_EMAIL || 'Oddice <onboarding@resend.dev>';
 
@@ -17,15 +18,24 @@ function getClient(): Resend | null {
  * same fallback shape as lib/rate-limit.ts's Upstash gate.
  *
  * Resolves true only when Resend accepted the message. Most callers ignore
- * that; the landing page's contact form, whose only delivery is email,
- * reads it so a lead is never told "sent" when it wasn't.
+ * that; the landing page's contact form reads it so a lead is never told
+ * "sent" when it wasn't.
+ *
+ * Every email is logged (lib/activity.ts, `email_log`), delivered or not,
+ * with `context` tying it to a brief, creator or brand when there is one.
  */
 export async function sendEmail(
   to: string,
   subject: string,
   html: string,
-  options: { replyTo?: string } = {}
+  options: { replyTo?: string; context?: EmailContext } = {}
 ): Promise<boolean> {
+  const delivered = await deliver(to, subject, html, options.replyTo);
+  await logEmail({ to, subject, delivered, ...options.context });
+  return delivered;
+}
+
+async function deliver(to: string, subject: string, html: string, replyTo?: string): Promise<boolean> {
   const resend = getClient();
   if (!resend) {
     console.warn(`[email] RESEND_API_KEY not set — skipping "${subject}" to ${to}`);
@@ -33,7 +43,7 @@ export async function sendEmail(
   }
 
   try {
-    const { error } = await resend.emails.send({ from: FROM, to, subject, html, replyTo: options.replyTo });
+    const { error } = await resend.emails.send({ from: FROM, to, subject, html, replyTo });
     if (error) {
       console.error(`[email] Resend rejected "${subject}" to ${to}:`, error);
       return false;

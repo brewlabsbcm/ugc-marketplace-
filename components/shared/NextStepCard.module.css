@@ -1,0 +1,48 @@
+.card {
+  margin-bottom: var(--space-6);
+  padding: clamp(20px, 3vw, 32px);
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius-lg);
+  background: var(--bcm-grounds);
+}
+
+/* When the move is the reader's: the landing's warm panel and an accent
+   edge, so it is the first thing the eye lands on. */
+.needsYou {
+  border-color: color-mix(in srgb, var(--bcm-accent) 45%, transparent);
+  background: var(--lp-frame-bg, var(--bcm-grounds));
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--bcm-accent-dim);
+}
+
+.context {
+  margin-top: var(--space-3);
+  font-size: var(--step--1);
+  color: var(--bcm-ash);
+}
+
+/* `.card .title` outranks the landing root's serif heading rule. */
+.card .title {
+  margin-top: var(--space-2);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(1.4rem, 1.1rem + 1.2vw, 2rem);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.detail {
+  margin-top: var(--space-3);
+  max-width: 60ch;
+  color: var(--bcm-ash);
+}
+
+.action {
+  margin-top: var(--space-5);
+}

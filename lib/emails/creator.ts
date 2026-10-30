@@ -63,13 +63,36 @@ export function shortlistedEmail(fullName: string, briefTitle: string) {
   };
 }
 
-export function mouReadyEmail(fullName: string, briefTitle: string, mouLink: string) {
+export function mouReadyEmail(fullName: string, briefTitle: string, mouLink: string | null) {
   return {
-    subject: 'Your commercials & MOU are ready',
+    subject: 'Your campaign agreement is ready to sign',
     html: wrap(
       fullName,
-      `<p style="margin:0;">Your commercials and MOU for <strong>${briefTitle}</strong> are ready.</p>`,
-      `<a href="${mouLink}" style="display:inline-block;background:#1a1a1a;color:#fff;text-decoration:none;padding:12px 24px;border-radius:6px;font-size:14px;">View MOU</a>`
+      `<p style="margin:0;">Your campaign agreement for <strong>${briefTitle}</strong> is ready. Log in, open My campaigns, download it, sign it and upload the signed copy. Your script unlocks once BCN accepts it.</p>`,
+      mouLink
+        ? `<a href="${mouLink}" style="display:inline-block;background:#1a1a1a;color:#fff;text-decoration:none;padding:12px 24px;border-radius:6px;font-size:14px;">View the agreement</a>`
+        : ''
+    ),
+  };
+}
+
+export function signedAgreementAgainEmail(fullName: string, briefTitle: string, note: string) {
+  return {
+    subject: 'Please upload your signed agreement again',
+    html: wrap(
+      fullName,
+      `<p style="margin:0;">BCN needs a new signed copy of your agreement for <strong>${briefTitle}</strong>: ${note}</p><p style="margin:12px 0 0;">Log in, open My campaigns and upload it again.</p>`
+    ),
+  };
+}
+
+/** To the BCN team when a creator uploads a signed agreement. */
+export function signedAgreementUploadedNotifyEmail(creatorName: string, briefTitle: string) {
+  return {
+    subject: `Signed agreement to check — ${creatorName}`,
+    html: wrap(
+      'team',
+      `<p style="margin:0;"><strong>${creatorName}</strong> uploaded their signed agreement for <strong>${briefTitle}</strong>. Open the brief in admin to check it and accept it, or ask for a new copy.</p>`
     ),
   };
 }

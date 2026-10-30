@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import LetterField from '@/components/motion/LetterField';
 import MemeSlot from './MemeSlot';
-import Logo from './Logo';
+import LandingRoot from '@/components/home/LandingRoot';
+import ThemeToggle from '@/components/home/ThemeToggle';
+import Wordmark from '@/components/home/Wordmark';
 import { signOut } from '@/app/actions/auth';
 import { formatDate } from '@/lib/utils';
 import { ROUTES } from '@/lib/routes';
@@ -42,31 +44,38 @@ export default function PendingStage({ submittedAt }: { submittedAt: string }) {
   }, []);
 
   return (
-    <div className={styles.stage}>
-      <div className={styles.top}>
-        <Link href={ROUTES.home} className={styles.brand}>
-          <Logo height={18} />
-        </Link>
-        <form action={signOut}>
-          <button type="submit" className={styles.logout}>
-            Log out
-          </button>
-        </form>
-      </div>
+    <LandingRoot>
+      <div className={styles.stage}>
+        <div className={styles.top}>
+          <Link href={ROUTES.home} className={styles.brand} aria-label="blackcoffee network, home">
+            <Wordmark />
+          </Link>
+          <div className={styles.topRight}>
+            <form action={signOut}>
+              <button type="submit" className={styles.logout}>
+                Log out
+              </button>
+            </form>
+            <ThemeToggle />
+          </div>
+        </div>
 
-      <div className={styles.head}>
-        <p className={styles.big}>Under review.</p>
-        <p className={styles.sub}>A human is actually looking at it. Usually 48 hours.</p>
-      </div>
+        <div className={styles.head}>
+          <p className={styles.big}>Under review.</p>
+          <p className={styles.sub}>A human is actually looking at it. Usually 48 hours.</p>
+        </div>
 
-      <div className={styles.toy}>
-        <LetterField key={wordIndex} word={WORD_SEQUENCE[wordIndex]} />
-        <div className={styles.corner}>
-          <MemeSlot id="pending-01" caption="Still here?" />
+        <div className={styles.toy}>
+          <LetterField key={wordIndex} word={WORD_SEQUENCE[wordIndex]} />
+          <div className={styles.corner}>
+            <MemeSlot id="pending-01" caption="Still here?" />
+          </div>
+        </div>
+
+        <div className={styles.footer}>
+          Submitted {formatDate(submittedAt)}, we&rsquo;ll email you the moment a human decides.
         </div>
       </div>
-
-      <div className={styles.footer}>Submitted {formatDate(submittedAt)}, we&rsquo;ll email you the moment a human decides.</div>
-    </div>
+    </LandingRoot>
   );
 }

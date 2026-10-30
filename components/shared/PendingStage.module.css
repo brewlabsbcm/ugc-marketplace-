@@ -14,14 +14,13 @@
 }
 
 .brand {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.1rem;
-  color: var(--bcm-crema);
+  display: inline-flex;
 }
 
-.brand span {
-  color: var(--bcm-accent);
+.topRight {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
 }
 
 .logout {

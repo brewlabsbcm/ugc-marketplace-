@@ -16,12 +16,66 @@ export const CONTENT_FORMAT_LABELS: Record<(typeof CONTENT_FORMATS)[number], str
   other: 'Other',
 };
 
+/** Pay per creator on the brand's create-brief form, picked from a list so
+ *  briefs compare like for like. Stored as the label itself in
+ *  `estimated_pay`, which admin can still overwrite with free text. */
+export const PAY_PER_CREATOR_OPTIONS = [
+  'Under ₹5,000',
+  '₹5,000 to ₹10,000',
+  '₹10,000 to ₹20,000',
+  '₹20,000 to ₹35,000',
+  '₹35,000 to ₹50,000',
+  '₹50,000 and up',
+] as const;
+
+/** A whole number typed into a brief form, or null when the box is empty.
+ *  Commas, spaces and ₹ are allowed ("₹1,50,000"); anything else is left
+ *  for the schema to reject. */
+export function parseWholeNumber(value: string): number | null {
+  const cleaned = value.replace(/[,\s₹]/g, '');
+  return cleaned === '' ? null : Number(cleaned);
+}
+
+/** A whole count the brief asks for (creators, videos), or null when not
+ *  set. The form shows only the first message, so each names its field. */
+const countField = (field: string) =>
+  z
+    .number({ error: `${field}: use a whole number.` })
+    .int(`${field}: use a whole number.`)
+    .min(1, `${field}: use 1 or more.`)
+    .max(10000, `${field}: that is more than we can take on in one brief.`)
+    .nullable()
+    .default(null);
+
 export const briefDetailsSchema = z.object({
   deliverables: z.string().trim().max(1000).optional().or(z.literal('')),
+  creatorsNeeded: countField('Number of creators'),
+  videosNeeded: countField('Videos required'),
+  /** The brand's maximum budget for the whole brief, in rupees. */
+  maxBudget: z
+    .number({ error: 'Max budget: use numbers only, e.g. 1,50,000.' })
+    .int('Max budget: use whole rupees.')
+    .min(0, 'Max budget: use numbers only, e.g. 1,50,000.')
+    .max(1_000_000_000, 'Max budget: check the amount.')
+    .nullable()
+    .default(null),
   estimatedPay: z.string().trim().max(120).optional().or(z.literal('')),
   contentFormat: z.array(z.enum(CONTENT_FORMATS)).default([]),
   deadline: z.string().trim().optional().or(z.literal('')),
   requiredPlatform: z.array(z.enum(SOCIAL_PLATFORMS)).default([]),
+  /** Whether creators need the brand's product to make the video
+   *  (migration 0043), what it is, how many units, and whether it's
+   *  returned after the shoot. */
+  productNeeded: z.boolean().default(false),
+  productDetails: z.string().trim().max(1000, 'Product: keep it under 1,000 characters.').optional().or(z.literal('')),
+  productUnits: countField('Product units'),
+  productReturn: z.boolean().default(false),
+  /** Up to five links the brand wants BCN to see: ads it likes, its
+   *  product page, a mood board. Optional. */
+  referenceLinks: z
+    .array(z.string().trim().url('Reference links: paste a full link, e.g. https://brand.com/product'))
+    .max(5, 'Up to five reference links.')
+    .default([]),
 });
 
 export type BriefDetailsInput = z.infer<typeof briefDetailsSchema>;

@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react';
 import Button from '@/components/shared/Button';
 import StatusPill from '@/components/shared/StatusPill';
+import { useConfirm } from '@/components/shared/useConfirm';
 import { respondToApproval } from '@/app/actions/approvals';
 import { cx, formatDate } from '@/lib/utils';
 import type { BrandApprovalView } from '@/lib/data/approvals';
@@ -12,6 +13,7 @@ function ApprovalCard({ approval }: { approval: BrandApprovalView }) {
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
+  const [confirm, confirmDialog] = useConfirm();
 
   const respond = (decision: 'approved' | 'changes_requested') => {
     setError('');
@@ -48,7 +50,7 @@ function ApprovalCard({ approval }: { approval: BrandApprovalView }) {
         )}
         {approval.link && (
           <a href={approval.link} target="_blank" rel="noreferrer" className={styles.link}>
-            View what BCN shared
+            Open the {approval.stageLabel.toLowerCase().includes('script') ? 'script' : approval.stageLabel.toLowerCase().includes('video') ? 'video' : 'file'} &rarr;
           </a>
         )}
 
@@ -57,23 +59,41 @@ function ApprovalCard({ approval }: { approval: BrandApprovalView }) {
             <textarea
               className={styles.textarea}
               rows={2}
-              placeholder="Note (required if requesting changes)"
+              placeholder="What should change? (Needed to ask for changes. Optional when approving.)"
               value={note}
               onChange={(e) => setNote(e.target.value)}
               disabled={isPending}
             />
             {error && <p className={styles.authNoteError}>{error}</p>}
             <div className={styles.actions}>
-              <Button variant="primary" size="small" disabled={isPending} onClick={() => respond('approved')}>
+              <Button variant="primary" size="small" disabled={isPending} onClick={() =>
+                  confirm(
+                    {
+                      title: `Approve this ${approval.stageLabel.toLowerCase()}?`,
+                      message: `BCN is told you're happy with ${approval.creatorName}'s ${approval.stageLabel.toLowerCase()} for ${approval.briefTitle}, and the work goes ahead.${note.trim() ? ' Your note goes with it.' : ''}`,
+                      confirmLabel: 'Approve',
+                    },
+                    () => respond('approved')
+                  )
+                }>
                 Approve
               </Button>
               <Button
                 variant="danger"
                 size="small"
                 disabled={isPending || !note.trim()}
-                onClick={() => respond('changes_requested')}
+                onClick={() =>
+                  confirm(
+                    {
+                      title: 'Ask for changes?',
+                      message: `BCN gets your note ("${note.trim()}") and comes back with a new version.`,
+                      confirmLabel: 'Ask for changes',
+                    },
+                    () => respond('changes_requested')
+                  )
+                }
               >
-                Request changes
+                Ask for changes
               </Button>
             </div>
           </>
@@ -85,13 +105,19 @@ function ApprovalCard({ approval }: { approval: BrandApprovalView }) {
           )
         )}
       </div>
+      {confirmDialog}
     </div>
   );
 }
 
 export default function BrandApprovals({ approvals }: { approvals: BrandApprovalView[] }) {
   if (approvals.length === 0) {
-    return <p className={styles.empty}>Nothing needs your approval right now.</p>;
+    return (
+      <p className={styles.empty}>
+        Nothing needs your approval right now. When BCN shares a script or video for one of your briefs, it shows up
+        here.
+      </p>
+    );
   }
 
   const pending = approvals.filter((a) => a.status === 'pending');

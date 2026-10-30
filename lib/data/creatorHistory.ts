@@ -1,0 +1,166 @@
+import 'server-only';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { getCreatorForEdit, type CreatorRow } from '@/lib/data/admin';
+import { getCreatorPayByBrief } from '@/lib/data/pricing';
+import { getVideoDueDates, isMissingSchema } from '@/lib/data/schemaGuard';
+import { deriveJourneyStage } from '@/lib/journeyStage';
+import { parseWholeNumber } from '@/lib/schemas/brief';
+import { creatorStats, type CreatorStats } from '@/lib/creatorStats';
+import type { BriefApplicationStatus, BriefDecision } from '@/lib/types';
+
+export interface CreatorCampaign {
+  briefId: string;
+  brandId: string;
+  briefTitle: string;
+  brandName: string;
+  decision: BriefDecision;
+  stage: string;
+  videoDueDate: string | null;
+  videoSubmittedAt: string | null;
+  pay: number | null;
+  completedAt: string | null;
+  paymentCompletedAt: string | null;
+}
+
+export interface CreatorApplication {
+  briefId: string;
+  brandId: string;
+  briefTitle: string;
+  status: BriefApplicationStatus;
+  appliedAt: string;
+}
+
+export interface CreatorEmail {
+  id: string;
+  subject: string;
+  at: string;
+  delivered: boolean;
+}
+
+export interface CreatorHistory {
+  creator: CreatorRow;
+  campaigns: CreatorCampaign[];
+  applications: CreatorApplication[];
+  emails: CreatorEmail[];
+  stats: CreatorStats;
+}
+
+/**
+ * One creator's record across BCN: every brief they've been on and where
+ * it stands, every Find work application, the emails
+ * sent to them, and their track record (on-time videos, earnings). Pay is
+ * the rate recorded with them when it's a number, else the brief's
+ * creator pay.
+ */
+export async function getCreatorHistory(creatorId: string): Promise<CreatorHistory | null> {
+  const creator = await getCreatorForEdit(creatorId);
+  if (!creator) return null;
+  const admin = createAdminClient();
+
+  const [links, apps, videos] = await Promise.all([
+    admin
+      .from('brief_creators')
+      .select(
+        'brief_id, decision, commercial_rate, commercials_agreed_at, mou_sent_at, signed_mou_uploaded_at, mou_received_at, finalized_at, shipping_status, shipped_at, delivered_at, completed_at, payment_completed_at, created_at'
+      )
+      .eq('creator_id', creatorId)
+      .order('created_at', { ascending: false }),
+    admin
+      .from('brief_applications')
+      .select('id, brief_id, status, applied_at')
+      .eq('creator_id', creatorId)
+      .order('applied_at', { ascending: false }),
+    admin.from('deliverables').select('brief_id, type, status, submitted_at').eq('creator_id', creatorId),
+  ]);
+  if (links.error) throw links.error;
+  if (apps.error) throw apps.error;
+  if (videos.error) throw videos.error;
+
+  const briefIds = Array.from(new Set([...links.data.map((l) => l.brief_id), ...apps.data.map((a) => a.brief_id)]));
+  const [{ data: briefs }, payByBrief, dueDates, emailRows] = await Promise.all([
+    briefIds.length
+      ? admin.from('briefs').select('id, title, brand_id').in('id', briefIds)
+      : Promise.resolve({ data: [] as { id: string; title: string; brand_id: string }[] }),
+    getCreatorPayByBrief(admin, briefIds),
+    getVideoDueDates(admin, briefIds),
+    admin
+      .from('email_log')
+      .select('id, subject, created_at, delivered')
+      .ilike('to_email', creator.email)
+      .order('created_at', { ascending: false })
+      .limit(60),
+  ]);
+  const brandIds = Array.from(new Set((briefs ?? []).map((b) => b.brand_id)));
+  const { data: brands } = brandIds.length
+    ? await admin.from('brands').select('id, name').in('id', brandIds)
+    : { data: [] as { id: string; name: string }[] };
+  const briefById = new Map((briefs ?? []).map((b) => [b.id, b]));
+  const brandName = new Map((brands ?? []).map((b) => [b.id, b.name]));
+
+  const deliverable = new Map(videos.data.map((d) => [`${d.brief_id}:${d.type}`, d]));
+
+  const campaigns: CreatorCampaign[] = links.data.map((l) => {
+    const brief = briefById.get(l.brief_id);
+    const script = deliverable.get(`${l.brief_id}:script`) ?? null;
+    const video = deliverable.get(`${l.brief_id}:video`) ?? null;
+    const recorded = l.commercial_rate ? parseWholeNumber(l.commercial_rate) : null;
+    const journey = {
+      commercialRate: l.commercial_rate,
+      commercialNotes: null,
+      commercialsAgreedAt: l.commercials_agreed_at,
+      mouLink: null,
+      mouHasFile: false,
+      mouSentAt: l.mou_sent_at,
+      signedMouUploadedAt: l.signed_mou_uploaded_at,
+      hasSignedMou: false,
+      signedMouFeedback: null,
+      mouReceivedAt: l.mou_received_at,
+      finalizedAt: l.finalized_at,
+      shippingStatus: l.shipping_status,
+      shippingTracking: null,
+      shippedAt: l.shipped_at,
+      deliveredAt: l.delivered_at,
+      completedAt: l.completed_at,
+      paymentCompletedAt: l.payment_completed_at,
+      videoDueDate: dueDates.get(`${l.brief_id}:${creatorId}`) ?? null,
+    };
+    return {
+      briefId: l.brief_id,
+      brandId: brief?.brand_id ?? '',
+      briefTitle: brief?.title ?? 'A brief',
+      brandName: brandName.get(brief?.brand_id ?? '') ?? '',
+      decision: l.decision,
+      // deriveJourneyStage only reads status fields of the deliverables.
+      stage: deriveJourneyStage(
+        { decision: l.decision, journey, deliverables: { script, video } as never },
+        true
+      ),
+      videoDueDate: journey.videoDueDate,
+      videoSubmittedAt: video?.submitted_at ?? null,
+      pay: recorded ?? payByBrief.get(l.brief_id) ?? null,
+      completedAt: l.completed_at,
+      paymentCompletedAt: l.payment_completed_at,
+    };
+  });
+
+  const applications: CreatorApplication[] = apps.data.map((a) => ({
+    briefId: a.brief_id,
+    brandId: briefById.get(a.brief_id)?.brand_id ?? '',
+    briefTitle: briefById.get(a.brief_id)?.title ?? 'A brief',
+    status: a.status,
+    appliedAt: a.applied_at,
+  }));
+
+  const emails: CreatorEmail[] =
+    emailRows.error && isMissingSchema(emailRows.error)
+      ? []
+      : (emailRows.data ?? []).map((e) => ({ id: e.id, subject: e.subject, at: e.created_at, delivered: e.delivered }));
+
+  return {
+    creator,
+    campaigns,
+    applications,
+    emails,
+    stats: creatorStats(campaigns.filter((c) => c.decision === 'accepted')),
+  };
+}

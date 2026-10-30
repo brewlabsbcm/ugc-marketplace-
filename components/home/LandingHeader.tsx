@@ -13,8 +13,8 @@ import landing from './landing.module.css';
 import styles from './LandingHeader.module.css';
 
 /**
- * Wordmark and the Creator / Brand / Login tabs left; theme switch and the
- * two actions right. Creator and Brand switch the page's view (Creator is
+ * Wordmark and the Create / Connect / Login tabs
+ * left; theme switch and the one action for the side being shown right. Creator and Brand switch the page's view (Creator is
  * the default); the active one carries the accent and underline. Clear
  * over the hero, frosted once the page moves.
  *
@@ -65,7 +65,7 @@ export default function LandingHeader({
             className={cx(styles.tab, view === 'creator' && styles.tabActive)}
             aria-current={view === 'creator' ? 'location' : undefined}
           >
-            Creator
+            Create
           </ViewLink>
           <span className={styles.slash} aria-hidden="true">
             /
@@ -75,7 +75,7 @@ export default function LandingHeader({
             className={cx(styles.tab, view === 'brand' && styles.tabActive)}
             aria-current={view === 'brand' ? 'location' : undefined}
           >
-            Brand
+            Connect
           </ViewLink>
           <span className={styles.slash} aria-hidden="true">
             /
@@ -87,13 +87,19 @@ export default function LandingHeader({
 
         <div className={cx(styles.chrome, styles.actions, chromeReady && styles.chromeReady)}>
           <ThemeToggle />
-          <Link href={ROUTES.becomeCreator} className={cx(landing.button, landing.secondary, styles.cta, styles.apply)}>
-            Apply
-          </Link>
-          <ViewLink view="brand" anchor="contact" className={cx(landing.button, landing.primary, styles.cta)}>
-            <span className={styles.ctaLong}>Start a campaign</span>
-            <span className={styles.ctaShort}>Contact us</span>
-          </ViewLink>
+          {/* One action, for the side being shown: creators apply, brands
+              send a brief. */}
+          {view === 'creator' ? (
+            <Link href={ROUTES.becomeCreator} className={cx(landing.button, landing.primary, styles.cta)}>
+              <span className={styles.ctaLong}>Apply now</span>
+              <span className={styles.ctaShort}>Apply</span>
+            </Link>
+          ) : (
+            <ViewLink view="brand" anchor="contact" className={cx(landing.button, landing.primary, styles.cta)}>
+              <span className={styles.ctaLong}>Send your brief</span>
+              <span className={styles.ctaShort}>Contact us</span>
+            </ViewLink>
+          )}
         </div>
       </div>
     </header>

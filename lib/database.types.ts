@@ -19,7 +19,8 @@ export type DeliverableRejectedBy = 'admin' | 'brand';
 export type ShippingStatus = 'not_shipped' | 'shipped' | 'delivered';
 export type BriefApplicationStatus = 'pending' | 'shortlisted' | 'declined';
 export type BriefOrigin = 'admin' | 'brand';
-export type BriefReviewStatus = 'pending' | 'approved' | 'declined';
+/** 'draft' (migration 0043): a brand's brief not sent to BCN yet; BCN never sees it. */
+export type BriefReviewStatus = 'draft' | 'pending' | 'approved' | 'declined';
 export type BriefApprovalStatus = 'pending' | 'approved' | 'changes_requested';
 export type BrandInquiryHelpType =
   | 'UGC Content Creation'
@@ -233,6 +234,15 @@ export interface Database {
           content_format: ContentFormat[] | null;
           deadline: string | null;
           required_platform: SocialPlatform[] | null;
+          creators_needed: number | null;
+          videos_needed: number | null;
+          max_budget: number | null;
+          owner_email: string | null;
+          product_needed: boolean;
+          product_details: string | null;
+          product_units: number | null;
+          product_return: boolean;
+          reference_links: string[];
         };
         Insert: {
           id?: string;
@@ -250,6 +260,15 @@ export interface Database {
           content_format?: ContentFormat[] | null;
           deadline?: string | null;
           required_platform?: SocialPlatform[] | null;
+          creators_needed?: number | null;
+          videos_needed?: number | null;
+          max_budget?: number | null;
+          owner_email?: string | null;
+          product_needed?: boolean;
+          product_details?: string | null;
+          product_units?: number | null;
+          product_return?: boolean;
+          reference_links?: string[];
         };
         Update: {
           id?: string;
@@ -267,6 +286,15 @@ export interface Database {
           content_format?: ContentFormat[] | null;
           deadline?: string | null;
           required_platform?: SocialPlatform[] | null;
+          creators_needed?: number | null;
+          videos_needed?: number | null;
+          max_budget?: number | null;
+          owner_email?: string | null;
+          product_needed?: boolean;
+          product_details?: string | null;
+          product_units?: number | null;
+          product_return?: boolean;
+          reference_links?: string[];
         };
         Relationships: [];
       };
@@ -298,6 +326,134 @@ export interface Database {
           applied_at?: string;
           decided_at?: string | null;
         };
+        Relationships: [];
+      };
+      brief_messages: {
+        Row: { id: string; brief_id: string; author: 'bcn' | 'brand'; author_email: string | null; body: string; created_at: string };
+        Insert: { id?: string; brief_id: string; author: 'bcn' | 'brand'; author_email?: string | null; body: string; created_at?: string };
+        Update: { body?: string };
+        Relationships: [];
+      };
+      brief_reference_files: {
+        Row: { id: string; brief_id: string; path: string; name: string; size: number; content_type: string; created_at: string };
+        Insert: {
+          id?: string;
+          brief_id: string;
+          path: string;
+          name: string;
+          size: number;
+          content_type: string;
+          created_at?: string;
+        };
+        Update: { name?: string };
+        Relationships: [];
+      };
+      deliverable_revisions: {
+        Row: {
+          id: string;
+          deliverable_id: string;
+          revision: number;
+          content: string;
+          submitted_at: string;
+          status: string;
+          feedback: string | null;
+          decided_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          deliverable_id: string;
+          revision: number;
+          content: string;
+          submitted_at: string;
+          status: string;
+          feedback?: string | null;
+          decided_at?: string | null;
+        };
+        Update: { status?: string; feedback?: string | null; decided_at?: string | null };
+        Relationships: [];
+      };
+      brief_events: {
+        Row: {
+          id: string;
+          brief_id: string;
+          creator_id: string | null;
+          kind: 'activity' | 'note';
+          actor: string | null;
+          summary: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          brief_id: string;
+          creator_id?: string | null;
+          kind: 'activity' | 'note';
+          actor?: string | null;
+          summary: string;
+          created_at?: string;
+        };
+        Update: { summary?: string };
+        Relationships: [];
+      };
+      email_log: {
+        Row: {
+          id: string;
+          to_email: string;
+          subject: string;
+          delivered: boolean;
+          brief_id: string | null;
+          creator_id: string | null;
+          brand_id: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          to_email: string;
+          subject: string;
+          delivered: boolean;
+          brief_id?: string | null;
+          creator_id?: string | null;
+          brand_id?: string | null;
+          created_at?: string;
+        };
+        Update: { delivered?: boolean };
+        Relationships: [];
+      };
+      leads: {
+        Row: {
+          id: string;
+          name: string;
+          brand_name: string;
+          email: string;
+          website: string | null;
+          phone: string | null;
+          services: string[];
+          budget: string | null;
+          message: string;
+          status: 'new' | 'contacted' | 'closed';
+          created_at: string;
+          updated_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          brand_name: string;
+          email: string;
+          website?: string | null;
+          phone?: string | null;
+          services?: string[];
+          budget?: string | null;
+          message?: string;
+          status?: 'new' | 'contacted' | 'closed';
+          created_at?: string;
+          updated_at?: string | null;
+        };
+        Update: { status?: 'new' | 'contacted' | 'closed'; updated_at?: string | null };
+        Relationships: [];
+      };
+      brief_pricing: {
+        Row: { brief_id: string; creator_pay: number; updated_at: string };
+        Insert: { brief_id: string; creator_pay: number; updated_at?: string };
+        Update: { brief_id?: string; creator_pay?: number; updated_at?: string };
         Relationships: [];
       };
       brief_target_categories: {
@@ -436,6 +592,10 @@ export interface Database {
           mou_link: string | null;
           mou_sent_at: string | null;
           mou_received_at: string | null;
+          mou_file_path: string | null;
+          signed_mou_path: string | null;
+          signed_mou_uploaded_at: string | null;
+          signed_mou_feedback: string | null;
           finalized_at: string | null;
           shipping_status: ShippingStatus;
           shipping_tracking: string | null;
@@ -443,6 +603,7 @@ export interface Database {
           delivered_at: string | null;
           completed_at: string | null;
           payment_completed_at: string | null;
+          video_due_date: string | null;
         };
         Insert: {
           brief_id: string;
@@ -456,6 +617,10 @@ export interface Database {
           mou_link?: string | null;
           mou_sent_at?: string | null;
           mou_received_at?: string | null;
+          mou_file_path?: string | null;
+          signed_mou_path?: string | null;
+          signed_mou_uploaded_at?: string | null;
+          signed_mou_feedback?: string | null;
           finalized_at?: string | null;
           shipping_status?: ShippingStatus;
           shipping_tracking?: string | null;
@@ -463,6 +628,7 @@ export interface Database {
           delivered_at?: string | null;
           completed_at?: string | null;
           payment_completed_at?: string | null;
+          video_due_date?: string | null;
         };
         Update: {
           brief_id?: string;
@@ -476,6 +642,10 @@ export interface Database {
           mou_link?: string | null;
           mou_sent_at?: string | null;
           mou_received_at?: string | null;
+          mou_file_path?: string | null;
+          signed_mou_path?: string | null;
+          signed_mou_uploaded_at?: string | null;
+          signed_mou_feedback?: string | null;
           finalized_at?: string | null;
           shipping_status?: ShippingStatus;
           shipping_tracking?: string | null;
@@ -483,6 +653,7 @@ export interface Database {
           delivered_at?: string | null;
           completed_at?: string | null;
           payment_completed_at?: string | null;
+          video_due_date?: string | null;
         };
         Relationships: [];
       };

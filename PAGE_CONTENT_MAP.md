@@ -17,11 +17,11 @@ The blackcoffee network landing page, as two views behind the header's tabs. **C
 
 | Where | Text |
 |---|---|
-| Header | Tabs "Creator / Brand / Login" / theme switch / "Apply", "Start a campaign" ("Contact us" at 860px and below) |
+| Header | Tabs "Create / Connect / Login" / theme switch / one button for the side shown: "Apply now" ("Apply" at 1024px and below) on the creator side, "Send your brief" ("Contact us") on the brand side |
 | Loader | "Loading reels", "Skip intro" |
-| Hero, under the reel frame | Creator: "Shoot. / Get paid. / Skip the rest." (Bricolage Grotesque 800, last line orange); Brand: "Content that / sounds like / your customers." (same type, last line orange) / stats: "100+ Creators on the roster", "38 Brands worked with", "15 days To pay every creator" |
+| Hero, under the reel frame | Creator: "Shoot. / Get paid. / Skip the rest." (Bricolage Grotesque 800, last line orange); Brand: "Content that / sounds like / your customers." (same type, last line orange) / stats: "1000+ Creators on our roster", "38 Brands worked with", "15 days To pay every creator" |
 | Brands | "Brands that trust us to drive growth" / "A few of the teams we have worked with, from first launches to household names." |
-| Services | "What we make for brands" / beside it, eyebrow "Services" and four numbered rows: 01 "UGC videos" — "Phone-first videos for Reels, Shorts, product pages and ads." / 02 "Creator partnerships" — "Creators who feature you on their own handles, picked for their audience." / 03 "Product seeding" — "Your product with the right creators. Shipping and follow-up on us." / 04 "UGC for paid ads" — "Ad-ready cuts, usage rights agreed upfront, cleared for Spark Ads." |
+| Services | "What we make for brands", with a looping reel under it (hidden at 960px and below; it and the Creators band's reel are two different clips picked at random on every visit, never the FixMyScore ads ugc4 to ugc6) / beside it, eyebrow "Services" and four numbered rows: 01 "UGC videos" — "Phone-first videos for Reels, Shorts, product pages and ads." / 02 "Creator partnerships" — "Creators who feature you on their own handles, picked for their audience." / 03 "Product seeding" — "Your product with the right creators. Shipping and follow-up on us." / 04 "UGC for paid ads" — "Ad-ready cuts, usage rights agreed upfront, cleared for Spark Ads." |
 | Process | "How a campaign runs" (stacking cards) / "You approve at the stages that matter. Everything in between is on us." / Brief, Cast, Script and ship, Review, Deliver |
 | Creators | "Creators, get paid to shoot." / "Join a roster we vet by hand. We bring the brands and the briefs, hold the client, and pay you directly." / beside it, "Application to payout" (below) |
 | Contact | "Start a campaign." / "Tell us what you're launching. We'll come back with creator options and a plan for your first batch of content." / "Send enquiry", then "Enquiry sent." |
@@ -39,14 +39,14 @@ The blackcoffee network landing page, as two views behind the header's tabs. **C
 - **Reels:** put original videos in `media-source/reels/` (not committed, any size, 4K and HDR fine) and run `npm run reels` (needs ffmpeg). `scripts/compress-reels.mjs` writes a 720p WebM and MP4 for the player, a 6-second 432p silent preview of each for the ring, and a WebP poster into `public/media/reels/`, which the page picks up with no code change. The loader waits on posters and the previews of the cards in view when the ring settles (up to seven).
 - Light and dark themes, following the system setting until someone picks one with the header switch; the choice is remembered in `localStorage`.
 - Smooth scrolling (Lenis); header links glide to their section.
-- Header tabs: Creator and Brand switch the view and start it at the top; Login opens `/login`. The active tab carries the accent colour and a thin underline. "Start a campaign" (header and footer) open the Brand view at the contact form; a brand section's hash on arrival (`#contact`, `#services`, `#process`, `#brands`) or `?view=brand` opens the Brand view. "Apply" hides at 960px and below; at 560px and below both buttons hide and the tabs sit beside the theme switch, which itself hides at 355px and below.
+- Header tabs: Create (Creator) and Connect (Brand) switch the view and start it at the top; Login opens `/login`. The active tab carries the accent colour and a thin underline. "Send your brief" (header) and "Start a campaign" (footer) open the Brand view at the contact form; a brand section's hash on arrival (`#contact`, `#services`, `#process`, `#brands`) or `?view=brand` opens the Brand view. "Apply to the roster" is the Creator view, "Start a campaign" the Brand view. The header button follows the view: "Apply now" opens `/become-a-creator`, "Send your brief" opens the Brand view at the contact form. At 1024px and below the tabs and logo step down a size and the button takes its short label; at 720px and below the header is two rows (logo, theme switch and button, then the tabs on their own row); below 375px the button hides.
 - Reel wall (Creator view): the reels from `public/media/reels/` in five staggered columns (three on tablets, two on phones) on the hero frame's warm panel, faded out at the top and bottom. Neighbouring columns drift in opposite directions as the page scrolls past. Each card loops its silent preview only while at least half of it is on screen, and its poster loads lazily. Hovering a card lifts it with an orange edge and dims the rest. One dashed, softly glowing card in the second column is left open, "Your reel, next.", and links to `/become-a-creator`. Under reduced motion nothing drifts, plays or glows. The hero's previews pause while the hero is scrolled off screen.
 - Application to payout (Creator) and Services (Brand) share the numbered rows (LandingSteps): big title, short mono note right (hidden on phones), the row shifting on hover. Every creator step links to `/become-a-creator`; every service row glides to the contact form.
 - How a campaign runs (Brand) and Questions (Creator) share the stacking cards (StackCards).
 - Never again (both views, each with its own lines): each line is struck through in orange, left to right, as it scrolls into view, and fades to grey; a wrapped line gets a strike on each of its lines. Under reduced motion they arrive struck.
 - Questions: the five cards pin under the header one after another and pile up with their tops showing as the page scrolls; every answer is always visible. The last card carries the hero frame's warm glow.
 - The contact form's code loads when the browser goes idle after first paint, or when the section nears the screen, so the page never grows mid-scroll and anchor jumps land exactly.
-- Client logos show in their own colours. Each is tagged with the background its artwork was made for (measured from its pixels); on the other theme it is flipped in lightness with its hues kept, so white wordmarks turn dark on the light theme and navy ones turn pale on the dark. Twelve show at a time and one cell cross-fades to the next brand every couple of seconds while the grid is on screen. Under reduced motion all 38 are laid out instead.
+- Client logos show in their own colours. Each is tagged with the background its artwork was made for (measured from its pixels); on the other theme it is flipped in lightness with its hues kept, so white wordmarks turn dark on the light theme and navy ones turn pale on the dark. Twelve show at a time, opening on the best-known names in a layout shuffled on each visit; Bill and Melinda Gates Foundation, Viacom18, ICICI and JSW One Homes never rotate out (scattered, at most two to a row), and one of the other cells cross-fades to the next brand just under once a second while the grid is on screen. Under reduced motion all 34 are laid out instead.
 - **The contact form is email only.** It sends the enquiry to the two admin addresses with reply-to set to the brand, and a confirmation to the brand. It writes nothing to the database. Fields: name, brand name, brand email, website, phone (optional), what they need help with (one or more), monthly budget (optional), message (optional), plus a hidden honeypot. If the team's email cannot be sent (no `RESEND_API_KEY`, or Resend refuses it), the brand is told it didn't send and given the email address instead. Rate limited to five per ten minutes per IP.
 
 ---
@@ -135,17 +135,32 @@ The one login for creators, brands and the team, dressed as the landing page: sa
 - Success: "Link bhej diya. Apna inbox dekho."
 
 ### `/creator/dashboard`
-`app/creator/dashboard/page.tsx`, `components/shared/PendingStage.tsx`, `components/creator/StatusTracker.tsx`
+`app/creator/dashboard/page.tsx`, `components/creator/DashboardOverview.tsx`, `components/shared/PendingStage.tsx`, `components/shared/NextStepCard.tsx`, `components/shared/HowItWorks.tsx`, `lib/nextStep.ts`
+
+Menu: Home, Find work, My campaigns, Profile, Account.
 
 **Copy**
 - Applied and in review, the waiting stage: "Under review." / "A human is actually looking at it. Usually 48 hours." / "Submitted {date}, we'll email you the moment a human decides."
-- Rejected: "This application wasn't approved this time. Reach out to the team for details."
-- Approved: "Overview" / "Your application status."
+- Approved: "Hi, {first name}" / "Here's what to do next."
+- No campaigns yet: next step "Apply to an open brief" ("{n} briefs are open right now…", button "Find work"), or "New briefs are on their way" when none are open; then "How it works": Apply to a brief, Get picked and sign, Shoot from the script, Get paid.
+- With campaigns: next step for the most urgent campaign (button "Open campaign"), tiles "Campaigns", "Waiting on you", "Completed", then "Your campaigns", each row with its status and "Next: …" when the move is the creator's.
 
 **Features**
-- A Server Component that branches on status. No sidebar or fake dashboard sits behind the waiting stage.
-- Status tracker: Applied, In review, Approved.
-- The waiting stage's cursor-repelling word escalates on idle: WAITING, STILL WAITING, SERIOUSLY, GO OUTSIDE.
+- The next step comes from `lib/nextStep.ts` (unit tested), in the order a campaign unlocks: sign the agreement, wait for the script, shoot and submit the video (with a note to wait for the product if one hasn't shipped), video in review, changes requested, approved, complete, paid.
+- Each row opens that campaign's card on My campaigns (`#campaign-{id}`).
+- No sidebar or fake dashboard sits behind the waiting stage; its cursor-repelling word escalates on idle: WAITING, STILL WAITING, SERIOUSLY, GO OUTSIDE.
+
+### `/creator/briefs` (My campaigns)
+`app/creator/briefs/page.tsx`, `components/creator/MyBriefs.tsx`
+
+**Copy**: "My campaigns" / "Every brand that picked you. Each card says what to do now: sign, shoot, submit." Each card opens with "Next: {step}" and one sentence, then the step row, then the agreement, or the script and video.
+
+**Campaign agreement** (`components/creator/AgreementView.tsx`, migration 0039): three numbered steps, "Download the agreement" (the PDF BCN uploaded, or BCN's link), "Sign it" ("Print, sign and scan it, or sign it in a PDF app on your phone…"), "Upload the signed copy" (PDF or photo, JPG/PNG/HEIC, up to 10 MB; "Send signed copy"). After uploading: "You uploaded your signed copy on {date}. BCN is checking it…" with "View what you sent" and "Upload a different file". If BCN asks again, its note shows above the steps ("BCN needs a new signed copy: …"). Once BCN accepts it the script and video open, with a link to "your signed copy". Files download through `/api/agreements/{brief}/{creator or me}/{agreement|signed}`, open only to an admin or that creator. Video button: "Submit video link", or "Send new video link" after changes were requested. Empty: "No campaigns yet…" with "Find work".
+
+### `/creator/opportunities` (Find work)
+`app/creator/opportunities/page.tsx`, `components/creator/OpportunitiesList.tsx`, `components/creator/OpportunityDetail.tsx`
+
+**Copy**: "Find work" / "Open briefs from brands. Apply to the ones that fit you, then follow them under Applied. If the brand picks you, the brief moves to My campaigns." Cards show BCN's creator pay as "₹8,000 per creator" (never the brand's price; detail page "Compensation", or "Discussed after shortlisting." when unset). Sort (Newest, Highest pay, Closing soon) and filters (platform, format, Any pay/₹5,000+/₹10,000+/₹20,000+, Any deadline/Due this week/Due this month, Clear) when a tab has 2+ briefs; "No brief matches these filters. Try clearing one." Two tabs with counts: "Opportunities" (briefs not applied to; cards end "See brief and apply →") and "Applied" (`?tab=applied`; cards carry an "Applied", "Shortlisted" or "Declined" pill and end "View details →"). Empty: Opportunities "No open briefs right now…", or "You have applied to every open brief…" when everything open is applied to; Applied "You have not applied to anything yet. Briefs you apply to move here…". Detail: "Apply for this brief", then what happens next ("Applying is free. BCN reviews every application…"), "Applied" afterwards.
 
 ### `/creator/profile`
 `app/creator/profile/page.tsx`, `components/creator/ProfileEditor.tsx`
@@ -171,6 +186,41 @@ The one login for creators, brands and the team, dressed as the landing page: sa
 - Once saved, a summary shows the account ending in four digits, the PAN ending in four, and the verification state.
 - **The full numbers never come back to the browser**, so replacing details means entering them in full rather than editing a prefilled field.
 - Anyone not yet approved is redirected to the dashboard.
+
+## Brand portal
+
+Menu: Home, Briefs, Approvals (with a count of approvals waiting), Settings.
+
+### `/brand/home`
+`app/brand/home/page.tsx`, `components/brand/BrandHome.tsx`, `lib/nextStep.ts`
+
+**Copy**
+- "{Brand name}" / "Here's what needs you, and where every brief stands."
+- Next step, most pressing first: "{n} items are waiting for your approval" ("Review now"), "Create your first brief" ("Create a brief"), "BCN is reviewing your brief", or "You are all caught up" ("Start another brief").
+- No briefs yet: "How it works": Send a brief, BCN casts creators, Approve the work, Get your videos.
+- Tiles "Briefs", "Waiting for your approval", "With BCN for review", "Creators working"; then "Your briefs", each with a one-line status ("Waiting on BCN to review your brief", "BCN is picking creators for this brief", "BCN is picking creators · {n} of {needed} picked", "Videos in production · {n} of {total} approved", "Wrapping up · {n} of {total} complete", "Campaign complete").
+- Each brief row opens that brief, expanded, on Briefs (`#brief-{id}`).
+
+### `/brand/dashboard` (Briefs)
+`app/brand/dashboard/page.tsx`, `components/brand/BrandShortlist.tsx`, `lib/nextStep.ts`
+
+**Copy**: "Briefs" / "Open a brief to see where the project stands and who is on it." Tabs "All", "Active", "With BCN", "Finished", each with a count (shown when there is more than one brief). Button "New brief".
+
+**Features**
+- A closed brief shows its title, a one-line status, "{n} creators · {n} videos" (what the brief asked for; the creators on it when it didn't say), "Due {date}", its formats and created date, a "{n} waiting for you" flag when an approval on it is pending, and a "{n}% done" bar for the project as a whole.
+- The brief with a pending approval opens by default (else the only brief); a home row's link (`#brief-{id}`) opens and scrolls to its brief.
+- Open: "Messages with BCN" (the brief's thread with BCN: BCN's questions or decline reason and the brand's replies; "Send to BCN"; a closed brief shows "Message from BCN" when BCN wrote last). "Project status", one tracker for the whole brief: Brief approved, Creators picked ("{n}/{needed}" against the number the brief asked for), Videos approved and Campaign complete ("{n}/{creators on it}"); done ones ticked, the current one in the accent. No agreement or shipping steps. Then "About this brief" (the description, then Creators, Videos, Max budget, Pay per creator, Content format, Platforms, Deadline, Other deliverables; "Edit title and description" edits in place), then "Creators ({n})". Each creator: name and @handle, "Review {video/script} →" to Approvals when that creator's work is waiting, and "View profile" for Category, Languages, Style, Portfolio and On the brief since. No status or steps per creator, and the script is not shown to brands here.
+- Video is never shown here: Approvals is the one place a brand sees and acts on it.
+
+### `/brand/approvals`
+`app/brand/approvals/page.tsx`, `components/brand/BrandApprovals.tsx`
+
+**Copy**: "Approvals" / "Scripts and videos waiting for your sign-off. Open each one, then approve it or ask for changes." Each card: "Open the script →" or "Open the video →", a note box ("What should change? Needed to ask for changes. Optional when approving."), "Approve", "Ask for changes". Empty: "Nothing needs your approval right now. When BCN shares a script or video for one of your briefs, it shows up here."
+
+### `/brand/briefs/new`
+`app/brand/briefs/new/page.tsx`, `components/brand/CreateBriefForm.tsx`
+
+**Copy**: "New brief" / "Tell us what you need. BCN reviews it, picks creators for it and keeps you posted on your home page." Fields: "Brief title", "What do you need?", then a "Deliverables" group: "Number of creators", "Videos required", "Max budget (₹)" (commas allowed, "1,50,000"), "Estimated pay per creator" (dropdown: Not sure yet, Under ₹5,000, ₹5,000 to ₹10,000, ₹10,000 to ₹20,000, ₹20,000 to ₹35,000, ₹35,000 to ₹50,000, ₹50,000 and up), "Preferred content format" (Reel, Story, Static Post, YouTube Short, Long-form Video, Other) and "Anything else about the deliverables"; then "Deadline" and "Required platform". Note above the button: "Only the title is required… You will get an email confirming BCN has it." Button "Send to BCN". Errors name their field ("Max budget: use numbers only, e.g. 1,50,000.").
 
 ---
 

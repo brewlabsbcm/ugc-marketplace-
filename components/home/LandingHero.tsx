@@ -8,11 +8,10 @@ import type { LandingView } from './landingView';
 import landing from './landing.module.css';
 import styles from './LandingHero.module.css';
 
-/** From the project's own records: roughly 100 creators managed before the
- *  platform existed (PROJECT_REPORT), the 38 client logos below, and the
- *  15-day creator pay cycle. */
+/** The roster size as BCN states it (1000+), the 38 client logos below,
+ *  and the 15-day creator pay cycle. */
 const STATS = [
-  { value: '100+', label: 'Creators on the roster' },
+  { value: '1000+', label: 'Creators on our roster' },
   { value: '38', label: 'Brands worked with' },
   { value: '15 days', label: 'To pay every creator' },
 ];

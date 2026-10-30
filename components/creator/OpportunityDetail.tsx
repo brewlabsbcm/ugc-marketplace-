@@ -2,12 +2,13 @@
 
 import { useState, useTransition } from 'react';
 import Button from '@/components/shared/Button';
+import { useConfirm } from '@/components/shared/useConfirm';
 import StatusPill from '@/components/shared/StatusPill';
 import BrandAvatar from '@/components/shared/BrandAvatar';
 import { applyToOpportunity } from '@/app/actions/opportunity';
 import { CONTENT_FORMAT_LABELS } from '@/lib/schemas/brief';
 import { PLATFORM_LABELS } from '@/lib/options';
-import { formatDate } from '@/lib/utils';
+import { formatDate, formatINR } from '@/lib/utils';
 import type { OpportunityView } from '@/lib/data/opportunities';
 import styles from './OpportunityDetail.module.css';
 import creatorStyles from './creator.module.css';
@@ -16,6 +17,7 @@ export default function OpportunityDetail({ opportunity }: { opportunity: Opport
   const [status, setStatus] = useState(opportunity.applicationStatus);
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
+  const [confirm, confirmDialog] = useConfirm();
 
   const apply = () => {
     setError('');
@@ -64,7 +66,7 @@ export default function OpportunityDetail({ opportunity }: { opportunity: Opport
         <div className={styles.pairGrid}>
           <div className={creatorStyles.section}>
             <p className={creatorStyles.sectionTitle}>Compensation</p>
-            <p className={styles.body}>{opportunity.estimatedPay || 'Discussed after shortlisting.'}</p>
+            <p className={styles.body}>{opportunity.creatorPay !== null ? `${formatINR(opportunity.creatorPay)} per creator` : 'Discussed after shortlisting.'}</p>
           </div>
 
           <div className={creatorStyles.section}>
@@ -82,18 +84,40 @@ export default function OpportunityDetail({ opportunity }: { opportunity: Opport
             status={status}
             label={
               status === 'pending'
-                ? "Applied — BCN will follow up if you're shortlisted"
+                ? 'Applied'
                 : status === 'shortlisted'
                   ? 'Shortlisted'
                   : 'Declined'
             }
           />
         ) : (
-          <Button variant="primary" onClick={apply} disabled={isPending} block>
-            {isPending ? 'Applying…' : 'Apply to This Opportunity'}
+          <Button
+            variant="primary"
+            onClick={() =>
+              confirm(
+                {
+                  title: `Apply for ${opportunity.title}?`,
+                  message: `BCN sees your profile and sample work for ${opportunity.brandName}'s brief. You can't withdraw an application once it's sent.`,
+                  confirmLabel: 'Apply',
+                },
+                apply
+              )
+            }
+            disabled={isPending}
+            block
+          >
+            {isPending ? 'Applying…' : 'Apply for this brief'}
           </Button>
         )}
+        <p className={styles.nextNote}>
+          {status === 'shortlisted'
+            ? 'You are on this campaign. Open My campaigns to see what to do next.'
+            : status
+              ? 'BCN reviews every application. If the brand picks you, this brief moves to My campaigns and you will be asked to sign the agreement there.'
+              : 'Applying is free. BCN reviews every application; if the brand picks you, the campaign appears under My campaigns.'}
+        </p>
       </div>
+      {confirmDialog}
     </div>
   );
 }

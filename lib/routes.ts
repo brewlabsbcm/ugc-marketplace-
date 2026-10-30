@@ -31,7 +31,8 @@ export const ROUTES = {
     creators: '/admin/creators',
     brands: '/admin/brands',
     briefs: '/admin/briefs',
-    actionRequired: '/admin/action-required',
+    inbox: '/admin/inbox',
+    leads: '/admin/leads',
     settings: '/admin/settings',
   },
 

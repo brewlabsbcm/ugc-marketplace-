@@ -13,9 +13,10 @@ import styles from './admin.module.css';
  * pattern exactly. This gets the same "it's one switch" feel in the UI
  * while leaving that plumbing alone. A brand's own briefs are still reached
  * by drilling into that brand from the Brands tab; the Briefs tab is the
- * flat, every-brand-at-once view.
+ * flat, every-brand-at-once view. Leads are website enquiries not yet a
+ * brand (LeadsList.tsx).
  */
-export default function BrandsBriefsTabBar({ active }: { active: 'brands' | 'briefs' }) {
+export default function BrandsBriefsTabBar({ active }: { active: 'brands' | 'briefs' | 'leads' }) {
   return (
     <div className={styles.tabGroup} role="tablist" aria-label="Brands and briefs">
       <Link
@@ -35,6 +36,15 @@ export default function BrandsBriefsTabBar({ active }: { active: 'brands' | 'bri
         data-active={active === 'briefs'}
       >
         Briefs
+      </Link>
+      <Link
+        href={ROUTES.admin.leads}
+        role="tab"
+        aria-selected={active === 'leads'}
+        className={styles.tab}
+        data-active={active === 'leads'}
+      >
+        Leads
       </Link>
     </div>
   );

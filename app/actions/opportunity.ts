@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentCreator } from '@/lib/data/creator';
+import { logBriefEvent } from '@/lib/activity';
 import { ROUTES } from '@/lib/routes';
 import type { ActionResult } from '@/app/actions/auth';
 
@@ -28,6 +29,8 @@ export async function applyToOpportunity(briefId: string, message?: string): Pro
     if (error.code === '23505') return { ok: false, message: "You've already applied to this one." };
     return { ok: false, message: 'Could not submit your application — please try again.' };
   }
+
+  await logBriefEvent({ briefId, creatorId: creator.id, actor: creator.full_name, summary: `${creator.full_name} applied through Find work` });
 
   revalidatePath(ROUTES.creator.opportunities);
   return { ok: true, message: 'Applied — BCN will follow up if you’re shortlisted.' };

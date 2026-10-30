@@ -7,7 +7,8 @@ import styles from './HomePage.module.css';
 /**
  * The landing theme's root: every --lp-* token, the light/dark switch, and
  * the shared form tokens re-pointed at the landing palette. Used by the
- * landing page and by the pages that should look like it (the login page).
+ * landing page and by everything that should look like it: the login and
+ * auth pages and the creator, brand and admin portals.
  *
  * It carries data-theme. THEME_BOOT_SCRIPT sets it before first paint on a
  * full page load; the effect below covers arriving by client-side

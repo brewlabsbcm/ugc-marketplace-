@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { getCreatorPayByBrief } from '@/lib/data/pricing';
+import { getVideoDueDates } from '@/lib/data/schemaGuard';
 import { createClient } from '@/lib/supabase/server';
 import { getCategoryTagsByCreator } from '@/lib/data/admin';
 import type {
@@ -118,6 +120,8 @@ export async function getBriefsForBrand(brandId: string): Promise<BriefRow[]> {
     .from('briefs')
     .select('*, brief_creators(count)')
     .eq('brand_id', brandId)
+    // A brand's draft isn't sent to BCN yet, so admin never lists it.
+    .neq('review_status', 'draft')
     .order('created_at', { ascending: false });
   if (error) throw error;
 
@@ -131,6 +135,10 @@ export async function getBriefsForBrand(brandId: string): Promise<BriefRow[]> {
 
 export interface BriefWithBrand extends BriefRow {
   brandName: string;
+  /** BCN's price per creator (migration 0041), null until set. */
+  creatorPay: number | null;
+  /** Find work applications on this brief still waiting for BCN. */
+  waitingApplications: number;
 }
 
 /** Every brief across every brand — the flat "Campaigns" list, so admin
@@ -140,6 +148,7 @@ export async function getAllBriefs(): Promise<BriefWithBrand[]> {
   const { data, error } = await supabase
     .from('briefs')
     .select('*, brief_creators(count), brands(name)')
+    .neq('review_status', 'draft')
     .order('created_at', { ascending: false });
   if (error) throw error;
 
@@ -151,7 +160,23 @@ export async function getAllBriefs(): Promise<BriefWithBrand[]> {
     return { ...brief, shortlist_count: brief_creators[0]?.count ?? 0, brandName: brands?.name ?? '' };
   });
 
-  return attachProgress(supabase, briefs) as Promise<BriefWithBrand[]>;
+  const [withProgress, payByBrief, { data: waiting, error: waitingError }] = await Promise.all([
+    attachProgress(supabase, briefs),
+    getCreatorPayByBrief(
+      supabase,
+      briefs.map((b) => b.id)
+    ),
+    supabase.from('brief_applications').select('brief_id').eq('status', 'pending'),
+  ]);
+  if (waitingError) throw waitingError;
+  const waitingByBrief = new Map<string, number>();
+  for (const { brief_id } of waiting) waitingByBrief.set(brief_id, (waitingByBrief.get(brief_id) ?? 0) + 1);
+
+  return withProgress.map((b) => ({
+    ...b,
+    creatorPay: payByBrief.get(b.id) ?? null,
+    waitingApplications: waitingByBrief.get(b.id) ?? 0,
+  }));
 }
 
 // Pure shapes/functions live in lib/journeyStage.ts (no server-only
@@ -171,16 +196,16 @@ export { deriveJourneyStage, deriveChecklist } from '@/lib/journeyStage';
 async function getInstagramHandlesByCreator(
   supabase: SupabaseClient<Database>,
   creatorIds: string[]
-): Promise<Map<string, string>> {
+): Promise<Map<string, { handle: string; followers: number | null }>> {
   const { data, error } = await supabase
     .from('creator_social_profiles')
-    .select('creator_id, platform, handle')
+    .select('creator_id, platform, handle, follower_count')
     .in('creator_id', creatorIds);
   if (error) throw error;
 
-  const byCreator = new Map<string, string>();
-  for (const row of data as { creator_id: string; platform: SocialPlatform; handle: string }[]) {
-    if (row.platform === 'instagram') byCreator.set(row.creator_id, row.handle);
+  const byCreator = new Map<string, { handle: string; followers: number | null }>();
+  for (const row of data as { creator_id: string; platform: SocialPlatform; handle: string; follower_count: number | null }[]) {
+    if (row.platform === 'instagram') byCreator.set(row.creator_id, { handle: row.handle, followers: row.follower_count });
   }
   return byCreator;
 }
@@ -295,7 +320,7 @@ async function getShortlist(
   const { data: links, error: linksError } = await authClient
     .from('brief_creators')
     .select(
-      'creator_id, decision, decided_at, commercial_rate, commercial_notes, commercials_agreed_at, mou_link, mou_sent_at, mou_received_at, finalized_at, shipping_status, shipping_tracking, shipped_at, delivered_at, completed_at, payment_completed_at'
+      'creator_id, decision, decided_at, commercial_rate, commercial_notes, commercials_agreed_at, mou_link, mou_file_path, mou_sent_at, signed_mou_path, signed_mou_uploaded_at, signed_mou_feedback, mou_received_at, finalized_at, shipping_status, shipping_tracking, shipped_at, delivered_at, completed_at, payment_completed_at'
     )
     .eq('brief_id', briefId);
   if (linksError) throw linksError;
@@ -313,7 +338,7 @@ async function getShortlist(
     shippingAddressByCreator,
     approvalsByCreator,
   ] = await Promise.all([
-    admin.from('creators').select('id, full_name, content_styles, languages, rate_band').in('id', creatorIds),
+    admin.from('creators').select('id, full_name, city, content_styles, languages, rate_band').in('id', creatorIds),
     getCategoryTagsByCreator(admin, creatorIds),
     getInstagramHandlesByCreator(admin, creatorIds),
     getSampleLinksByCreator(admin, creatorIds),
@@ -325,6 +350,7 @@ async function getShortlist(
     includePricing ? getShippingAddressByCreator(admin, creatorIds) : Promise.resolve(new Map<string, ShippingAddress>()),
     includePricing ? getApprovalsByCreator(admin, briefId) : Promise.resolve(new Map<string, BriefApproval[]>()),
   ]);
+  const dueDates = await getVideoDueDates(authClient, [briefId]);
   if (creatorsError) throw creatorsError;
 
   const detailsById = new Map(
@@ -332,6 +358,7 @@ async function getShortlist(
       creators as {
         id: string;
         full_name: string;
+        city: string;
         content_styles: string[];
         languages: string[];
         rate_band: string | null;
@@ -345,7 +372,9 @@ async function getShortlist(
       creatorId: l.creator_id,
       fullName: details?.full_name ?? '',
       categories: categoriesByCreator.get(l.creator_id) ?? [],
-      instagramHandle: instagramByCreator.get(l.creator_id) ?? null,
+      instagramHandle: instagramByCreator.get(l.creator_id)?.handle ?? null,
+      instagramFollowers: instagramByCreator.get(l.creator_id)?.followers ?? null,
+      city: details?.city ?? '',
       sampleLinks: sampleLinksByCreator.get(l.creator_id) ?? [],
       contentStyles: details?.content_styles ?? [],
       languages: details?.languages ?? [],
@@ -360,7 +389,11 @@ async function getShortlist(
         commercialNotes: l.commercial_notes,
         commercialsAgreedAt: l.commercials_agreed_at,
         mouLink: l.mou_link,
+        mouHasFile: Boolean(l.mou_file_path),
         mouSentAt: l.mou_sent_at,
+        signedMouUploadedAt: l.signed_mou_uploaded_at,
+        hasSignedMou: Boolean(l.signed_mou_path),
+        signedMouFeedback: l.signed_mou_feedback,
         mouReceivedAt: l.mou_received_at,
         finalizedAt: l.finalized_at,
         shippingStatus: l.shipping_status,
@@ -369,6 +402,7 @@ async function getShortlist(
         deliveredAt: l.delivered_at,
         completedAt: l.completed_at,
         paymentCompletedAt: l.payment_completed_at,
+        videoDueDate: dueDates.get(`${briefId}:${l.creator_id}`) ?? null,
       },
     };
   });
@@ -388,7 +422,14 @@ export async function getBriefTargetCategoryIds(
 
 export async function getBrief(
   briefId: string
-): Promise<{ brief: Brief; brand: Brand; shortlist: ShortlistEntry[]; targetCategoryIds: string[] } | null> {
+): Promise<{
+  brief: Brief;
+  brand: Brand;
+  shortlist: ShortlistEntry[];
+  targetCategoryIds: string[];
+  /** BCN's price per creator (migration 0041), null until set. */
+  creatorPay: number | null;
+} | null> {
   const supabase = createAdminClient();
 
   const { data: brief, error } = await supabase.from('briefs').select('*').eq('id', briefId).maybeSingle();
@@ -403,12 +444,13 @@ export async function getBrief(
   if (brandError) throw brandError;
   if (!brand) return null;
 
-  const [shortlist, targetCategoryIds] = await Promise.all([
+  const [shortlist, targetCategoryIds, payByBrief] = await Promise.all([
     getShortlist(supabase, briefId),
     getBriefTargetCategoryIds(supabase, briefId),
+    getCreatorPayByBrief(supabase, [briefId]),
   ]);
 
-  return { brief, brand, shortlist, targetCategoryIds };
+  return { brief, brand, shortlist, targetCategoryIds, creatorPay: payByBrief.get(briefId) ?? null };
 }
 
 export interface AdminApplicationRow {
@@ -499,202 +541,4 @@ export async function getBrandDashboard(): Promise<{ brand: Brand; briefs: Brand
   );
 
   return { brand, briefs };
-}
-
-export interface PendingDeliverable {
-  deliverable: Deliverable;
-  briefId: string;
-  briefTitle: string;
-  brandId: string;
-  brandName: string;
-  creatorId: string;
-  creatorName: string;
-}
-
-/**
- * Every deliverable currently on admin's desk (`pending_admin`), across
- * every brand and brief — the "what do I need to review right now" queue.
- * One batched query per hop, same shape as `getShortlist`'s enrichment
- * helpers, not a fetch per deliverable. Carries the real `Deliverable` row
- * rather than a flattened copy, so `DeliverableReview` (built for the
- * per-brief journey) can be reused here unchanged.
- */
-export async function getPendingAdminDeliverables(): Promise<PendingDeliverable[]> {
-  const supabase = createAdminClient();
-
-  const { data: deliverables, error } = await supabase
-    .from('deliverables')
-    .select('*')
-    .eq('status', 'pending_admin')
-    .order('submitted_at', { ascending: false });
-  if (error) throw error;
-  if (deliverables.length === 0) return [];
-
-  const briefIds = Array.from(new Set(deliverables.map((d) => d.brief_id)));
-  const creatorIds = Array.from(new Set(deliverables.map((d) => d.creator_id)));
-
-  const [{ data: briefs, error: briefsError }, { data: creators, error: creatorsError }] = await Promise.all([
-    supabase.from('briefs').select('id, title, brand_id').in('id', briefIds),
-    supabase.from('creators').select('id, full_name').in('id', creatorIds),
-  ]);
-  if (briefsError) throw briefsError;
-  if (creatorsError) throw creatorsError;
-
-  const brandIds = Array.from(new Set(briefs.map((b) => b.brand_id)));
-  const { data: brands, error: brandsError } =
-    brandIds.length > 0
-      ? await supabase.from('brands').select('id, name').in('id', brandIds)
-      : { data: [] as { id: string; name: string }[], error: null };
-  if (brandsError) throw brandsError;
-
-  const briefById = new Map(briefs.map((b) => [b.id, b]));
-  const brandById = new Map(brands.map((b) => [b.id, b]));
-  const creatorById = new Map(creators.map((c) => [c.id, c]));
-
-  return deliverables.map((d) => {
-    const brief = briefById.get(d.brief_id);
-    const brand = brief ? brandById.get(brief.brand_id) : undefined;
-    const creator = creatorById.get(d.creator_id);
-    return {
-      deliverable: d,
-      briefId: d.brief_id,
-      briefTitle: brief?.title ?? '',
-      brandId: brief?.brand_id ?? '',
-      brandName: brand?.name ?? '',
-      creatorId: d.creator_id,
-      creatorName: creator?.full_name ?? '',
-    };
-  });
-}
-
-export type ActionRequiredKind = 'deliverable' | 'mou' | 'shipping';
-
-export interface ActionRequiredItem {
-  kind: ActionRequiredKind;
-  briefId: string;
-  briefTitle: string;
-  brandId: string;
-  brandName: string;
-  creatorId: string;
-  creatorName: string;
-  detail: string;
-  since: string;
-  /** Only set for kind 'deliverable' — carries the real row so
-   *  DeliverableReview can be reused here unchanged. */
-  deliverable?: Deliverable;
-}
-
-/**
- * Everything currently needing admin's attention, across every brief — not
- * just video review. Three buckets, one shared enrichment pass: a video
- * sitting in pending_admin (script is never a review item — see the query
- * below), an MOU sent but not yet received, and a finalized creator whose
- * product hasn't shipped.
- *
- * There used to be a fourth bucket here — a shortlist decision still
- * pending on the brand — but brands no longer make that decision at all
- * (admin's own shortlist action is the whole approval now, see
- * replaceShortlist in app/actions/brief.ts), so there's nothing left to
- * nudge admin about on that front.
- */
-export async function getActionRequiredItems(): Promise<ActionRequiredItem[]> {
-  const supabase = createAdminClient();
-
-  const [
-    { data: pendingDeliverables, error: deliverablesError },
-    { data: mouPending, error: mouError },
-    { data: shippingPending, error: shippingError },
-  ] = await Promise.all([
-    // Video only — a script is admin-authored and shared straight to
-    // `approved` by shareScript() (see app/actions/brief.ts), so it never
-    // legitimately sits in pending_admin. Filtering by type here, not just
-    // by status, means a script can never surface as a review item even if
-    // some future/legacy write ever left one in a non-approved state.
-    supabase.from('deliverables').select('*').eq('status', 'pending_admin').eq('type', 'video'),
-    supabase
-      .from('brief_creators')
-      .select('brief_id, creator_id, mou_sent_at')
-      .eq('decision', 'accepted')
-      .not('mou_sent_at', 'is', null)
-      .is('mou_received_at', null),
-    supabase
-      .from('brief_creators')
-      .select('brief_id, creator_id, finalized_at')
-      .eq('decision', 'accepted')
-      .not('finalized_at', 'is', null)
-      .eq('shipping_status', 'not_shipped'),
-  ]);
-  if (deliverablesError) throw deliverablesError;
-  if (mouError) throw mouError;
-  if (shippingError) throw shippingError;
-
-  const briefIds = new Set<string>();
-  const creatorIds = new Set<string>();
-  for (const row of [...pendingDeliverables, ...mouPending, ...shippingPending]) {
-    briefIds.add(row.brief_id);
-    creatorIds.add(row.creator_id);
-  }
-  if (briefIds.size === 0) return [];
-
-  const [{ data: briefs, error: briefsError }, { data: creators, error: creatorsError }] = await Promise.all([
-    supabase.from('briefs').select('id, title, brand_id').in('id', Array.from(briefIds)),
-    supabase.from('creators').select('id, full_name').in('id', Array.from(creatorIds)),
-  ]);
-  if (briefsError) throw briefsError;
-  if (creatorsError) throw creatorsError;
-
-  const brandIds = Array.from(new Set(briefs.map((b) => b.brand_id)));
-  const { data: brands, error: brandsError } =
-    brandIds.length > 0
-      ? await supabase.from('brands').select('id, name').in('id', brandIds)
-      : { data: [] as { id: string; name: string }[], error: null };
-  if (brandsError) throw brandsError;
-
-  const briefById = new Map(briefs.map((b) => [b.id, b]));
-  const brandById = new Map(brands.map((b) => [b.id, b]));
-  const creatorById = new Map(creators.map((c) => [c.id, c]));
-
-  const context = (briefId: string, creatorId: string) => {
-    const brief = briefById.get(briefId);
-    const brand = brief ? brandById.get(brief.brand_id) : undefined;
-    const creator = creatorById.get(creatorId);
-    return {
-      briefId,
-      briefTitle: brief?.title ?? '',
-      brandId: brief?.brand_id ?? '',
-      brandName: brand?.name ?? '',
-      creatorId,
-      creatorName: creator?.full_name ?? '',
-    };
-  };
-
-  const items: ActionRequiredItem[] = [];
-
-  for (const d of pendingDeliverables) {
-    items.push({
-      kind: 'deliverable',
-      ...context(d.brief_id, d.creator_id),
-      detail: 'Video pending your review',
-      since: d.submitted_at,
-      deliverable: d,
-    });
-  }
-  for (const row of mouPending) {
-    items.push({
-      kind: 'mou',
-      ...context(row.brief_id, row.creator_id),
-      detail: 'MOU sent, not yet marked received',
-      since: row.mou_sent_at!,
-    });
-  }
-  for (const row of shippingPending) {
-    items.push({
-      kind: 'shipping',
-      ...context(row.brief_id, row.creator_id),
-      detail: 'Finalized, product not yet shipped',
-      since: row.finalized_at!,
-    });
-  }
-
-  return items.sort((a, b) => a.since.localeCompare(b.since));
 }

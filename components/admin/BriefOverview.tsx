@@ -1,7 +1,9 @@
 import { Radio, TrendingUp, CircleAlert, ArrowRight } from 'lucide-react';
-import type { ActionRequiredItem, ShortlistEntry } from '@/lib/data/brief';
+import type { ShortlistEntry } from '@/lib/data/brief';
+import type { RankedInboxItem } from '@/lib/inbox';
+import BriefOwnerSelect from './BriefOwnerSelect';
 import type { Brief } from '@/lib/types';
-import { formatDate } from '@/lib/utils';
+import BriefStatusPill from './BriefStatusPill';
 import styles from './admin.module.css';
 
 /**
@@ -16,10 +18,13 @@ export default function BriefOverview({
   brief,
   shortlist,
   pendingItems,
+  admins,
 }: {
   brief: Brief;
   shortlist: ShortlistEntry[];
-  pendingItems: ActionRequiredItem[];
+  /** This brief's items from the Inbox (lib/data/inbox.ts), most urgent first. */
+  pendingItems: RankedInboxItem[];
+  admins: readonly string[];
 }) {
   const accepted = shortlist.filter((s) => s.decision === 'accepted');
   const completed = accepted.filter((s) => s.journey.completedAt).length;
@@ -28,14 +33,24 @@ export default function BriefOverview({
 
   return (
     <div className={styles.card}>
-      <p className={styles.cardTitle}>Overview</p>
+      <div className={styles.sectionHead}>
+        <p className={styles.cardTitle} style={{ marginBottom: 0 }}>
+          Overview
+        </p>
+        <span className={styles.filterBar} style={{ marginBottom: 0 }}>
+          <span className={styles.muted}>Owner</span>
+          <BriefOwnerSelect briefId={brief.id} brandId={brief.brand_id} owner={brief.owner_email} admins={admins} />
+        </span>
+      </div>
       <div className={styles.statGrid}>
         <div>
           <p className={styles.detailLabel}>
             <Radio size={13} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: '0.3rem' }} />
             Campaign status
           </p>
-          <p className={styles.detailValue}>{brief.shared_at ? `Shared ${formatDate(brief.shared_at)}` : 'Not shared yet'}</p>
+          <p className={styles.detailValue}>
+            <BriefStatusPill brief={brief} acceptedCount={accepted.length} />
+          </p>
         </div>
         <div>
           <p className={styles.detailLabel}>
@@ -43,6 +58,7 @@ export default function BriefOverview({
             Overall progress
           </p>
           <p className={styles.detailValue}>
+            {brief.creators_needed !== null && `${accepted.length} of ${brief.creators_needed} picked · `}
             {accepted.length === 0 ? 'No creators accepted yet' : `${completed}/${accepted.length} completed`}
           </p>
         </div>
@@ -53,6 +69,11 @@ export default function BriefOverview({
           </p>
           <p className={styles.detailValue} style={hasPending ? { color: 'var(--status-warning)' } : undefined}>
             {hasPending ? `${pendingItems.length} item${pendingItems.length === 1 ? '' : 's'}` : 'Nothing pending'}
+            {pendingItems.some((i) => i.overdueDays > 0) && (
+              <span className={styles.overdueBadge} style={{ marginLeft: '0.5rem' }}>
+                {pendingItems.filter((i) => i.overdueDays > 0).length} overdue
+              </span>
+            )}
           </p>
         </div>
         <div>
@@ -61,7 +82,13 @@ export default function BriefOverview({
             Next action
           </p>
           <p className={styles.detailValue}>
-            {nextAction ? `${nextAction.creatorName}: ${nextAction.detail}` : 'Nothing needs you right now'}
+            {nextAction ? (
+              <a href={nextAction.href} className={styles.socialLink}>
+                {nextAction.title}
+              </a>
+            ) : (
+              'Nothing needs you right now'
+            )}
           </p>
         </div>
       </div>

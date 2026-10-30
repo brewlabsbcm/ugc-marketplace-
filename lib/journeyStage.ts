@@ -27,7 +27,18 @@ export interface CreatorJourney {
   commercialNotes: string | null;
   commercialsAgreedAt: string | null;
   mouLink: string | null;
+  /** BCN uploaded the agreement as a file (download through
+   *  /api/agreements/…/agreement), rather than or as well as `mouLink`. */
+  mouHasFile: boolean;
   mouSentAt: string | null;
+  /** The creator's signed copy, waiting for BCN to accept it. Cleared when
+   *  BCN asks for a new one. */
+  signedMouUploadedAt: string | null;
+  /** A signed copy is on file (download through …/signed). */
+  hasSignedMou: boolean;
+  /** BCN's note when it asked the creator to upload the signed copy again. */
+  signedMouFeedback: string | null;
+  /** Set when BCN accepts the signed copy (or records one signed elsewhere). */
   mouReceivedAt: string | null;
   finalizedAt: string | null;
   shippingStatus: ShippingStatus;
@@ -40,6 +51,8 @@ export interface CreatorJourney {
    *  creator has actually been paid outside the platform, same as every
    *  other externally-happening stage here. The real last milestone. */
   paymentCompletedAt: string | null;
+  /** When this creator's video is due (migration 0042); null if unset. */
+  videoDueDate: string | null;
 }
 
 export interface ShortlistEntry {
@@ -47,6 +60,8 @@ export interface ShortlistEntry {
   fullName: string;
   categories: CreatorCategoryTag[];
   instagramHandle: string | null;
+  instagramFollowers: number | null;
+  city: string;
   sampleLinks: string[];
   contentStyles: string[];
   languages: string[];
@@ -67,11 +82,13 @@ export interface ShortlistEntry {
 
 /**
  * One human-readable "where is this creator right now," walked backwards
- * from the furthest-completed stage. Pure and presentation-facing — the
- * caller supplies whether the brief itself has been shared, since that
- * lives on the brief, not the shortlist row. Used for the compact stage
- * badge everywhere this shortlist is rendered (admin's CreatorJourney,
- * the brand's own read-only view of the same thing).
+ * from the furthest-completed stage, in plain words for whoever is
+ * reading: the creator (`forCreator`) or the brand (the default). No BCN
+ * vocabulary (MOU, commercials, "finalized", "admin review") reaches
+ * either. Pure and presentation-facing — the caller supplies whether the
+ * brief itself has been shared, since that lives on the brief, not the
+ * shortlist row. Admin tracks the same fields through deriveChecklist and
+ * its own journey rows, not this.
  */
 export function deriveJourneyStage(
   entry: Pick<ShortlistEntry, 'decision' | 'journey' | 'deliverables'>,
@@ -85,33 +102,31 @@ export function deriveJourneyStage(
 
   if (deliverables.video) {
     if (deliverables.video.status === 'approved') return 'Video approved';
-    if (deliverables.video.status === 'rejected') return 'Video rejected — awaiting resubmission';
-    return 'Video: waiting for admin review';
+    if (deliverables.video.status === 'rejected') return forCreator ? 'Changes requested' : 'Video being reworked';
+    return forCreator ? 'Video in review' : 'Video in BCN review';
   }
   // A script has no review state of its own — admin shares it straight to
   // the creator, so its mere existence means the creator is clear to shoot.
-  if (deliverables.script) return 'Video pending';
+  if (deliverables.script) return forCreator ? 'Script ready to shoot' : 'Creator is shooting';
 
   if (journey.deliveredAt) return 'Product delivered';
-  if (journey.shippedAt) return forCreator ? 'Product received' : 'Product shipped';
-  if (journey.finalizedAt) return 'Creator finalized';
-  // Commercials and MOU are admin/brand's own granular tracking of a
-  // process that, for now, still happens over email outside the platform —
-  // a creator doesn't need three separate phrases for it, just that it's
-  // the thing currently in progress.
-  if (journey.mouReceivedAt) return forCreator ? 'Campaign agreement signed' : 'MOU received';
-  if (journey.mouSentAt) return forCreator ? 'Campaign agreement — awaiting your signature' : 'MOU sent';
-  if (journey.commercialsAgreedAt) return forCreator ? 'Campaign agreement in progress' : 'Commercials agreed';
+  if (journey.shippedAt) return forCreator ? 'Product received' : 'Product on its way';
+  if (journey.finalizedAt) return forCreator ? 'Agreement signed' : 'Creator confirmed';
+  // Commercials and MOU are admin's own granular tracking; the creator and
+  // the brand each get one plain phrase for where that process is.
+  if (journey.mouReceivedAt) return 'Agreement signed';
+  if (journey.mouSentAt) {
+    if (journey.signedMouUploadedAt) return forCreator ? 'Signed copy with BCN' : 'Creator signed, BCN checking';
+    return forCreator ? 'Agreement waiting for your signature' : 'Agreement sent to creator';
+  }
+  if (journey.commercialsAgreedAt) return forCreator ? 'Agreement being prepared' : 'Agreeing terms with creator';
 
   // A creator only ever sees briefs they're already accepted on (RLS scopes
-  // `briefs` to decision='accepted' rows), so "Brand approved" is internal
-  // admin/brand vocabulary a creator would hit on every single project at
-  // this point — not a milestone worth naming to them. "Shortlisted" and
-  // "Brand rejected" are correspondingly unreachable from a creator's own
-  // view for the same reason; left in place for admin/brand callers.
-  if (decision === 'accepted') return forCreator ? 'Accepted' : 'Brand approved';
-  if (decision === 'rejected') return 'Brand rejected';
-  if (briefShared) return 'Shared — awaiting brand decision';
+  // `briefs` to decision='accepted' rows), so the earlier stages below are
+  // unreachable from a creator's own view.
+  if (decision === 'accepted') return forCreator ? 'Accepted' : 'Creator selected';
+  if (decision === 'rejected') return 'Not selected';
+  if (briefShared) return 'Shared with you';
   return 'Shortlisted';
 }
 
@@ -119,7 +134,8 @@ export function deriveJourneyStage(
  *  `StatusPill` to infer a tone from (it's a free-text sentence) — this
  *  maps it to one directly, passed via `StatusPill`'s `tone` prop. */
 export function stageTone(stage: string): Tone {
-  if (stage.includes('rejected')) return 'danger';
+  if (stage === 'Changes requested' || stage === 'Not selected') return 'danger';
+  if (stage === 'Script ready to shoot' || stage.includes('waiting for your')) return 'warning';
   if (
     stage === 'Payment done' ||
     stage === 'Completed' ||
@@ -128,7 +144,6 @@ export function stageTone(stage: string): Tone {
     stage.includes('delivered')
   )
     return 'success';
-  if (stage === 'Shortlisted' || stage.includes('awaiting')) return 'warning';
   return 'info';
 }
 

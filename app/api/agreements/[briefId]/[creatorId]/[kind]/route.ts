@@ -1,0 +1,45 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { getAdminSession } from '@/lib/admin/guard';
+import { getCurrentCreator } from '@/lib/data/creator';
+import { agreementDownloadUrl } from '@/lib/agreements';
+
+/**
+ * Downloads a campaign agreement file: `agreement` (BCN's PDF) or `signed`
+ * (the creator's signed copy). Open to an admin, or to the creator the
+ * row belongs to (who can use `me` as the creator id); anyone else gets a 404, so the route never confirms a
+ * file exists. Redirects to a one-minute signed Storage URL.
+ */
+export async function GET(
+  _request: NextRequest,
+  { params }: { params: { briefId: string; creatorId: string; kind: string } }
+) {
+  const { briefId, kind } = params;
+  if (kind !== 'agreement' && kind !== 'signed') return new NextResponse(null, { status: 404 });
+
+  // `me` is the logged-in creator, so the creator portal can link without
+  // knowing its own id. Any other id needs an admin session or to be the
+  // logged-in creator's own.
+  let creatorId = params.creatorId;
+  const isAdmin = creatorId !== 'me' && Boolean(await getAdminSession());
+  if (!isAdmin) {
+    const creator = await getCurrentCreator();
+    if (!creator || (creatorId !== 'me' && creator.id !== creatorId)) return new NextResponse(null, { status: 404 });
+    creatorId = creator.id;
+  }
+
+  const admin = createAdminClient();
+  const { data: row } = await admin
+    .from('brief_creators')
+    .select('mou_file_path, signed_mou_path')
+    .eq('brief_id', briefId)
+    .eq('creator_id', creatorId)
+    .maybeSingle();
+
+  const path = kind === 'agreement' ? row?.mou_file_path : row?.signed_mou_path;
+  if (!path) return new NextResponse(null, { status: 404 });
+
+  const url = await agreementDownloadUrl(admin, path);
+  if (!url) return new NextResponse('Could not open the file. Try again.', { status: 502 });
+  return NextResponse.redirect(url);
+}

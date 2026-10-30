@@ -43,6 +43,11 @@ export default function StatusPill({
   label?: string;
 }) {
   const resolvedTone = tone ?? STATUS_TONE[status] ?? 'neutral';
-  const resolvedLabel = label ?? LABEL[status] ?? status.replace(/_/g, ' ');
+  // Sentence case: a bare enum value gets its first letter capitalised
+  // here, and a caller's label is shown as written. (CSS capitalize turned
+  // sentence labels like "Agreement waiting for your signature" into Title
+  // Case.)
+  const raw = label ?? LABEL[status] ?? status.replace(/_/g, ' ');
+  const resolvedLabel = raw.charAt(0).toUpperCase() + raw.slice(1);
   return <span className={cx(styles.pill, styles[resolvedTone])}>{resolvedLabel}</span>;
 }

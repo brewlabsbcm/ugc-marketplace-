@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import Button from '@/components/shared/Button';
+import { useConfirm } from '@/components/shared/useConfirm';
 import { adminReviewDeliverable } from '@/app/actions/brief';
 import type { Deliverable } from '@/lib/types';
 import styles from './admin.module.css';
@@ -40,6 +41,7 @@ export default function DeliverableReview({
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
+  const [confirm, confirmDialog] = useConfirm();
 
   if (!deliverable) {
     return (
@@ -81,14 +83,36 @@ export default function DeliverableReview({
             onChange={(e) => setFeedback(e.target.value)}
             disabled={isPending}
           />
-          <Button variant="secondary" size="small" disabled={isPending} onClick={() => review('approved')}>
+          <Button variant="secondary" size="small" disabled={isPending} onClick={() =>
+              confirm(
+                {
+                  title: 'Approve this video?',
+                  message: 'The creator is emailed that their video is approved, and the campaign moves on to completion.',
+                  confirmLabel: 'Approve and email them',
+                },
+                () => review('approved')
+              )
+            }>
             Approve
           </Button>
-          <Button variant="danger" size="small" disabled={isPending} onClick={() => review('rejected')}>
+          <Button variant="danger" size="small" disabled={isPending} onClick={() =>
+              confirm(
+                {
+                  title: 'Ask for changes on this video?',
+                  message: feedback.trim()
+                    ? `The creator is emailed your note ("${feedback.trim()}") and asked to send a new link.`
+                    : 'The creator is emailed to send a new link. Add a note first so they know what to change.',
+                  confirmLabel: 'Send back to the creator',
+                  danger: true,
+                },
+                () => review('rejected')
+              )
+            }>
             Reject
           </Button>
         </div>
       )}
+      {confirmDialog}
     </div>
   );
 }

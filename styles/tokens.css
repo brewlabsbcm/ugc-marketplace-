@@ -22,6 +22,8 @@
   --bcm-accent-dim: #a5854f;
   --bcm-accent-wash: rgba(196, 163, 112, 0.12);
   --bcm-accent-wash-strong: rgba(196, 163, 112, 0.22);
+  /* Text and icons on an accent fill. */
+  --bcm-on-accent: var(--bcm-black);
 
   /* ---- Color: status (approval queues, request states) --------------- */
   --status-success: #6fae6b;
@@ -57,6 +59,8 @@
   --radius: 4px;
   --radius-lg: 10px;
   --radius-full: 999px;
+  /* Buttons. The landing theme makes them pills (HomePage.module.css). */
+  --radius-button: var(--radius);
 
   /* ---- Motion ------------------------------------------------------- */
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);

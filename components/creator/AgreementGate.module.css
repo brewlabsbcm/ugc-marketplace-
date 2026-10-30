@@ -34,3 +34,11 @@
   text-underline-offset: 0.15em;
   white-space: nowrap;
 }
+
+/* The landing-themed top bar: wordmark left, theme switch right. */
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}

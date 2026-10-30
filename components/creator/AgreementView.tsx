@@ -1,42 +1,67 @@
 'use client';
 
-import { useState, useTransition } from 'react';
-import { FileSignature } from 'lucide-react';
+import { useRef, useState, useTransition } from 'react';
+import { FileSignature, Download, Upload } from 'lucide-react';
 import StatusPill from '@/components/shared/StatusPill';
 import Button from '@/components/shared/Button';
-import ConfirmDialog from '@/components/shared/ConfirmDialog';
-import { acceptMou } from '@/app/actions/creator-journey';
+import { uploadSignedAgreement } from '@/app/actions/creator-journey';
+import { useConfirm } from '@/components/shared/useConfirm';
+import { agreementHref } from '@/lib/agreementLinks';
+import { formatDate } from '@/lib/utils';
+import type { CreatorJourney } from '@/lib/journeyStage';
 import styles from './creator.module.css';
 
-/** The per-brief Campaign Agreement (rate + deliverables for this one
- *  project) — not the platform-wide Creator Agreement signed once at
- *  onboarding (AgreementGate.tsx), a different, narrower thing with a
- *  similar name on purpose avoided here. Signing this on-platform is what
- *  unlocks script/video below; no email round-trip needed any more. */
-export default function AgreementView({
-  briefId,
-  link,
-  sentAt,
-}: {
-  briefId: string;
-  link: string | null;
-  sentAt: string | null;
-}) {
-  const [confirmOpen, setConfirmOpen] = useState(false);
+/**
+ * The per-brief campaign agreement (rate and deliverables for this one
+ * campaign), not the platform-wide Creator Agreement signed once at
+ * onboarding. Three steps: download what BCN sent, sign it, upload the
+ * signed copy. BCN then checks it and accepts it (or asks for a new one,
+ * with a note shown here), which is what unlocks the script and video.
+ */
+export default function AgreementView({ briefId, journey }: { briefId: string; journey: CreatorJourney }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [fileName, setFileName] = useState('');
+  const [replacing, setReplacing] = useState(false);
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
+  const [confirm, confirmDialog] = useConfirm();
 
-  const sign = () => {
+  if (!journey.mouSentAt) {
+    return (
+      <div className={styles.deliverableBlock}>
+        <div className={styles.deliverableHead}>
+          <span className={styles.groupLabel}>
+            <FileSignature size={14} aria-hidden="true" />
+            Campaign agreement
+          </span>
+        </div>
+        <p className={styles.groupHint}>
+          BCN is setting the rate and deliverables. Your agreement will appear here to download and sign.
+        </p>
+      </div>
+    );
+  }
+
+  const downloadHref = journey.mouHasFile ? agreementHref(briefId, 'me', 'agreement') : journey.mouLink;
+  const waitingOnBcn = Boolean(journey.signedMouUploadedAt) && !replacing;
+
+  const upload = () => {
+    const file = inputRef.current?.files?.[0];
+    if (!file) {
+      setError('Choose your signed copy first.');
+      return;
+    }
     setError('');
+    const data = new FormData();
+    data.set('briefId', briefId);
+    data.set('file', file);
     startTransition(async () => {
-      const result = await acceptMou(briefId);
-      if (!result.ok) {
-        setConfirmOpen(false);
-        setError(result.message);
+      const result = await uploadSignedAgreement(data);
+      if (!result.ok) setError(result.message);
+      else {
+        setReplacing(false);
+        setFileName('');
       }
-      // On success the row's mou_received_at flips, the page revalidates,
-      // and this component stops rendering at all (MyBriefs switches to
-      // ScriptView/DeliverableSection) — no local "signed" state needed.
     });
   };
 
@@ -47,46 +72,99 @@ export default function AgreementView({
           <FileSignature size={14} aria-hidden="true" />
           Campaign agreement
         </span>
-        {sentAt && <StatusPill status="pending" tone="warning" label="Awaiting your signature" />}
+        {waitingOnBcn ? (
+          <StatusPill status="pending" tone="info" label="With BCN to check" />
+        ) : (
+          <StatusPill status="pending" tone="warning" label="Waiting for your signature" />
+        )}
       </div>
 
-      {sentAt ? (
-        <>
-          {link && (
-            <p className={styles.contentBox}>
-              <a href={link} target="_blank" rel="noreferrer" className={styles.contentLink}>
-                Review the agreement
-              </a>
-            </p>
-          )}
-          <p className={styles.groupHint}>
-            Review it, then sign below. Your script and video steps open up the moment you do.
+      {waitingOnBcn ? (
+        <div className={styles.agreementDone}>
+          <p>
+            You uploaded your signed copy on {formatDate(journey.signedMouUploadedAt!)}. BCN is checking it; your
+            script appears here once it is accepted.
           </p>
-
-          {error && <p className={styles.fieldError}>{error}</p>}
-
-          <div style={{ marginTop: '0.8rem' }}>
-            <Button variant="primary" size="small" disabled={isPending} onClick={() => setConfirmOpen(true)}>
-              {isPending ? 'Signing' : 'Agree & sign'}
-            </Button>
+          <div className={styles.agreementLinks}>
+            <a href={agreementHref(briefId, 'me', 'signed')} target="_blank" rel="noreferrer" className={styles.contentLink}>
+              View what you sent
+            </a>
+            <button type="button" className={styles.textButton} onClick={() => setReplacing(true)}>
+              Upload a different file
+            </button>
           </div>
-
-          <ConfirmDialog
-            open={confirmOpen}
-            title="Sign this agreement?"
-            message="This confirms you agree to the rate and deliverables BCN set for this campaign. Your script and video steps unlock right after."
-            confirmLabel="Agree & sign"
-            isPending={isPending}
-            onConfirm={sign}
-            onCancel={() => setConfirmOpen(false)}
-          />
-        </>
+        </div>
       ) : (
-        <p className={styles.groupHint}>
-          BCN will share your agreement here once your commercials are finalized — your script and video steps open
-          up right after you sign it.
-        </p>
+        <>
+          {journey.signedMouFeedback && (
+            <p className={styles.feedbackBox}>BCN needs a new signed copy: {journey.signedMouFeedback}</p>
+          )}
+
+          <ol className={styles.agreementSteps}>
+            <li>
+              <span className={styles.agreementStepTitle}>Download the agreement</span>
+              <span className={styles.groupHint}>It has the rate and deliverables for this campaign.</span>
+              {downloadHref ? (
+                // A plain link, not Button's client-side <Link>: it is a file
+                // download from an API route (or BCN's own link), not a page.
+                <a href={downloadHref} target="_blank" rel="noreferrer" className={styles.downloadButton}>
+                  <Download size={14} aria-hidden="true" /> Download agreement
+                </a>
+              ) : (
+                <span className={styles.groupHint}>BCN has not attached the file yet. Check back shortly.</span>
+              )}
+            </li>
+            <li>
+              <span className={styles.agreementStepTitle}>Sign it</span>
+              <span className={styles.groupHint}>
+                Print, sign and scan it, or sign it in a PDF app on your phone. Sign every page that asks for a
+                signature.
+              </span>
+            </li>
+            <li>
+              <span className={styles.agreementStepTitle}>Upload the signed copy</span>
+              <span className={styles.groupHint}>A PDF, or a clear photo of each signed page. Up to 10 MB.</span>
+              <label className={styles.filePick}>
+                <input
+                  ref={inputRef}
+                  type="file"
+                  accept="application/pdf,image/jpeg,image/png,image/webp,image/heic"
+                  onChange={(e) => setFileName(e.target.files?.[0]?.name ?? '')}
+                  disabled={isPending}
+                />
+                <Upload size={14} aria-hidden="true" />
+                {fileName || 'Choose file'}
+              </label>
+              {error && <span className={styles.fieldError}>{error}</span>}
+              <div className={styles.agreementLinks}>
+                <Button
+                  variant="primary"
+                  size="small"
+                  disabled={isPending || !fileName}
+                  onClick={() =>
+                    confirm(
+                      {
+                        title: 'Send your signed agreement?',
+                        message: `${fileName} goes to BCN to check. Make sure it's signed on every page that needs it.`,
+                        confirmLabel: 'Send signed copy',
+                      },
+                      upload
+                    )
+                  }
+                >
+                  {isPending ? 'Uploading' : 'Send signed copy'}
+                </Button>
+                {replacing && (
+                  <button type="button" className={styles.textButton} onClick={() => setReplacing(false)}>
+                    Cancel
+                  </button>
+                )}
+              </div>
+            </li>
+          </ol>
+        </>
       )}
+      {confirmDialog}
     </div>
   );
 }

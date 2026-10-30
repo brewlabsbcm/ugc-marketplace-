@@ -376,9 +376,16 @@
   margin-bottom: var(--space-6);
 }
 
+/* Phones: two compact tiles a row, so the counts don't push the list
+   below the fold. */
 @media (max-width: 640px) {
   .statRow {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .statRow .statTile {
+    padding: var(--space-4);
   }
 }
 
@@ -430,4 +437,242 @@
   display: grid;
   gap: var(--space-4);
   max-width: 28rem;
+}
+
+/* ---- Next steps -------------------------------------------------------- */
+
+/* A campaign row's next step, under its title: accent when it is the
+   creator's move, quiet when they are waiting on BCN. */
+.rowStep {
+  margin-top: var(--space-1);
+  font-size: var(--step--1);
+  color: var(--bcm-ash-dim);
+}
+
+.rowStepYou {
+  color: var(--bcm-accent-dim);
+  font-weight: 500;
+}
+
+/* The banner at the top of each campaign card on My campaigns. */
+.cardNext {
+  margin: var(--space-4) 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--bcm-roast);
+  font-size: var(--step--1);
+  color: var(--bcm-ash);
+}
+
+.cardNextYou {
+  background: var(--bcm-accent-wash);
+  color: var(--bcm-crema);
+}
+
+.cardNext strong {
+  display: block;
+  margin-bottom: var(--space-1);
+  color: var(--bcm-crema);
+}
+
+.campaignAnchor {
+  scroll-margin-top: var(--space-6);
+}
+
+/* ---- Campaign agreement -------------------------------------------------- */
+
+.agreementSteps {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.agreementSteps li {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  padding-left: 2.2rem;
+  position: relative;
+  counter-increment: step;
+}
+
+.agreementSteps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  background: var(--bcm-accent-wash);
+  color: var(--bcm-accent-dim);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.agreementStepTitle {
+  font-weight: 600;
+  color: var(--bcm-crema);
+}
+
+/* A visible "Choose file" control; the native input is visually hidden
+   but still focusable and clickable through the label. */
+.filePick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  padding: 0.55rem 0.9rem;
+  border: 1px dashed var(--bcm-line-strong);
+  border-radius: var(--radius-lg);
+  font-size: var(--step--1);
+  color: var(--bcm-crema);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filePick:hover,
+.filePick:focus-within {
+  border-color: var(--bcm-accent);
+}
+
+.filePick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.agreementLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.agreementDone {
+  display: grid;
+  gap: var(--space-3);
+  font-size: var(--step--1);
+  color: var(--bcm-ash);
+}
+
+.agreementAccepted {
+  margin-top: var(--space-4);
+  font-size: var(--step--1);
+  color: var(--bcm-ash);
+}
+
+.textButton {
+  font-size: var(--step--1);
+  color: var(--bcm-ash);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.textButton:hover {
+  color: var(--bcm-crema);
+}
+
+.downloadButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--bcm-line-strong);
+  border-radius: var(--radius-button);
+  font-size: var(--step--1);
+  font-weight: 500;
+  color: var(--bcm-crema);
+  transition: border-color var(--duration-fast) var(--ease);
+}
+
+.downloadButton:hover {
+  border-color: var(--bcm-accent);
+}
+
+/* A creator's video due date on their campaign card (migration 0042). */
+.dueLine {
+  display: block;
+  margin-top: 0.4rem;
+  font-weight: 600;
+}
+
+.dueLine[data-overdue='true'] {
+  color: var(--status-danger);
+}
+
+/* ---- Campaign card: product, earnings, video versions ------------------- */
+
+.infoBox {
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius);
+  display: grid;
+  gap: 0.3rem;
+  font-size: var(--step--1);
+}
+
+.infoBox[data-tone='paid'] {
+  border-color: color-mix(in srgb, var(--status-success) 50%, transparent);
+}
+
+.infoTitle {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bcm-ash-dim);
+}
+
+.infoAction {
+  font-weight: 600;
+}
+
+.earningsAmount {
+  font-size: var(--step-1);
+  font-weight: 700;
+  color: var(--bcm-crema);
+}
+
+.history {
+  margin-top: var(--space-3);
+  font-size: var(--step--1);
+}
+
+.history summary {
+  cursor: pointer;
+  color: var(--bcm-ash);
+}
+
+.history ol {
+  list-style: none;
+  padding: 0;
+  margin: 0.6rem 0 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.history li {
+  display: grid;
+  gap: 0.2rem;
+  padding-left: 0.8rem;
+  border-left: 2px solid var(--bcm-line);
+}
+
+.historyHead {
+  color: var(--bcm-ash);
+}
+
+.historyFeedback {
+  color: var(--bcm-crema);
 }

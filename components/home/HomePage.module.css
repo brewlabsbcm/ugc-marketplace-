@@ -64,9 +64,10 @@
   --lp-control: 48px;
 
   /* ---- Shared product tokens, re-pointed at the landing theme --------
-     FormField, OptionTile, the global focus ring and text selection all
-     read these, so inside this page (and only here) they follow the
-     landing palette and the light/dark switch. */
+     Every portal component, FormField, OptionTile, the global focus ring
+     and text selection read these, so inside a landing root (the landing
+     page, the login and auth pages, and the creator, brand and admin
+     portals) they follow the landing palette and the light/dark switch. */
   --bcm-black: var(--lp-canvas);
   --bcm-grounds: var(--lp-raised);
   --bcm-roast: var(--lp-field);
@@ -75,6 +76,10 @@
   --bcm-ash: var(--lp-muted);
   --bcm-ash-dim: var(--lp-faint);
   --bcm-accent: var(--lp-accent);
+  --bcm-accent-hi: color-mix(in srgb, var(--lp-accent) 84%, var(--lp-ink));
+  --bcm-accent-dim: var(--lp-accent-text);
+  --bcm-on-accent: var(--lp-on-accent);
+  --radius-button: var(--radius-full);
   --bcm-accent-wash: color-mix(in srgb, var(--lp-orange) 12%, transparent);
   --bcm-accent-wash-strong: color-mix(in srgb, var(--lp-orange) 22%, transparent);
   --bcm-line: var(--lp-line);
@@ -114,23 +119,23 @@
   color-scheme: light;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 1024px) {
   .root {
     --lp-logo-h: 15px;
   }
 }
 
-@media (max-width: 560px) {
+/* Two-row header on small screens (LandingHeader.module.css): logo row,
+   then the tabs. */
+@media (max-width: 720px) {
   .root {
-    --lp-header-h: 60px;
-    --lp-logo-h: 12px;
-    --lp-radius-frame: 18px;
+    --lp-header-h: 92px;
   }
 }
 
-@media (max-width: 420px) {
+@media (max-width: 560px) {
   .root {
-    --lp-logo-h: 10px;
+    --lp-radius-frame: 18px;
   }
 }
 

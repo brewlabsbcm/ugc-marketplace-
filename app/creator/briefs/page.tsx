@@ -4,9 +4,10 @@ import MyBriefs from '@/components/creator/MyBriefs';
 import { getCurrentCreator } from '@/lib/data/creator';
 import { hasAcceptedCurrentAgreement } from '@/lib/data/agreement';
 import { getMyBriefs } from '@/lib/data/deliverable';
+import { getShippingAddress } from '@/lib/data/address';
 import { ROUTES } from '@/lib/routes';
 
-export const metadata = { title: 'Projects · Blackcoffee Creator Network' };
+export const metadata = { title: 'My campaigns · blackcoffee network' };
 
 export default async function CreatorBriefsPage() {
   const creator = await getCurrentCreator();
@@ -15,11 +16,14 @@ export default async function CreatorBriefsPage() {
   if (!(await hasAcceptedCurrentAgreement(creator.id))) redirect(ROUTES.creator.agreement);
   if (creator.status !== 'approved') redirect(ROUTES.creator.dashboard);
 
-  const briefs = await getMyBriefs();
+  const [briefs, address] = await Promise.all([getMyBriefs(), getShippingAddress()]);
 
   return (
-    <CreatorShell pageTitle="Projects" pageSub="Submit a script, then a video, for each brand that's accepted you.">
-      <MyBriefs briefs={briefs} />
+    <CreatorShell
+      pageTitle="My campaigns"
+      pageSub="Every brand that picked you. Each card says what to do now: sign, shoot, submit."
+    >
+      <MyBriefs briefs={briefs} hasAddress={Boolean(address)} />
     </CreatorShell>
   );
 }

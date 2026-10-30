@@ -121,40 +121,10 @@
   overflow: hidden;
 }
 
-.creatorRowHead {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  background: none;
-  border: 0;
-  cursor: pointer;
-  font: inherit;
-  text-align: left;
-  color: inherit;
-}
 
-.creatorRowHead .name {
-  flex: 1;
-}
 
-.creatorRowStage {
-  font-size: var(--step--1);
-  color: var(--bcm-ash-dim);
-}
 
-.creatorRowActions {
-  display: flex;
-  gap: var(--space-2);
-  padding: 0 var(--space-4) var(--space-3);
-}
 
-.creatorDetail {
-  padding: 0 var(--space-4) var(--space-4);
-  border-top: 1px solid var(--bcm-line);
-  padding-top: var(--space-3);
-}
 
 .chevron {
   font-size: var(--step-1);
@@ -200,9 +170,6 @@
   margin-top: 0.2rem;
 }
 
-.sampleLinks {
-  margin-top: 0.4rem;
-}
 
 .actions {
   display: flex;
@@ -263,6 +230,61 @@
   border-top: 1px solid var(--bcm-line);
 }
 
+/* The create-brief form's Deliverables group. */
+.formGroup {
+  margin: 1.25rem 0 0;
+  padding: var(--space-4);
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius-lg);
+  min-width: 0;
+}
+
+.formGroupTitle {
+  padding: 0 0.4rem;
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--bcm-crema);
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.1rem;
+}
+
+/* A dropdown laid out like FormField's label and input. */
+.selectField {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.selectLabel {
+  font-size: var(--step--1);
+  color: var(--bcm-ash);
+  font-weight: 500;
+}
+
+.select {
+  width: 100%;
+  background: var(--bcm-roast);
+  border: 1px solid var(--bcm-line-strong);
+  border-radius: var(--radius);
+  padding: 0.85rem 1rem;
+  color: var(--bcm-crema);
+  font-size: var(--step-0);
+  font-family: inherit;
+  /* A select ignores line-height for its own box; match the inputs'. */
+  line-height: inherit;
+  min-height: calc(1lh + 1.7rem + 2px);
+}
+
+.select:focus {
+  outline: none;
+  border-color: var(--bcm-accent);
+}
+
 .checkboxList {
   display: flex;
   flex-wrap: wrap;
@@ -299,14 +321,21 @@
 
 .statRow {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: var(--space-4);
   margin-bottom: var(--space-6);
 }
 
+/* Phones: two compact tiles a row, so the counts don't push the list
+   below the fold. */
 @media (max-width: 640px) {
   .statRow {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .statRow .statTile {
+    padding: var(--space-4);
   }
 }
 
@@ -358,4 +387,427 @@
   display: grid;
   gap: var(--space-4);
   max-width: 28rem;
+}
+
+/* A brief opened from a home row scrolls in with a little room above it. */
+.briefAnchor {
+  scroll-margin-top: var(--space-6);
+}
+
+/* ---- Briefs page ------------------------------------------------------- */
+
+.briefToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.phaseTabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: 4px;
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius-full);
+}
+
+.phaseTab {
+  padding: 0.4rem 0.9rem;
+  border-radius: var(--radius-full);
+  font-size: var(--step--1);
+  color: var(--bcm-ash);
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
+}
+
+.phaseTab:hover {
+  color: var(--bcm-crema);
+}
+
+.phaseTabActive,
+.phaseTabActive:hover {
+  background: var(--bcm-accent);
+  color: var(--bcm-on-accent);
+}
+
+.phaseCount {
+  margin-left: 0.2rem;
+  opacity: 0.7;
+}
+
+.briefHeadMain {
+  min-width: 0;
+}
+
+/* `.briefCard .briefTitle` outranks the landing root's heading rule only
+   for size; the serif itself is kept. */
+.briefCard .briefTitle {
+  font-size: var(--step-2);
+  line-height: 1.15;
+}
+
+.briefStatus {
+  margin-top: var(--space-1);
+  color: var(--bcm-crema);
+}
+
+.briefFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin-top: var(--space-2);
+  font-size: var(--step--1);
+  color: var(--bcm-ash-dim);
+}
+
+.briefSize {
+  color: var(--bcm-ash);
+  font-weight: 600;
+}
+
+.briefHeadSide {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.waitingFlag {
+  padding: 0.3rem 0.7rem;
+  border-radius: var(--radius-full);
+  background: var(--bcm-accent);
+  color: var(--bcm-on-accent);
+  font-size: var(--step--1);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.progress {
+  display: grid;
+  gap: 0.35rem;
+  width: 8.5rem;
+}
+
+.progressLabel {
+  font-size: var(--step--1);
+  color: var(--bcm-ash);
+  text-align: right;
+}
+
+.progressTrack {
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--bcm-line-strong);
+  overflow: hidden;
+}
+
+.progressFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--status-success);
+}
+
+.briefSection + .briefSection {
+  margin-top: var(--space-6);
+}
+
+.briefSectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+/* `.briefSection .sectionTitle` outranks the landing root's serif heading
+   rule: these are small labels, not titles. */
+.briefSection .sectionTitle {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-size: 10.5px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--bcm-ash);
+}
+
+.briefMessage {
+  max-width: 70ch;
+  margin-bottom: var(--space-4);
+  color: var(--bcm-crema);
+  white-space: pre-wrap;
+}
+
+.factGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.fact dt {
+  font-size: var(--step--1);
+  color: var(--bcm-ash-dim);
+}
+
+.fact dd {
+  margin: var(--space-1) 0 0;
+  font-size: var(--step--1);
+  color: var(--bcm-crema);
+  word-break: break-word;
+}
+
+.creatorList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.creatorList > .creatorRow {
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+}
+
+/* A creator whose work is waiting on the brand. */
+.creatorRowWaiting {
+  border-color: color-mix(in srgb, var(--bcm-accent) 55%, transparent);
+}
+
+.creatorTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.creatorWho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.handle {
+  font-size: var(--step--1);
+  color: var(--bcm-ash);
+}
+
+.handle:hover {
+  color: var(--bcm-accent);
+}
+
+
+/* The brief's four project steps, the current one in the accent and the
+   finished ones ticked. */
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius-full);
+  font-size: 0.78rem;
+  color: var(--bcm-ash-dim);
+}
+
+.step_done {
+  border-color: transparent;
+  background: var(--status-success-wash);
+  color: var(--status-success);
+}
+
+.step_done::before {
+  content: '✓ ';
+}
+
+.step_current {
+  border-color: var(--bcm-accent);
+  color: var(--bcm-accent-dim);
+  font-weight: 600;
+}
+
+/* "3/5": how many creators are through a step that is not finished. */
+.stepCount {
+  margin-left: 0.4rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+.creatorActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.textButton {
+  font-size: var(--step--1);
+  color: var(--bcm-ash);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.textButton:hover {
+  color: var(--bcm-crema);
+}
+
+.creatorRow .factGrid {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--bcm-line);
+}
+
+@media (max-width: 640px) {
+  .briefHead {
+    flex-wrap: wrap;
+  }
+
+  .briefHeadSide {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+/* ---- Thread with BCN on a brief (BrandBriefThread) ---------------------- */
+
+.thread {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.threadMessage {
+  max-width: 85%;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius-lg);
+}
+
+.threadMessage p {
+  margin-top: 0.25rem;
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+
+.threadMine {
+  justify-self: end;
+  border-color: color-mix(in srgb, var(--bcm-accent) 45%, transparent);
+}
+
+.threadMeta {
+  font-size: var(--step--1);
+  color: var(--bcm-ash-dim);
+}
+
+/* ---- Brief references (CreateBriefForm) --------------------------------- */
+
+.refList {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.6rem;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.refList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius);
+  font-size: var(--step--1);
+}
+
+.refList a {
+  color: var(--bcm-accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.refList button {
+  color: var(--bcm-ash-dim);
+  line-height: 0;
+  flex-shrink: 0;
+}
+
+.refAdd {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.refAdd input {
+  flex: 1;
+}
+
+.refFile {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+  padding: 0.55rem 0.9rem;
+  border: 1px dashed var(--bcm-line-strong);
+  border-radius: var(--radius);
+  font-size: var(--step--1);
+  color: var(--bcm-ash);
+  cursor: pointer;
+}
+
+.refFile input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+/* ---- Creator preview on a brand's brief (BrandShortlist CreatorDetail) -- */
+
+.sampleGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 0.7rem;
+  margin-top: 0.5rem;
+}
+
+.sampleFrame {
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  object-fit: cover;
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius-lg);
+  background: #000;
+}
+
+.sampleFrame[data-shape='landscape'] {
+  aspect-ratio: 16 / 9;
+  grid-column: 1 / -1;
+}
+
+.sampleLink {
+  align-self: start;
+  font-size: var(--step--1);
+  color: var(--bcm-accent);
+}
+
+.creatorPreview {
+  margin-top: var(--space-3);
 }

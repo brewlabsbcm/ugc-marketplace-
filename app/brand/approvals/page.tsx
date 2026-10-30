@@ -5,7 +5,7 @@ import { getBrandDashboard } from '@/lib/data/brief';
 import { getBrandApprovals } from '@/lib/data/approvals';
 import { ROUTES } from '@/lib/routes';
 
-export const metadata = { title: 'Approvals · Blackcoffee Creator Network' };
+export const metadata = { title: 'Approvals · blackcoffee network' };
 
 export default async function BrandApprovalsPage() {
   const found = await getBrandDashboard();
@@ -16,7 +16,7 @@ export default async function BrandApprovalsPage() {
   return (
     <BrandShell
       pageTitle="Approvals"
-      pageSub="Whatever BCN needs your sign-off on, in one place."
+      pageSub="Scripts and videos waiting for your sign-off. Open each one, then approve it or ask for changes."
       sessionName={found.brand.name}
       sessionEmail={found.brand.contact_email}
     >

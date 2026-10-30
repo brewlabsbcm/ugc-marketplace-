@@ -1,6 +1,8 @@
 import { cx } from '@/lib/utils';
 import { SERVICES } from '@/lib/schemas/brand-inquiry-options';
 import LandingSteps from './LandingSteps';
+import LandingReel from './LandingReel';
+import type { Reel } from './hero3d/reels';
 import landing from './landing.module.css';
 import styles from './LandingServices.module.css';
 
@@ -15,8 +17,9 @@ const DESCRIPTIONS: Record<Exclude<(typeof SERVICES)[number], 'Something else'>,
 };
 
 /** The brand view's services, in the same numbered rows as the creator
- *  view's Application to payout; every row glides to the contact form. */
-export default function LandingServices() {
+ *  view's Application to payout, with a reel under the heading like the
+ *  Creators band; every row glides to the contact form. */
+export default function LandingServices({ reel }: { reel: Reel | null }) {
   return (
     <section id="services" className={landing.section} aria-labelledby="services-title">
       <div className={cx(landing.shell, styles.layout)}>
@@ -24,6 +27,7 @@ export default function LandingServices() {
           <h2 id="services-title" className={landing.title}>
             What we make for brands
           </h2>
+          {reel && <LandingReel key={reel.slug} reel={reel} />}
         </div>
 
         <LandingSteps

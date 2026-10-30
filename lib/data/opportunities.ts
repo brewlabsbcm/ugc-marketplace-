@@ -1,9 +1,11 @@
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { getCreatorPayByBrief } from '@/lib/data/pricing';
 import type { BriefApplicationStatus, ContentFormat, SocialPlatform } from '@/lib/types';
 
-const OPPORTUNITY_COLUMNS =
-  'id, title, message, brand_id, deliverables, estimated_pay, content_format, deadline, required_platform';
+/** No brand price here (`estimated_pay`, `max_budget`): creators see BCN's
+ *  creator pay instead, from `brief_pricing` (migration 0041). */
+const OPPORTUNITY_COLUMNS = 'id, title, message, brand_id, deliverables, content_format, deadline, required_platform';
 
 interface OpportunityRow {
   id: string;
@@ -11,7 +13,6 @@ interface OpportunityRow {
   message: string;
   brand_id: string;
   deliverables: string | null;
-  estimated_pay: string | null;
   content_format: ContentFormat[] | null;
   deadline: string | null;
   required_platform: SocialPlatform[] | null;
@@ -32,7 +33,8 @@ export interface OpportunityView {
   message: string;
   brandName: string;
   deliverables: string | null;
-  estimatedPay: string | null;
+  /** BCN's pay per creator, in rupees. Never the brand's price. */
+  creatorPay: number | null;
   contentFormat: ContentFormat[] | null;
   deadline: string | null;
   requiredPlatform: SocialPlatform[] | null;
@@ -78,7 +80,13 @@ export async function getOpportunities(): Promise<OpportunityView[]> {
   if (appError) throw appError;
 
   const statusByBrief = new Map(myApplications.map((a) => [a.brief_id, a.status]));
-  const brandNameById = await brandNamesFor(openBriefs as OpportunityRow[]);
+  const [brandNameById, payByBrief] = await Promise.all([
+    brandNamesFor(openBriefs as OpportunityRow[]),
+    getCreatorPayByBrief(
+      supabase,
+      openBriefs.map((b) => b.id)
+    ),
+  ]);
 
   return (openBriefs as OpportunityRow[]).map((b) => ({
     briefId: b.id,
@@ -86,7 +94,7 @@ export async function getOpportunities(): Promise<OpportunityView[]> {
     message: b.message,
     brandName: brandNameById.get(b.brand_id) ?? '',
     deliverables: b.deliverables,
-    estimatedPay: b.estimated_pay,
+    creatorPay: payByBrief.get(b.id) ?? null,
     contentFormat: b.content_format,
     deadline: b.deadline,
     requiredPlatform: b.required_platform,
@@ -117,9 +125,10 @@ export async function getOpportunityDetail(briefId: string): Promise<Opportunity
   if (error) throw error;
   if (!brief) return null;
 
-  const [{ data: application }, brandNameById] = await Promise.all([
+  const [{ data: application }, brandNameById, payByBrief] = await Promise.all([
     supabase.from('brief_applications').select('status').eq('brief_id', briefId).maybeSingle(),
     brandNamesFor([brief as OpportunityRow]),
+    getCreatorPayByBrief(supabase, [briefId]),
   ]);
 
   const b = brief as OpportunityRow;
@@ -129,7 +138,7 @@ export async function getOpportunityDetail(briefId: string): Promise<Opportunity
     message: b.message,
     brandName: brandNameById.get(b.brand_id) ?? '',
     deliverables: b.deliverables,
-    estimatedPay: b.estimated_pay,
+    creatorPay: payByBrief.get(b.id) ?? null,
     contentFormat: b.content_format,
     deadline: b.deadline,
     requiredPlatform: b.required_platform,

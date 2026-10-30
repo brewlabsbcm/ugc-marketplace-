@@ -5,7 +5,10 @@ import { Video, Lock } from 'lucide-react';
 import Button from '@/components/shared/Button';
 import StatusPill from '@/components/shared/StatusPill';
 import { submitDeliverable } from '@/app/actions/deliverable';
+import { useConfirm } from '@/components/shared/useConfirm';
 import type { Deliverable } from '@/lib/types';
+import type { VideoVersion } from '@/lib/data/deliverable';
+import { formatDate } from '@/lib/utils';
 import styles from './creator.module.css';
 
 const STATUS_LABEL: Record<Deliverable['status'], string> = {
@@ -27,17 +30,21 @@ const STATUS_TONE: Record<Deliverable['status'], 'success' | 'warning' | 'danger
 export default function DeliverableSection({
   briefId,
   deliverable,
+  history = [],
   locked,
   lockedMessage,
 }: {
   briefId: string;
   deliverable: Deliverable | null;
+  /** Every version sent so far and BCN's answer on each (migration 0043). */
+  history?: VideoVersion[];
   locked?: boolean;
   lockedMessage?: string;
 }) {
   const [content, setContent] = useState(deliverable?.status === 'rejected' ? deliverable.content : '');
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
+  const [confirm, confirmDialog] = useConfirm();
 
   const submit = () => {
     setError('');
@@ -95,11 +102,47 @@ export default function DeliverableSection({
             disabled={isPending}
           />
           {error && <span className={styles.fieldError}>{error}</span>}
-          <Button variant="secondary" size="small" disabled={isPending || !content.trim()} onClick={submit}>
-            {isPending ? 'Sending' : deliverable ? 'Resubmit' : 'Submit'}
+          <Button
+            variant="primary"
+            size="small"
+            disabled={isPending || !content.trim()}
+            onClick={() =>
+              confirm(
+                {
+                  title: deliverable ? 'Send your new video link?' : 'Submit your video link?',
+                  message:
+                    'BCN reviews the video at this link. Check it opens for anyone with the link (Drive sharing on, or YouTube unlisted) before you send.',
+                  confirmLabel: 'Send to BCN',
+                },
+                submit
+              )
+            }
+          >
+            {isPending ? 'Sending' : deliverable ? 'Send new video link' : 'Submit video link'}
           </Button>
         </div>
       )}
+
+      {history.length > 1 && (
+        <details className={styles.history}>
+          <summary>Your versions ({history.length})</summary>
+          <ol>
+            {[...history].reverse().map((v) => (
+              <li key={v.revision}>
+                <span className={styles.historyHead}>
+                  Version {v.revision} · sent {formatDate(v.submittedAt)} ·{' '}
+                  {STATUS_LABEL[v.status as Deliverable['status']] ?? v.status}
+                </span>
+                <a href={v.content} target="_blank" rel="noopener noreferrer" className={styles.contentLink}>
+                  {v.content.replace(/^https?:\/\/(www\.)?/, '')}
+                </a>
+                {v.feedback && <p className={styles.historyFeedback}>BCN: &ldquo;{v.feedback}&rdquo;</p>}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+      {confirmDialog}
     </div>
   );
 }

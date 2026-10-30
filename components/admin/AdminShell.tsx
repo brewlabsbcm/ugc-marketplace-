@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import DashboardShell, { type NavEntry } from '@/components/shared/DashboardShell';
 import { adminSignOut } from '@/app/actions/admin-auth';
 import { ROUTES } from '@/lib/routes';
+import AdminSearch from './AdminSearch';
 
 /**
  * Flat, five items, no nested dropdowns — each one a single click. The
@@ -12,14 +13,14 @@ import { ROUTES } from '@/lib/routes';
  * to be its own cross-brief nav item too — now it lives inside each
  * brief's own Actions tab (BriefApplicationsList.tsx), next to the
  * shortlist it feeds into, since every application already belongs to one
- * specific brief. "Action Required" is a different queue entirely — MOU/
- * shipping/payment follow-ups, not applications.
+ * specific brief. "Inbox" is everything waiting on BCN across every brief
+ * (lib/data/inbox.ts), applicants included.
  */
 const NAV: NavEntry[] = [
   { label: 'Dashboard', href: ROUTES.admin.dashboard },
   { label: 'Creators', href: ROUTES.admin.creators },
   { label: 'Brands & Briefs', href: ROUTES.admin.brands },
-  { label: 'Action Required', href: ROUTES.admin.actionRequired },
+  { label: 'Inbox', href: ROUTES.admin.inbox },
   { label: 'Settings', href: ROUTES.admin.settings },
 ];
 
@@ -38,6 +39,7 @@ export default function AdminShell({
     <DashboardShell
       portalLabel="Admin"
       navItems={NAV}
+      navExtra={<AdminSearch />}
       sessionName="BCN"
       sessionEmail={sessionEmail ?? ''}
       onLogout={adminSignOut}

@@ -3,6 +3,7 @@
 import { headers } from 'next/headers';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { sendEmail } from '@/lib/email';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { ADMIN_EMAILS } from '@/lib/admin/credentials';
 import { brandInquiryReceivedEmail, brandInquiryNotifyTeamEmail } from '@/lib/emails/brand-inquiry';
 import { brandInquirySchema, type BrandInquiryInput } from '@/lib/schemas/brand-inquiry';
@@ -13,14 +14,14 @@ const RATE_LIMIT_WINDOW_SECONDS = 600;
 const CONTACT_EMAIL = 'brew@blackcoffee.media';
 
 /**
- * The landing page's "Start a campaign" form. Public and unauthenticated,
- * and delivered by email only: the enquiry goes to the team's inbox (the
- * same two addresses that run admin) with reply-to set to the brand, and a
- * confirmation goes to the brand.
+ * The landing page's "Start a campaign" form. Public and unauthenticated.
+ * The enquiry is saved as a lead (admin's Brands & Briefs → Leads,
+ * migration 0042), then emailed to the team with reply-to set to the
+ * brand, and a confirmation goes to the brand.
  *
- * Success is reported only if the team's copy was accepted by Resend. If it
- * wasn't (no API key, or Resend refused it), the brand is told so and given
- * the address to write to directly, rather than a "sent" that went nowhere.
+ * Success is reported if the lead was saved or the team's email was
+ * accepted. Only if both failed is the brand told so and given the address
+ * to write to directly, rather than a "sent" that went nowhere.
  */
 export async function submitBrandInquiry(input: BrandInquiryInput): Promise<SubmitResult> {
   const ip = getClientIp(headers());
@@ -42,12 +43,26 @@ export async function submitBrandInquiry(input: BrandInquiryInput): Promise<Subm
     return { ok: true, message: 'Enquiry sent.' };
   }
 
+  const { error: saveError } = await createAdminClient()
+    .from('leads')
+    .insert({
+      name: inquiry.name,
+      brand_name: inquiry.brandName,
+      email: inquiry.email,
+      website: inquiry.website || null,
+      phone: inquiry.phone || null,
+      services: [...inquiry.services],
+      budget: inquiry.budget ?? null,
+      message: inquiry.message,
+    });
+  if (saveError) console.error('[brand-inquiry] could not save the lead:', saveError.message);
+
   const notify = brandInquiryNotifyTeamEmail(inquiry);
   const delivered = await Promise.all(
     ADMIN_EMAILS.map((to) => sendEmail(to, notify.subject, notify.html, { replyTo: inquiry.email }))
   );
 
-  if (!delivered.some(Boolean)) {
+  if (saveError && !delivered.some(Boolean)) {
     return {
       ok: false,
       message: `Your enquiry didn't send. Try again, or email us at ${CONTACT_EMAIL}.`,

@@ -11,6 +11,7 @@ import { OptionTileGroup, type Option } from '@/components/shared/OptionTile';
 import SocialProfilesField from './SocialProfilesField';
 import SampleLinksField from './SampleLinksField';
 import { submitApplication } from '@/app/actions/application';
+import { useConfirm } from '@/components/shared/useConfirm';
 import {
   creatorApplicationSchema,
   type CreatorApplication,
@@ -58,6 +59,7 @@ export default function RegisterWizard({
   const [submitError, setSubmitError] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const [confirm, confirmDialog] = useConfirm();
 
   const {
     register,
@@ -137,7 +139,21 @@ export default function RegisterWizard({
   }
 
   return (
-    <form className={styles.layout} onSubmit={handleSubmit(onSubmit)} noValidate>
+    <form
+      className={styles.layout}
+      // Validates first, then asks: the application can't be edited once sent.
+      onSubmit={handleSubmit((application) =>
+        confirm(
+          {
+            title: 'Submit your application?',
+            message: "BCN reviews it and emails you the result. You can't change it while it's under review.",
+            confirmLabel: 'Submit application',
+          },
+          () => onSubmit(application)
+        )
+      )}
+      noValidate
+    >
       <aside className={styles.rail}>
         <ol className={styles.steps}>
           {STEPS.map((s, i) => (
@@ -396,6 +412,7 @@ export default function RegisterWizard({
           )}
         </div>
       </div>
+      {confirmDialog}
     </form>
   );
 }

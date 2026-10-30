@@ -6,7 +6,7 @@
   font-weight: 600;
   font-size: var(--step--1);
   letter-spacing: 0.01em;
-  border-radius: var(--radius);
+  border-radius: var(--radius-button);
   padding: 0.85rem 1.4rem;
   border: 1px solid transparent;
   transition: background var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease),
@@ -29,7 +29,7 @@
 
 .primary {
   background: var(--bcm-accent);
-  color: var(--bcm-black);
+  color: var(--bcm-on-accent);
 }
 
 .primary:hover {
@@ -59,7 +59,7 @@
 .danger {
   background: transparent;
   color: var(--status-danger);
-  border-color: rgba(197, 100, 90, 0.35);
+  border-color: color-mix(in srgb, var(--status-danger) 35%, transparent);
 }
 
 .danger:hover {

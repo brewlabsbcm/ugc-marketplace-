@@ -7,6 +7,7 @@ import FormField from '@/components/shared/FormField';
 import Button from '@/components/shared/Button';
 import StatusPill from '@/components/shared/StatusPill';
 import { createBrand, updateBrand, resetBrandPassword } from '@/app/actions/brand';
+import { useConfirm } from '@/components/shared/useConfirm';
 import type { BrandStatus } from '@/lib/types';
 import { ROUTES } from '@/lib/routes';
 import styles from './admin.module.css';
@@ -33,6 +34,7 @@ export default function BrandForm({
   const [isSaving, startSaving] = useTransition();
   const [isResetting, startResetting] = useTransition();
   const [isTogglingStatus, startTogglingStatus] = useTransition();
+  const [confirm, confirmDialog] = useConfirm();
 
   const saveDetails = () => {
     setError('');
@@ -139,7 +141,22 @@ export default function BrandForm({
         )}
 
         <div className={styles.actions} style={{ marginTop: '1.4rem' }}>
-          <Button variant="primary" disabled={isPending} onClick={saveDetails}>
+          <Button
+            variant="primary"
+            disabled={isPending}
+            onClick={() =>
+              mode === 'create'
+                ? confirm(
+                    {
+                      title: `Create a brand account for ${name.trim() || 'this brand'}?`,
+                      message: `A login is created for ${contactEmail.trim() || 'their email'} with the password you set. Share it with them yourself.`,
+                      confirmLabel: 'Create brand',
+                    },
+                    saveDetails
+                  )
+                : saveDetails()
+            }
+          >
             {mode === 'create' ? (isSaving ? 'Creating' : 'Create brand') : isSaving ? 'Saving' : 'Save details'}
           </Button>
           {mode === 'edit' && (
@@ -157,7 +174,28 @@ export default function BrandForm({
 
             <div className={styles.filterBar} style={{ marginBottom: '1.6rem' }}>
               <StatusPill status={status} />
-              <Button variant="ghost" size="small" disabled={isPending} onClick={toggleStatus}>
+              <Button
+                variant="ghost"
+                size="small"
+                disabled={isPending}
+                onClick={() =>
+                  confirm(
+                    status === 'active'
+                      ? {
+                          title: `Archive ${name}?`,
+                          message: 'Their login is blocked straight away. You can reactivate them later.',
+                          confirmLabel: 'Archive brand',
+                          danger: true,
+                        }
+                      : {
+                          title: `Reactivate ${name}?`,
+                          message: 'They can log in again straight away.',
+                          confirmLabel: 'Reactivate',
+                        },
+                    toggleStatus
+                  )
+                }
+              >
                 {isTogglingStatus ? 'Updating' : status === 'active' ? 'Archive brand' : 'Reactivate brand'}
               </Button>
               {status === 'inactive' && <span className={styles.muted}>Login is blocked while archived.</span>}
@@ -199,7 +237,22 @@ export default function BrandForm({
                   onChange={(e) => setNewPassword(e.target.value)}
                   disabled={isPending}
                 />
-                <Button variant="secondary" size="small" disabled={isPending || !newPassword} onClick={resetPassword}>
+                <Button
+                  variant="secondary"
+                  size="small"
+                  disabled={isPending || !newPassword}
+                  onClick={() =>
+                    confirm(
+                      {
+                        title: `Change ${name}'s password?`,
+                        message: 'Their old password stops working immediately. Share the new one with them.',
+                        confirmLabel: 'Set new password',
+                        danger: true,
+                      },
+                      resetPassword
+                    )
+                  }
+                >
                   {isResetting ? 'Setting' : 'Set new password'}
                 </Button>
               </div>
@@ -207,6 +260,7 @@ export default function BrandForm({
           </div>
         </>
       )}
+      {confirmDialog}
     </div>
   );
 }

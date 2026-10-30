@@ -72,6 +72,16 @@
   filter: invert(1) hue-rotate(180deg);
 }
 
+/* Logos with a file per theme show one and hide the other instead. */
+.forLight,
+:global([data-theme='light']) .forDark {
+  display: none;
+}
+
+:global([data-theme='light']) .forLight {
+  display: block;
+}
+
 .gridAll {
   grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
 }

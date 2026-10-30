@@ -174,7 +174,7 @@ export default function ProfileEditor({
       <PayoutDetailsForm existing={payoutDetails} />
     </div>
 
-    <div className={styles.section}>
+    <div className={styles.section} id="address">
       <p className={styles.sectionTitle}>Shipping address</p>
       <AddressForm existing={address} />
     </div>

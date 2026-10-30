@@ -17,17 +17,17 @@ export interface CreatorCategoryTag {
 
 export interface CreatorRow extends Creator {
   categories: CreatorCategoryTag[];
-  social_profiles: { platform: SocialPlatform; handle: string }[];
+  social_profiles: { platform: SocialPlatform; handle: string; follower_count: number | null }[];
   sample_links: string[];
 }
 
 const CREATOR_SELECT = `*,
-       creator_social_profiles ( platform, handle ),
+       creator_social_profiles ( platform, handle, follower_count ),
        creator_sample_links ( url )`;
 
 function toCreatorRow(row: object, categories: CreatorCategoryTag[]): CreatorRow {
   const { creator_social_profiles, creator_sample_links, ...creator } = row as typeof row & {
-    creator_social_profiles: { platform: SocialPlatform; handle: string }[];
+    creator_social_profiles: { platform: SocialPlatform; handle: string; follower_count: number | null }[];
     creator_sample_links: { url: string }[];
   };
 

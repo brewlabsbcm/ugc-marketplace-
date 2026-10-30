@@ -1,0 +1,49 @@
+.how {
+  margin-bottom: var(--space-6);
+}
+
+/* `.how .eyebrow` outranks the landing root's serif heading rule. */
+.how .eyebrow {
+  margin-bottom: var(--space-4);
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-size: 10.5px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--bcm-ash);
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  padding: var(--space-5);
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius-lg);
+}
+
+.number {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: var(--bcm-accent-dim);
+}
+
+.title {
+  margin-top: var(--space-3);
+  font-weight: 600;
+  color: var(--bcm-crema);
+}
+
+.text {
+  margin-top: var(--space-2);
+  font-size: var(--step--1);
+  line-height: 1.5;
+  color: var(--bcm-ash);
+}

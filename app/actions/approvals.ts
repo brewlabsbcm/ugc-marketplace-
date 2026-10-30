@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { logBriefEvent } from '@/lib/activity';
 import { getAdminSession } from '@/lib/admin/guard';
 import { ROUTES } from '@/lib/routes';
 import type { BriefApprovalStatus } from '@/lib/types';
@@ -46,6 +47,14 @@ export async function sendBriefApprovalRequest(
 
   if (error) return { ok: false, message: 'Could not send that to the brand.' };
 
+  const { data: creator } = await admin.from('creators').select('full_name').eq('id', creatorId).maybeSingle();
+  await logBriefEvent({
+    briefId,
+    creatorId,
+    actor: session.email,
+    summary: `Sent ${creator?.full_name ?? 'a creator'}'s ${stageLabel.trim().toLowerCase()} to the brand for approval`,
+  });
+
   revalidateBrief(brandId, briefId);
   revalidatePath(ROUTES.brand.approvals);
   revalidatePath(ROUTES.brand.home);
@@ -73,10 +82,23 @@ export async function respondToApproval(
     .from('brief_approvals')
     .update({ status: decision, brand_note: note.trim() || null, responded_at: new Date().toISOString() })
     .eq('id', approvalId)
-    .select('id');
+    .select('id, brief_id, creator_id, stage_label');
 
   if (error) return { ok: false, message: 'Could not save your response — please try again.' };
   if (!data || data.length === 0) return { ok: false, message: 'Not permitted.' };
+
+  const row = data[0];
+  const { data: creator } = await createAdminClient().from('creators').select('full_name').eq('id', row.creator_id).maybeSingle();
+  const what = `${creator?.full_name ?? 'a creator'}'s ${row.stage_label.toLowerCase()}`;
+  await logBriefEvent({
+    briefId: row.brief_id,
+    creatorId: row.creator_id,
+    actor: 'The brand',
+    summary:
+      decision === 'approved'
+        ? `Approved ${what}${note.trim() ? `: "${note.trim()}"` : ''}`
+        : `Asked for changes on ${what}: "${note.trim()}"`,
+  });
 
   revalidatePath(ROUTES.brand.approvals);
   revalidatePath(ROUTES.brand.home);

@@ -10,17 +10,23 @@ import {
   recordCommercials,
   sendMou,
   receiveMou,
+  uploadAgreement,
+  acceptSignedAgreement,
+  requestNewSignedAgreement,
   finalizeCreator,
   updateShipping,
   markCreatorCompleted,
   markPaymentComplete,
+  setVideoDueDate,
 } from '@/app/actions/journey';
 import { sendBriefApprovalRequest } from '@/app/actions/approvals';
+import { useConfirm } from '@/components/shared/useConfirm';
 import ChecklistRow from '@/components/shared/ChecklistRow';
 import StatusPill from '@/components/shared/StatusPill';
 import { deriveChecklist, type ShortlistEntry, type CreatorJourney as Journey } from '@/lib/journeyStage';
 import type { BriefApproval, Deliverable, ShippingStatus } from '@/lib/types';
 import { formatDate } from '@/lib/utils';
+import { agreementHref } from '@/lib/agreementLinks';
 import styles from './admin.module.css';
 
 const SEQUENCE = ['Submitted', 'Admin review', 'Approved'];
@@ -182,6 +188,7 @@ function SendApprovalControl({
   const [details, setDetails] = useState('');
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
+  const [confirm, confirmDialog] = useConfirm();
 
   // `approvals` is sorted newest-first (see getApprovalsByCreator), so the
   // first match for this stage is the latest request raised for it.
@@ -242,7 +249,21 @@ function SendApprovalControl({
                 onChange={(e) => setDetails(e.target.value)}
                 disabled={isPending}
               />
-              <Button variant="secondary" size="small" disabled={isPending} onClick={send}>
+              <Button
+                variant="secondary"
+                size="small"
+                disabled={isPending}
+                onClick={() =>
+                  confirm(
+                    {
+                      title: `Send the ${stageLabel.toLowerCase()} to the brand?`,
+                      message: 'It appears in the brand\'s Approvals tab for them to approve or ask for changes.',
+                      confirmLabel: 'Send to brand',
+                    },
+                    send
+                  )
+                }
+              >
                 {isPending ? 'Sending' : 'Send'}
               </Button>
               <Button variant="secondary" size="small" disabled={isPending} onClick={() => setOpen(false)}>
@@ -252,6 +273,7 @@ function SendApprovalControl({
           </>
         ))}
       {error && <p className={styles.queueError}>{error}</p>}
+      {confirmDialog}
     </div>
   );
 }
@@ -261,6 +283,7 @@ function CommercialsFields({ briefId, creatorId, brandId, journey }: StageProps)
   const [notes, setNotes] = useState(journey.commercialNotes ?? '');
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
+  const [confirm, confirmDialog] = useConfirm();
 
   const save = () => {
     setError('');
@@ -293,80 +316,285 @@ function CommercialsFields({ briefId, creatorId, brandId, journey }: StageProps)
           onChange={(e) => setNotes(e.target.value)}
           disabled={isPending}
         />
-        <Button variant="secondary" size="small" disabled={isPending} onClick={save}>
+        <Button
+          variant="secondary"
+          size="small"
+          disabled={isPending}
+          onClick={() =>
+            confirm(
+              {
+                title: journey.commercialsAgreedAt ? 'Update the agreed terms?' : 'Record these terms as agreed?',
+                message: `Rate ${rate.trim() || 'not set'}${notes.trim() ? `, notes: ${notes.trim()}` : ''}. The creator isn't emailed; these go into their agreement.`,
+                confirmLabel: journey.commercialsAgreedAt ? 'Update terms' : 'Record terms',
+              },
+              save
+            )
+          }
+        >
           {journey.commercialsAgreedAt ? 'Update' : 'Record commercials'}
         </Button>
       </div>
       {error && <p className={styles.queueError}>{error}</p>}
+      {confirmDialog}
     </>
   );
 }
 
+/**
+ * The campaign agreement: upload the PDF (or, for agreements handled
+ * elsewhere, paste a link), then check the creator's signed copy and
+ * accept it or ask for a new one. Accepting is what unlocks the creator's
+ * script. "Mark received" stays for an agreement signed outside the
+ * platform.
+ */
 function MouFields({ briefId, creatorId, brandId, journey }: StageProps) {
+  const [file, setFile] = useState<File | null>(null);
   const [link, setLink] = useState(journey.mouLink ?? '');
+  const [note, setNote] = useState('');
+  const [askingAgain, setAskingAgain] = useState(false);
+  const [replacing, setReplacing] = useState(false);
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
+  const [confirm, confirmDialog] = useConfirm();
 
-  const send = () => {
+  const run = (action: () => Promise<{ ok: boolean; message: string }>, after?: () => void) => {
     setError('');
     startTransition(async () => {
-      const result = await sendMou(briefId, creatorId, brandId, link);
+      const result = await action();
       if (!result.ok) setError(result.message);
+      else after?.();
     });
   };
 
-  const receive = () => {
-    setError('');
-    startTransition(async () => {
-      const result = await receiveMou(briefId, creatorId, brandId);
-      if (!result.ok) setError(result.message);
-    });
+  const upload = () => {
+    if (!file) return;
+    const data = new FormData();
+    data.set('briefId', briefId);
+    data.set('creatorId', creatorId);
+    data.set('brandId', brandId);
+    data.set('file', file);
+    run(
+      () => uploadAgreement(data),
+      () => {
+        setFile(null);
+        setReplacing(false);
+      }
+    );
   };
+
+  const agreementLink = journey.mouHasFile ? agreementHref(briefId, creatorId, 'agreement') : journey.mouLink;
+  const signedLink = journey.hasSignedMou ? agreementHref(briefId, creatorId, 'signed') : null;
+
+  const uploadControls = (
+    <div className={styles.mouUpload}>
+      <label className={styles.mouFile}>
+        <input
+          type="file"
+          accept="application/pdf"
+          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          disabled={isPending}
+        />
+        {file ? file.name : 'Choose the agreement PDF'}
+      </label>
+      <Button
+        variant="primary"
+        size="small"
+        disabled={isPending || !file}
+        onClick={() =>
+          confirm(
+            {
+              title: 'Send this agreement to the creator?',
+              message: `${file?.name ?? 'The PDF'} is uploaded and the creator is emailed to download, sign and upload it.`,
+              confirmLabel: 'Upload and email them',
+            },
+            upload
+          )
+        }
+      >
+        {isPending ? 'Uploading' : 'Upload and send to creator'}
+      </Button>
+      {replacing && (
+        <Button variant="ghost" size="small" disabled={isPending} onClick={() => setReplacing(false)}>
+          Cancel
+        </Button>
+      )}
+    </div>
+  );
 
   return (
     <>
       {!journey.mouSentAt && (
-        <div className={styles.actions}>
-          <input
-            className={styles.filterSelect}
-            style={{ flex: 1 }}
-            placeholder="Link to the MOU doc (optional)"
-            value={link}
-            onChange={(e) => setLink(e.target.value)}
-            disabled={isPending}
-          />
-          <Button variant="secondary" size="small" disabled={isPending} onClick={send}>
-            Mark sent
-          </Button>
-        </div>
+        <>
+          {uploadControls}
+          <div className={styles.actions}>
+            <input
+              className={styles.filterSelect}
+              style={{ flex: 1 }}
+              placeholder="Or paste a link to the agreement"
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+              disabled={isPending}
+            />
+            <Button variant="ghost" size="small" disabled={isPending} onClick={() =>
+                confirm(
+                  {
+                    title: 'Mark the agreement as sent?',
+                    message: link.trim()
+                      ? 'The creator is emailed the agreement link to sign.'
+                      : 'The creator is emailed that their agreement is ready to sign. Add the link first if they need it.',
+                    confirmLabel: 'Mark sent and email them',
+                  },
+                  () => run(() => sendMou(briefId, creatorId, brandId, link))
+                )
+              }>
+              Mark sent
+            </Button>
+          </div>
+        </>
       )}
 
       {journey.mouSentAt && !journey.mouReceivedAt && (
-        <div className={styles.actions}>
+        <div className={styles.mouState}>
           <p className={styles.journeyStatusText} style={{ margin: 0 }}>
             Sent {formatDate(journey.mouSentAt)}
-            {journey.mouLink && (
+            {agreementLink && (
               <>
-                {' — '}
-                <a href={journey.mouLink} target="_blank" rel="noreferrer" className={styles.socialLink}>
-                  view
+                {' · '}
+                <a href={agreementLink} target="_blank" rel="noreferrer" className={styles.socialLink}>
+                  view agreement
                 </a>
               </>
             )}
+            {!replacing && (
+              <>
+                {' · '}
+                <button type="button" className={styles.socialLink} onClick={() => setReplacing(true)}>
+                  replace it
+                </button>
+              </>
+            )}
           </p>
-          <Button variant="secondary" size="small" disabled={isPending} onClick={receive}>
-            Mark received
-          </Button>
+          {replacing && uploadControls}
+
+          {journey.signedMouUploadedAt && signedLink ? (
+            <div className={styles.mouSigned}>
+              <p className={styles.journeyStatusText} style={{ margin: 0 }}>
+                <strong>Signed copy uploaded {formatDate(journey.signedMouUploadedAt)}.</strong> Check it, then accept it
+                to unlock the creator&rsquo;s script.{' '}
+                <a href={signedLink} target="_blank" rel="noreferrer" className={styles.socialLink}>
+                  Open signed copy
+                </a>
+              </p>
+              {askingAgain ? (
+                <div className={styles.actions}>
+                  <input
+                    className={styles.filterSelect}
+                    style={{ flex: 1 }}
+                    placeholder="What needs fixing? The creator sees this."
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    disabled={isPending}
+                  />
+                  <Button
+                    variant="danger"
+                    size="small"
+                    disabled={isPending || !note.trim()}
+                    onClick={() =>
+                      confirm(
+                        {
+                          title: 'Ask for a new signed copy?',
+                          message: `The creator is emailed your note ("${note.trim()}") and asked to upload the agreement again.`,
+                          confirmLabel: 'Send back and email them',
+                          danger: true,
+                        },
+                        () =>
+                          run(
+                            () => requestNewSignedAgreement(briefId, creatorId, brandId, note),
+                            () => {
+                              setAskingAgain(false);
+                              setNote('');
+                            }
+                          )
+                      )
+                    }
+                  >
+                    Send back
+                  </Button>
+                  <Button variant="ghost" size="small" disabled={isPending} onClick={() => setAskingAgain(false)}>
+                    Cancel
+                  </Button>
+                </div>
+              ) : (
+                <div className={styles.actions}>
+                  <Button
+                    variant="primary"
+                    size="small"
+                    disabled={isPending}
+                    onClick={() =>
+                      confirm(
+                        {
+                          title: 'Accept the signed copy?',
+                          message: "The agreement is done, and the creator's script unlocks for them once it's shared.",
+                          confirmLabel: 'Accept signed copy',
+                        },
+                        () => run(() => acceptSignedAgreement(briefId, creatorId, brandId))
+                      )
+                    }
+                  >
+                    Accept signed copy
+                  </Button>
+                  <Button variant="ghost" size="small" disabled={isPending} onClick={() => setAskingAgain(true)}>
+                    Ask for a new copy
+                  </Button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className={styles.actions}>
+              <p className={styles.journeyStatusText} style={{ margin: 0, flex: 1 }}>
+                {journey.signedMouFeedback
+                  ? `You asked for a new copy: “${journey.signedMouFeedback}”. Waiting for the creator.`
+                  : 'Waiting for the creator to upload their signed copy.'}
+              </p>
+              <Button
+                variant="ghost"
+                size="small"
+                disabled={isPending}
+                onClick={() =>
+                  confirm(
+                    {
+                      title: 'Mark the agreement as signed?',
+                      message: 'Only for an agreement signed outside the platform. It counts as signed and accepted from now.',
+                      confirmLabel: 'Mark received',
+                    },
+                    () => run(() => receiveMou(briefId, creatorId, brandId))
+                  )
+                }
+              >
+                Mark received (signed elsewhere)
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
       {journey.mouReceivedAt && (
         <p className={styles.journeyStatusText} style={{ marginTop: 0 }}>
-          Sent {formatDate(journey.mouSentAt!)}, received {formatDate(journey.mouReceivedAt)}
+          {journey.mouSentAt ? `Sent ${formatDate(journey.mouSentAt)}, signed` : 'Signed'} and accepted{' '}
+          {formatDate(journey.mouReceivedAt)}
+          {signedLink && (
+            <>
+              {' · '}
+              <a href={signedLink} target="_blank" rel="noreferrer" className={styles.socialLink}>
+                signed copy
+              </a>
+            </>
+          )}
         </p>
       )}
 
       {error && <p className={styles.queueError}>{error}</p>}
+      {confirmDialog}
     </>
   );
 }
@@ -412,6 +640,7 @@ function AgreementFields({ briefId, creatorId, brandId, journey }: StageProps) {
 function FinalizeFields({ briefId, creatorId, brandId, journey }: StageProps) {
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
+  const [confirm, confirmDialog] = useConfirm();
 
   const finalize = () => {
     setError('');
@@ -428,11 +657,26 @@ function FinalizeFields({ briefId, creatorId, brandId, journey }: StageProps) {
           Finalized {formatDate(journey.finalizedAt)}
         </p>
       ) : (
-        <Button variant="secondary" size="small" disabled={isPending} onClick={finalize}>
+        <Button
+          variant="secondary"
+          size="small"
+          disabled={isPending}
+          onClick={() =>
+            confirm(
+              {
+                title: 'Mark this creator as finalized?',
+                message: 'They are locked in for this campaign. The creator isn\'t emailed.',
+                confirmLabel: 'Mark finalized',
+              },
+              finalize
+            )
+          }
+        >
           Mark finalized
         </Button>
       )}
       {error && <p className={styles.queueError}>{error}</p>}
+      {confirmDialog}
     </>
   );
 }
@@ -448,6 +692,7 @@ function ShippingFields({
   const [tracking, setTracking] = useState(journey.shippingTracking ?? '');
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
+  const [confirm, confirmDialog] = useConfirm();
 
   const save = () => {
     setError('');
@@ -491,7 +736,24 @@ function ShippingFields({
           onChange={(e) => setTracking(e.target.value)}
           disabled={isPending}
         />
-        <Button variant="secondary" size="small" disabled={isPending} onClick={save}>
+        <Button
+          variant="secondary"
+          size="small"
+          disabled={isPending}
+          onClick={() =>
+            confirm(
+              {
+                title: `Set shipping to "${SHIPPING_LABEL[status]}"?`,
+                message:
+                  status === 'shipped'
+                    ? `The creator is emailed that their product is on its way${tracking.trim() ? ', with the tracking link' : ''}.`
+                    : 'The creator sees the new shipping status on their campaign. They are not emailed.',
+                confirmLabel: status === 'shipped' ? 'Update and email them' : 'Update shipping',
+              },
+              save
+            )
+          }
+        >
           Update
         </Button>
       </div>
@@ -502,6 +764,62 @@ function ShippingFields({
         </p>
       )}
       {error && <p className={styles.queueError}>{error}</p>}
+      {confirmDialog}
+    </>
+  );
+}
+
+/** When the video is due. Creators see it on their campaign, and a video
+ *  not in by then comes up in the Inbox to chase. */
+function VideoDueDate({ briefId, creatorId, brandId, journey }: StageProps) {
+  const [date, setDate] = useState(journey.videoDueDate ?? '');
+  const [error, setError] = useState('');
+  const [isPending, startTransition] = useTransition();
+  const [confirm, confirmDialog] = useConfirm();
+  const overdue = Boolean(journey.videoDueDate && journey.videoDueDate < new Date().toISOString().slice(0, 10));
+
+  const save = () => {
+    setError('');
+    startTransition(async () => {
+      const result = await setVideoDueDate(briefId, creatorId, brandId, date);
+      if (!result.ok) setError(result.message);
+    });
+  };
+
+  return (
+    <>
+      <div className={styles.actions} style={{ marginBottom: '0.6rem' }}>
+        <span className={overdue ? styles.overdueBadge : styles.muted}>
+          {journey.videoDueDate ? `Due ${formatDate(journey.videoDueDate)}${overdue ? ' · overdue' : ''}` : 'No due date'}
+        </span>
+        <input
+          type="date"
+          className={styles.filterSelect}
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+          disabled={isPending}
+          aria-label="Video due date"
+        />
+        <Button
+          variant="ghost"
+          size="small"
+          disabled={isPending || date === (journey.videoDueDate ?? '')}
+          onClick={() =>
+            confirm(
+              {
+                title: date ? `Set the video due date to ${date}?` : 'Clear the video due date?',
+                message: 'The creator sees it on their campaign. They are not emailed.',
+                confirmLabel: date ? 'Set due date' : 'Clear it',
+              },
+              save
+            )
+          }
+        >
+          {isPending ? 'Saving' : 'Set due date'}
+        </Button>
+      </div>
+      {error && <p className={styles.queueError}>{error}</p>}
+      {confirmDialog}
     </>
   );
 }
@@ -510,15 +828,28 @@ function VideoFields({
   deliverable,
   brandId,
   briefId,
+  creatorId,
+  journey,
 }: {
   deliverable: Deliverable | null;
   brandId: string;
   briefId: string;
+  creatorId: string;
+  journey: ShortlistEntry['journey'];
 }) {
-  if (!deliverable) return <p className={styles.muted}>Not submitted — awaiting creator.</p>;
+  const due = <VideoDueDate briefId={briefId} creatorId={creatorId} brandId={brandId} journey={journey} />;
+  if (!deliverable) {
+    return (
+      <>
+        {due}
+        <p className={styles.muted}>Not submitted — awaiting creator.</p>
+      </>
+    );
+  }
 
   return (
     <>
+      {deliverable.status !== 'approved' && due}
       <StepTracker steps={stepsForDeliverable(deliverable)} />
       <p className={styles.journeyStatusText}>{statusText(deliverable)}</p>
       {deliverable.status === 'rejected' && deliverable.feedback && (
@@ -532,6 +863,7 @@ function VideoFields({
 function CompleteFields({ briefId, creatorId, brandId, journey }: StageProps) {
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
+  const [confirm, confirmDialog] = useConfirm();
 
   const complete = () => {
     setError('');
@@ -548,11 +880,26 @@ function CompleteFields({ briefId, creatorId, brandId, journey }: StageProps) {
           Completed {formatDate(journey.completedAt)}
         </p>
       ) : (
-        <Button variant="secondary" size="small" disabled={isPending} onClick={complete}>
+        <Button
+          variant="secondary"
+          size="small"
+          disabled={isPending}
+          onClick={() =>
+            confirm(
+              {
+                title: 'Mark this creator as completed?',
+                message: "The creator is emailed that the campaign is complete and that payment follows within 15 days of their invoice.",
+                confirmLabel: 'Mark completed and email them',
+              },
+              complete
+            )
+          }
+        >
           Mark creator completed
         </Button>
       )}
       {error && <p className={styles.queueError}>{error}</p>}
+      {confirmDialog}
     </>
   );
 }
@@ -560,6 +907,7 @@ function CompleteFields({ briefId, creatorId, brandId, journey }: StageProps) {
 function PaymentFields({ briefId, creatorId, brandId, journey }: StageProps) {
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
+  const [confirm, confirmDialog] = useConfirm();
 
   const markPaid = () => {
     setError('');
@@ -576,11 +924,26 @@ function PaymentFields({ briefId, creatorId, brandId, journey }: StageProps) {
           Paid {formatDate(journey.paymentCompletedAt)}
         </p>
       ) : (
-        <Button variant="secondary" size="small" disabled={isPending} onClick={markPaid}>
+        <Button
+          variant="secondary"
+          size="small"
+          disabled={isPending}
+          onClick={() =>
+            confirm(
+              {
+                title: 'Mark payment as done?',
+                message: 'Only once the money has actually been sent. The creator is emailed that they have been paid.',
+                confirmLabel: 'Mark paid and email them',
+              },
+              markPaid
+            )
+          }
+        >
           Mark payment done
         </Button>
       )}
       {error && <p className={styles.queueError}>{error}</p>}
+      {confirmDialog}
     </>
   );
 }
@@ -655,8 +1018,10 @@ function CreatorJourneyDetail({
     ? `Finalized ${formatDate(journey.finalizedAt)}`
     : journey.mouReceivedAt
       ? `MOU signed ${formatDate(journey.mouReceivedAt)}`
-      : journey.mouSentAt
-        ? `MOU sent ${formatDate(journey.mouSentAt)} — awaiting signature`
+      : journey.signedMouUploadedAt
+        ? `Signed copy uploaded ${formatDate(journey.signedMouUploadedAt)} — check it`
+        : journey.mouSentAt
+          ? `Agreement sent ${formatDate(journey.mouSentAt)} — awaiting signed copy`
         : journey.commercialsAgreedAt
           ? `Commercials agreed ${formatDate(journey.commercialsAgreedAt)}`
           : undefined;
@@ -697,7 +1062,13 @@ function CreatorJourneyDetail({
         status={status.video}
         summary={deliverables.video ? statusText(deliverables.video) : undefined}
       >
-        <VideoFields deliverable={deliverables.video} brandId={brandId} briefId={briefId} />
+        <VideoFields
+          deliverable={deliverables.video}
+          brandId={brandId}
+          briefId={briefId}
+          creatorId={creatorId}
+          journey={journey}
+        />
         <SendApprovalControl {...approvalProps} stageLabel="Video" />
       </JourneyRow>
 

@@ -109,3 +109,62 @@
   text-transform: uppercase;
   color: var(--bcm-accent);
 }
+
+/* Same pill switch as the brand Briefs page's phase tabs. */
+.tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: 4px;
+  margin-bottom: var(--space-5);
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius-full);
+}
+
+.tab {
+  padding: 0.4rem 0.9rem;
+  border-radius: var(--radius-full);
+  font-size: var(--step--1);
+  color: var(--bcm-ash);
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
+}
+
+.tab:hover {
+  color: var(--bcm-crema);
+}
+
+.tabActive,
+.tabActive:hover {
+  background: var(--bcm-accent);
+  color: var(--bcm-on-accent);
+}
+
+.tabCount {
+  margin-left: 0.2rem;
+  opacity: 0.7;
+}
+
+/* Sort and filters for Find work (only shown with more than one brief). */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: -0.6rem 0 var(--space-5);
+}
+
+.filters select {
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--bcm-line-strong);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--bcm-crema);
+  font-size: var(--step--1);
+}
+
+.clearFilters {
+  font-size: var(--step--1);
+  color: var(--bcm-accent);
+  padding: 0 0.4rem;
+}

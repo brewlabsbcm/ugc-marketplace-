@@ -137,14 +137,10 @@
   display: none;
 }
 
-@media (max-width: 960px) {
-  .actions .apply {
-    display: none;
-  }
-}
-
-/* Tablets: the tabs tighten and the campaign button shortens. */
-@media (max-width: 860px) {
+/* Wordmark, three tabs, theme switch and a button are a lot, so the header
+   gives way in steps: sizes and the button's long label first, then on
+   small screens the tabs drop to a row of their own. */
+@media (max-width: 1024px) {
   .inner {
     gap: var(--space-3);
   }
@@ -177,32 +173,49 @@
   }
 }
 
-/* Phones: the logo, the three tabs and the theme switch fill the row, so
-   the campaign button gives way. Contact and Apply are on the page itself. */
-@media (max-width: 560px) {
-  .tabs {
-    margin-left: auto;
+/* Phones and small tablets: two rows. Logo and theme switch on top, the
+   tabs on their own full-width row under them, so every label fits. The
+   loader's brand word uses .bar and .inner too, so its first row is kept
+   the same height and its word lands exactly where the logo will be. */
+@media (max-width: 720px) {
+  .bar {
+    align-items: flex-start;
+    padding-top: 12px;
   }
 
-  .actions {
+  .inner {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+
+  .inner > :first-child {
+    min-height: 34px;
+    align-items: center;
+  }
+
+  .tabs {
+    order: 3;
+    width: 100%;
     margin-left: 0;
   }
+}
 
+/* The narrowest phones: logo, button and switch no longer fit one row, so
+   the button gives way; the page's own sections carry the same action. */
+@media (max-width: 374px) {
   .actions .cta {
     display: none;
   }
 }
 
-@media (max-width: 420px) {
+@media (max-width: 360px) {
   .tabs {
     font-size: 9px;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.06em;
   }
-}
 
-@media (max-width: 355px) {
-  .themeToggle {
-    display: none;
+  .slash {
+    margin-inline: 4px;
   }
 }
 

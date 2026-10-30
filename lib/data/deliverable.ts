@@ -1,5 +1,8 @@
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { getVideoDueDates, isMissingSchema } from '@/lib/data/schemaGuard';
+import { getCreatorPayByBrief } from '@/lib/data/pricing';
+import { parseWholeNumber } from '@/lib/schemas/brief';
 import type { CreatorDeliverables } from '@/lib/data/brief';
 import type { CreatorJourney } from '@/lib/journeyStage';
 import type { Deliverable, BriefDecision } from '@/lib/types';
@@ -23,6 +26,22 @@ export interface MyBriefView {
   decision: BriefDecision;
   deliverables: CreatorDeliverables;
   journey: CreatorJourney;
+  /** Whether the creator gets the brand's product, and about it (migration 0043). */
+  product: { needed: boolean; details: string | null; returnAfter: boolean };
+  /** Every video they've sent on this campaign and BCN's answer, oldest first. */
+  videoHistory: VideoVersion[];
+  /** What BCN pays them for this campaign, in rupees, when known: the
+   *  recorded rate when it's a number, else the brief's creator pay. */
+  pay: number | null;
+}
+
+export interface VideoVersion {
+  revision: number;
+  content: string;
+  submittedAt: string;
+  status: string;
+  feedback: string | null;
+  decidedAt: string | null;
 }
 
 export async function getMyBriefs(): Promise<MyBriefView[]> {
@@ -33,9 +52,28 @@ export async function getMyBriefs(): Promise<MyBriefView[]> {
   } = await supabase.auth.getUser();
   if (!user) return [];
 
+  // Start from the creator's own accepted brief_creators rows, not from
+  // `briefs`: since Find work (migrations 0025/0032) a creator can also
+  // read every open brief, and reading `briefs` directly pulled all of
+  // those in here as campaigns. RLS ("creator reads own accepted
+  // brief_creators", migration 0009) scopes these rows to the caller; the
+  // decision filter keeps it to briefs they were actually picked for.
+  const { data: links, error: linksError } = await supabase
+    .from('brief_creators')
+    .select(
+      'brief_id, creator_id, decision, commercial_rate, commercial_notes, commercials_agreed_at, mou_link, mou_file_path, mou_sent_at, signed_mou_path, signed_mou_uploaded_at, signed_mou_feedback, mou_received_at, finalized_at, shipping_status, shipping_tracking, shipped_at, delivered_at, completed_at, payment_completed_at'
+    )
+    .eq('decision', 'accepted');
+  if (linksError) throw linksError;
+  if (links.length === 0) return [];
+
   const { data: briefs, error } = await supabase
     .from('briefs')
     .select('*')
+    .in(
+      'id',
+      links.map((l) => l.brief_id)
+    )
     .order('created_at', { ascending: false });
   if (error) throw error;
   if (briefs.length === 0) return [];
@@ -44,27 +82,17 @@ export async function getMyBriefs(): Promise<MyBriefView[]> {
   const brandIds = Array.from(new Set(briefs.map((b) => b.brand_id)));
   const admin = createAdminClient();
 
-  const [
-    { data: brands, error: brandsError },
-    { data: deliverableRows, error: deliverablesError },
-    { data: links, error: linksError },
-  ] = await Promise.all([
-    admin.from('brands').select('id, name').in('id', brandIds),
-    supabase.from('deliverables').select('*').in('brief_id', briefIds),
-    // RLS ("creator reads own accepted brief_creators", migration 0009)
-    // already scopes this to the caller's own rows — no explicit creator-id
-    // filter needed, same reasoning the `briefs` query above already relies
-    // on.
-    supabase
-      .from('brief_creators')
-      .select(
-        'brief_id, decision, commercial_rate, commercial_notes, commercials_agreed_at, mou_link, mou_sent_at, mou_received_at, finalized_at, shipping_status, shipping_tracking, shipped_at, delivered_at, completed_at, payment_completed_at'
-      )
-      .in('brief_id', briefIds),
-  ]);
+  const [{ data: brands, error: brandsError }, { data: deliverableRows, error: deliverablesError }, dueDates, payByBrief] =
+    await Promise.all([
+      admin.from('brands').select('id, name').in('id', brandIds),
+      supabase.from('deliverables').select('*').in('brief_id', briefIds),
+      getVideoDueDates(supabase, briefIds),
+      // Service role: a creator can only read pricing on briefs open in Find
+      // work, and these are briefs they're already accepted on (RLS above).
+      getCreatorPayByBrief(admin, briefIds),
+    ]);
   if (brandsError) throw brandsError;
   if (deliverablesError) throw deliverablesError;
-  if (linksError) throw linksError;
 
   const brandNameById = new Map((brands as { id: string; name: string }[]).map((b) => [b.id, b.name]));
   const linkByBrief = new Map(links.map((l) => [l.brief_id, l]));
@@ -77,8 +105,33 @@ export async function getMyBriefs(): Promise<MyBriefView[]> {
     deliverablesByBrief.set(d.brief_id, entry);
   }
 
+  const videoIds = (deliverableRows as Deliverable[]).filter((d) => d.type === 'video').map((d) => d.id);
+  const historyByDeliverable = new Map<string, VideoVersion[]>();
+  if (videoIds.length) {
+    const { data: revisions, error: revisionsError } = await supabase
+      .from('deliverable_revisions')
+      .select('deliverable_id, revision, content, submitted_at, status, feedback, decided_at')
+      .in('deliverable_id', videoIds)
+      .order('revision', { ascending: true });
+    if (revisionsError && !isMissingSchema(revisionsError)) throw revisionsError;
+    for (const r of revisions ?? []) {
+      const list = historyByDeliverable.get(r.deliverable_id) ?? [];
+      list.push({
+        revision: r.revision,
+        content: r.content,
+        submittedAt: r.submitted_at,
+        status: r.status,
+        feedback: r.feedback,
+        decidedAt: r.decided_at,
+      });
+      historyByDeliverable.set(r.deliverable_id, list);
+    }
+  }
+
   return briefs.map((b) => {
     const link = linkByBrief.get(b.id);
+    const video = deliverablesByBrief.get(b.id)?.video ?? null;
+    const recordedPay = link?.commercial_rate ? parseWholeNumber(link.commercial_rate) : null;
     return {
       briefId: b.id,
       title: b.title,
@@ -86,12 +139,19 @@ export async function getMyBriefs(): Promise<MyBriefView[]> {
       brandName: brandNameById.get(b.brand_id) ?? '',
       decision: link?.decision ?? 'pending',
       deliverables: deliverablesByBrief.get(b.id) ?? { script: null, video: null },
+      product: { needed: b.product_needed ?? false, details: b.product_details ?? null, returnAfter: b.product_return ?? false },
+      videoHistory: video ? historyByDeliverable.get(video.id) ?? [] : [],
+      pay: recordedPay ?? payByBrief.get(b.id) ?? null,
       journey: {
         commercialRate: link?.commercial_rate ?? null,
         commercialNotes: link?.commercial_notes ?? null,
         commercialsAgreedAt: link?.commercials_agreed_at ?? null,
         mouLink: link?.mou_link ?? null,
+        mouHasFile: Boolean(link?.mou_file_path),
         mouSentAt: link?.mou_sent_at ?? null,
+        signedMouUploadedAt: link?.signed_mou_uploaded_at ?? null,
+        hasSignedMou: Boolean(link?.signed_mou_path),
+        signedMouFeedback: link?.signed_mou_feedback ?? null,
         mouReceivedAt: link?.mou_received_at ?? null,
         finalizedAt: link?.finalized_at ?? null,
         shippingStatus: link?.shipping_status ?? 'not_shipped',
@@ -100,6 +160,7 @@ export async function getMyBriefs(): Promise<MyBriefView[]> {
         deliveredAt: link?.delivered_at ?? null,
         completedAt: link?.completed_at ?? null,
         paymentCompletedAt: link?.payment_completed_at ?? null,
+        videoDueDate: dueDates.get(`${b.id}:${link?.creator_id}`) ?? null,
       },
     };
   });

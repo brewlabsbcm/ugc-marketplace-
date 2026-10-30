@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import DataTable, { type Column } from '@/components/shared/DataTable';
 import StatusPill from '@/components/shared/StatusPill';
 import Button from '@/components/shared/Button';
+import { useConfirm } from '@/components/shared/useConfirm';
 import SocialHandleList from '@/components/admin/SocialHandleList';
 import { reviewCreator } from '@/app/actions/review';
 import { languageLabel } from '@/lib/languages';
@@ -16,6 +17,7 @@ export default function CreatorQueue({ rows }: { rows: CreatorRow[] }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
+  const [confirm, confirmDialog] = useConfirm();
 
   const visible = rows.filter((c) => c.status === 'applied' || c.status === 'in_review');
 
@@ -26,6 +28,24 @@ export default function CreatorQueue({ rows }: { rows: CreatorRow[] }) {
       if (!result.ok) setError(result.message);
     });
   };
+
+  // Approving or rejecting emails the creator, so both ask first.
+  const ask = (c: CreatorRow, status: 'approved' | 'rejected') =>
+    confirm(
+      status === 'approved'
+        ? {
+            title: `Approve ${c.full_name}?`,
+            message: `${c.full_name} is emailed that they're on the roster, and can see and apply to briefs in Find work.`,
+            confirmLabel: 'Approve and email them',
+          }
+        : {
+            title: `Reject ${c.full_name}?`,
+            message: `${c.full_name} is emailed that their application wasn't accepted.`,
+            confirmLabel: 'Reject and email them',
+            danger: true,
+          },
+      () => review(c.id, status)
+    );
 
   const columns: Column<CreatorRow>[] = [
     { header: 'Creator', cell: (c) => <span className={styles.name}>{c.full_name}</span> },
@@ -40,10 +60,10 @@ export default function CreatorQueue({ rows }: { rows: CreatorRow[] }) {
       header: 'Action',
       cell: (c) => (
         <div className={styles.actions} onClick={(e) => e.stopPropagation()}>
-          <Button variant="secondary" size="small" disabled={isPending} onClick={() => review(c.id, 'approved')}>
+          <Button variant="secondary" size="small" disabled={isPending} onClick={() => ask(c, 'approved')}>
             Approve
           </Button>
-          <Button variant="danger" size="small" disabled={isPending} onClick={() => review(c.id, 'rejected')}>
+          <Button variant="danger" size="small" disabled={isPending} onClick={() => ask(c, 'rejected')}>
             Reject
           </Button>
           <Button variant="ghost" size="small" href={`${ROUTES.admin.creators}/${c.id}/edit`}>
@@ -57,6 +77,7 @@ export default function CreatorQueue({ rows }: { rows: CreatorRow[] }) {
   return (
     <div>
       {error && <p className={styles.queueError}>{error}</p>}
+      {confirmDialog}
 
       <DataTable
         columns={columns}

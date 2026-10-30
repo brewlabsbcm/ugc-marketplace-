@@ -418,3 +418,130 @@ More importantly, the frames showed the *actual* mechanic is the opposite of bot
 - **Middleware skips the Supabase refresh when no keys are set**, in any environment. A fresh checkout's landing page threw on every request otherwise. Deployments with keys are unaffected, and the admin check runs before this point either way; per RULES.md the real boundary is RLS.
 - **Verified in a real browser this time**, unlike the two reverted attempts: headless Chrome screenshots in both themes at desktop and phone width, scripted checks of the player, the theme switch, the form's validation and failure path, reduced motion, which cards play and whether any repeat, and frame timing on a production build with the GPU in use.
 - No new dependencies.
+
+### 2026-10-26: Portals and auth pages share the landing theme
+
+**The creator, brand and admin portals, their login and password pages, the application form, the "Under review" screen and the creator agreement gate now render inside the landing page's theme root** (`components/home/LandingRoot.tsx`), with the landing wordmark and its light/dark switch.
+
+- **One wrapper, not a per-screen restyle.** Portal styles read the `--bcm-*` tokens, and the landing root already re-points those at the landing palette for each theme. Wrapping `DashboardShell`, `AuthPageShell`, `PendingStage` and `AgreementGate` (and routing `/admin/login` through `AuthPageShell`) moves every portal screen at once, light theme included. The theme choice is the one saved by the landing page's switch, so it carries between the site and the portals.
+- **Two new tokens, defaulted outside the landing root:** `--bcm-on-accent` (text on an accent fill; it was `--bcm-black`, which is white in the light theme) and `--radius-button` (landing buttons are pills).
+- **Hard-coded dark colours removed** from `.glass` (`globals.css`), the dashboard glows and link hover, and the danger button border, so they follow the theme.
+- **Headings inside the portals are now the landing serif**, through the landing root's heading rule. Kept on purpose: it is what makes the portals read as the same product.
+- **Fixed in passing:** `DashboardShell`'s phone rules sat above the full-height sticky sidebar rules and lost to them, so on a phone the sidebar filled the whole screen.
+- Privacy and Terms still use the old text logo; they were out of scope.
+- Verified in headless Chrome: auth pages and the admin portal in both themes and at phone width. Creator and brand dashboards share `DashboardShell` and were not opened, for want of test accounts.
+
+### 2026-10-26: Creator and brand portals lead with the next step
+
+**Every creator and brand home now opens on one "Your next step" card, worked out from their real data, and every status is in plain words for whoever is reading.** A walkthrough as a first-time user found both portals showed status everywhere but never said what to do: a new creator's home was a meme with no way to the open briefs, signing the campaign agreement didn't count as an action, and brands read BCN's own vocabulary (MOU, commercials, "finalized", "admin review").
+
+- **One source for "what now".** `lib/nextStep.ts` (unit tested) decides the next step for a creator's campaign, the brand home, and a brief's one-line status. The home card, each campaign card, each home row and the "waiting on you" count all read it, so they cannot disagree.
+- **Labels per audience.** `deriveJourneyStage` now has plain wording for the creator and for the brand; nothing outside admin uses it. Admin's own tracking (`deriveChecklist`, the journey rows) is unchanged.
+- **Menus named for the job:** the creator's Opportunities and Projects are now "Find work" and "My campaigns". Routes are unchanged.
+- **Links land on the thing.** Home rows open the exact campaign (`/creator/briefs#campaign-{id}`) or brief, expanded (`/brand/dashboard#brief-{id}`), instead of a list page.
+- **Brands see waiting approvals from anywhere**: a count on the Approvals menu item. `BrandShell` is now an async server component that fetches it, one extra query per brand page.
+- **"How it works"** (four steps) shows only while someone has nothing started, so it needs no dismissing.
+- Status pills are sentence case now; CSS `capitalize` was turning sentence labels into Title Case.
+- Admin was not changed: it is the internal team, not a first-time user.
+- Verified with a temporary preview route rendering the real components and shell with sample data (removed before finishing), in both themes and at phone width. The live creator and brand dashboards were not opened, for want of test accounts.
+
+### 2026-10-26: Campaign agreements are signed and returned as files
+
+**The per-campaign agreement is no longer a click-to-sign button.** BCN uploads the agreement PDF for a creator on a brief; the creator downloads it, signs it (print and scan, or a PDF app) and uploads the signed copy; BCN opens it and either accepts it or asks for a new one with a note. Accepting is what sets `mou_received_at` and unlocks the creator's script, so a creator can no longer unlock it themselves. Chosen over on-platform drawn signatures and over an Aadhaar eSign provider: simplest to run, no per-signature cost, and BCN keeps the signed document itself.
+
+- **Migration 0039** (apply in the SQL Editor): `mou_file_path`, `signed_mou_path`, `signed_mou_uploaded_at`, `signed_mou_feedback` on `brief_creators`, and a private `agreements` Storage bucket (PDF and images, 10 MB). The bucket has no access policies: only the server reads and writes it, through the service role, after checking the caller (`app/actions/journey.ts`, `app/actions/creator-journey.ts`).
+- **Downloads** go through `/api/agreements/{brief}/{creator|me}/{agreement|signed}`, which allows an admin or the creator the row belongs to, returns 404 to anyone else (never confirming a file exists), and redirects to a one-minute signed URL.
+- **Every upload gets a new file name**, so nothing is overwritten. Replacing the agreement clears any signed copy of the old one.
+- **Emails:** the creator gets "Your campaign agreement is ready to sign" when it is uploaded and a note if a new copy is needed; the two admin addresses get one when a signed copy arrives. Admin's Action Required queue says "Signed agreement uploaded — check it and accept".
+- **Kept:** pasting a link instead of uploading, and "Mark received (signed elsewhere)" for agreements signed outside the platform. `acceptMou` (the creator's click-to-sign) is removed.
+- Server actions accept up to 11 MB bodies now (`next.config.mjs`), for the uploads.
+- Verified: build, unit tests for the creator's next step at each agreement state, the download route refusing anonymous and unknown requests, and the creator and admin screens in a temporary preview with sample data. A real upload and download need migration 0039 applied first.
+
+### 2026-10-30: Brands track the brief, not each creator, and brief size is asked as numbers
+
+**A brand's brief shows one project tracker** (Brief approved, Creators picked, Videos approved, Campaign complete), not a status and step row per creator. Agreements and shipping are BCN's job, so they are no longer steps a brand sees. The script is not shown to brands on the Briefs page either. Logic is `brandBriefProgress` in `lib/nextStep.ts`, unit tested; the brand home's brief lines use the same status text.
+
+- **Creators picked** counts against the number the brief asked for; **Videos approved** and **Campaign complete** count the creators on it, since the platform tracks one video per creator. A brief asking for more videos than creators shows its "{n} videos" target in the card and About, not in the tracker.
+- **Migration 0040** (apply in the SQL Editor): `creators_needed`, `videos_needed`, `max_budget` (whole rupees) on `briefs`, nullable and additive. Until it is applied, a brand cannot send a brief, because the brand form writes those columns.
+- **Pay per creator** stays in `estimated_pay` as text. Brands pick it from a fixed list of ranges.
+- **These are the brand's answers, so admin does not ask them.** Creators, videos, max budget, pay per creator and content format are only on the brand's New brief form. Admin's brief form shows them read-only ("From the brand") and its save never writes those columns, so editing a brief in admin can't clear what the brand sent. A brief admin creates itself has none of them, so its Find work card shows no pay or format badges.
+
+### 2026-10-30: BCN reviews, edits and shares briefs with creators; BCN can also write one
+
+**The usual flow:** a brand sends a brief (`/brand/briefs/new`), BCN approves or declines it, edits it, then ticks **Share with creators**, which opens it in Find work (`open_for_applications`).
+
+- **BCN can also write a brief for a brand:** "New brief" on Brands & Briefs → Briefs, same place as "New brand", at `/admin/briefs/new` with a brand picker (`?brand=` preselects it; a brand's own page links there). It asks only what BCN owns (title, message, deliverables, deadline, platform), not the brand's answers. It is shared with the brand on creation (`shared_at`, which the brand's read policy needs for BCN-made briefs), and goes to creators the same way, via Share with creators. The old per-brand page `/admin/brands/[id]/briefs/new` and "Duplicate for a new round" are gone.
+
+- **"Share with brand" is gone** (`shareBriefWithBrand`). A brand already sees the brief it sent, and a brief BCN writes is shared with the brand when it is created.
+- **"Shared" now means shared with creators.** One status, `adminBriefStatus` in `lib/nextStep.ts` (unit tested), shown as the same pill on the brand's brief list, the all-briefs list and the brief overview: Needs your review, Declined, Shared with creators, Applications closed (not open, creators already on it), Not shared with creators. The dashboard's "Live briefs" counts briefs open in Find work.
+- **A brand's brief can't go to creators before it is approved.** The checkbox is disabled until then ("Approve the brief first…"), and `updateBrief` refuses it server-side as well.
+- Briefs BCN created before this keep working. One BCN made but never shared with the brand stays hidden from the brand, as before.
+
+### 2026-10-30: Brand requests inbox, two prices, and Publish to Find work
+
+**Admin Briefs is an inbox first.** Tabs with counts: Requests (brand briefs not reviewed yet), Not published, Published, Closed, All; it opens on Requests when there are any. The dashboard has a "Brief requests" card linking there. Grouping is `adminBriefStatus` in `lib/nextStep.ts` (unit tested), now worded New request / Declined / Published / Closed / Not published.
+
+**Two prices, kept apart.** The brand's price (`estimated_pay`, `max_budget` on `briefs`) is what the brand offered and stays as sent. BCN sets its own **creator pay** (whole rupees per creator), the only price creators see in Find work. It lives in a new table, `brief_pricing` (**migration 0041**, apply in the SQL Editor), not a column on `briefs`: brands can read their own `briefs` rows and RLS can't hide one column, so a separate table with no brand policy is what keeps BCN's margin from the brand. Creators read it only for briefs open to them. Until 0041 is applied, every read falls back to "no price" instead of failing; setting a price says to apply it.
+
+**One brief page, in the order of the job:** what the brand asked for, the brief (creators read this), Pricing (brand's price beside BCN's creator pay, with "5 creators × ₹8,000 = ₹40,000 · leaves ₹1,10,000 of the ₹1,50,000 budget", or "… over"), who sees it, then one action bar. A three-step tracker on top: Review the request → Edit and set creator pay → Publish to Find work.
+
+- Buttons replace the old "Share with creators" checkbox, and every one saves the form too: a request has Decline (confirm, emails the brand), "Accept, publish later", Save draft and **Publish to Find work**; a published brief has Save changes and Close applications; a closed one has Reopen in Find work.
+- **Publishing needs a creator pay** (button disabled, and `updateBrief` refuses). Publishing a request also accepts it and emails the brand, so there is no separate Approve step. Declining also takes it out of Find work.
+- Admin's New brief can set creator pay up front.
+- Find work no longer reads `estimated_pay` at all. Known gap: `briefs` columns are still readable through the API by any creator who can see an open brief, so a determined creator could read the brand's `estimated_pay`/`max_budget` there. Closing that needs those two columns moved out of `briefs` the same way.
+
+### 2026-10-30: Shortlist creators by name; adding never resets anyone else
+
+**On a brief's Actions tab, BCN adds creators by typing**: name, @handle, email, city or category, matches as you type (arrows and Enter, or click), optional category filter to browse. A pick is on the brief at once: no separate Save, the creator is emailed, their journey appears below, and a pending Find work application from them is marked shortlisted. Each creator on the brief has Remove; if BCN has already done anything with them there (terms, agreement, shipping, script/video, completion, payment), it asks first. `ShortlistPicker.tsx`, actions `addToShortlist` / `removeFromShortlist`.
+
+**Fixed a data-loss bug.** Saving the old checkbox shortlist (and accepting a Find work applicant) deleted every `brief_creators` row on the brief and re-inserted them with only `decision`, which wiped every existing creator's rate, agreement, shipping, completion and payment on that brief. `addCreatorsToBrief` now only inserts rows that don't exist, and removal deletes just the one row. Journeys already reset by the old code can't be recovered from the app.
+
+**Find work applicants are found and shortlisted from the same place.** Admin Briefs shows "{n} applied" on any brief with waiting applications, and its button becomes "See applicants", opening the brief on its Actions tab (`?tab=actions`), whose tab carries the count. The "Applied through Find work" card shows each applicant's handle, city, categories, message and a profile link, with Add to shortlist (same insert-only path as adding by name; the page refreshes so they appear on the shortlist at once) or Decline. Applicants are also tagged "Applied" in the name search. Declining still sends no email; the creator sees "Declined" in Find work.
+
+### 2026-10-30: Preview a creator's socials and work before shortlisting
+
+**"Preview profile and work"** on each Find work applicant, and **"Preview"** on each name-search result, opens a side panel (`CreatorPreview.tsx`) with Add to shortlist / Decline in its footer, so BCN judges and decides without leaving the brief. It shows each social with follower count and an Open link to the real profile (Instagram doesn't let a profile be shown inside another site, so profiles always open in a new tab), the application message, sample work playing in place, then bio, styles, languages, setup, turnaround and rate band, with a link to the full profile.
+
+- Sample links are previewed by `samplePreview` in `lib/sampleLinks.ts` (unit tested): video files play in a `<video>`; YouTube (watch, Shorts, youtu.be), Instagram posts and reels, Google Drive files and Vimeo load their own embed; anything else is a link. The report-only CSP lists those embed hosts (`frame-src`) and `media-src`, so an enforcing policy later won't silently break it.
+- Admin's creator rows now include `follower_count`.
+- **Demo applicants:** `scripts/seed-demo-applicants.mjs` (run with `node --env-file=.env.local …`, `--remove` to undo) adds five approved demo creators with Instagram handles, follower counts and sample work (the site's own UGC reels), each with a pending application on the demo "Smart plug unboxing and setup" brief. It uses the admin API because a creator needs a real auth user. Sample links point at `http://localhost:3000` unless `DEMO_MEDIA_BASE` is set.
+
+### 2026-10-30: Every major step asks first
+
+No decision happens on a single click anywhere in the three portals. Anything that emails someone, changes what someone else sees, or can't easily be undone opens a confirmation saying exactly that (who is emailed, what changes, whether it can be taken back). Plain edits (saving a profile, payout or address, a brief's wording, brand details) don't ask. One helper, `useConfirm` in `components/shared/useConfirm.tsx`, over the existing `ConfirmDialog`, which now focuses Cancel first (so a stray second Enter cancels) and takes Esc for itself (so it doesn't also close a drawer behind it).
+
+- **Admin, brief:** add a creator (search click or Enter, preview drawer, applicant card), decline an applicant, remove a creator, change a creator's decision, accept a request, publish, reopen, close applications (decline and delete already asked), create a brief for a brand.
+- **Admin, creator journey:** record terms, upload or mark sent the agreement, accept a signed copy, ask for a new copy, mark received, finalize, update shipping (says when it emails), mark completed, mark paid, share or update the script, approve a video or ask for changes, send a stage to the brand for approval; the Action Required queue's Mark received / Mark shipped.
+- **Admin, accounts:** approve or reject a creator application, create a brand, archive or reactivate a brand, set a brand's password (archiving a creator already asked).
+- **Brand:** approve, or ask for changes on, an approval; send a new brief to BCN (deactivating the account already asked).
+- **Creator:** apply to a brief, agree to the Creator Agreement, send the signed campaign agreement, submit a video link, submit the sign-up application (deactivating already asked).
+
+### 2026-10-30: Admin operations — inbox, leads, threads, bulk work, timeline, search, directory
+
+What an admin running many briefs needs, from the PM review. **Migration 0042** (apply in the SQL Editor) adds `brief_messages`, `brief_creators.video_due_date`, `briefs.owner_email`, `brief_events`, `email_log` and `leads`. Until it's applied every read falls back to empty (`lib/data/schemaGuard.ts`), and writes that need it say so.
+
+- **Inbox** (`/admin/inbox`, replaces Action Required; the old URL redirects): everything waiting on BCN across all briefs — brand requests and replies, applicants, briefs live without creator pay, agreements to send or check or chase (unsigned 5+ days), products to ship, scripts to share, videos to review or chase (past their due date), brand change requests, payments due. Each has an age and, past its grace period (`INBOX_GRACE_DAYS` in `lib/inbox.ts`, unit tested), shows "Overdue N days"; overdue first, then oldest. Filters by area and brand. The dashboard and each brief's overview read from it.
+- **Leads** (Brands & Briefs → Leads): the landing-page enquiry form now saves to `leads` before emailing, and reports success if either worked. New / Contacted / Closed, with Email them.
+- **Thread with the brand on each brief** (`brief_messages`): BCN writes from the brief page (confirmed, brand emailed); the brand replies from its Briefs page (team emailed, lands in the Inbox). Declining a request asks for a reason, which goes in the email and on the thread.
+- **Video due date per creator**: set from the brief's deadline when they're added, editable on the journey's video row and in bulk; creators see it on their campaign card (red when late); overdue ones are chased from the Inbox.
+- **Casting**: applicants can be sorted (newest, followers) and filtered (city, language, rate band). Several applicants or search results can be added (or declined) together with one confirmation; each creator is still emailed. The shortlist shows "N of M picked" against the brief's creators_needed, and once full offers "Close applications and decline the rest" (declined applicants aren't emailed). Briefs list has a Picked column.
+- **Bulk steps** on a brief (2+ creators): share one script with several creators (`shareScriptToMany`), send the agreement link, mark shipped with per-creator tracking, set due dates, mark completed — one confirmation naming everyone.
+- **Timeline tab** on each brief: every step (who, when), BCN's internal notes, and every email sent about it (`brief_events` + `email_log`, written by `logBriefEvent` / `sendEmail`, which logs every email with its brief/creator/brand). **Owner** per brief (overview picker; Briefs list Owner column and "Only mine").
+- **Global search** (sidebar or ⌘K): brands, briefs, creators (name, email, city, handle), leads.
+- **Creator directory**: search, language and follower filters, a Followers column; each creator has a **history page** (`/admin/creators/[id]`) with campaigns, on-time video rate, earnings paid/owed (recorded rate when numeric, else brief creator pay; `lib/creatorStats.ts`, unit tested), applications, and emails sent.
+- **Brand overview** on each brand's page: active campaigns, approvals waiting on them, last message, last heard from them, with the waiting approvals and recent messages listed. (Brand budget vs creator cost and margin were shown at first and removed the same day at the user's request.)
+- **Demo leads**: `scripts/seed-demo-leads.mjs` (`--remove` to undo) adds six enquiries in New / Contacted / Closed, emails @demo-seed.example.com.
+
+- **No ratings or private notes on applicants** (removed the same day at the user's request): the 1–5 fit rating, the private note and "sort by your rating" are gone, and `application_reviews` was taken out of migration 0042 before it was applied.
+
+### 2026-10-30: Creator and brand flow — filters, shipping, versions, earnings, drafts, product, references, creator preview
+
+From the creator/brand PM review. **Migration 0043** (apply in the SQL Editor) adds brief drafts, product and reference fields, `brief_reference_files` (+ private `brief-references` bucket) and `deliverable_revisions`. Reads fall back to empty and saving a draft says to apply it until then.
+
+- **Find work filters (C3)**: sort (newest, highest pay, closing soon) and filter by platform, format, minimum pay and deadline window; only platforms/formats some brief asks for are offered; shown when a tab has 2+ briefs.
+- **Product and shipping on the creator's campaign (C9)**: what the product is, shipping status (not shipped / on its way / delivered), the tracking link only when BCN added one, "send it back" when the brand wants it returned, and "Add your shipping address →" (to Profile #address) when the product hasn't shipped and they have no address.
+- **Video versions (C12)**: a trigger on `deliverables` records every video submission and BCN's answer in `deliverable_revisions` (existing videos backfilled as their current version). The creator's video section shows "Your versions" with each link and BCN's note.
+- **Earnings on completed campaigns (C14)**: inside each completed or paid campaign, the amount (recorded rate if numeric, else the brief's creator pay, read server-side) and "Paid on …" or "Payment pending".
+- **Brief drafts and references (B2)**: brands can Save draft (BCN never sees drafts: excluded from every admin list, the Inbox, search and the brief page) and Send to BCN; Briefs has a Drafts tab, Home prompts to finish one, drafts can be deleted. A draft or waiting brief opens in full at `/brand/briefs/[id]/edit`; the guard trigger lets the brand change what it asked for only while draft/pending, and only move draft → pending. Optional references: up to 5 links and 5 files (photos/PDF, 10 MB), opened only by that brand or an admin (`/api/brief-references/[id]`).
+- **Product section (B3)**: whether creators need the product, what it is, units, and whether it's returned. Shown to the brand under About, to admin under "What the brand asked for" (with references), and to the creator on the campaign.
+- **Creator preview for brands (B7)**: "View profile" on a creator in the brand's brief shows city, category, languages, Instagram with followers, and sample work playing in place. No email, phone or rate.

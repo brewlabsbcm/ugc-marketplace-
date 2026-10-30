@@ -3,10 +3,12 @@ import DashboardShell, { type NavItem } from '@/components/shared/DashboardShell
 import { signOut } from '@/app/actions/auth';
 import { ROUTES } from '@/lib/routes';
 
+/** Named for what a first-time creator is trying to do: find work to
+ *  apply for, then do the work they got. */
 const NAV: NavItem[] = [
   { label: 'Home', href: ROUTES.creator.dashboard },
-  { label: 'Projects', href: ROUTES.creator.briefs },
-  { label: 'Opportunities', href: ROUTES.creator.opportunities },
+  { label: 'Find work', href: ROUTES.creator.opportunities },
+  { label: 'My campaigns', href: ROUTES.creator.briefs },
   { label: 'Profile', href: ROUTES.creator.profile },
   { label: 'Account', href: ROUTES.creator.settings },
 ];

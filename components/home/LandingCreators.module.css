@@ -17,29 +17,9 @@
   align-items: flex-start;
 }
 
-.reel {
-  width: min(15rem, 60%);
-  aspect-ratio: 9 / 16;
-  margin-top: var(--space-7);
-  border-radius: var(--lp-radius-card);
-  overflow: hidden;
-  background: var(--lp-field-hi);
-  box-shadow: var(--lp-card-shadow);
-}
-
-.reelVideo {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
 @media (max-width: 960px) {
   .layout {
     grid-template-columns: 1fr;
     gap: var(--space-7);
-  }
-
-  .reel {
-    display: none;
   }
 }

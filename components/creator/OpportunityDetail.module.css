@@ -59,3 +59,11 @@
   border-top: 1px solid var(--bcm-line);
   max-width: 420px;
 }
+
+/* What happens after applying, under the button or the applied pill. */
+.nextNote {
+  margin-top: var(--space-3);
+  font-size: var(--step--1);
+  line-height: 1.5;
+  color: var(--bcm-ash);
+}

@@ -1,0 +1,22 @@
+.reel {
+  width: min(15rem, 60%);
+  aspect-ratio: 9 / 16;
+  margin-top: var(--space-7);
+  border-radius: var(--lp-radius-card);
+  overflow: hidden;
+  background: var(--lp-field-hi);
+  box-shadow: var(--lp-card-shadow);
+}
+
+.reelVideo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Sections stack below this width; the reel would sit alone mid-page. */
+@media (max-width: 960px) {
+  .reel {
+    display: none;
+  }
+}

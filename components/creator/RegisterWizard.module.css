@@ -79,7 +79,7 @@
 .stepNow .stepIndex {
   border-color: var(--bcm-accent);
   background: var(--bcm-accent);
-  color: var(--bcm-black);
+  color: var(--bcm-on-accent);
 }
 
 .stepLabel {
