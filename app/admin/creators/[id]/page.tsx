@@ -4,6 +4,7 @@ import AdminShell from '@/components/admin/AdminShell';
 import Button from '@/components/shared/Button';
 import StatusPill from '@/components/shared/StatusPill';
 import CreatorPreviewButton from '@/components/admin/CreatorPreviewButton';
+import InviteCreatorButton from '@/components/admin/InviteCreatorButton';
 import { getAdminSession } from '@/lib/admin/guard';
 import { getCreatorHistory } from '@/lib/data/creatorHistory';
 import { stageTone } from '@/lib/journeyStage';
@@ -18,13 +19,15 @@ const APPLICATION_LABEL = { pending: 'Waiting', shortlisted: 'Shortlisted', decl
 
 /** One creator's record across BCN: track record, every campaign and where
  *  it stands, every application, and every email sent. */
-export default async function CreatorHistoryPage({ params }: { params: { id: string } }) {
+export default async function CreatorHistoryPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  const params = await paramsPromise;
   const session = await getAdminSession();
   if (!session) redirect(ROUTES.admin.login);
 
-  const history = await getCreatorHistory(params.id);
+  const owner = session.role === 'owner';
+  const history = await getCreatorHistory(params.id, { includePayment: owner });
   if (!history) notFound();
-  const { creator, campaigns, applications, emails, stats } = history;
+  const { creator, campaigns, applications, emails, stats, payout, address } = history;
   const followers = Math.max(0, ...creator.social_profiles.map((p) => p.follower_count ?? 0));
   const briefHref = (brandId: string, briefId: string) => `${ROUTES.admin.brands}/${brandId}/briefs/${briefId}?tab=actions`;
 
@@ -40,9 +43,14 @@ export default async function CreatorHistoryPage({ params }: { params: { id: str
         <div className={styles.sectionHead}>
           <span className={styles.filterBar} style={{ marginBottom: 0 }}>
             <StatusPill status={creator.status} />
-            <span className={styles.muted}>{creator.email}</span>
+            <span className={styles.muted}>
+              {[creator.email, creator.phone].filter(Boolean).join(' · ') || 'No contact details yet'}
+            </span>
           </span>
           <span className={styles.ctaGroup}>
+            {!creator.auth_user_id && creator.status === 'approved' && (
+              <InviteCreatorButton creatorId={creator.id} name={creator.full_name} email={creator.email} />
+            )}
             <CreatorPreviewButton creator={creator} />
             <Button variant="ghost" size="small" href={`${ROUTES.admin.creators}/${creator.id}/edit`}>
               Edit profile
@@ -67,6 +75,54 @@ export default async function CreatorHistoryPage({ params }: { params: { id: str
             <p className={styles.detailValue}>
               {formatINR(stats.paid)} paid{stats.owed > 0 && ` · ${formatINR(stats.owed)} owed`}
             </p>
+          </div>
+        </div>
+      </div>
+
+      <div className={styles.card}>
+        <p className={styles.cardTitle}>{owner ? 'Payment and shipping' : 'Shipping'}</p>
+        <p className={styles.muted}>{owner ? 'Only BCN owners see payment details. Brands never see either.' : 'Brands never see this.'}</p>
+        <div className={styles.statGrid} style={{ marginBottom: 0, marginTop: '1rem' }}>
+          {owner && (
+            <div>
+              <p className={styles.detailLabel}>Payment details</p>
+              {payout ? (
+                <p className={styles.detailValue}>
+                  {[
+                    payout.upi_id && `UPI: ${payout.upi_id}`,
+                    payout.account_holder_name,
+                    payout.bank_name,
+                    payout.account_number && `A/c ${payout.account_number}`,
+                    payout.ifsc && `IFSC ${payout.ifsc}`,
+                    payout.pan_number && `PAN ${payout.pan_number}`,
+                  ]
+                    .filter(Boolean)
+                    .map((line) => (
+                      <span key={line as string} style={{ display: 'block' }}>
+                        {line}
+                      </span>
+                    ))}
+                </p>
+              ) : (
+                <p className={styles.muted}>Not shared yet.</p>
+              )}
+            </div>
+          )}
+          <div>
+            <p className={styles.detailLabel}>Shipping address</p>
+            {address ? (
+              <p className={styles.detailValue}>
+                {address.recipient_name}
+                <span style={{ display: 'block' }}>
+                  {[address.address_line1, address.address_line2, address.city, address.state, address.pincode]
+                    .filter(Boolean)
+                    .join(', ')}
+                </span>
+                <span style={{ display: 'block' }}>{address.phone}</span>
+              </p>
+            ) : (
+              <p className={styles.muted}>Not shared yet.</p>
+            )}
           </div>
         </div>
       </div>

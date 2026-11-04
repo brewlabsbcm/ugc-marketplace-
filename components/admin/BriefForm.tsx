@@ -23,6 +23,7 @@ import { ROUTES } from '@/lib/routes';
 import { adminBriefStatus } from '@/lib/nextStep';
 import { cx, formatDate, formatINR } from '@/lib/utils';
 import styles from './admin.module.css';
+import { safeHref } from '@/lib/safeUrl';
 
 /** What the brand asked for when it sent the brief. Shown to admin as
  *  read-only facts, never as inputs: these are the brand's answers. */
@@ -327,7 +328,7 @@ export default function BriefForm({
               <div className={styles.refLinks}>
                 <span className={styles.muted}>References:</span>
                 {brandAsk.referenceLinks.map((link) => (
-                  <a key={link} href={link} target="_blank" rel="noopener noreferrer" className={styles.applicantLink}>
+                  <a key={link} href={safeHref(link)} target="_blank" rel="noopener noreferrer" className={styles.applicantLink}>
                     {link.replace(/^https?:\/\//, '')} ↗
                   </a>
                 ))}

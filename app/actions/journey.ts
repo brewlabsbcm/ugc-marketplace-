@@ -29,7 +29,7 @@ async function notifyCreator(
     getCreatorContact(admin, creatorId),
     admin.from('briefs').select('title').eq('id', briefId).maybeSingle(),
   ]);
-  if (!contact) return;
+  if (!contact?.email) return;
   const { subject, html } = build(contact.fullName, brief.data?.title ?? 'your campaign');
   await sendEmail(contact.email, subject, html, { context: { briefId, creatorId } });
 }

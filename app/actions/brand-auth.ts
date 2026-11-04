@@ -38,7 +38,7 @@ const passwordSchema = z.string().min(8, 'At least 8 characters.');
  * credentials.
  */
 export async function brandSignIn(_prev: BrandAuthResult | null, formData: FormData): Promise<BrandAuthResult> {
-  const ip = getClientIp(headers());
+  const ip = getClientIp(await headers());
   const rateLimit = await checkRateLimit(`login:brand:${ip}`, 10, 600);
   if (!rateLimit.allowed) {
     const minutes = Math.ceil(rateLimit.retryAfterSeconds / 60);
@@ -90,7 +90,7 @@ export async function brandSignIn(_prev: BrandAuthResult | null, formData: FormD
  * also gate account creation behind a human.
  */
 export async function brandSignUp(_prev: BrandAuthResult | null, formData: FormData): Promise<BrandAuthResult> {
-  const ip = getClientIp(headers());
+  const ip = getClientIp(await headers());
   const rateLimit = await checkRateLimit(`signup:brand:${ip}`, 5, 3600);
   if (!rateLimit.allowed) {
     const minutes = Math.ceil(rateLimit.retryAfterSeconds / 60);
@@ -132,7 +132,7 @@ export async function brandSignUp(_prev: BrandAuthResult | null, formData: FormD
     return { ok: false, message: 'Could not create your account. Try again.' };
   }
 
-  const origin = headers().get('origin') ?? '';
+  const origin = (await headers()).get('origin') ?? '';
   const { data: link } = await admin.auth.admin.generateLink({
     type: 'recovery',
     email: parsed.data.contactEmail,

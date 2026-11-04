@@ -8,6 +8,7 @@ import { respondToApproval } from '@/app/actions/approvals';
 import { cx, formatDate } from '@/lib/utils';
 import type { BrandApprovalView } from '@/lib/data/approvals';
 import styles from './brand.module.css';
+import { safeHref } from '@/lib/safeUrl';
 
 function ApprovalCard({ approval }: { approval: BrandApprovalView }) {
   const [note, setNote] = useState('');
@@ -49,7 +50,7 @@ function ApprovalCard({ approval }: { approval: BrandApprovalView }) {
           </p>
         )}
         {approval.link && (
-          <a href={approval.link} target="_blank" rel="noreferrer" className={styles.link}>
+          <a href={safeHref(approval.link)} target="_blank" rel="noreferrer" className={styles.link}>
             Open the {approval.stageLabel.toLowerCase().includes('script') ? 'script' : approval.stageLabel.toLowerCase().includes('video') ? 'video' : 'file'} &rarr;
           </a>
         )}

@@ -19,12 +19,14 @@ import { ROUTES } from '@/lib/routes';
 export const metadata = { title: 'Edit brief · blackcoffee. UGC' };
 
 export default async function EditBriefPage({
-  params,
-  searchParams,
+  params: paramsPromise,
+  searchParams: searchParamsPromise,
 }: {
-  params: { id: string; briefId: string };
-  searchParams: { tab?: string };
+  params: Promise<{ id: string; briefId: string }>;
+  searchParams: Promise<{ tab?: string }>;
 }) {
+  const params = await paramsPromise;
+  const searchParams = await searchParamsPromise;
   const session = await getAdminSession();
   if (!session) redirect(ROUTES.admin.login);
 

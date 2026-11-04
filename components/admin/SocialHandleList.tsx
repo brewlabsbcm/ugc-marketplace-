@@ -1,5 +1,6 @@
 import type { SocialPlatform } from '@/lib/types';
 import styles from './admin.module.css';
+import { safeHref } from '@/lib/safeUrl';
 
 /** Instagram opens straight to the profile — it's the platform every
  *  creator is asked for and the one BCN actually clicks through during
@@ -43,7 +44,7 @@ export default function SocialHandleList({
         <span>
           {profiles.length > 0 && ' · '}
           portfolio:{' '}
-          <a href={sampleLinks[0]} target="_blank" rel="noopener noreferrer" className={styles.socialLink}>
+          <a href={safeHref(sampleLinks[0])} target="_blank" rel="noopener noreferrer" className={styles.socialLink}>
             link
           </a>
         </span>

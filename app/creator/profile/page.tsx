@@ -45,7 +45,7 @@ export default async function CreatorProfilePage() {
       pageTitle="Profile"
       pageSub="What BCN sees when matching you to work."
       sessionName={creator.full_name}
-      sessionEmail={creator.email}
+      sessionEmail={creator.email ?? undefined}
     >
       <ProfileEditor
         profile={profile}

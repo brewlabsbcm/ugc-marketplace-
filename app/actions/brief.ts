@@ -134,8 +134,10 @@ async function addCreatorsToBrief(
   for (const creatorId of newlyAdded) {
     const contact = await getCreatorContact(admin, creatorId);
     if (!contact) continue;
-    const { subject, html } = shortlistedEmail(contact.fullName, briefTitle);
-    await sendEmail(contact.email, subject, html, { context: { briefId, creatorId } });
+    if (contact.email) {
+      const { subject, html } = shortlistedEmail(contact.fullName, briefTitle);
+      await sendEmail(contact.email, subject, html, { context: { briefId, creatorId } });
+    }
     await logBriefEvent({ briefId, creatorId, actor, summary: `Added ${contact.fullName} to the shortlist` });
   }
   return newlyAdded.length;
@@ -289,7 +291,8 @@ export async function updateBrief(
 
   if (approving) {
     const { data: brand } = await admin.from('brands').select('name, contact_email').eq('id', brandId).maybeSingle();
-    if (brand) {
+    // Brands imported without an email have no one to send to.
+    if (brand?.contact_email) {
       const { subject, html } = brandBriefReviewedEmail(brand.name, parsed.data.title, 'approved');
       await sendEmail(brand.contact_email, subject, html, { context: { briefId, brandId } });
     }
@@ -471,7 +474,7 @@ export async function reviewBrandBrief(
   if (error) return { ok: false, message: 'Could not update this brief.' };
 
   const { data: brand } = await admin.from('brands').select('name, contact_email').eq('id', brandId).maybeSingle();
-  if (brand) {
+  if (brand?.contact_email) {
     const { subject, html } = brandBriefReviewedEmail(brand.name, brief.title, decision, why);
     await sendEmail(brand.contact_email, subject, html, { context: { briefId, brandId } });
   }
@@ -648,7 +651,7 @@ export async function sendBriefMessage(briefId: string, brandId: string, body: s
     admin.from('briefs').select('title').eq('id', briefId).maybeSingle(),
     admin.from('brands').select('name, contact_email').eq('id', brandId).maybeSingle(),
   ]);
-  if (brief && brand) {
+  if (brief && brand?.contact_email) {
     const { subject, html } = briefMessageToBrandEmail(brand.name, brief.title, text);
     await sendEmail(brand.contact_email, subject, html, { context: { briefId, brandId } });
   }
@@ -712,11 +715,13 @@ export async function adminReviewDeliverable(
     const briefTitle = brief.data?.title ?? 'your campaign';
 
     if (contact) {
-      const { subject, html } =
-        decision === 'approved'
-          ? videoApprovedEmail(contact.fullName, briefTitle)
-          : revisionRequestedEmail(contact.fullName, briefTitle, trimmedFeedback);
-      await sendEmail(contact.email, subject, html, { context: { briefId, creatorId: updated.creator_id } });
+      if (contact.email) {
+        const { subject, html } =
+          decision === 'approved'
+            ? videoApprovedEmail(contact.fullName, briefTitle)
+            : revisionRequestedEmail(contact.fullName, briefTitle, trimmedFeedback);
+        await sendEmail(contact.email, subject, html, { context: { briefId, creatorId: updated.creator_id } });
+      }
       await logBriefEvent({
         briefId,
         creatorId: updated.creator_id,
@@ -831,7 +836,7 @@ async function shareScriptFor(
       getCreatorContact(admin, creatorId),
       admin.from('briefs').select('title').eq('id', briefId).maybeSingle(),
     ]);
-    if (contact) {
+    if (contact?.email) {
       const { subject, html } = scriptSharedEmail(contact.fullName, brief.data?.title ?? 'your campaign');
       await sendEmail(contact.email, subject, html, { context: { briefId, creatorId } });
     }

@@ -1,5 +1,6 @@
 import { Resend } from 'resend';
 import { logEmail, type EmailContext } from '@/lib/activity';
+import { recordSystemEvent } from '@/lib/health/events';
 
 const FROM = process.env.RESEND_FROM_EMAIL || 'Oddice <onboarding@resend.dev>';
 
@@ -23,6 +24,7 @@ function getClient(): Resend | null {
  *
  * Every email is logged (lib/activity.ts, `email_log`), delivered or not,
  * with `context` tying it to a brief, creator or brand when there is one.
+ * One that doesn't go out also goes to the health log (Settings → Health).
  */
 export async function sendEmail(
   to: string,
@@ -30,27 +32,37 @@ export async function sendEmail(
   html: string,
   options: { replyTo?: string; context?: EmailContext } = {}
 ): Promise<boolean> {
-  const delivered = await deliver(to, subject, html, options.replyTo);
+  const failure = await deliver(to, subject, html, options.replyTo);
+  const delivered = failure === null;
   await logEmail({ to, subject, delivered, ...options.context });
+  if (!delivered) {
+    // The recipient's domain only: the full address is in the email log.
+    await recordSystemEvent('warning', 'email', `Email not sent: ${failure}`, {
+      subject,
+      toDomain: to.split('@')[1] ?? null,
+      ...options.context,
+    });
+  }
   return delivered;
 }
 
-async function deliver(to: string, subject: string, html: string, replyTo?: string): Promise<boolean> {
+/** Null when Resend accepted it, otherwise why not. */
+async function deliver(to: string, subject: string, html: string, replyTo?: string): Promise<string | null> {
   const resend = getClient();
   if (!resend) {
     console.warn(`[email] RESEND_API_KEY not set — skipping "${subject}" to ${to}`);
-    return false;
+    return 'RESEND_API_KEY is not set';
   }
 
   try {
     const { error } = await resend.emails.send({ from: FROM, to, subject, html, replyTo });
     if (error) {
       console.error(`[email] Resend rejected "${subject}" to ${to}:`, error);
-      return false;
+      return `Resend rejected it (${error.name ?? 'error'}: ${error.message ?? 'no message'})`;
     }
-    return true;
+    return null;
   } catch (err) {
     console.error(`[email] failed to send "${subject}" to ${to}:`, err);
-    return false;
+    return `Could not reach Resend (${err instanceof Error ? err.message : 'unknown error'})`;
   }
 }

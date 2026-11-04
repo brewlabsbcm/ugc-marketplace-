@@ -82,7 +82,7 @@ export default function HeroScene({
 }: {
   reels: Reel[];
   /** The box the settled ring is framed in (see HeroRing). */
-  frameRef: RefObject<HTMLDivElement>;
+  frameRef: RefObject<HTMLDivElement | null>;
   /** Fires the instant the loader clears — the brand word's flight. */
   onLoaderCleared: () => void;
   /** Fires CHROME_DELAY into the expansion — header, frame, headline. */

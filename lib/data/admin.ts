@@ -86,6 +86,8 @@ export async function getCreatorQueue(): Promise<CreatorRow[]> {
 }
 
 export async function getCreatorForEdit(creatorId: string): Promise<CreatorRow | null> {
+  // A mistyped link is "not found", not a database error.
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(creatorId)) return null;
   const supabase = createAdminClient();
 
   const [{ data, error }, categoriesByCreator] = await Promise.all([
@@ -112,7 +114,8 @@ export async function getNotesFor(creatorId: string): Promise<AdminNote[]> {
 }
 
 export interface CreatorContact {
-  email: string;
+  /** Null for creators imported without one (no login yet): skip their emails. */
+  email: string | null;
   fullName: string;
 }
 

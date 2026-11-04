@@ -9,7 +9,8 @@ import { referenceDownloadUrl } from '@/lib/briefReferences';
  * brand that owns the brief; anyone else (creators included) gets a 404, so the route never confirms a file
  * exists. Redirects to a one-minute signed Storage URL.
  */
-export async function GET(_request: NextRequest, { params }: { params: { fileId: string } }) {
+export async function GET(_request: NextRequest, { params: paramsPromise }: { params: Promise<{ fileId: string }> }) {
+  const params = await paramsPromise;
   const admin = createAdminClient();
   const { data: file } = await admin.from('brief_reference_files').select('brief_id, path').eq('id', params.fileId).maybeSingle();
   if (!file) return new NextResponse(null, { status: 404 });

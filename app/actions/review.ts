@@ -62,7 +62,8 @@ export async function reviewCreator(creatorId: string, status: CreatorStatus): P
   if (error) return { ok: false, message: 'Could not update this application.' };
   if (!data || data.length === 0) return { ok: false, message: 'Not permitted.' };
 
-  if (existing.status !== parsed.data.status) {
+  // Creators imported without an email have no login to send them to.
+  if (existing.status !== parsed.data.status && existing.email) {
     await notifyStatusChange(supabase, existing.email, existing.full_name, parsed.data.status);
   }
 
@@ -89,7 +90,7 @@ async function notifyStatusChange(
   }
 
   if (status === 'approved') {
-    const origin = headers().get('origin') ?? '';
+    const origin = (await headers()).get('origin') ?? '';
     const { data: link } = await supabase.auth.admin.generateLink({
       type: 'recovery',
       email,

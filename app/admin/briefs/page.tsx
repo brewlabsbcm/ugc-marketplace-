@@ -10,7 +10,8 @@ export const metadata = { title: 'Briefs · blackcoffee. UGC' };
 
 const TABS: BriefsTab[] = ['requests', 'unpublished', 'published', 'closed', 'all'];
 
-export default async function AdminBriefsPage({ searchParams }: { searchParams: { tab?: string; mine?: string } }) {
+export default async function AdminBriefsPage({ searchParams: searchParamsPromise }: { searchParams: Promise<{ tab?: string; mine?: string }> }) {
+  const searchParams = await searchParamsPromise;
   const session = await getAdminSession();
   if (!session) redirect(ROUTES.admin.login);
 

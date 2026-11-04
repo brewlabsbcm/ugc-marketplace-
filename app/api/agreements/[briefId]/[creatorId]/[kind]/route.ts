@@ -12,8 +12,9 @@ import { agreementDownloadUrl } from '@/lib/agreements';
  */
 export async function GET(
   _request: NextRequest,
-  { params }: { params: { briefId: string; creatorId: string; kind: string } }
+  { params: paramsPromise }: { params: Promise<{ briefId: string; creatorId: string; kind: string }> }
 ) {
+  const params = await paramsPromise;
   const { briefId, kind } = params;
   if (kind !== 'agreement' && kind !== 'signed') return new NextResponse(null, { status: 404 });
 

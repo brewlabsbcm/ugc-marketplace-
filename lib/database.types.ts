@@ -64,17 +64,17 @@ export interface Database {
       creators: {
         Row: {
           id: string;
-          auth_user_id: string;
+          auth_user_id: string | null;
           full_name: string;
-          city: string;
-          phone: string;
-          email: string;
+          city: string | null;
+          phone: string | null;
+          email: string | null;
           category_id: string | null;
           content_styles: string[];
           languages: string[];
           shoot_setup: string | null;
           equipment: string[];
-          turnaround: string;
+          turnaround: string | null;
           rate_band: string | null;
           gender: string | null;
           age_group: string | null;
@@ -85,20 +85,21 @@ export interface Database {
           reviewed_at: string | null;
           reviewed_by: string | null;
           password_set_at: string | null;
+          source: string | null;
         };
         Insert: {
           id?: string;
-          auth_user_id: string;
+          auth_user_id?: string | null;
           full_name: string;
-          city: string;
-          phone: string;
-          email: string;
+          city?: string | null;
+          phone?: string | null;
+          email?: string | null;
           category_id?: string | null;
           content_styles?: string[];
           languages?: string[];
           shoot_setup?: string | null;
           equipment?: string[];
-          turnaround: string;
+          turnaround?: string | null;
           rate_band?: string | null;
           gender?: string | null;
           age_group?: string | null;
@@ -109,20 +110,21 @@ export interface Database {
           reviewed_at?: string | null;
           reviewed_by?: string | null;
           password_set_at?: string | null;
+          source?: string | null;
         };
         Update: {
           id?: string;
-          auth_user_id?: string;
+          auth_user_id?: string | null;
           full_name?: string;
-          city?: string;
-          phone?: string;
-          email?: string;
+          city?: string | null;
+          phone?: string | null;
+          email?: string | null;
           category_id?: string | null;
           content_styles?: string[];
           languages?: string[];
           shoot_setup?: string | null;
           equipment?: string[];
-          turnaround?: string;
+          turnaround?: string | null;
           rate_band?: string | null;
           gender?: string | null;
           age_group?: string | null;
@@ -133,6 +135,7 @@ export interface Database {
           reviewed_at?: string | null;
           reviewed_by?: string | null;
           password_set_at?: string | null;
+          source?: string | null;
         };
         Relationships: [];
       };
@@ -189,7 +192,7 @@ export interface Database {
           id: string;
           auth_user_id: string | null;
           name: string;
-          contact_email: string;
+          contact_email: string | null;
           contact_phone: string | null;
           status: BrandStatus;
           password_set_at: string | null;
@@ -199,7 +202,7 @@ export interface Database {
           id?: string;
           auth_user_id?: string | null;
           name: string;
-          contact_email: string;
+          contact_email?: string | null;
           contact_phone?: string | null;
           status?: BrandStatus;
           password_set_at?: string | null;
@@ -209,7 +212,7 @@ export interface Database {
           id?: string;
           auth_user_id?: string | null;
           name?: string;
-          contact_email?: string;
+          contact_email?: string | null;
           contact_phone?: string | null;
           status?: BrandStatus;
           password_set_at?: string | null;
@@ -418,6 +421,87 @@ export interface Database {
         Update: { delivered?: boolean };
         Relationships: [];
       };
+      staff_accounts: {
+        Row: {
+          id: string;
+          email: string;
+          name: string;
+          role: 'owner' | 'team';
+          password_hash: string | null;
+          active: boolean;
+          invited_by: string | null;
+          created_at: string;
+          password_set_at: string | null;
+          last_sign_in_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          email: string;
+          name: string;
+          role: 'owner' | 'team';
+          password_hash?: string | null;
+          active?: boolean;
+          invited_by?: string | null;
+          created_at?: string;
+          password_set_at?: string | null;
+          last_sign_in_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          email?: string;
+          name?: string;
+          role?: 'owner' | 'team';
+          password_hash?: string | null;
+          active?: boolean;
+          invited_by?: string | null;
+          created_at?: string;
+          password_set_at?: string | null;
+          last_sign_in_at?: string | null;
+        };
+        Relationships: [];
+      };
+      system_events: {
+        Row: {
+          id: string;
+          level: 'error' | 'warning';
+          source: string;
+          message: string;
+          details: Json;
+          fingerprint: string;
+          count: number;
+          first_seen_at: string;
+          last_seen_at: string;
+          resolved_at: string | null;
+          resolved_by: string | null;
+        };
+        Insert: {
+          id?: string;
+          level: 'error' | 'warning';
+          source: string;
+          message: string;
+          details?: Json;
+          fingerprint: string;
+          count?: number;
+          first_seen_at?: string;
+          last_seen_at?: string;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
+        };
+        Update: {
+          id?: string;
+          level?: 'error' | 'warning';
+          source?: string;
+          message?: string;
+          details?: Json;
+          fingerprint?: string;
+          count?: number;
+          first_seen_at?: string;
+          last_seen_at?: string;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
+        };
+        Relationships: [];
+      };
       leads: {
         Row: {
           id: string;
@@ -466,33 +550,36 @@ export interface Database {
         Row: {
           id: string;
           creator_id: string;
-          account_holder_name: string;
-          bank_name: string;
-          account_number: string;
-          ifsc: string;
-          pan_number: string;
+          account_holder_name: string | null;
+          bank_name: string | null;
+          account_number: string | null;
+          ifsc: string | null;
+          pan_number: string | null;
+          upi_id: string | null;
           created_at: string;
           updated_at: string;
         };
         Insert: {
           id?: string;
           creator_id: string;
-          account_holder_name: string;
-          bank_name: string;
-          account_number: string;
-          ifsc: string;
-          pan_number: string;
+          account_holder_name?: string | null;
+          bank_name?: string | null;
+          account_number?: string | null;
+          ifsc?: string | null;
+          pan_number?: string | null;
+          upi_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };
         Update: {
           id?: string;
           creator_id?: string;
-          account_holder_name?: string;
-          bank_name?: string;
-          account_number?: string;
-          ifsc?: string;
-          pan_number?: string;
+          account_holder_name?: string | null;
+          bank_name?: string | null;
+          account_number?: string | null;
+          ifsc?: string | null;
+          pan_number?: string | null;
+          upi_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -546,8 +633,8 @@ export interface Database {
           address_line1: string;
           address_line2: string | null;
           city: string;
-          state: string;
-          pincode: string;
+          state: string | null;
+          pincode: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -559,8 +646,8 @@ export interface Database {
           address_line1: string;
           address_line2?: string | null;
           city: string;
-          state: string;
-          pincode: string;
+          state?: string | null;
+          pincode?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -572,8 +659,8 @@ export interface Database {
           address_line1?: string;
           address_line2?: string | null;
           city?: string;
-          state?: string;
-          pincode?: string;
+          state?: string | null;
+          pincode?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -766,6 +853,15 @@ export interface Database {
     Views: { [_ in never]: never };
     Functions: {
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      record_system_event: {
+        Args: { p_level: string; p_source: string; p_message: string; p_details: Json; p_fingerprint: string };
+        Returns: undefined;
+      };
+      system_health_checks: { Args: Record<PropertyKey, never>; Returns: Json };
+      rate_limit_hit: {
+        Args: { p_key: string; p_limit: number; p_window_seconds: number };
+        Returns: { allowed: boolean; retry_after_seconds: number }[];
+      };
     };
     Enums: {
       creator_status: CreatorStatus;

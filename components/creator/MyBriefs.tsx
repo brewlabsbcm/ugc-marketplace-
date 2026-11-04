@@ -11,6 +11,7 @@ import { ROUTES } from '@/lib/routes';
 import { cx, formatDate } from '@/lib/utils';
 import type { MyBriefView } from '@/lib/data/deliverable';
 import styles from './creator.module.css';
+import { safeHref } from '@/lib/safeUrl';
 
 /** Every campaign the creator is on, each card opening with what to do
  *  now (lib/nextStep.ts) before the steps, agreement, script and video.
@@ -38,7 +39,7 @@ function ProductShipping({ b, hasAddress }: { b: MyBriefView; hasAddress: boolea
         {b.journey.shippingTracking && shipping !== 'not_shipped' && (
           <>
             {' · '}
-            <a href={b.journey.shippingTracking} target="_blank" rel="noopener noreferrer" className={styles.contentLink}>
+            <a href={safeHref(b.journey.shippingTracking)} target="_blank" rel="noopener noreferrer" className={styles.contentLink}>
               Track it
             </a>
           </>

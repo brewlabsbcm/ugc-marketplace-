@@ -529,7 +529,10 @@ export async function getBrandDashboard(): Promise<{ brand: Brand; briefs: Brand
   if (error) throw error;
   if (!brand) return null;
 
-  const { data: briefRows, error: briefsError } = await supabase
+  // Service role, scoped to the brand found through its own session above:
+  // the brand's price columns (max_budget, estimated_pay) and BCN's internal
+  // ones aren't readable by any user session (migration 0046).
+  const { data: briefRows, error: briefsError } = await createAdminClient()
     .from('briefs')
     .select('*')
     .eq('brand_id', brand.id)

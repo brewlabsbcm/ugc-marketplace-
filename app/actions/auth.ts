@@ -13,6 +13,9 @@ const emailSchema = z.string().trim().toLowerCase().email("That email doesn't lo
 export interface ActionResult {
   ok: boolean;
   message: string;
+  /** Admin sign-in only: the password was right, now ask for the
+   *  authenticator code. */
+  needsCode?: boolean;
 }
 
 function tooManyAttempts(retryAfterSeconds: number): ActionResult {
@@ -29,7 +32,7 @@ function tooManyAttempts(retryAfterSeconds: number): ActionResult {
  * action ending in redirect() breaks when invoked as a plain function.
  */
 export async function loginWithPassword(email: string, password: string): Promise<ActionResult> {
-  const ip = getClientIp(headers());
+  const ip = getClientIp(await headers());
   const rateLimit = await checkRateLimit(`login:creator:${ip}`, 10, 600);
   if (!rateLimit.allowed) return tooManyAttempts(rateLimit.retryAfterSeconds);
 
@@ -61,7 +64,7 @@ export async function loginWithPassword(email: string, password: string): Promis
  * from the outside.
  */
 export async function sendPasswordResetLink(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
-  const ip = getClientIp(headers());
+  const ip = getClientIp(await headers());
   const rateLimit = await checkRateLimit(`reset:${ip}`, 3, 600);
   if (!rateLimit.allowed) return tooManyAttempts(rateLimit.retryAfterSeconds);
 
@@ -76,7 +79,7 @@ export async function sendPasswordResetLink(_prev: ActionResult | null, formData
   const { data: creator } = await admin.from('creators').select('status').eq('email', parsed.data).maybeSingle();
   if (!creator || creator.status !== 'approved') return genericSuccess;
 
-  const origin = headers().get('origin') ?? '';
+  const origin = (await headers()).get('origin') ?? '';
   const supabase = createClient();
 
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data, {

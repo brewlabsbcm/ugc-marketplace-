@@ -28,6 +28,7 @@ import type { BriefApproval, Deliverable, ShippingStatus } from '@/lib/types';
 import { formatDate } from '@/lib/utils';
 import { agreementHref } from '@/lib/agreementLinks';
 import styles from './admin.module.css';
+import { safeHref } from '@/lib/safeUrl';
 
 const SEQUENCE = ['Submitted', 'Admin review', 'Approved'];
 const SHIPPING_LABEL: Record<ShippingStatus, string> = {
@@ -460,7 +461,7 @@ function MouFields({ briefId, creatorId, brandId, journey }: StageProps) {
             {agreementLink && (
               <>
                 {' · '}
-                <a href={agreementLink} target="_blank" rel="noreferrer" className={styles.socialLink}>
+                <a href={safeHref(agreementLink)} target="_blank" rel="noreferrer" className={styles.socialLink}>
                   view agreement
                 </a>
               </>

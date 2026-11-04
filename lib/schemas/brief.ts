@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { httpUrl } from '@/lib/safeUrl';
 import { SOCIAL_PLATFORMS } from '@/lib/schemas/creator';
 
 /** Shared by admin's brief form and a brand's own create-brief form — same
@@ -73,7 +74,7 @@ export const briefDetailsSchema = z.object({
   /** Up to five links the brand wants BCN to see: ads it likes, its
    *  product page, a mood board. Optional. */
   referenceLinks: z
-    .array(z.string().trim().url('Reference links: paste a full link, e.g. https://brand.com/product'))
+    .array(httpUrl('Reference links: paste a full link, e.g. https://brand.com/product'))
     .max(5, 'Up to five reference links.')
     .default([]),
 });

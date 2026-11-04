@@ -10,6 +10,7 @@ import type { Deliverable } from '@/lib/types';
 import type { VideoVersion } from '@/lib/data/deliverable';
 import { formatDate } from '@/lib/utils';
 import styles from './creator.module.css';
+import { safeHref } from '@/lib/safeUrl';
 
 const STATUS_LABEL: Record<Deliverable['status'], string> = {
   pending_admin: 'Waiting on BCN review',
@@ -133,7 +134,7 @@ export default function DeliverableSection({
                   Version {v.revision} · sent {formatDate(v.submittedAt)} ·{' '}
                   {STATUS_LABEL[v.status as Deliverable['status']] ?? v.status}
                 </span>
-                <a href={v.content} target="_blank" rel="noopener noreferrer" className={styles.contentLink}>
+                <a href={safeHref(v.content)} target="_blank" rel="noopener noreferrer" className={styles.contentLink}>
                   {v.content.replace(/^https?:\/\/(www\.)?/, '')}
                 </a>
                 {v.feedback && <p className={styles.historyFeedback}>BCN: &ldquo;{v.feedback}&rdquo;</p>}

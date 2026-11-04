@@ -1,6 +1,7 @@
 'use client';
 
-import { useFormState, useFormStatus } from 'react-dom';
+import { useActionState } from 'react';
+import { useFormStatus } from 'react-dom';
 import FormField from '@/components/shared/FormField';
 import Button from '@/components/shared/Button';
 import { sendPasswordResetLink, type ActionResult } from '@/app/actions/auth';
@@ -16,7 +17,7 @@ function SubmitButton() {
 }
 
 export default function ForgotPasswordForm() {
-  const [state, formAction] = useFormState<ActionResult | null, FormData>(sendPasswordResetLink, null);
+  const [state, formAction] = useActionState<ActionResult | null, FormData>(sendPasswordResetLink, null);
 
   return (
     <form action={formAction} className={styles.authForm}>

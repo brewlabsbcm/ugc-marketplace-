@@ -6,7 +6,7 @@ import { getVideoDueDates, isMissingSchema } from '@/lib/data/schemaGuard';
 import { deriveJourneyStage } from '@/lib/journeyStage';
 import { parseWholeNumber } from '@/lib/schemas/brief';
 import { creatorStats, type CreatorStats } from '@/lib/creatorStats';
-import type { BriefApplicationStatus, BriefDecision } from '@/lib/types';
+import type { BriefApplicationStatus, BriefDecision, PayoutDetails, ShippingAddress } from '@/lib/types';
 
 export interface CreatorCampaign {
   briefId: string;
@@ -43,6 +43,10 @@ export interface CreatorHistory {
   applications: CreatorApplication[];
   emails: CreatorEmail[];
   stats: CreatorStats;
+  /** Owners only (null for the internal team): read with the service role,
+   *  never sent to a brand. */
+  payout: PayoutDetails | null;
+  address: ShippingAddress | null;
 }
 
 /**
@@ -52,7 +56,10 @@ export interface CreatorHistory {
  * the rate recorded with them when it's a number, else the brief's
  * creator pay.
  */
-export async function getCreatorHistory(creatorId: string): Promise<CreatorHistory | null> {
+export async function getCreatorHistory(
+  creatorId: string,
+  { includePayment }: { includePayment: boolean }
+): Promise<CreatorHistory | null> {
   const creator = await getCreatorForEdit(creatorId);
   if (!creator) return null;
   const admin = createAdminClient();
@@ -83,12 +90,14 @@ export async function getCreatorHistory(creatorId: string): Promise<CreatorHisto
       : Promise.resolve({ data: [] as { id: string; title: string; brand_id: string }[] }),
     getCreatorPayByBrief(admin, briefIds),
     getVideoDueDates(admin, briefIds),
-    admin
-      .from('email_log')
-      .select('id, subject, created_at, delivered')
-      .ilike('to_email', creator.email)
-      .order('created_at', { ascending: false })
-      .limit(60),
+    creator.email
+      ? admin
+          .from('email_log')
+          .select('id, subject, created_at, delivered')
+          .ilike('to_email', creator.email)
+          .order('created_at', { ascending: false })
+          .limit(60)
+      : Promise.resolve({ data: [] as { id: string; subject: string; created_at: string; delivered: boolean }[], error: null }),
   ]);
   const brandIds = Array.from(new Set((briefs ?? []).map((b) => b.brand_id)));
   const { data: brands } = brandIds.length
@@ -156,11 +165,23 @@ export async function getCreatorHistory(creatorId: string): Promise<CreatorHisto
       ? []
       : (emailRows.data ?? []).map((e) => ({ id: e.id, subject: e.subject, at: e.created_at, delivered: e.delivered }));
 
+  // Payment details are for owners only; the internal team never loads them.
+  const [payout, address] = await Promise.all([
+    includePayment
+      ? admin.from('creator_payout_details').select('*').eq('creator_id', creatorId).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    admin.from('creator_shipping_addresses').select('*').eq('creator_id', creatorId).maybeSingle(),
+  ]);
+  if (payout.error && !isMissingSchema(payout.error)) throw payout.error;
+  if (address.error) throw address.error;
+
   return {
     creator,
     campaigns,
     applications,
     emails,
     stats: creatorStats(campaigns.filter((c) => c.decision === 'accepted')),
+    payout: payout.data,
+    address: address.data,
   };
 }

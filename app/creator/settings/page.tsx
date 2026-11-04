@@ -19,9 +19,9 @@ export default async function CreatorSettingsPage() {
       pageTitle="Account"
       pageSub="Your login and account."
       sessionName={creator.full_name}
-      sessionEmail={creator.email}
+      sessionEmail={creator.email ?? undefined}
     >
-      <SettingsPanel fullName={creator.full_name} email={creator.email} />
+      <SettingsPanel fullName={creator.full_name} email={creator.email ?? ''} />
     </CreatorShell>
   );
 }

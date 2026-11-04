@@ -8,6 +8,7 @@ import { PLATFORM_LABELS, RATE_BAND_OPTIONS, TURNAROUND_OPTIONS } from '@/lib/op
 import { ROUTES } from '@/lib/routes';
 import { formatFollowers, samplePreview, socialProfileUrl } from '@/lib/sampleLinks';
 import styles from './admin.module.css';
+import { safeHref } from '@/lib/safeUrl';
 
 const SHOOT_SETUP_LABEL: Record<string, string> = {
   phone: 'Phone',
@@ -40,7 +41,7 @@ function Sample({ url, index }: { url: string; index: number }) {
           Sample {index + 1}
           {preview.kind === 'embed' ? ` · ${preview.host}` : preview.kind === 'link' ? ` · ${preview.host}` : ''}
         </span>
-        <a href={url} target="_blank" rel="noopener noreferrer" className={styles.applicantLink}>
+        <a href={safeHref(url)} target="_blank" rel="noopener noreferrer" className={styles.applicantLink}>
           Open <ExternalLink size={12} aria-hidden="true" />
         </a>
       </figcaption>
@@ -128,7 +129,7 @@ export default function CreatorPreview({
                         {p.follower_count !== null ? `${formatFollowers(p.follower_count)} followers` : ''}
                       </span>
                       {href && (
-                        <a href={href} target="_blank" rel="noopener noreferrer" className={styles.socialOpen}>
+                        <a href={safeHref(href)} target="_blank" rel="noopener noreferrer" className={styles.socialOpen}>
                           Open <ExternalLink size={12} aria-hidden="true" />
                         </a>
                       )}

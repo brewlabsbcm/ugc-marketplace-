@@ -1,7 +1,10 @@
 'use server';
 
+import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { approvedEmail } from '@/lib/emails/creator';
+import { sendEmail } from '@/lib/email';
 import { getAdminSession } from '@/lib/admin/guard';
 import { adminCreatorEditSchema, type AdminCreatorEditInput } from '@/lib/schemas/creator';
 import { ROUTES } from '@/lib/routes';
@@ -33,17 +36,17 @@ export async function updateCreatorProfile(
     .from('creators')
     .update({
       full_name: parsed.data.fullName,
-      city: parsed.data.city,
-      phone: parsed.data.phone,
-      email: parsed.data.email,
-      gender: parsed.data.gender,
-      age_group: parsed.data.ageGroup,
+      city: parsed.data.city || null,
+      phone: parsed.data.phone || null,
+      email: parsed.data.email || null,
+      gender: parsed.data.gender ?? null,
+      age_group: parsed.data.ageGroup ?? null,
       referred_by: parsed.data.referredBy || null,
       content_styles: parsed.data.contentStyles,
       languages: parsed.data.languages,
       equipment: parsed.data.equipment,
-      turnaround: parsed.data.turnaround,
-      rate_band: parsed.data.rateBand,
+      turnaround: parsed.data.turnaround ?? null,
+      rate_band: parsed.data.rateBand ?? null,
       bio: parsed.data.bio,
     })
     .eq('id', creatorId);
@@ -53,13 +56,65 @@ export async function updateCreatorProfile(
   const { error: deleteError } = await supabase.from('creator_categories').delete().eq('creator_id', creatorId);
   if (deleteError) return { ok: false, message: 'Saved the profile, but the categories failed to update.' };
 
-  const { error: insertError } = await supabase
-    .from('creator_categories')
-    .insert(parsed.data.categoryIds.map((category_id) => ({ creator_id: creatorId, category_id })));
-  if (insertError) return { ok: false, message: 'Saved the profile, but the categories failed to update.' };
+  if (parsed.data.categoryIds.length > 0) {
+    const { error: insertError } = await supabase
+      .from('creator_categories')
+      .insert(parsed.data.categoryIds.map((category_id) => ({ creator_id: creatorId, category_id })));
+    if (insertError) return { ok: false, message: 'Saved the profile, but the categories failed to update.' };
+  }
 
   revalidatePath(ROUTES.admin.creators);
   revalidatePath(`${ROUTES.admin.creators}/${creatorId}/edit`);
 
   return { ok: true, message: 'Saved.' };
+}
+
+/**
+ * Gives a creator BCN added from its own records (no login yet, migration
+ * 0044) access to the creator portal: makes their login, links it to their
+ * record, and emails them the same "set your password" link an approved
+ * applicant gets. From then on they see their campaigns, scripts, videos
+ * and payments in their dashboard.
+ */
+export async function inviteCreator(creatorId: string): Promise<AdminCreatorEditResult> {
+  const session = await getAdminSession();
+  if (!session) return { ok: false, message: 'Not permitted.' };
+
+  const admin = createAdminClient();
+  const { data: creator } = await admin
+    .from('creators')
+    .select('id, full_name, email, status, auth_user_id')
+    .eq('id', creatorId)
+    .maybeSingle();
+  if (!creator) return { ok: false, message: 'Not found.' };
+  if (creator.auth_user_id) return { ok: false, message: 'They already have a login.' };
+  if (!creator.email) return { ok: false, message: 'Add their email first (Edit profile).' };
+  if (creator.status !== 'approved') return { ok: false, message: 'Only approved creators can be invited.' };
+
+  const { data: created, error: createError } = await admin.auth.admin.createUser({ email: creator.email, email_confirm: true });
+  if (createError || !created.user) {
+    const exists = createError?.message?.toLowerCase().includes('already');
+    return { ok: false, message: exists ? 'That email already has an account on the platform.' : 'Could not create their login.' };
+  }
+
+  const { error: linkError } = await admin.from('creators').update({ auth_user_id: created.user.id }).eq('id', creator.id);
+  if (linkError) {
+    await admin.auth.admin.deleteUser(created.user.id);
+    return { ok: false, message: 'Could not link their login. Nothing was sent.' };
+  }
+
+  const origin = (await headers()).get('origin') ?? '';
+  const { data: link } = await admin.auth.admin.generateLink({
+    type: 'recovery',
+    email: creator.email,
+    options: { redirectTo: `${origin}/auth/callback?next=${ROUTES.creator.createPassword}` },
+  });
+  const actionLink = link?.properties?.action_link;
+  const mail = actionLink ? approvedEmail(creator.full_name, actionLink) : null;
+  const sent = mail ? await sendEmail(creator.email, mail.subject, mail.html, { context: { creatorId: creator.id } }) : false;
+
+  revalidatePath(`${ROUTES.admin.creators}/${creator.id}`);
+  return sent
+    ? { ok: true, message: `Invited. ${creator.full_name} has an email to set a password.` }
+    : { ok: true, message: 'Their login is ready, but the email failed. They can use "Forgot password?" on the login page.' };
 }

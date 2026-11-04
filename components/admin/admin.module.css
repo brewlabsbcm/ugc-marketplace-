@@ -1486,3 +1486,80 @@ button.pickAdd:hover {
   margin-top: 0.8rem;
   font-size: var(--step--1);
 }
+
+/* ---- System health (Settings → Health) ---- */
+.healthBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 1rem 1.2rem;
+  border-radius: 12px;
+  border: 1px solid var(--bcm-line);
+  color: inherit;
+}
+
+.healthBar[data-status='ok'] {
+  background: var(--status-success-wash);
+}
+
+.healthBar[data-status='warning'] {
+  background: var(--status-warning-wash);
+}
+
+.healthBar[data-status='error'] {
+  background: var(--status-danger-wash);
+}
+
+.healthDot {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  margin-right: 0.6rem;
+  vertical-align: middle;
+}
+
+.healthDot[data-status='ok'] {
+  background: var(--status-success);
+}
+
+.healthDot[data-status='warning'] {
+  background: var(--status-warning);
+}
+
+.healthDot[data-status='error'] {
+  background: var(--status-danger);
+}
+
+.checkRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 1rem;
+  padding: 0.7rem 0.2rem;
+  border-bottom: 1px solid var(--bcm-line);
+  font-size: var(--step--1);
+}
+
+.checkRow:last-child {
+  border-bottom: none;
+}
+
+.eventDetails {
+  margin-top: 0.5rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  background: var(--bcm-roast-hi);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .checkRow {
+    grid-template-columns: 1fr;
+    gap: 0.2rem;
+  }
+}

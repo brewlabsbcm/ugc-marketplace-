@@ -28,8 +28,8 @@ export default function AddressForm({ existing }: { existing: ShippingAddress | 
           addressLine1: existing.address_line1,
           addressLine2: existing.address_line2 ?? '',
           city: existing.city,
-          state: existing.state,
-          pincode: existing.pincode,
+          state: existing.state ?? '',
+          pincode: existing.pincode ?? '',
         }
       : undefined,
   });

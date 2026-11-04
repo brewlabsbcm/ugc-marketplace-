@@ -18,6 +18,7 @@ import BrandBriefThread from './BrandBriefThread';
 import { formatFollowers, samplePreview } from '@/lib/sampleLinks';
 import type { BriefMessage, ReferenceFile } from '@/lib/data/operations';
 import styles from './brand.module.css';
+import { safeHref } from '@/lib/safeUrl';
 
 type Brief = BrandDashboardBrief['brief'];
 type Phase = 'all' | 'draft' | 'active' | 'with_bcn' | 'finished';
@@ -85,7 +86,7 @@ function SampleWork({ url, index }: { url: string; index: number }) {
     );
   }
   return (
-    <a href={url} target="_blank" rel="noopener noreferrer" className={styles.sampleLink}>
+    <a href={safeHref(url)} target="_blank" rel="noopener noreferrer" className={styles.sampleLink}>
       Sample {index + 1} · {preview.host} ↗
     </a>
   );
@@ -390,7 +391,7 @@ function BriefRow({
                     <ul className={styles.refList}>
                       {brief.reference_links.map((link) => (
                         <li key={link}>
-                          <a href={link} target="_blank" rel="noopener noreferrer">
+                          <a href={safeHref(link)} target="_blank" rel="noopener noreferrer">
                             {link.replace(/^https?:\/\//, '')}
                           </a>
                         </li>

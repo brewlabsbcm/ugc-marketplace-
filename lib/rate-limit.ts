@@ -1,15 +1,14 @@
 import 'server-only';
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 /**
  * Distributed rate limiting via Upstash Redis when configured
- * (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` set), falling back
- * to the original in-memory-per-instance limiter otherwise. This means the
- * app behaves exactly as it did before this file changed until someone
- * deliberately adds those two env vars — no behavior change, no risk,
- * until opting in to an Upstash database (free-tier friendly, a few
- * minutes to set up at upstash.com).
+ * (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` set). Otherwise a
+ * shared counter in Postgres (`rate_limit_hit`, migration 0046), so limits
+ * hold across every Vercel instance (security audit H-3 / M-4). The
+ * in-memory limiter below is only the last resort, when neither answers.
  *
  * The in-memory fallback is not a production-grade solution on Vercel's
  * serverless runtime: each function invocation can land on a different,
@@ -93,7 +92,7 @@ function getUpstashLimiter(limit: number, windowSeconds: number): Ratelimit | nu
  */
 export async function checkRateLimit(key: string, limit: number, windowSeconds: number): Promise<RateLimitResult> {
   const upstash = getUpstashLimiter(limit, windowSeconds);
-  if (!upstash) return inMemoryRateLimit(key, limit, windowSeconds);
+  if (!upstash) return databaseRateLimit(key, limit, windowSeconds);
 
   try {
     const result = await upstash.limit(key);
@@ -106,6 +105,21 @@ export async function checkRateLimit(key: string, limit: number, windowSeconds: 
     // limiter rather than either extreme: not "fail open" (no limiting at
     // all) and not "fail closed" (blocking every request because Redis had
     // one bad moment).
+    return inMemoryRateLimit(key, limit, windowSeconds);
+  }
+}
+
+async function databaseRateLimit(key: string, limit: number, windowSeconds: number): Promise<RateLimitResult> {
+  try {
+    const { data, error } = await createAdminClient().rpc('rate_limit_hit', {
+      p_key: key,
+      p_limit: limit,
+      p_window_seconds: windowSeconds,
+    });
+    const row = data?.[0];
+    if (error || !row) return inMemoryRateLimit(key, limit, windowSeconds);
+    return { allowed: row.allowed, retryAfterSeconds: row.retry_after_seconds };
+  } catch {
     return inMemoryRateLimit(key, limit, windowSeconds);
   }
 }

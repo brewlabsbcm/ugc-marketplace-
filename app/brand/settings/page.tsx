@@ -15,7 +15,7 @@ export default async function BrandSettingsPage() {
       pageTitle="Settings"
       pageSub="Your login and account."
       sessionName={found.brand.name}
-      sessionEmail={found.brand.contact_email}
+      sessionEmail={found.brand.contact_email ?? undefined}
     >
       <SettingsPanel />
     </BrandShell>

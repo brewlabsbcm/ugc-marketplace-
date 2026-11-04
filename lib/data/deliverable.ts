@@ -67,9 +67,11 @@ export async function getMyBriefs(): Promise<MyBriefView[]> {
   if (linksError) throw linksError;
   if (links.length === 0) return [];
 
+  // Only the columns a creator may read (migration 0046): no brand price,
+  // brand email or BCN owner.
   const { data: briefs, error } = await supabase
     .from('briefs')
-    .select('*')
+    .select('id, brand_id, title, message, created_at, product_needed, product_details, product_return')
     .in(
       'id',
       links.map((l) => l.brief_id)

@@ -23,11 +23,11 @@ export default function PayoutDetailsForm({ existing }: { existing: PayoutDetail
     mode: 'onTouched',
     defaultValues: existing
       ? {
-          accountHolderName: existing.account_holder_name,
-          bankName: existing.bank_name,
-          accountNumber: existing.account_number,
-          ifsc: existing.ifsc,
-          panNumber: existing.pan_number,
+          accountHolderName: existing.account_holder_name ?? '',
+          bankName: existing.bank_name ?? '',
+          accountNumber: existing.account_number ?? '',
+          ifsc: existing.ifsc ?? '',
+          panNumber: existing.pan_number ?? '',
         }
       : undefined,
   });

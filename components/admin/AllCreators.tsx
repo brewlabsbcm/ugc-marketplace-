@@ -166,7 +166,7 @@ export default function AllCreators({ rows, categories }: { rows: CreatorRow[]; 
             <div>
               <p className={styles.detailLabel}>Contact</p>
               <p className={styles.detailValue}>
-                {c.email} · {c.phone} · {c.city}
+                {[c.email, c.phone, c.city].filter(Boolean).join(' · ') || 'No contact details yet'}
               </p>
             </div>
             <div>

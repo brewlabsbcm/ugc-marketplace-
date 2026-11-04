@@ -60,7 +60,7 @@ export async function adminSearch(query: string): Promise<SearchHit[]> {
       kind: 'brand' as const,
       id: b.id,
       title: b.name,
-      detail: b.contact_email,
+      detail: b.contact_email ?? '',
       href: `${ROUTES.admin.brands}/${b.id}`,
     })),
     ...(briefs.data ?? []).map((b) => ({

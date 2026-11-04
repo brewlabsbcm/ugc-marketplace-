@@ -9,7 +9,8 @@ import type { AdminCreatorEditInput } from '@/lib/schemas/creator';
 
 export const metadata = { title: 'Edit creator · blackcoffee. UGC' };
 
-export default async function EditCreatorPage({ params }: { params: { id: string } }) {
+export default async function EditCreatorPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  const params = await paramsPromise;
   const session = await getAdminSession();
   if (!session) redirect(ROUTES.admin.login);
 
@@ -23,9 +24,9 @@ export default async function EditCreatorPage({ params }: { params: { id: string
 
   const defaultValues: AdminCreatorEditInput = {
     fullName: creator.full_name,
-    city: creator.city,
-    phone: creator.phone,
-    email: creator.email,
+    city: creator.city ?? '',
+    phone: creator.phone ?? '',
+    email: creator.email ?? '',
     gender: creator.gender as AdminCreatorEditInput['gender'],
     ageGroup: creator.age_group as AdminCreatorEditInput['ageGroup'],
     referredBy: creator.referred_by ?? '',

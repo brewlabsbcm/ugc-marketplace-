@@ -10,7 +10,8 @@ export const metadata = { title: 'Edit brief · blackcoffee network' };
 /** A brand editing its own brief while it's a draft or waiting for BCN.
  *  Once BCN accepts it, what it asks for is fixed (migration 0043), so the
  *  page sends them back to Briefs. */
-export default async function BrandEditBriefPage({ params }: { params: { id: string } }) {
+export default async function BrandEditBriefPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  const params = await paramsPromise;
   const found = await getBrandDashboard();
   if (!found || found.brand.status !== 'active') redirect(ROUTES.brand.login);
 
@@ -30,7 +31,7 @@ export default async function BrandEditBriefPage({ params }: { params: { id: str
           : 'BCN is reviewing this brief. You can change it until they accept it.'
       }
       sessionName={found.brand.name}
-      sessionEmail={found.brand.contact_email}
+      sessionEmail={found.brand.contact_email ?? undefined}
     >
       <CreateBriefPanel
         existing={{

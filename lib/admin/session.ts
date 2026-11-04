@@ -38,20 +38,15 @@ function fromBase64Url(value: string): ArrayBuffer {
   return bytes.buffer;
 }
 
-export async function createAdminSessionToken(email: string): Promise<string> {
-  const payload: AdminSessionPayload = {
-    email,
-    exp: Math.floor(Date.now() / 1000) + ADMIN_SESSION_MAX_AGE_SECONDS,
-  };
+async function sign(payload: object): Promise<string> {
   const payloadB64 = toBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
-
   const key = await getSigningKey();
   const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payloadB64));
-
   return `${payloadB64}.${toBase64Url(signature)}`;
 }
 
-export async function verifyAdminSessionToken(token: string): Promise<{ email: string } | null> {
+/** The payload, if the signature is ours and it hasn't expired. */
+async function verify(token: string): Promise<Record<string, unknown> | null> {
   const [payloadB64, signatureB64] = token.split('.');
   if (!payloadB64 || !signatureB64) return null;
 
@@ -64,7 +59,7 @@ export async function verifyAdminSessionToken(token: string): Promise<{ email: s
   );
   if (!valid) return null;
 
-  let payload: AdminSessionPayload;
+  let payload: Record<string, unknown>;
   try {
     payload = JSON.parse(new TextDecoder().decode(fromBase64Url(payloadB64)));
   } catch {
@@ -73,8 +68,40 @@ export async function verifyAdminSessionToken(token: string): Promise<{ email: s
 
   if (typeof payload.email !== 'string' || typeof payload.exp !== 'number') return null;
   if (payload.exp < Math.floor(Date.now() / 1000)) return null;
+  return payload;
+}
 
-  return { email: payload.email };
+export async function createAdminSessionToken(email: string): Promise<string> {
+  const payload: AdminSessionPayload = {
+    email,
+    exp: Math.floor(Date.now() / 1000) + ADMIN_SESSION_MAX_AGE_SECONDS,
+  };
+  return sign(payload);
+}
+
+/** Signature and expiry only (this also runs in edge middleware). Whether
+ *  the person still has access, and with which role, is checked in Node by
+ *  getAdminSession (lib/admin/guard.ts). */
+export async function verifyAdminSessionToken(token: string): Promise<{ email: string } | null> {
+  const payload = await verify(token);
+  // An invite link is signed with the same key; it must never work as a session.
+  if (!payload || payload.purpose !== undefined) return null;
+  return { email: payload.email as string };
+}
+
+const STAFF_INVITE_MAX_AGE_SECONDS = 60 * 60 * 72; // 3 days
+
+/** The link an owner emails to a new team member to set their password.
+ *  `version` is the account's password_set_at (or 'new'), so the link stops
+ *  working once a password has been set with it. */
+export async function createStaffInviteToken(email: string, version: string): Promise<string> {
+  return sign({ purpose: 'staff_invite', email, v: version, exp: Math.floor(Date.now() / 1000) + STAFF_INVITE_MAX_AGE_SECONDS });
+}
+
+export async function verifyStaffInviteToken(token: string): Promise<{ email: string; version: string } | null> {
+  const payload = await verify(token);
+  if (!payload || payload.purpose !== 'staff_invite' || typeof payload.v !== 'string') return null;
+  return { email: payload.email as string, version: payload.v };
 }
 
 export function adminSessionCookieOptions() {

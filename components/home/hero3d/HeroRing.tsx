@@ -123,7 +123,7 @@ function HeroRing({
   /** Where the settled ring lives. The stage fills the whole hero so the
    *  loader's deal is centred on screen; as the ring opens, the stage's
    *  clip closes in to this box and the ring's centre moves to its centre. */
-  frameRef: RefObject<HTMLDivElement>;
+  frameRef: RefObject<HTMLDivElement | null>;
   formation: MotionValue<number>;
   expansion: MotionValue<number>;
   /** Until true, rotation stays at zero (reelPose's deal-order math needs

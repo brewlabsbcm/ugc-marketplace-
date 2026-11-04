@@ -34,6 +34,8 @@ export const ROUTES = {
     inbox: '/admin/inbox',
     leads: '/admin/leads',
     settings: '/admin/settings',
+    health: '/admin/settings/health',
+    setPassword: '/admin/set-password',
   },
 
   brand: {

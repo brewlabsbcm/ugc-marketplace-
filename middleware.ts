@@ -19,6 +19,10 @@ export async function middleware(request: NextRequest) {
     const token = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
     const session = token ? await verifyAdminSessionToken(token) : null;
 
+    // Reached from an emailed link by someone with no session yet; the
+    // signed link itself is checked by setStaffPassword.
+    if (pathname === ROUTES.admin.setPassword) return NextResponse.next();
+
     if (pathname === ROUTES.admin.login) {
       return session ? NextResponse.redirect(new URL(ROUTES.admin.creators, request.url)) : NextResponse.next();
     }

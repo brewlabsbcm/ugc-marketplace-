@@ -30,7 +30,7 @@ const RATE_LIMIT_WINDOW_SECONDS = 600;
  * DECISIONS.md for why the old auto-login-on-apply approach was dropped.
  */
 export async function submitApplication(input: CreatorApplication): Promise<SubmitResult> {
-  const ip = getClientIp(headers());
+  const ip = getClientIp(await headers());
   const rateLimit = await checkRateLimit(`apply:${ip}`, RATE_LIMIT, RATE_LIMIT_WINDOW_SECONDS);
   if (!rateLimit.allowed) {
     const minutes = Math.ceil(rateLimit.retryAfterSeconds / 60);

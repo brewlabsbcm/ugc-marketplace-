@@ -1,11 +1,11 @@
 'use server';
 
 import { z } from 'zod';
-import { cookies, headers } from 'next/headers';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { isAllowedAdminEmail, verifyAdminPassword } from '@/lib/admin/credentials';
-import { ADMIN_SESSION_COOKIE, adminSessionCookieOptions, createAdminSessionToken } from '@/lib/admin/session';
+import { isStaffEmail } from '@/lib/admin/staff';
+import { signInAdmin } from '@/lib/admin/signIn';
 import { ROUTES } from '@/lib/routes';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import type { ActionResult } from '@/app/actions/auth';
@@ -13,19 +13,20 @@ import type { ActionResult } from '@/app/actions/auth';
 const credentialsSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
   password: z.string().min(1),
+  code: z.string().max(12).default(''),
 });
 
 /**
  * One login, for every role. Admin has no Supabase session at all (see
  * lib/admin/session.ts) — checked first since it's a fixed two-address
- * allowlist with its own tighter rate limit, the same one /admin/login
- * itself enforces. Everyone else goes through Supabase Auth exactly like
+ * allowlist, signed in by lib/admin/signIn.ts exactly as /admin/login is
+ * (attempt limits, authenticator code, sign-in alert). Everyone else goes through Supabase Auth exactly like
  * /creator/login and /brand/login already do; which dashboard they land on
  * is decided by which table (creators or brands) actually has a row for
  * the account that just signed in, not by anything the person picked.
  */
 export async function unifiedSignIn(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
-  const ip = getClientIp(headers());
+  const ip = getClientIp(await headers());
   const rateLimit = await checkRateLimit(`login:unified:${ip}`, 10, 600);
   if (!rateLimit.allowed) {
     const minutes = Math.ceil(rateLimit.retryAfterSeconds / 60);
@@ -35,22 +36,16 @@ export async function unifiedSignIn(_prev: ActionResult | null, formData: FormDa
   const parsed = credentialsSchema.safeParse({
     email: formData.get('email'),
     password: formData.get('password'),
+    code: formData.get('code') ?? '',
   });
   const invalid: ActionResult = { ok: false, message: 'Invalid email or password.' };
   if (!parsed.success) return invalid;
 
-  const { email, password } = parsed.data;
+  const { email, password, code } = parsed.data;
 
-  if (isAllowedAdminEmail(email)) {
-    const adminRateLimit = await checkRateLimit(`login:admin:${ip}`, 5, 900);
-    if (!adminRateLimit.allowed) {
-      const minutes = Math.ceil(adminRateLimit.retryAfterSeconds / 60);
-      return { ok: false, message: `Too many attempts. Try again in about ${minutes} minute${minutes === 1 ? '' : 's'}.` };
-    }
-    if (!verifyAdminPassword(email, password)) return invalid;
-
-    const token = await createAdminSessionToken(email);
-    cookies().set(ADMIN_SESSION_COOKIE, token, adminSessionCookieOptions());
+  if (await isStaffEmail(email)) {
+    const result = await signInAdmin(email, password, code);
+    if (!result.ok) return result;
     redirect(ROUTES.admin.creators);
   }
 

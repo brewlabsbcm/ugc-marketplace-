@@ -18,7 +18,7 @@ export default async function BrandHomePage() {
       pageTitle={found.brand.name}
       pageSub="Here's what needs you, and where every brief stands."
       sessionName={found.brand.name}
-      sessionEmail={found.brand.contact_email}
+      sessionEmail={found.brand.contact_email ?? undefined}
     >
       <BrandHome briefs={found.briefs} approvals={approvals} />
     </BrandShell>

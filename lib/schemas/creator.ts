@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { httpUrl } from '@/lib/safeUrl';
 import { normaliseHandle, validateHandle } from '@/lib/social';
 
 /**
@@ -62,7 +63,7 @@ const socialProfilesSchema = z
 
 /** Optional, and capped at three by the same rule the database enforces. */
 const sampleLinksSchema = z
-  .array(z.string().trim().url('Enter the full link, including https://.'))
+  .array(httpUrl('Enter the full link, including https://.'))
   .max(3, 'No more than three.')
   .default([]);
 
@@ -110,25 +111,42 @@ export type CreatorProfileInput = z.input<typeof creatorProfileSchema>;
  * admin manages the full creator_categories set, independent of the single
  * category_id the creator picked at application time.
  */
+/** One of `values`, or nothing picked ('' or null), which saves as null. */
+function optionalChoice<const T extends readonly [string, ...string[]]>(values: T) {
+  return z
+    .union([z.enum(values), z.literal('')])
+    .nullish()
+    .transform((v) => (v ? (v as T[number]) : null));
+}
+
 export const adminCreatorEditSchema = z.object({
   fullName: z.string().trim().min(2, 'Name is required.').max(80),
-  city: z.string().trim().min(2, 'City is required.').max(60),
+  // Optional for admin: creators imported from BCN's sheets often have only
+  // a name and a handle (migration 0044). Each still has to be valid when
+  // it's filled in.
+  city: z.string().trim().max(60).refine((v) => v === '' || v.length >= 2, 'Enter the city.').default(''),
   phone: z
     .string()
     .trim()
-    .regex(/^\+?[0-9 ]{10,16}$/, 'Enter a valid phone number.'),
-  email: z.string().trim().toLowerCase().email("That email doesn't look right."),
-  gender: z.enum(GENDERS, { message: 'Choose one.' }),
-  ageGroup: z.enum(AGE_GROUPS, { message: 'Choose an age group.' }),
+    .refine((v) => v === '' || /^\+?[0-9 ]{10,16}$/.test(v), 'Enter a valid phone number.')
+    .default(''),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .refine((v) => v === '' || z.string().email().safeParse(v).success, "That email doesn't look right.")
+    .default(''),
+  gender: optionalChoice(GENDERS),
+  ageGroup: optionalChoice(AGE_GROUPS),
   referredBy: z.string().trim().max(120).default(''),
 
-  categoryIds: z.array(z.string().uuid()).min(1, 'Choose at least one category.'),
-  contentStyles: z.array(z.string()).min(1, 'Choose at least one content style.'),
-  languages: z.array(z.string()).min(1, 'Choose at least one language.'),
+  categoryIds: z.array(z.string().uuid()),
+  contentStyles: z.array(z.string()),
+  languages: z.array(z.string()),
 
-  equipment: z.array(z.string()).min(1, 'Choose at least one.'),
-  turnaround: z.enum(TURNAROUNDS, { message: 'Choose a turnaround.' }),
-  rateBand: z.enum(RATE_BANDS, { message: 'Choose a rate band.' }),
+  equipment: z.array(z.string()),
+  turnaround: optionalChoice(TURNAROUNDS),
+  rateBand: optionalChoice(RATE_BANDS),
 
   bio: z.string().trim().max(600, 'Keep it under 600 characters.').default(''),
 });

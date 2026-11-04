@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useFormState, useFormStatus } from 'react-dom';
+import { useActionState, useState } from 'react';
+import { useFormStatus } from 'react-dom';
 import FormField from '@/components/shared/FormField';
 import { unifiedSignIn } from '@/app/actions/unified-auth';
 import type { ActionResult } from '@/app/actions/auth';
@@ -24,12 +25,44 @@ function SubmitButton() {
  *  (nothing removed), this is just the one entry point the landing page
  *  links to so nobody needs to know which URL they're supposed to use. */
 export default function UnifiedLoginForm() {
-  const [state, formAction] = useFormState<ActionResult | null, FormData>(unifiedSignIn, null);
+  const [state, formAction] = useActionState<ActionResult | null, FormData>(unifiedSignIn, null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
 
   return (
     <form action={formAction} className={styles.authForm}>
-      <FormField label="Email" name="email" type="email" placeholder="you@email.com" required />
-      <FormField label="Password" name="password" type="password" required />
+      {/* Controlled, so they keep their values when the form asks for the
+          authenticator code on a second submit. */}
+      <FormField
+        label="Email"
+        name="email"
+        type="email"
+        placeholder="you@email.com"
+        required
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+      />
+      <FormField
+        label="Password"
+        name="password"
+        type="password"
+        required
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+      />
+
+      {state?.needsCode && (
+        <FormField
+          label="Authenticator code"
+          name="code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          placeholder="123 456"
+          maxLength={7}
+          autoFocus
+          required
+        />
+      )}
 
       {state && <p className={state.ok ? styles.authNoteOk : styles.authNoteError}>{state.message}</p>}
 

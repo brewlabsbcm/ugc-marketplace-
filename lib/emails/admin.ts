@@ -1,0 +1,48 @@
+/** Same wrap shape as the other files in lib/emails, kept as its own copy
+ *  like they are. */
+function wrap(bodyHtml: string): string {
+  return `
+    <div style="font-family:-apple-system,Helvetica,Arial,sans-serif;max-width:480px;margin:0 auto;padding:32px 20px;color:#1a1a1a;">
+      <p style="font-size:13px;letter-spacing:0.04em;text-transform:uppercase;color:#8a8a8a;margin:0 0 24px;">blackcoffee. UGC</p>
+      ${bodyHtml}
+      <p style="margin:32px 0 0;font-size:13px;color:#8a8a8a;">— BCN</p>
+    </div>
+  `;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/** Sent to an admin every time their account signs in, so a sign-in they
+ *  didn't make is noticed (security audit H-3). */
+export function adminSignInAlertEmail(details: { at: Date; ip: string; userAgent: string }) {
+  const when = details.at.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+  return {
+    subject: 'New sign-in to BCN admin',
+    html: wrap(`
+      <p style="margin:0 0 16px;">Your admin account just signed in.</p>
+      <p style="margin:0 0 4px;font-size:14px;"><strong>When:</strong> ${escapeHtml(when)} IST</p>
+      <p style="margin:0 0 4px;font-size:14px;"><strong>IP address:</strong> ${escapeHtml(details.ip)}</p>
+      <p style="margin:0 0 24px;font-size:14px;"><strong>Browser:</strong> ${escapeHtml(details.userAgent.slice(0, 200))}</p>
+      <p style="margin:0;">If this wasn&rsquo;t you, change your admin password now and tell the team.</p>
+    `),
+  };
+}
+
+/** Sent when an owner adds someone to the admin team (app/actions/staff.ts). */
+export function staffInviteEmail(details: { name: string; invitedBy: string; roleLabel: string; link: string }) {
+  return {
+    subject: 'You have access to BCN admin',
+    html: wrap(`
+      <p style="margin:0 0 16px;">Hi ${escapeHtml(details.name)},</p>
+      <p style="margin:0 0 16px;">${escapeHtml(details.invitedBy)} added you to the BCN admin as <strong>${escapeHtml(details.roleLabel)}</strong>. Set a password to sign in. The link works for 3 days.</p>
+      <a href="${escapeHtml(details.link)}" style="display:inline-block;background:#1a1a1a;color:#fff;text-decoration:none;padding:12px 24px;border-radius:6px;font-size:14px;">Set my password</a>
+    `),
+  };
+}

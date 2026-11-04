@@ -24,7 +24,7 @@ const CONTACT_EMAIL = 'brew@blackcoffee.media';
  * to write to directly, rather than a "sent" that went nowhere.
  */
 export async function submitBrandInquiry(input: BrandInquiryInput): Promise<SubmitResult> {
-  const ip = getClientIp(headers());
+  const ip = getClientIp(await headers());
   const rateLimit = await checkRateLimit(`brand-inquiry:${ip}`, RATE_LIMIT, RATE_LIMIT_WINDOW_SECONDS);
   if (!rateLimit.allowed) {
     const minutes = Math.ceil(rateLimit.retryAfterSeconds / 60);

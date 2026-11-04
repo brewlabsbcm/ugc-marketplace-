@@ -9,7 +9,8 @@ export const metadata = { title: 'New brief · blackcoffee. UGC' };
 
 /** `?brand=` preselects the brand, for the New brief button on a brand's
  *  own page. */
-export default async function NewBriefPage({ searchParams }: { searchParams: { brand?: string } }) {
+export default async function NewBriefPage({ searchParams: searchParamsPromise }: { searchParams: Promise<{ brand?: string }> }) {
+  const searchParams = await searchParamsPromise;
   const session = await getAdminSession();
   if (!session) redirect(ROUTES.admin.login);
 

@@ -1,6 +1,7 @@
 'use client';
 
-import { useFormState, useFormStatus } from 'react-dom';
+import { useActionState, useState } from 'react';
+import { useFormStatus } from 'react-dom';
 import Link from 'next/link';
 import FormField from '@/components/shared/FormField';
 import Button from '@/components/shared/Button';
@@ -18,12 +19,31 @@ function SubmitButton() {
 }
 
 export default function LoginForm() {
-  const [state, formAction] = useFormState<BrandAuthResult | null, FormData>(brandSignIn, null);
+  const [state, formAction] = useActionState<BrandAuthResult | null, FormData>(brandSignIn, null);
+  // Controlled, so a failed submit doesn't clear what was typed (React 19
+  // resets uncontrolled fields after every form action).
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
 
   return (
     <form action={formAction} className={styles.authForm}>
-      <FormField label="Email" name="email" type="email" placeholder="you@brand.com" required />
-      <FormField label="Password" name="password" type="password" required />
+      <FormField
+        label="Email"
+        name="email"
+        type="email"
+        placeholder="you@brand.com"
+        required
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+      />
+      <FormField
+        label="Password"
+        name="password"
+        type="password"
+        required
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+      />
 
       {state && <p className={state.ok ? styles.authNoteOk : styles.authNoteError}>{state.message}</p>}
 

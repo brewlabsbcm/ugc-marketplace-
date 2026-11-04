@@ -10,7 +10,8 @@ const CALLBACK_ERROR_MESSAGE: Record<string, string> = {
   expired: "That link's expired or was already used — use \"Forgot password?\" below to get a new one.",
 };
 
-export default function CreatorLoginPage({ searchParams }: { searchParams: { error?: string } }) {
+export default async function CreatorLoginPage({ searchParams: searchParamsPromise }: { searchParams: Promise<{ error?: string }> }) {
+  const searchParams = await searchParamsPromise;
   const initialError = searchParams.error
     ? CALLBACK_ERROR_MESSAGE[searchParams.error] ?? 'That link stopped working — use "Forgot password?" below to get a new one.'
     : undefined;

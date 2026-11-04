@@ -26,7 +26,7 @@ export default async function BrandDashboardPage() {
       pageTitle="Briefs"
       pageSub="Open a brief to see where the project stands and who is on it."
       sessionName={found.brand.name}
-      sessionEmail={found.brand.contact_email}
+      sessionEmail={found.brand.contact_email ?? undefined}
     >
       <BrandShortlist
         briefs={found.briefs}

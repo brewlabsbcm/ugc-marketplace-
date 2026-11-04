@@ -124,11 +124,15 @@ async function currentBrand(supabase: ReturnType<typeof createClient>) {
 
 /** The brief has gone to BCN: tell the brand it arrived and the team it's
  *  waiting, and start its timeline. */
-async function announceSent(brand: { id: string; name: string; contact_email: string }, briefId: string, d: BrandBriefCreateInput) {
+async function announceSent(
+  brand: { id: string; name: string; contact_email: string | null },
+  briefId: string,
+  d: BrandBriefCreateInput
+) {
   const context = { briefId, brandId: brand.id };
   await logBriefEvent({ briefId, actor: brand.name, summary: `${brand.name} sent this request` });
   const confirmation = brandBriefSubmittedEmail(brand.name);
-  await sendEmail(brand.contact_email, confirmation.subject, confirmation.html, { context });
+  if (brand.contact_email) await sendEmail(brand.contact_email, confirmation.subject, confirmation.html, { context });
   const notify = adminBriefSubmittedNotifyEmail({ brandName: brand.name, title: d.title, message: d.message });
   await Promise.all(ADMIN_EMAILS.map((email) => sendEmail(email, notify.subject, notify.html, { context })));
 }
@@ -151,7 +155,7 @@ export async function submitBriefAsBrand(input: BrandBriefCreateInput, send = tr
     .from('briefs')
     .insert({
       brand_id: brand.id,
-      created_by: brand.contact_email,
+      created_by: brand.contact_email ?? 'brand',
       origin: 'brand',
       review_status: send ? 'pending' : 'draft',
       ...brandBriefColumns(parsed.data),
@@ -307,7 +311,7 @@ export async function sendBriefMessageAsBrand(briefId: string, body: string): Pr
   const notify = briefMessageToBcnEmail(brand.name, brief?.title ?? 'a brief', text);
   await Promise.all(
     ADMIN_EMAILS.map((email) =>
-      sendEmail(email, notify.subject, notify.html, { replyTo: brand.contact_email, context: { briefId, brandId: brand.id } })
+      sendEmail(email, notify.subject, notify.html, { replyTo: brand.contact_email ?? undefined, context: { briefId, brandId: brand.id } })
     )
   );
   await logBriefEvent({ briefId, actor: brand.name, summary: `${brand.name} replied on the thread` });

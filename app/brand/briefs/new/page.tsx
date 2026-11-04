@@ -15,7 +15,7 @@ export default async function BrandCreateBriefPage() {
       pageTitle="New brief"
       pageSub="Tell us what you need. BCN reviews it, picks creators for it and keeps you posted on your home page."
       sessionName={found.brand.name}
-      sessionEmail={found.brand.contact_email}
+      sessionEmail={found.brand.contact_email ?? undefined}
     >
       <CreateBriefPanel />
     </BrandShell>

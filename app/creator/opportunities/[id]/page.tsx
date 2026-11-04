@@ -8,7 +8,8 @@ import { ROUTES } from '@/lib/routes';
 
 export const metadata = { title: 'Brief · blackcoffee network' };
 
-export default async function OpportunityDetailPage({ params }: { params: { id: string } }) {
+export default async function OpportunityDetailPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  const params = await paramsPromise;
   const creator = await getCurrentCreator();
   if (!creator) redirect(ROUTES.creator.login);
   if (!creator.password_set_at) redirect(ROUTES.creator.createPassword);

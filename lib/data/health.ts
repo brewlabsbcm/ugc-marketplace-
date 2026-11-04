@@ -1,0 +1,217 @@
+import 'server-only';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { ADMIN_EMAILS, adminTotpSecret } from '@/lib/admin/credentials';
+
+export type HealthStatus = 'ok' | 'warning' | 'error';
+
+export interface HealthCheck {
+  key: string;
+  group: 'Platform' | 'Database' | 'Security' | 'Email' | 'Problems';
+  label: string;
+  status: HealthStatus;
+  detail: string;
+}
+
+export interface SystemEventRow {
+  id: string;
+  level: 'error' | 'warning';
+  source: string;
+  message: string;
+  details: Record<string, unknown>;
+  count: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  resolvedAt: string | null;
+  resolvedBy: string | null;
+}
+
+export interface SystemHealth {
+  overall: HealthStatus;
+  checks: HealthCheck[];
+  events: SystemEventRow[];
+  openErrors: number;
+  openWarnings: number;
+  checkedAt: string;
+}
+
+const MIGRATIONS: [string, string][] = [
+  ['m0041', '0041 creator pay'],
+  ['m0042', '0042 admin operations'],
+  ['m0043', '0043 drafts, product, references'],
+  ['m0044', '0044 imported creators'],
+  ['m0045', '0045 creator self-insert closed'],
+  ['m0046', '0046 security fixes'],
+  ['m0047', '0047 team roles and health'],
+];
+
+const SOURCE_LABEL: Record<string, string> = {
+  email: 'Email',
+  browser: 'Browser',
+  'server:render': 'Page',
+  'server:route': 'File download / API',
+  'server:action': 'Action (button or form)',
+  'server:middleware': 'Sign-in gate',
+};
+export const sourceLabel = (source: string) => SOURCE_LABEL[source] ?? source;
+
+const worst = (statuses: HealthStatus[]): HealthStatus =>
+  statuses.includes('error') ? 'error' : statuses.includes('warning') ? 'warning' : 'ok';
+
+/**
+ * Everything an owner needs to see whether the platform is healthy, without
+ * asking anyone: the database, migrations, security settings, email
+ * delivery, and every problem the app has recorded (lib/health/events.ts).
+ * Checks run live each time the page loads.
+ */
+export async function getSystemHealth(): Promise<SystemHealth> {
+  const admin = createAdminClient();
+  const checks: HealthCheck[] = [];
+  const add = (c: HealthCheck) => checks.push(c);
+
+  // Database
+  const started = Date.now();
+  const ping = await admin.from('categories').select('id', { count: 'exact', head: true });
+  const ms = Date.now() - started;
+  add({
+    key: 'db',
+    group: 'Database',
+    label: 'Database',
+    status: ping.error ? 'error' : ms > 1500 ? 'warning' : 'ok',
+    detail: ping.error ? `Not reachable: ${ping.error.message}` : `Answered in ${ms} ms`,
+  });
+
+  // Migrations and the security fixes they carry
+  const schema = await admin.rpc('system_health_checks');
+  const flags = (schema.data ?? {}) as Record<string, boolean>;
+  if (schema.error) {
+    add({
+      key: 'migrations',
+      group: 'Database',
+      label: 'Migrations',
+      status: 'error',
+      detail: 'Migration 0047 is not applied, so these checks can’t run. Apply 0044 to 0047 in the Supabase SQL Editor.',
+    });
+  } else {
+    const missing = MIGRATIONS.filter(([k]) => !flags[k]).map(([, label]) => label);
+    add({
+      key: 'migrations',
+      group: 'Database',
+      label: 'Migrations',
+      status: missing.length ? 'error' : 'ok',
+      detail: missing.length ? `Not applied: ${missing.join(', ')}` : 'All applied, up to 0047',
+    });
+    const security: [string, string, string][] = [
+      ['creator_self_insert_closed', 'Creators can’t approve themselves', 'The old “creator creates own row” policy is back'],
+      ['briefs_hidden_from_anon', 'Briefs hidden from the public', 'Anyone can read briefs with the public key'],
+      ['brand_price_hidden', 'Brand price hidden from creators', 'Signed-in users can read max_budget'],
+      ['buckets_private', 'File storage private', 'A file bucket is public'],
+    ];
+    for (const [k, label, bad] of security) {
+      add({ key: k, group: 'Security', label, status: flags[k] ? 'ok' : 'error', detail: flags[k] ? 'Yes' : bad });
+    }
+  }
+
+  // Supabase Auth: accounts are made by the server only (audit C-1)
+  try {
+    const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/settings`, {
+      headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '' },
+      cache: 'no-store',
+    });
+    const settings = (await res.json()) as { disable_signup?: boolean };
+    add({
+      key: 'signup',
+      group: 'Security',
+      label: 'Public sign-ups off',
+      status: settings.disable_signup ? 'ok' : 'warning',
+      detail: settings.disable_signup
+        ? 'Yes'
+        : 'Anyone can make a Supabase account with the public key. Turn it off: Supabase → Authentication → Sign In / Providers.',
+    });
+  } catch {
+    add({ key: 'signup', group: 'Security', label: 'Public sign-ups off', status: 'warning', detail: 'Couldn’t check Supabase Auth' });
+  }
+
+  // Admin sign-in
+  const noCode = ADMIN_EMAILS.filter((e) => !adminTotpSecret(e));
+  add({
+    key: 'totp',
+    group: 'Security',
+    label: 'Owner sign-in codes',
+    status: noCode.length ? 'warning' : 'ok',
+    detail: noCode.length
+      ? `No authenticator code set up for ${noCode.join(', ')} (npm run admin:totp, then set the env var in Vercel)`
+      : 'Set up for both built-in owners',
+  });
+  add({
+    key: 'ratelimit',
+    group: 'Platform',
+    label: 'Sign-in attempt limits',
+    status: flags.m0046 || process.env.UPSTASH_REDIS_REST_URL ? 'ok' : 'warning',
+    detail: process.env.UPSTASH_REDIS_REST_URL
+      ? 'Shared (Upstash)'
+      : flags.m0046
+        ? 'Shared (database counter)'
+        : 'Per server instance only until migration 0046 is applied',
+  });
+
+  // Email
+  const emailConfigured = Boolean(process.env.RESEND_API_KEY);
+  add({
+    key: 'email-config',
+    group: 'Email',
+    label: 'Email sending',
+    status: !emailConfigured ? 'error' : process.env.RESEND_FROM_EMAIL ? 'ok' : 'warning',
+    detail: !emailConfigured
+      ? 'RESEND_API_KEY is not set: no email goes out'
+      : process.env.RESEND_FROM_EMAIL
+        ? `Sending as ${process.env.RESEND_FROM_EMAIL}`
+        : 'RESEND_FROM_EMAIL is not set: sending from Resend’s test address, which only reaches the account owner',
+  });
+  const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const emails = await admin.from('email_log').select('delivered').gte('created_at', weekAgo);
+  if (!emails.error) {
+    const total = emails.data.length;
+    const failed = emails.data.filter((e) => !e.delivered).length;
+    add({
+      key: 'email-delivery',
+      group: 'Email',
+      label: 'Emails in the last 7 days',
+      status: failed === 0 ? 'ok' : failed / Math.max(total, 1) > 0.2 ? 'error' : 'warning',
+      detail: total === 0 ? 'None sent' : `${total - failed} of ${total} sent${failed ? `, ${failed} failed` : ''}`,
+    });
+  }
+
+  // Recorded problems
+  const { data: rows } = await admin
+    .from('system_events')
+    .select('*')
+    .order('resolved_at', { ascending: true, nullsFirst: true })
+    .order('last_seen_at', { ascending: false })
+    .limit(100);
+  const events: SystemEventRow[] = (rows ?? []).map((r) => ({
+    id: r.id,
+    level: r.level,
+    source: r.source,
+    message: r.message,
+    details: (r.details ?? {}) as Record<string, unknown>,
+    count: r.count,
+    firstSeenAt: r.first_seen_at,
+    lastSeenAt: r.last_seen_at,
+    resolvedAt: r.resolved_at,
+    resolvedBy: r.resolved_by,
+  }));
+  const open = events.filter((e) => !e.resolvedAt);
+  const openErrors = open.filter((e) => e.level === 'error').length;
+  const openWarnings = open.length - openErrors;
+  if (!schema.error) {
+    add({
+      key: 'problems',
+      group: 'Problems',
+      label: 'Open problems',
+      status: openErrors ? 'error' : openWarnings ? 'warning' : 'ok',
+      detail: open.length ? `${openErrors} error${openErrors === 1 ? '' : 's'}, ${openWarnings} warning${openWarnings === 1 ? '' : 's'}` : 'None',
+    });
+  }
+
+  return { overall: worst(checks.map((c) => c.status)), checks, events, openErrors, openWarnings, checkedAt: new Date().toISOString() };
+}

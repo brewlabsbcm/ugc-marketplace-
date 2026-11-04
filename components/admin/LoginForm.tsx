@@ -1,6 +1,7 @@
 'use client';
 
-import { useFormState, useFormStatus } from 'react-dom';
+import { useActionState, useState } from 'react';
+import { useFormStatus } from 'react-dom';
 import { Lock } from 'lucide-react';
 import FormField from '@/components/shared/FormField';
 import Button from '@/components/shared/Button';
@@ -18,12 +19,44 @@ function SubmitButton() {
 }
 
 export default function LoginForm() {
-  const [state, formAction] = useFormState<ActionResult | null, FormData>(adminSignIn, null);
+  const [state, formAction] = useActionState<ActionResult | null, FormData>(adminSignIn, null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
 
   return (
     <form action={formAction} className={styles.authForm}>
-      <FormField label="Email" name="email" type="email" placeholder="you@blackcoffee.media" required />
-      <FormField label="Password" name="password" type="password" required />
+      {/* Controlled, so they keep their values when the form asks for the
+          authenticator code on a second submit. */}
+      <FormField
+        label="Email"
+        name="email"
+        type="email"
+        placeholder="you@blackcoffee.media"
+        required
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+      />
+      <FormField
+        label="Password"
+        name="password"
+        type="password"
+        required
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+      />
+
+      {state?.needsCode && (
+        <FormField
+          label="Authenticator code"
+          name="code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          placeholder="123 456"
+          maxLength={7}
+          autoFocus
+          required
+        />
+      )}
 
       {state && <p className={state.ok ? styles.authNoteOk : styles.authNoteError}>{state.message}</p>}
 

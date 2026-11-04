@@ -33,7 +33,7 @@ export default async function CreatorDashboardPage() {
       pageTitle={`Hi, ${creator.full_name.split(' ')[0]}`}
       pageSub="Here's what to do next."
       sessionName={creator.full_name}
-      sessionEmail={creator.email}
+      sessionEmail={creator.email ?? undefined}
     >
       <DashboardOverview briefs={briefs} openToApply={openToApply} />
     </CreatorShell>

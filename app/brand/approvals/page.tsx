@@ -18,7 +18,7 @@ export default async function BrandApprovalsPage() {
       pageTitle="Approvals"
       pageSub="Scripts and videos waiting for your sign-off. Open each one, then approve it or ask for changes."
       sessionName={found.brand.name}
-      sessionEmail={found.brand.contact_email}
+      sessionEmail={found.brand.contact_email ?? undefined}
     >
       <BrandApprovals approvals={approvals} />
     </BrandShell>

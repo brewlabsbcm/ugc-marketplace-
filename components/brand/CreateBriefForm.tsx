@@ -18,6 +18,7 @@ import { SOCIAL_PLATFORMS } from '@/lib/schemas/creator';
 import { PLATFORM_LABELS } from '@/lib/options';
 import type { ContentFormat, SocialPlatform } from '@/lib/types';
 import styles from './brand.module.css';
+import { safeHref } from '@/lib/safeUrl';
 
 const MAX_LINKS = 5;
 const MAX_FILES = 5;
@@ -322,7 +323,7 @@ export default function CreateBriefForm({
           <ul className={styles.refList}>
             {links.map((link) => (
               <li key={link}>
-                <a href={link} target="_blank" rel="noopener noreferrer">
+                <a href={safeHref(link)} target="_blank" rel="noopener noreferrer">
                   {link.replace(/^https?:\/\//, '')}
                 </a>
                 <button type="button" aria-label={`Remove ${link}`} onClick={() => setLinks(links.filter((l) => l !== link))}>
