@@ -2,7 +2,7 @@ import { Resend } from 'resend';
 import { logEmail, type EmailContext } from '@/lib/activity';
 import { recordSystemEvent } from '@/lib/health/events';
 
-const FROM = process.env.RESEND_FROM_EMAIL || 'Oddice <onboarding@resend.dev>';
+const FROM = process.env.RESEND_FROM_EMAIL || 'blackcoffee network <onboarding@resend.dev>';
 
 let client: Resend | null = null;
 function getClient(): Resend | null {

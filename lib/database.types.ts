@@ -241,6 +241,8 @@ export interface Database {
           videos_needed: number | null;
           max_budget: number | null;
           owner_email: string | null;
+          returned_at: string | null;
+          return_note: string | null;
           product_needed: boolean;
           product_details: string | null;
           product_units: number | null;
@@ -267,6 +269,8 @@ export interface Database {
           videos_needed?: number | null;
           max_budget?: number | null;
           owner_email?: string | null;
+          returned_at?: string | null;
+          return_note?: string | null;
           product_needed?: boolean;
           product_details?: string | null;
           product_units?: number | null;
@@ -293,6 +297,8 @@ export interface Database {
           videos_needed?: number | null;
           max_budget?: number | null;
           owner_email?: string | null;
+          returned_at?: string | null;
+          return_note?: string | null;
           product_needed?: boolean;
           product_details?: string | null;
           product_units?: number | null;
@@ -335,6 +341,49 @@ export interface Database {
         Row: { id: string; brief_id: string; author: 'bcn' | 'brand'; author_email: string | null; body: string; created_at: string };
         Insert: { id?: string; brief_id: string; author: 'bcn' | 'brand'; author_email?: string | null; body: string; created_at?: string };
         Update: { body?: string };
+        Relationships: [];
+      };
+      brief_creator_tracking: {
+        Row: {
+          brief_id: string;
+          creator_id: string;
+          rate_per_video: number | null;
+          videos: number | null;
+          turnaround_days: number | null;
+          products: Json;
+          invoice_link: string | null;
+          product_returned_at: string | null;
+          invoice_received_at: string | null;
+          note: string | null;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        Insert: {
+          brief_id: string;
+          creator_id: string;
+          rate_per_video?: number | null;
+          videos?: number | null;
+          turnaround_days?: number | null;
+          products?: Json;
+          invoice_link?: string | null;
+          product_returned_at?: string | null;
+          invoice_received_at?: string | null;
+          note?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          rate_per_video?: number | null;
+          videos?: number | null;
+          turnaround_days?: number | null;
+          products?: Json;
+          invoice_link?: string | null;
+          product_returned_at?: string | null;
+          invoice_received_at?: string | null;
+          note?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
         Relationships: [];
       };
       brief_reference_files: {
@@ -752,6 +801,7 @@ export interface Database {
           type: DeliverableType;
           content: string;
           revision: number;
+          slot: number;
           status: DeliverableStatus;
           rejected_by: DeliverableRejectedBy | null;
           feedback: string | null;
@@ -767,6 +817,7 @@ export interface Database {
           type: DeliverableType;
           content: string;
           revision?: number;
+          slot?: number;
           status?: DeliverableStatus;
           rejected_by?: DeliverableRejectedBy | null;
           feedback?: string | null;
@@ -782,6 +833,7 @@ export interface Database {
           type?: DeliverableType;
           content?: string;
           revision?: number;
+          slot?: number;
           status?: DeliverableStatus;
           rejected_by?: DeliverableRejectedBy | null;
           feedback?: string | null;

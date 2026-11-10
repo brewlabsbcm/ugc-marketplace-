@@ -3,13 +3,14 @@
 import { useState, useTransition } from 'react';
 import Button from '@/components/shared/Button';
 import { useConfirm } from '@/components/shared/useConfirm';
-import { adminReviewDeliverable } from '@/app/actions/brief';
+import { adminReviewDeliverable, markVideoBrandApproved } from '@/app/actions/brief';
 import type { Deliverable } from '@/lib/types';
+import { safeHref } from '@/lib/safeUrl';
 import styles from './admin.module.css';
 
 const STATUS_TEXT: Record<Deliverable['status'], string> = {
   pending_admin: 'Submitted — awaiting review',
-  pending_brand: 'Awaiting your review',
+  pending_brand: 'With the brand for final approval',
   approved: 'Approved',
   rejected: 'Rejected',
 };
@@ -30,6 +31,7 @@ export default function DeliverableReview({
   brandId,
   briefId,
   onReviewed,
+  suggestedFeedback,
 }: {
   deliverable: Deliverable | null;
   brandId: string;
@@ -37,8 +39,10 @@ export default function DeliverableReview({
   /** Fires after a successful approve/reject — lets a flat list (the
    *  action-required queue) drop the row without a full refetch. */
   onReviewed?: () => void;
+  /** The brand's note when it asked for changes, ready to pass on. */
+  suggestedFeedback?: string | null;
 }) {
-  const [feedback, setFeedback] = useState('');
+  const [feedback, setFeedback] = useState(suggestedFeedback ?? '');
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
   const [confirm, confirmDialog] = useConfirm();
@@ -68,33 +72,75 @@ export default function DeliverableReview({
       <p className={styles.detailLabel}>
         Video (rev {deliverable.revision}) — {STATUS_TEXT[deliverable.status]}
       </p>
-      <p className={styles.detailValue} style={{ marginBottom: '0.4rem' }}>
-        {deliverable.content}
+      <p className={styles.detailValue} style={{ marginBottom: '0.4rem', overflowWrap: 'anywhere' }}>
+        {safeHref(deliverable.content) ? (
+          <a href={safeHref(deliverable.content)} target="_blank" rel="noopener noreferrer" className={styles.socialLink}>
+            {deliverable.content}
+          </a>
+        ) : (
+          deliverable.content
+        )}
       </p>
+      {suggestedFeedback && (
+        <p className={styles.journeyFeedback}>The brand asked for changes. Their note is filled in below; edit it before sending.</p>
+      )}
       {error && <p className={styles.queueError}>{error}</p>}
 
-      {deliverable.status === 'pending_admin' && (
+      {deliverable.status === 'pending_brand' && !suggestedFeedback && (
+        <div className={styles.actions}>
+          <p className={styles.muted} style={{ margin: 0, flex: 1 }}>
+            Waiting on the brand. It&rsquo;s in their Approvals; the creator is emailed once they approve it.
+          </p>
+          <Button
+            variant="ghost"
+            size="small"
+            disabled={isPending}
+            onClick={() =>
+              confirm(
+                {
+                  title: 'Record the brand’s approval yourself?',
+                  message: 'Only when the brand approved this video outside the platform (by email, or they have no login). The video is approved and the creator is emailed.',
+                  confirmLabel: 'Brand approved it',
+                },
+                () =>
+                  startTransition(async () => {
+                    setError('');
+                    const result = await markVideoBrandApproved(deliverable.id, brandId, briefId);
+                    if (!result.ok) setError(result.message);
+                    else onReviewed?.();
+                  })
+              )
+            }
+          >
+            Brand approved it elsewhere
+          </Button>
+        </div>
+      )}
+
+      {(deliverable.status === 'pending_admin' || (deliverable.status === 'pending_brand' && suggestedFeedback)) && (
         <div className={styles.actions}>
           <input
             className={styles.filterSelect}
             style={{ flex: 1 }}
-            placeholder="Feedback if rejecting (optional)"
+            placeholder="What to change, if asking for a reshoot"
             value={feedback}
             onChange={(e) => setFeedback(e.target.value)}
             disabled={isPending}
           />
-          <Button variant="secondary" size="small" disabled={isPending} onClick={() =>
-              confirm(
-                {
-                  title: 'Approve this video?',
-                  message: 'The creator is emailed that their video is approved, and the campaign moves on to completion.',
-                  confirmLabel: 'Approve and email them',
-                },
-                () => review('approved')
-              )
-            }>
-            Approve
-          </Button>
+          {deliverable.status === 'pending_admin' && (
+            <Button variant="secondary" size="small" disabled={isPending} onClick={() =>
+                confirm(
+                  {
+                    title: 'Approve and send to the brand?',
+                    message: 'It goes to the brand’s Approvals for final approval. The creator is emailed once the brand approves it.',
+                    confirmLabel: 'Send to brand',
+                  },
+                  () => review('approved')
+                )
+              }>
+              Approve and send to brand
+            </Button>
+          )}
           <Button variant="danger" size="small" disabled={isPending} onClick={() =>
               confirm(
                 {
@@ -108,7 +154,7 @@ export default function DeliverableReview({
                 () => review('rejected')
               )
             }>
-            Reject
+            Ask for reshoot
           </Button>
         </div>
       )}

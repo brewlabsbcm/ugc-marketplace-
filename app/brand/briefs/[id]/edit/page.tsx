@@ -27,7 +27,9 @@ export default async function BrandEditBriefPage({ params: paramsPromise }: { pa
       pageTitle={b.review_status === 'draft' ? 'Edit draft' : 'Edit brief'}
       pageSub={
         b.review_status === 'draft'
-          ? 'Not sent yet. Save as often as you like, then send it to BCN.'
+          ? b.returned_at
+            ? 'BCN sent this back with questions. Update it, then send it again.'
+            : 'Not sent yet. Save as often as you like, then send it to BCN.'
           : 'BCN is reviewing this brief. You can change it until they accept it.'
       }
       sessionName={found.brand.name}
@@ -37,6 +39,8 @@ export default async function BrandEditBriefPage({ params: paramsPromise }: { pa
         existing={{
           id: b.id,
           reviewStatus: b.review_status,
+          returnNote: b.return_note ?? null,
+          returnedAt: b.returned_at ?? null,
           title: b.title,
           message: b.message,
           deliverables: b.deliverables,

@@ -14,6 +14,21 @@ export interface NavItem {
   href: string;
   /** A count shown beside the label (e.g. approvals waiting), hidden at 0. */
   badge?: number;
+  /** Also highlighted on pages under these paths, or whose path contains
+   *  any of `within`, unless it contains any of `except`. Without these,
+   *  only `href` itself highlights it. */
+  under?: string[];
+  within?: string[];
+  except?: string[];
+}
+
+function isActive(item: NavItem, pathname: string): boolean {
+  if (pathname === item.href) return true;
+  if (item.except?.some((part) => pathname.includes(part))) return false;
+  return Boolean(
+    item.under?.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)) ||
+      item.within?.some((part) => pathname.includes(part))
+  );
 }
 
 /** A labeled section of nav items — e.g. admin's "Creators" vs "Campaigns". */
@@ -61,7 +76,7 @@ export default function DashboardShell({
   const pathname = usePathname();
 
   const renderLink = (item: NavItem) => (
-    <Link key={item.href} href={item.href} className={cx(styles.link, pathname === item.href && styles.linkActive)}>
+    <Link key={item.href} href={item.href} className={cx(styles.link, isActive(item, pathname) && styles.linkActive)}>
       {item.label}
       {Boolean(item.badge) && (
         <span className={styles.badge} aria-label={`${item.badge} waiting`}>

@@ -74,7 +74,7 @@ export default function BrandOverviewCard({ brandId, overview }: { brandId: stri
           <p className={styles.detailLabel}>Recent messages</p>
           <div className={styles.historyTable}>
             {overview.recentMessages.map((m) => (
-              <Link key={m.id} href={briefHref(m.briefId)} className={styles.historyRow}>
+              <Link key={m.id} href={briefHref(m.briefId, "?tab=messages")} className={styles.historyRow}>
                 <span className={styles.inboxDetail}>
                   <strong>{m.author === 'bcn' ? 'BCN' : 'Brand'}:</strong> {m.body}
                 </span>

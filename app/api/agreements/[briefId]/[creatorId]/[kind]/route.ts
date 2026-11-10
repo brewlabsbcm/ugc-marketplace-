@@ -3,10 +3,13 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
 import { getCurrentCreator } from '@/lib/data/creator';
 import { agreementDownloadUrl } from '@/lib/agreements';
+import { linkedCopy } from '@/lib/agreementLinks';
+import { isHttpUrl } from '@/lib/safeUrl';
 
 /**
- * Downloads a campaign agreement file: `agreement` (BCN's PDF) or `signed`
- * (the creator's signed copy). Open to an admin, or to the creator the
+ * Opens a campaign agreement file: `agreement` (BCN's PDF) or `signed`
+ * (the creator's signed copy, a file or a link they sent). Files open in
+ * the browser (the portals also show them in place), not as a download. Open to an admin, or to the creator the
  * row belongs to (who can use `me` as the creator id); anyone else gets a 404, so the route never confirms a
  * file exists. Redirects to a one-minute signed Storage URL.
  */
@@ -39,6 +42,11 @@ export async function GET(
 
   const path = kind === 'agreement' ? row?.mou_file_path : row?.signed_mou_path;
   if (!path) return new NextResponse(null, { status: 404 });
+
+  // A signed copy the creator sent as a link (lib/agreementLinks.ts):
+  // checked as http(s) when it was saved, and again here.
+  const link = linkedCopy(path);
+  if (link) return isHttpUrl(link) ? NextResponse.redirect(link) : new NextResponse(null, { status: 404 });
 
   const url = await agreementDownloadUrl(admin, path);
   if (!url) return new NextResponse('Could not open the file. Try again.', { status: 502 });

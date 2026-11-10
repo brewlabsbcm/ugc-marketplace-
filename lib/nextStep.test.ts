@@ -20,6 +20,7 @@ const journey = (overrides: Partial<CreatorJourney> = {}): CreatorJourney => ({
   mouSentAt: null,
   signedMouUploadedAt: null,
   hasSignedMou: false,
+  signedMouLink: null,
   signedMouFeedback: null,
   mouReceivedAt: null,
   finalizedAt: null,
@@ -33,8 +34,15 @@ const journey = (overrides: Partial<CreatorJourney> = {}): CreatorJourney => ({
   ...overrides,
 });
 
-const deliverable = (status: Deliverable['status']) => ({ status }) as Deliverable;
-const none: CreatorDeliverables = { script: null, video: null };
+const deliverable = (status: Deliverable['status'], type: Deliverable['type'] = 'video') =>
+  ({ status, type, slot: 1 }) as Deliverable;
+/** One script and/or one video, as most briefs have. */
+const dv = (script: Deliverable | null, video: Deliverable | null, videosExpected = 1): CreatorDeliverables => ({
+  scripts: script ? [{ ...script, type: 'script' }] : [],
+  videos: video ? [video] : [],
+  videosExpected,
+});
+const none: CreatorDeliverables = dv(null, null);
 const signed = journey({ mouSentAt: '2026-10-01', mouReceivedAt: '2026-10-02' });
 
 describe('creatorNextStep', () => {
@@ -71,7 +79,7 @@ describe('creatorNextStep', () => {
   });
 
   it('asks for the video once the script is shared', () => {
-    const step = creatorNextStep({ journey: signed, deliverables: { script: deliverable('approved'), video: null } });
+    const step = creatorNextStep({ journey: signed, deliverables: dv(deliverable('approved'), null) });
     expect(step).toMatchObject({ title: 'Shoot and submit your video', needsYou: true });
     expect(step.detail).toMatch(/once it reaches you/);
   });
@@ -79,7 +87,7 @@ describe('creatorNextStep', () => {
   it('drops the wait-for-the-product note once it has shipped', () => {
     const step = creatorNextStep({
       journey: journey({ ...signed, shippingStatus: 'shipped' }),
-      deliverables: { script: deliverable('approved'), video: null },
+      deliverables: dv(deliverable('approved'), null),
     });
     expect(step.detail).not.toMatch(/once it reaches you/);
   });
@@ -87,7 +95,7 @@ describe('creatorNextStep', () => {
   it('waits while the video is in review', () => {
     const step = creatorNextStep({
       journey: signed,
-      deliverables: { script: deliverable('approved'), video: deliverable('pending_admin') },
+      deliverables: dv(deliverable('approved'), deliverable('pending_admin')),
     });
     expect(step.needsYou).toBe(false);
   });
@@ -95,7 +103,7 @@ describe('creatorNextStep', () => {
   it('asks for a resubmission when changes are requested', () => {
     const step = creatorNextStep({
       journey: signed,
-      deliverables: { script: deliverable('approved'), video: deliverable('rejected') },
+      deliverables: dv(deliverable('approved'), deliverable('rejected')),
     });
     expect(step.needsYou).toBe(true);
   });
@@ -103,7 +111,7 @@ describe('creatorNextStep', () => {
   it('is done once paid, whatever else is set', () => {
     const step = creatorNextStep({
       journey: journey({ ...signed, completedAt: '2026-10-09', paymentCompletedAt: '2026-10-20' }),
-      deliverables: { script: deliverable('approved'), video: deliverable('approved') },
+      deliverables: dv(deliverable('approved'), deliverable('approved')),
     });
     expect(step).toMatchObject({ title: 'All done', needsYou: false });
   });
@@ -128,7 +136,7 @@ describe('brandBriefStatus', () => {
   const at = (overrides: Partial<CreatorJourney>, video: Deliverable['status'] | null = null) => ({
     decision: 'accepted' as const,
     journey: journey(overrides),
-    deliverables: { script: null, video: video ? deliverable(video) : null },
+    deliverables: dv(null, video ? deliverable(video) : null),
   });
 
   it('says when BCN is still reviewing, or declined, a brand-submitted brief', () => {
@@ -151,8 +159,8 @@ describe('brandBriefStatus', () => {
       'BCN is picking creators · 2 of 5 picked'
     );
     expect(brandBriefStatus(brief, [at({}, 'approved'), at({})])).toBe('Videos in production · 1 of 2 approved');
-    expect(brandBriefStatus(brief, [at({ completedAt: '1' }), at({}, 'approved')])).toBe('Wrapping up · 1 of 2 complete');
-    expect(brandBriefStatus(brief, [at({ completedAt: '1' }), at({ completedAt: '2' })])).toBe('Campaign complete');
+    expect(brandBriefStatus(brief, [at({ completedAt: '1' }), at({}, 'approved')])).toBe('All videos approved');
+    expect(brandBriefStatus(brief, [at({ completedAt: '1' }), at({ completedAt: '2' })])).toBe('All videos approved');
   });
 });
 
@@ -187,7 +195,7 @@ describe('brandBriefProgress', () => {
   const creator = (overrides: Partial<CreatorJourney>, video: Deliverable['status'] | null = null) => ({
     decision: 'accepted' as const,
     journey: journey(overrides),
-    deliverables: { script: null, video: video ? deliverable(video) : null },
+    deliverables: dv(null, video ? deliverable(video) : null),
   });
 
   it('starts on creators once the brief is approved', () => {
@@ -195,9 +203,8 @@ describe('brandBriefProgress', () => {
       'Brief approved:done',
       'Creators picked:current',
       'Videos approved:pending',
-      'Campaign complete:pending',
     ]);
-    expect(brandBriefProgress(brief, []).fraction).toBeCloseTo(1 / 4);
+    expect(brandBriefProgress(brief, []).fraction).toBeCloseTo(1 / 3);
   });
 
   it('counts creators against the number the brief asked for', () => {
@@ -205,10 +212,9 @@ describe('brandBriefProgress', () => {
       'Brief approved:done',
       'Creators picked:current 2/5',
       'Videos approved:pending 0/2',
-      'Campaign complete:pending 0/2',
     ]);
     expect(brandBriefProgress({ ...brief, creators_needed: 5 }, [creator({}), creator({})]).fraction).toBeCloseTo(
-      (1 + 2 / 5) / 4
+      (1 + 2 / 5) / 3
     );
   });
 
@@ -217,7 +223,6 @@ describe('brandBriefProgress', () => {
       'Brief approved:done',
       'Creators picked:done 2/2',
       'Videos approved:current 1/2',
-      'Campaign complete:pending 0/2',
     ]);
   });
 
@@ -233,13 +238,16 @@ describe('brandBriefPhase', () => {
   it('sorts briefs into with BCN, active and finished', () => {
     expect(brandBriefPhase({ review_status: 'pending', origin: 'brand' }, [])).toBe('with_bcn');
     expect(brandBriefPhase(approved, [])).toBe('active');
-    expect(brandBriefPhase(approved, [{ decision: 'accepted', journey: journey({ completedAt: '1' }) }])).toBe(
-      'finished'
-    );
+    expect(
+      brandBriefPhase(approved, [{ decision: 'accepted', journey: journey({ completedAt: '1' }), deliverables: none }])
+    ).toBe('finished');
+    expect(
+      brandBriefPhase(approved, [{ decision: 'accepted', journey: journey(), deliverables: dv(null, deliverable('approved')) }])
+    ).toBe('finished');
     expect(
       brandBriefPhase(approved, [
-        { decision: 'accepted', journey: journey({ completedAt: '1' }) },
-        { decision: 'accepted', journey: journey() },
+        { decision: 'accepted', journey: journey({ completedAt: '1' }), deliverables: none },
+        { decision: 'accepted', journey: journey(), deliverables: none },
       ])
     ).toBe('active');
   });

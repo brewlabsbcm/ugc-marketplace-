@@ -10,6 +10,7 @@ import StatusPill from '@/components/shared/StatusPill';
 import CreatorPreview from './CreatorPreview';
 import { addToShortlist, addManyToShortlist, removeFromShortlist, closeAndDeclineRest } from '@/app/actions/brief';
 import { deriveJourneyStage, stageTone } from '@/lib/journeyStage';
+import { hasStarted as hasProgress } from '@/lib/tracker';
 import type { CreatorRow } from '@/lib/data/admin';
 import type { ShortlistEntry } from '@/lib/journeyStage';
 import type { Category, BriefDecision } from '@/lib/types';
@@ -32,25 +33,6 @@ function searchText(c: CreatorRow): string {
     .toLowerCase();
 }
 
-/** Whether taking this creator off would lose anything BCN has done with
- *  them on this brief. */
-function hasProgress(entry: ShortlistEntry): boolean {
-  const j = entry.journey;
-  return Boolean(
-    j.commercialsAgreedAt ||
-      j.mouSentAt ||
-      j.signedMouUploadedAt ||
-      j.mouReceivedAt ||
-      j.finalizedAt ||
-      j.shippedAt ||
-      j.deliveredAt ||
-      j.completedAt ||
-      j.paymentCompletedAt ||
-      entry.deliverables.script ||
-      entry.deliverables.video
-  );
-}
-
 /**
  * Shortlisting by name: type a name, @handle, email or city, pick a match
  * (click, or arrows and Enter), confirm, and they're on the brief —
@@ -69,6 +51,7 @@ export default function ShortlistPicker({
   applicantIds,
   creatorsNeeded,
   openForApplications,
+  compact = false,
 }: {
   briefId: string;
   brandId: string;
@@ -82,6 +65,9 @@ export default function ShortlistPicker({
   /** How many creators the brand asked for, when it said. */
   creatorsNeeded: number | null;
   openForApplications: boolean;
+  /** Inside the campaign sheet: just the search. Who's on the brief is the
+   *  sheet itself, so the list of them here is left out. */
+  compact?: boolean;
 }) {
   const router = useRouter();
   const listId = useId();
@@ -275,7 +261,7 @@ export default function ShortlistPicker({
     <div className={styles.card}>
       <div className={styles.sectionHead}>
         <p className={styles.cardTitle} style={{ marginBottom: 0 }}>
-          Shortlist · {shortlist.length} creator{shortlist.length === 1 ? '' : 's'}
+          {compact ? 'Search by name' : `Shortlist · ${shortlist.length} creator${shortlist.length === 1 ? '' : 's'}`}
         </p>
         {creatorsNeeded !== null && (
           <span className={styles.fillMeter} data-full={full}>
@@ -435,6 +421,7 @@ export default function ShortlistPicker({
       {error && <p className={styles.queueError} style={{ marginTop: '0.8rem' }}>{error}</p>}
       {notice && !error && <p className={styles.authNoteOk} style={{ marginTop: '0.8rem' }}>{notice}</p>}
 
+      {!compact && (
       <div className={styles.pickOnBrief}>
         {shortlist.length === 0 ? (
           <p className={styles.muted}>Nobody on this brief yet. Search above to add the first creator.</p>
@@ -479,6 +466,7 @@ export default function ShortlistPicker({
           })
         )}
       </div>
+      )}
 
       {previewing && (
         <CreatorPreview

@@ -1,36 +1,39 @@
 'use client';
 
 import { useEffect, useState, useTransition, type ReactNode } from 'react';
-import { Check, BadgeIndianRupee, FileSignature, Package, FileText, Video, CheckCircle2, type LucideIcon } from 'lucide-react';
+import { BadgeCheck, Check, BadgeIndianRupee, FileSignature, Package, FileText, Video, CheckCircle2, type LucideIcon } from 'lucide-react';
 import Button from '@/components/shared/Button';
 import StepTracker, { type Step } from '@/components/shared/StepTracker';
 import DeliverableReview from './DeliverableReview';
 import ScriptShare from './ScriptShare';
 import {
-  recordCommercials,
   sendMou,
   receiveMou,
   uploadAgreement,
   acceptSignedAgreement,
   requestNewSignedAgreement,
-  finalizeCreator,
   updateShipping,
   markCreatorCompleted,
+  undoCreatorCompleted,
   markPaymentComplete,
   setVideoDueDate,
 } from '@/app/actions/journey';
 import { sendBriefApprovalRequest } from '@/app/actions/approvals';
+import { saveInvoiceLink } from '@/app/actions/tracker';
+import { useRouter } from 'next/navigation';
 import { useConfirm } from '@/components/shared/useConfirm';
-import ChecklistRow from '@/components/shared/ChecklistRow';
 import StatusPill from '@/components/shared/StatusPill';
-import { deriveChecklist, type ShortlistEntry, type CreatorJourney as Journey } from '@/lib/journeyStage';
+import FilePreview from '@/components/shared/FilePreview';
+import { ProductReturn, ProductsEditor } from './CreatorDetailsFields';
+import { slotOf, videoFor, videoSummary, type ShortlistEntry, type CreatorJourney as Journey } from '@/lib/journeyStage';
+import { brandVerdictFor } from '@/lib/tracker';
 import type { BriefApproval, Deliverable, ShippingStatus } from '@/lib/types';
-import { formatDate } from '@/lib/utils';
+import { formatDate, formatINR } from '@/lib/utils';
 import { agreementHref } from '@/lib/agreementLinks';
 import styles from './admin.module.css';
 import { safeHref } from '@/lib/safeUrl';
 
-const SEQUENCE = ['Submitted', 'Admin review', 'Approved'];
+const SEQUENCE = ['Submitted', 'BCN review', 'Brand approval', 'Approved'];
 const SHIPPING_LABEL: Record<ShippingStatus, string> = {
   not_shipped: 'Not shipped',
   shipped: 'Shipped',
@@ -50,16 +53,25 @@ function stepsForDeliverable(d: Deliverable): Step[] {
   if (d.status === 'approved') {
     return SEQUENCE.map((label) => ({ label, state: 'done' as const }));
   }
-  if (d.status === 'pending_admin' || d.status === 'pending_brand') {
+  if (d.status === 'pending_admin') {
     return [
       { label: 'Submitted', state: 'done' },
-      { label: 'Admin review', state: 'current' },
+      { label: 'BCN review', state: 'current' },
+      { label: 'Brand approval', state: 'pending' },
+      { label: 'Approved', state: 'pending' },
+    ];
+  }
+  if (d.status === 'pending_brand') {
+    return [
+      { label: 'Submitted', state: 'done' },
+      { label: 'BCN review', state: 'done' },
+      { label: 'Brand approval', state: 'current' },
       { label: 'Approved', state: 'pending' },
     ];
   }
   return [
     { label: 'Submitted', state: 'done' },
-    { label: 'Admin review', state: 'done' },
+    { label: 'Review', state: 'done' },
     { label: 'Rejected', state: 'rejected' },
   ];
 }
@@ -69,7 +81,7 @@ function statusText(d: Deliverable): string {
     case 'pending_admin':
       return 'Submitted — awaiting review';
     case 'pending_brand':
-      return 'Waiting for your review';
+      return 'With the brand for final approval';
     case 'approved':
       return 'Approved';
     case 'rejected':
@@ -177,15 +189,18 @@ function SendApprovalControl({
   brandId,
   stageLabel,
   approvals,
+  defaultLink = '',
 }: {
   briefId: string;
   creatorId: string;
   brandId: string;
   stageLabel: string;
   approvals: BriefApproval[];
+  /** Filled in for the brand to look at, e.g. the creator's video link. */
+  defaultLink?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [link, setLink] = useState('');
+  const [link, setLink] = useState(defaultLink);
   const [details, setDetails] = useState('');
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
@@ -193,7 +208,8 @@ function SendApprovalControl({
 
   // `approvals` is sorted newest-first (see getApprovalsByCreator), so the
   // first match for this stage is the latest request raised for it.
-  const latest = approvals.find((a) => a.stage_label === stageLabel);
+  // "Video" is Video 1, from before a creator could owe more than one.
+  const latest = approvals.find((a) => a.stage_label === stageLabel || (stageLabel === 'Video 1' && a.stage_label === 'Video'));
 
   const send = () => {
     setError('');
@@ -202,7 +218,7 @@ function SendApprovalControl({
       if (!result.ok) setError(result.message);
       else {
         setOpen(false);
-        setLink('');
+        setLink(defaultLink);
         setDetails('');
       }
     });
@@ -279,68 +295,6 @@ function SendApprovalControl({
   );
 }
 
-function CommercialsFields({ briefId, creatorId, brandId, journey }: StageProps) {
-  const [rate, setRate] = useState(journey.commercialRate ?? '');
-  const [notes, setNotes] = useState(journey.commercialNotes ?? '');
-  const [error, setError] = useState('');
-  const [isPending, startTransition] = useTransition();
-  const [confirm, confirmDialog] = useConfirm();
-
-  const save = () => {
-    setError('');
-    startTransition(async () => {
-      const result = await recordCommercials(briefId, creatorId, brandId, rate, notes);
-      if (!result.ok) setError(result.message);
-    });
-  };
-
-  return (
-    <>
-      {journey.commercialsAgreedAt && (
-        <p className={styles.journeyStatusText} style={{ marginTop: 0 }}>
-          Agreed {formatDate(journey.commercialsAgreedAt)}
-        </p>
-      )}
-      <div className={styles.actions}>
-        <input
-          className={styles.filterSelect}
-          placeholder="Rate, e.g. ₹15,000"
-          value={rate}
-          onChange={(e) => setRate(e.target.value)}
-          disabled={isPending}
-        />
-        <input
-          className={styles.filterSelect}
-          style={{ flex: 1 }}
-          placeholder="Notes (optional)"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          disabled={isPending}
-        />
-        <Button
-          variant="secondary"
-          size="small"
-          disabled={isPending}
-          onClick={() =>
-            confirm(
-              {
-                title: journey.commercialsAgreedAt ? 'Update the agreed terms?' : 'Record these terms as agreed?',
-                message: `Rate ${rate.trim() || 'not set'}${notes.trim() ? `, notes: ${notes.trim()}` : ''}. The creator isn't emailed; these go into their agreement.`,
-                confirmLabel: journey.commercialsAgreedAt ? 'Update terms' : 'Record terms',
-              },
-              save
-            )
-          }
-        >
-          {journey.commercialsAgreedAt ? 'Update' : 'Record commercials'}
-        </Button>
-      </div>
-      {error && <p className={styles.queueError}>{error}</p>}
-      {confirmDialog}
-    </>
-  );
-}
-
 /**
  * The campaign agreement: upload the PDF (or, for agreements handled
  * elsewhere, paste a link), then check the creator's signed copy and
@@ -353,10 +307,25 @@ function MouFields({ briefId, creatorId, brandId, journey }: StageProps) {
   const [link, setLink] = useState(journey.mouLink ?? '');
   const [note, setNote] = useState('');
   const [askingAgain, setAskingAgain] = useState(false);
-  const [replacing, setReplacing] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [showAgreement, setShowAgreement] = useState(false);
+  const [showSigned, setShowSigned] = useState(true);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
   const [confirm, confirmDialog] = useConfirm();
+
+  // The PDF picked but not sent yet, shown in place so it can be checked
+  // before it goes to the creator.
+  useEffect(() => {
+    if (!file) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
 
   const run = (action: () => Promise<{ ok: boolean; message: string }>, after?: () => void) => {
     setError('');
@@ -378,15 +347,20 @@ function MouFields({ briefId, creatorId, brandId, journey }: StageProps) {
       () => uploadAgreement(data),
       () => {
         setFile(null);
-        setReplacing(false);
+        setEditing(false);
       }
     );
   };
 
-  const agreementLink = journey.mouHasFile ? agreementHref(briefId, creatorId, 'agreement') : journey.mouLink;
-  const signedLink = journey.hasSignedMou ? agreementHref(briefId, creatorId, 'signed') : null;
+  const agreementFile = journey.mouHasFile ? agreementHref(briefId, creatorId, 'agreement') : null;
+  const agreementLink = agreementFile ?? journey.mouLink;
+  // The signed copy: a file through our route, or the link the creator sent.
+  const signedFile = journey.hasSignedMou && !journey.signedMouLink ? agreementHref(briefId, creatorId, 'signed') : null;
+  const signedLink = signedFile ?? safeHref(journey.signedMouLink) ?? null;
+  const typedLink = safeHref(link.trim());
 
   const uploadControls = (
+    <>
     <div className={styles.mouUpload}>
       <label className={styles.mouFile}>
         <input
@@ -404,88 +378,132 @@ function MouFields({ briefId, creatorId, brandId, journey }: StageProps) {
         onClick={() =>
           confirm(
             {
-              title: 'Send this agreement to the creator?',
-              message: `${file?.name ?? 'The PDF'} is uploaded and the creator is emailed to download, sign and upload it.`,
-              confirmLabel: 'Upload and email them',
+              title: editing ? 'Replace the agreement with this PDF?' : 'Send this agreement to the creator?',
+              message: editing
+                ? `${file?.name ?? 'The PDF'} replaces what you sent before. The creator is emailed to read and sign it, and any signed copy of the old one is cleared.`
+                : `${file?.name ?? 'The PDF'} is uploaded, and the creator is emailed to read, sign and send it back.`,
+              confirmLabel: editing ? 'Replace and email them' : 'Upload and email them',
             },
             upload
           )
         }
       >
-        {isPending ? 'Uploading' : 'Upload and send to creator'}
+        {isPending ? 'Uploading' : editing ? 'Replace with this PDF' : 'Upload and send to creator'}
       </Button>
-      {replacing && (
-        <Button variant="ghost" size="small" disabled={isPending} onClick={() => setReplacing(false)}>
-          Cancel
-        </Button>
-      )}
     </div>
+    {previewUrl && <FilePreview src={previewUrl} title="The agreement you're about to send" />}
+    </>
   );
 
-  return (
+  /** Sending the agreement, the first time or when editing it: a PDF
+   *  (shown before it goes) or a link (opened to check). */
+  const sendControls = (
     <>
-      {!journey.mouSentAt && (
-        <>
-          {uploadControls}
-          <div className={styles.actions}>
-            <input
-              className={styles.filterSelect}
-              style={{ flex: 1 }}
-              placeholder="Or paste a link to the agreement"
-              value={link}
-              onChange={(e) => setLink(e.target.value)}
-              disabled={isPending}
-            />
-            <Button variant="ghost" size="small" disabled={isPending} onClick={() =>
-                confirm(
-                  {
+      {uploadControls}
+      <div className={styles.actions}>
+        <input
+          className={styles.filterSelect}
+          style={{ flex: 1 }}
+          placeholder="Or paste a link to the agreement"
+          value={link}
+          onChange={(e) => setLink(e.target.value)}
+          disabled={isPending}
+        />
+        {typedLink && (
+          <a href={typedLink} target="_blank" rel="noopener noreferrer" className={styles.socialLink}>
+            Open to check
+          </a>
+        )}
+        <Button
+          variant="ghost"
+          size="small"
+          disabled={isPending || (editing && !link.trim())}
+          onClick={() =>
+            confirm(
+              editing
+                ? {
+                    title: 'Replace the agreement with this link?',
+                    message:
+                      'The link replaces what you sent before. The creator is emailed to read and sign it, and any signed copy of the old one is cleared.',
+                    confirmLabel: 'Replace and email them',
+                  }
+                : {
                     title: 'Mark the agreement as sent?',
                     message: link.trim()
                       ? 'The creator is emailed the agreement link to sign.'
                       : 'The creator is emailed that their agreement is ready to sign. Add the link first if they need it.',
                     confirmLabel: 'Mark sent and email them',
                   },
-                  () => run(() => sendMou(briefId, creatorId, brandId, link))
-                )
-              }>
-              Mark sent
-            </Button>
-          </div>
-        </>
-      )}
+              () => run(() => sendMou(briefId, creatorId, brandId, link), () => setEditing(false))
+            )
+          }
+        >
+          {editing ? 'Use this link instead' : 'Mark sent'}
+        </Button>
+        {editing && (
+          <Button variant="ghost" size="small" disabled={isPending} onClick={() => setEditing(false)}>
+            Cancel
+          </Button>
+        )}
+      </div>
+    </>
+  );
+
+  return (
+    <>
+      {!journey.mouSentAt && sendControls}
 
       {journey.mouSentAt && !journey.mouReceivedAt && (
         <div className={styles.mouState}>
           <p className={styles.journeyStatusText} style={{ margin: 0 }}>
             Sent {formatDate(journey.mouSentAt)}
-            {agreementLink && (
+            {agreementFile ? (
               <>
                 {' · '}
-                <a href={safeHref(agreementLink)} target="_blank" rel="noreferrer" className={styles.socialLink}>
-                  view agreement
-                </a>
+                <button type="button" className={styles.socialLink} onClick={() => setShowAgreement((v) => !v)}>
+                  {showAgreement ? 'hide agreement' : 'view agreement'}
+                </button>
               </>
+            ) : (
+              agreementLink && (
+                <>
+                  {' · '}
+                  <a href={safeHref(agreementLink)} target="_blank" rel="noreferrer" className={styles.socialLink}>
+                    view agreement
+                  </a>
+                </>
+              )
             )}
-            {!replacing && (
+            {!editing && (
               <>
                 {' · '}
-                <button type="button" className={styles.socialLink} onClick={() => setReplacing(true)}>
-                  replace it
+                <button type="button" className={styles.socialLink} onClick={() => setEditing(true)}>
+                  edit
                 </button>
               </>
             )}
           </p>
-          {replacing && uploadControls}
+          {showAgreement && agreementFile && <FilePreview src={agreementFile} title="The agreement you sent" />}
+          {editing && <div className={styles.mouEdit}>{sendControls}</div>}
 
           {journey.signedMouUploadedAt && signedLink ? (
             <div className={styles.mouSigned}>
               <p className={styles.journeyStatusText} style={{ margin: 0 }}>
-                <strong>Signed copy uploaded {formatDate(journey.signedMouUploadedAt)}.</strong> Check it, then accept it
-                to unlock the creator&rsquo;s script.{' '}
-                <a href={signedLink} target="_blank" rel="noreferrer" className={styles.socialLink}>
-                  Open signed copy
-                </a>
+                <strong>
+                  Signed copy {journey.signedMouLink ? 'sent as a link' : 'uploaded'} {formatDate(journey.signedMouUploadedAt)}.
+                </strong>{' '}
+                Check it, then accept it to unlock the creator&rsquo;s script.{' '}
+                {signedFile ? (
+                  <button type="button" className={styles.socialLink} onClick={() => setShowSigned((v) => !v)}>
+                    {showSigned ? 'Hide it' : 'Show it'}
+                  </button>
+                ) : (
+                  <a href={signedLink} target="_blank" rel="noreferrer" className={styles.socialLink}>
+                    Open their link
+                  </a>
+                )}
               </p>
+              {signedFile && showSigned && <FilePreview src={signedFile} title="The creator's signed copy" />}
               {askingAgain ? (
                 <div className={styles.actions}>
                   <input
@@ -555,7 +573,7 @@ function MouFields({ briefId, creatorId, brandId, journey }: StageProps) {
               <p className={styles.journeyStatusText} style={{ margin: 0, flex: 1 }}>
                 {journey.signedMouFeedback
                   ? `You asked for a new copy: “${journey.signedMouFeedback}”. Waiting for the creator.`
-                  : 'Waiting for the creator to upload their signed copy.'}
+                  : 'Waiting for the creator to send their signed copy.'}
               </p>
               <Button
                 variant="ghost"
@@ -601,7 +619,9 @@ function MouFields({ briefId, creatorId, brandId, journey }: StageProps) {
 }
 
 /**
- * Commercials, MOU, and Finalize merged into one stage — three fields that
+ * The agreement. There's no rate to agree: the creator is paid the brief's
+ * creator pay. Finalizing happens on its own when the agreement is signed
+ * (app/actions/journey.ts). Originally: Commercials, MOU, and Finalize merged into one stage — three fields that
  * used to be three separate collapsible rows (and three separate
  * "current" slots to walk through one at a time). They're one real-world
  * event (agree the deal, send/sign the paperwork, confirm the creator is
@@ -616,68 +636,12 @@ function MouFields({ briefId, creatorId, brandId, journey }: StageProps) {
 function AgreementFields({ briefId, creatorId, brandId, journey }: StageProps) {
   return (
     <>
-      <p className={styles.groupLabel}>Commercials</p>
-      <CommercialsFields briefId={briefId} creatorId={creatorId} brandId={brandId} journey={journey} />
-
-      <p
-        className={styles.groupLabel}
-        style={{ marginTop: '1.2rem', paddingTop: '1rem', borderTop: '1px solid var(--bcm-line)' }}
-      >
-        MOU
-      </p>
       <MouFields briefId={briefId} creatorId={creatorId} brandId={brandId} journey={journey} />
-
-      <p
-        className={styles.groupLabel}
-        style={{ marginTop: '1.2rem', paddingTop: '1rem', borderTop: '1px solid var(--bcm-line)' }}
-      >
-        Finalize
-      </p>
-      <FinalizeFields briefId={briefId} creatorId={creatorId} brandId={brandId} journey={journey} />
-    </>
-  );
-}
-
-function FinalizeFields({ briefId, creatorId, brandId, journey }: StageProps) {
-  const [error, setError] = useState('');
-  const [isPending, startTransition] = useTransition();
-  const [confirm, confirmDialog] = useConfirm();
-
-  const finalize = () => {
-    setError('');
-    startTransition(async () => {
-      const result = await finalizeCreator(briefId, creatorId, brandId);
-      if (!result.ok) setError(result.message);
-    });
-  };
-
-  return (
-    <>
-      {journey.finalizedAt ? (
-        <p className={styles.journeyStatusText} style={{ marginTop: 0 }}>
-          Finalized {formatDate(journey.finalizedAt)}
+      {journey.finalizedAt && (
+        <p className={styles.muted} style={{ marginTop: '0.6rem' }}>
+          Locked in for the campaign {formatDate(journey.finalizedAt)}.
         </p>
-      ) : (
-        <Button
-          variant="secondary"
-          size="small"
-          disabled={isPending}
-          onClick={() =>
-            confirm(
-              {
-                title: 'Mark this creator as finalized?',
-                message: 'They are locked in for this campaign. The creator isn\'t emailed.',
-                confirmLabel: 'Mark finalized',
-              },
-              finalize
-            )
-          }
-        >
-          Mark finalized
-        </Button>
       )}
-      {error && <p className={styles.queueError}>{error}</p>}
-      {confirmDialog}
     </>
   );
 }
@@ -829,34 +793,26 @@ function VideoFields({
   deliverable,
   brandId,
   briefId,
-  creatorId,
-  journey,
+  brandNote,
 }: {
   deliverable: Deliverable | null;
   brandId: string;
   briefId: string;
-  creatorId: string;
-  journey: ShortlistEntry['journey'];
+  /** The brand's "changes" note on this video, to pass on to the creator. */
+  brandNote: string | null;
 }) {
-  const due = <VideoDueDate briefId={briefId} creatorId={creatorId} brandId={brandId} journey={journey} />;
   if (!deliverable) {
-    return (
-      <>
-        {due}
-        <p className={styles.muted}>Not submitted — awaiting creator.</p>
-      </>
-    );
+    return <p className={styles.muted}>Not submitted — awaiting creator.</p>;
   }
 
   return (
     <>
-      {deliverable.status !== 'approved' && due}
       <StepTracker steps={stepsForDeliverable(deliverable)} />
       <p className={styles.journeyStatusText}>{statusText(deliverable)}</p>
       {deliverable.status === 'rejected' && deliverable.feedback && (
         <p className={styles.journeyFeedback}>&ldquo;{deliverable.feedback}&rdquo;</p>
       )}
-      <DeliverableReview deliverable={deliverable} brandId={brandId} briefId={briefId} />
+      <DeliverableReview deliverable={deliverable} brandId={brandId} briefId={briefId} suggestedFeedback={brandNote} />
     </>
   );
 }
@@ -879,6 +835,33 @@ function CompleteFields({ briefId, creatorId, brandId, journey }: StageProps) {
       {journey.completedAt ? (
         <p className={styles.journeyStatusText} style={{ marginTop: 0 }}>
           Completed {formatDate(journey.completedAt)}
+          {!journey.paymentCompletedAt && (
+            <>
+              {' · '}
+              <button
+                type="button"
+                className={styles.socialLink}
+                disabled={isPending}
+                onClick={() =>
+                  confirm(
+                    {
+                      title: 'Undo marking this creator completed?',
+                      message: 'They go back to where they were before. They are not emailed again.',
+                      confirmLabel: 'Undo',
+                    },
+                    () =>
+                      startTransition(async () => {
+                        setError('');
+                        const result = await undoCreatorCompleted(briefId, creatorId, brandId);
+                        if (!result.ok) setError(result.message);
+                      })
+                  )
+                }
+              >
+                undo
+              </button>
+            </>
+          )}
         </p>
       ) : (
         <Button
@@ -905,10 +888,28 @@ function CompleteFields({ briefId, creatorId, brandId, journey }: StageProps) {
   );
 }
 
-function PaymentFields({ briefId, creatorId, brandId, journey }: StageProps) {
+/**
+ * Paying the creator: what they're owed, their invoice and "Mark payment
+ * done", in one place. Owners see and add the invoice link; the internal
+ * team, who don't see payment details, sees only whether it has come in.
+ */
+function PaymentFields({
+  briefId,
+  creatorId,
+  brandId,
+  journey,
+  pay,
+  tracking,
+  canSeePayments,
+}: StageProps & { pay: number | null; tracking: ShortlistEntry['tracking']; canSeePayments: boolean }) {
+  const router = useRouter();
+  const [invoice, setInvoice] = useState(tracking?.invoiceLink ?? '');
+  const [editing, setEditing] = useState(!tracking?.invoiceLink);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [isPending, startTransition] = useTransition();
   const [confirm, confirmDialog] = useConfirm();
+  const invoiceIn = Boolean(tracking?.invoiceReceivedAt);
 
   const markPaid = () => {
     setError('');
@@ -918,32 +919,106 @@ function PaymentFields({ briefId, creatorId, brandId, journey }: StageProps) {
     });
   };
 
+  const saveInvoice = () => {
+    setError('');
+    setNotice('');
+    startTransition(async () => {
+      const result = await saveInvoiceLink(briefId, creatorId, brandId, invoice);
+      if (!result.ok) setError(result.message);
+      else {
+        setNotice(result.message);
+        setEditing(!invoice.trim());
+        router.refresh();
+      }
+    });
+  };
+
   return (
     <>
-      {journey.paymentCompletedAt ? (
-        <p className={styles.journeyStatusText} style={{ marginTop: 0 }}>
-          Paid {formatDate(journey.paymentCompletedAt)}
-        </p>
+      <p className={styles.journeyStatusText} style={{ marginTop: 0 }}>
+        Pay: {pay !== null ? <strong>{formatINR(pay)}</strong> : 'not set (add the creator pay on the Brief tab)'}
+      </p>
+
+      <p className={styles.groupLabel} style={{ marginTop: '0.8rem' }}>
+        Invoice
+      </p>
+      {canSeePayments ? (
+        <>
+          {tracking?.invoiceLink && !editing ? (
+            <p className={styles.journeyStatusText} style={{ marginTop: 0 }}>
+              Received {formatDate(tracking.invoiceReceivedAt!)} ·{' '}
+              <a href={safeHref(tracking.invoiceLink)} target="_blank" rel="noopener noreferrer" className={styles.socialLink}>
+                open invoice
+              </a>{' '}
+              ·{' '}
+              <button type="button" className={styles.socialLink} onClick={() => setEditing(true)}>
+                change
+              </button>
+            </p>
+          ) : (
+            <div className={styles.actions}>
+              <input
+                className={styles.filterSelect}
+                style={{ flex: 1 }}
+                placeholder="Paste the link to their invoice (Drive, PDF)"
+                value={invoice}
+                onChange={(e) => setInvoice(e.target.value)}
+                disabled={isPending}
+                aria-label="Invoice link"
+              />
+              <Button
+                variant="secondary"
+                size="small"
+                disabled={isPending || invoice.trim() === (tracking?.invoiceLink ?? '')}
+                onClick={() =>
+                  confirm(
+                    {
+                      title: invoice.trim() ? 'Save this invoice link?' : 'Remove the invoice link?',
+                      message: 'Only owners see it. The creator is not emailed.',
+                      confirmLabel: invoice.trim() ? 'Save invoice' : 'Remove it',
+                    },
+                    saveInvoice
+                  )
+                }
+              >
+                {isPending ? 'Saving' : 'Save'}
+              </Button>
+            </div>
+          )}
+        </>
       ) : (
-        <Button
-          variant="secondary"
-          size="small"
-          disabled={isPending}
-          onClick={() =>
-            confirm(
-              {
-                title: 'Mark payment as done?',
-                message: 'Only once the money has actually been sent. The creator is emailed that they have been paid.',
-                confirmLabel: 'Mark paid and email them',
-              },
-              markPaid
-            )
-          }
-        >
-          Mark payment done
-        </Button>
+        <p className={styles.journeyStatusText} style={{ marginTop: 0 }}>
+          {invoiceIn ? `Received ${formatDate(tracking!.invoiceReceivedAt!)}` : 'Not in yet'}
+        </p>
       )}
+
+      <div style={{ marginTop: '0.9rem' }}>
+        {journey.paymentCompletedAt ? (
+          <p className={styles.journeyStatusText} style={{ marginTop: 0 }}>
+            Paid {formatDate(journey.paymentCompletedAt)}
+          </p>
+        ) : (
+          <Button
+            variant="primary"
+            size="small"
+            disabled={isPending}
+            onClick={() =>
+              confirm(
+                {
+                  title: `Mark payment as done${pay !== null ? ` (${formatINR(pay)})` : ''}?`,
+                  message: `${invoiceIn ? 'Their invoice is in.' : 'No invoice from them yet.'} Only once the money has actually been sent. The creator is emailed that they have been paid.`,
+                  confirmLabel: 'Mark paid and email them',
+                },
+                markPaid
+              )
+            }
+          >
+            Mark payment done
+          </Button>
+        )}
+      </div>
       {error && <p className={styles.queueError}>{error}</p>}
+      {notice && !error && <p className={styles.authNoteOk}>{notice}</p>}
       {confirmDialog}
     </>
   );
@@ -960,7 +1035,7 @@ function PaymentFields({ briefId, creatorId, brandId, journey }: StageProps) {
  * order — nothing here changes what any action does, only what's open when
  * this first renders.
  */
-function CreatorJourneyDetail({
+export default function CreatorJourneyDetail({
   briefId,
   creatorId,
   brandId,
@@ -968,19 +1043,47 @@ function CreatorJourneyDetail({
   deliverables,
   shippingAddress,
   approvals,
+  productNeeded,
+  productReturn,
+  pay,
+  tracking,
+  canSeePayments,
 }: StageProps & {
   deliverables: ShortlistEntry['deliverables'];
   shippingAddress: ShortlistEntry['shippingAddress'];
   approvals: ShortlistEntry['approvals'];
+  /** No product on the brief: no shipping step. */
+  productNeeded: boolean;
+  /** The product goes back after the shoot (briefs.product_return). */
+  productReturn: boolean;
+  /** What they're paid (lib/tracker payFor), shown on the Payment step. */
+  pay: number | null;
+  /** Their invoice, from the tracker (migration 0048). */
+  tracking: ShortlistEntry['tracking'];
+  /** Owners: the invoice link itself, not just whether it came in. */
+  canSeePayments: boolean;
 }) {
-  const scriptShared = Boolean(deliverables.script);
-  const videoApproved = deliverables.video?.status === 'approved';
+  const scriptShared = deliverables.scripts.length > 0;
+  const videos = videoSummary(deliverables);
+  const slots = Array.from({ length: videos.expected }, (_, i) => i + 1);
+  const many = videos.expected > 1;
+  // The brand's "changes" note on one video, to pass on to the creator.
+  const brandNoteFor = (video: Deliverable | null) => {
+    if (!video) return null;
+    const verdict = brandVerdictFor(approvals, video);
+    return verdict?.status === 'changes_requested' ? verdict.brand_note : null;
+  };
 
   const stageDone = {
-    agreement: Boolean(journey.commercialsAgreedAt) && Boolean(journey.mouReceivedAt) && Boolean(journey.finalizedAt),
-    shipping: journey.shippingStatus !== 'not_shipped',
+    agreement: Boolean(journey.mouReceivedAt || journey.finalizedAt),
+    shipping: !productNeeded || journey.shippingStatus !== 'not_shipped',
     script: scriptShared,
-    video: videoApproved,
+    // Videos: every one through BCN's review (with the brand or approved).
+    video: slots.every((n) => {
+      const v = videoFor(deliverables, n);
+      return v?.status === 'pending_brand' || v?.status === 'approved';
+    }),
+    brand: videos.allApproved,
     complete: Boolean(journey.completedAt),
     payment: Boolean(journey.paymentCompletedAt),
   };
@@ -995,6 +1098,7 @@ function CreatorJourneyDetail({
     { key: 'shipping' },
     { key: 'script' },
     { key: 'video', locked: !scriptShared },
+    { key: 'brand', locked: videos.submitted === 0 },
     { key: 'complete' },
   ];
 
@@ -1010,7 +1114,9 @@ function CreatorJourneyDetail({
       currentAssigned = true;
     }
   }
-  status.payment = stageDone.payment ? 'done' : 'current';
+  // Open once the creator is marked done (the usual time to pay); before
+  // that it's folded, but still opens with a click to pay early.
+  status.payment = stageDone.payment ? 'done' : journey.completedAt ? 'current' : 'pending';
 
   const props: StageProps = { briefId, creatorId, brandId, journey };
   const approvalProps = { briefId, creatorId, brandId, approvals };
@@ -1023,8 +1129,6 @@ function CreatorJourneyDetail({
         ? `Signed copy uploaded ${formatDate(journey.signedMouUploadedAt)} — check it`
         : journey.mouSentAt
           ? `Agreement sent ${formatDate(journey.mouSentAt)} — awaiting signed copy`
-        : journey.commercialsAgreedAt
-          ? `Commercials agreed ${formatDate(journey.commercialsAgreedAt)}`
           : undefined;
 
   return (
@@ -1037,40 +1141,104 @@ function CreatorJourneyDetail({
         <AgreementFields {...props} />
       </JourneyRow>
 
-      <JourneyRow
-        label={<StageLabel icon={Package}>Product shipping</StageLabel>}
-        status={status.shipping}
-        summary={
-          journey.shippedAt
-            ? `Shipped ${formatDate(journey.shippedAt)}${journey.deliveredAt ? `, delivered ${formatDate(journey.deliveredAt)}` : ''}`
-            : undefined
-        }
-      >
-        <ShippingFields {...props} shippingAddress={shippingAddress} />
-      </JourneyRow>
+      {productNeeded && (
+        <JourneyRow
+          label={<StageLabel icon={Package}>Product shipping</StageLabel>}
+          status={status.shipping}
+          summary={
+            journey.shippedAt
+              ? `Shipped ${formatDate(journey.shippedAt)}${journey.deliveredAt ? `, delivered ${formatDate(journey.deliveredAt)}` : ''}${
+                  productReturn ? (tracking?.productReturnedAt ? ', returned' : ', to be returned') : ''
+                }`
+              : undefined
+          }
+        >
+          <ShippingFields {...props} shippingAddress={shippingAddress} />
+          <ProductsEditor briefId={briefId} brandId={brandId} creatorId={creatorId} tracking={tracking} />
+          {productReturn && <ProductReturn briefId={briefId} brandId={brandId} creatorId={creatorId} tracking={tracking} />}
+        </JourneyRow>
+      )}
 
       <JourneyRow
-        label={<StageLabel icon={FileText}>Script</StageLabel>}
+        label={<StageLabel icon={FileText}>{many ? 'Scripts' : 'Script'}</StageLabel>}
         status={status.script}
-        summary={scriptShared ? 'Shared' : undefined}
+        summary={
+          scriptShared ? (many ? `${deliverables.scripts.length} shared` : 'Shared') : undefined
+        }
       >
-        <ScriptShare script={deliverables.script} creatorId={creatorId} brandId={brandId} briefId={briefId} />
+        {many && (
+          <p className={styles.muted} style={{ marginTop: 0 }}>
+            One script for each video, or just Video 1&rsquo;s: it&rsquo;s used for every video without its own.
+          </p>
+        )}
+        {slots.map((slot) => (
+          <div key={slot} className={many ? styles.slotBlock : undefined}>
+            {many && <p className={styles.groupLabel}>Video {slot} script{slot > 1 ? ' (optional)' : ''}</p>}
+            <ScriptShare
+              script={deliverables.scripts.find((d) => slotOf(d) === slot) ?? null}
+              slot={slot}
+              creatorId={creatorId}
+              brandId={brandId}
+              briefId={briefId}
+            />
+          </div>
+        ))}
         <SendApprovalControl {...approvalProps} stageLabel="Script" />
       </JourneyRow>
 
       <JourneyRow
-        label={<StageLabel icon={Video}>Video</StageLabel>}
+        label={<StageLabel icon={Video}>{many ? 'Videos' : 'Video'}</StageLabel>}
         status={status.video}
-        summary={deliverables.video ? statusText(deliverables.video) : undefined}
+        summary={
+          many
+            ? `${videos.approved} of ${videos.expected} approved${videos.inReview ? `, ${videos.inReview} in review` : ''}`
+            : deliverables.videos[0]
+              ? statusText(deliverables.videos[0])
+              : undefined
+        }
       >
-        <VideoFields
-          deliverable={deliverables.video}
-          brandId={brandId}
-          briefId={briefId}
-          creatorId={creatorId}
-          journey={journey}
-        />
-        <SendApprovalControl {...approvalProps} stageLabel="Video" />
+        {!videos.allApproved && <VideoDueDate briefId={briefId} creatorId={creatorId} brandId={brandId} journey={journey} />}
+        {slots.map((slot) => {
+          const video = videoFor(deliverables, slot);
+          return (
+            <div key={slot} className={many ? styles.slotBlock : undefined}>
+              {many && <p className={styles.groupLabel}>Video {slot}</p>}
+              <VideoFields deliverable={video} brandId={brandId} briefId={briefId} brandNote={brandNoteFor(video)} />
+            </div>
+          );
+        })}
+      </JourneyRow>
+
+      <JourneyRow
+        label={<StageLabel icon={BadgeCheck}>Brand approval</StageLabel>}
+        status={status.brand}
+        summary={
+          videos.allApproved
+            ? `${many ? 'All videos' : 'Video'} approved by the brand`
+            : videos.submitted > 0
+              ? `${videos.approved} of ${videos.expected} approved`
+              : undefined
+        }
+      >
+        <p className={styles.muted} style={{ marginTop: 0 }}>
+          The brand has the final say on every video. Approving one in Videos sends it to their Approvals.
+        </p>
+        {slots.map((slot) => {
+          const video = videoFor(deliverables, slot);
+          const verdict = video ? brandVerdictFor(approvals, video) : null;
+          return (
+            <p key={slot} className={styles.journeyStatusText}>
+              {many && <strong>Video {slot}: </strong>}
+              {!video || video.status === 'pending_admin' || video.status === 'rejected'
+                ? 'Not sent yet. BCN reviews it first.'
+                : video.status === 'approved'
+                  ? `Approved${video.brand_decided_at ? ` ${formatDate(video.brand_decided_at)}` : ''}.`
+                  : verdict?.status === 'changes_requested'
+                    ? `The brand asked for changes${verdict.brand_note ? `: “${verdict.brand_note}”` : ''}. Pass it on with Ask for reshoot in Videos.`
+                    : `With the brand${verdict ? ` since ${formatDate(verdict.created_at)}` : ''}.`}
+            </p>
+          );
+        })}
       </JourneyRow>
 
       <JourneyRow
@@ -1084,87 +1252,16 @@ function CreatorJourneyDetail({
       <JourneyRow
         label={<StageLabel icon={BadgeIndianRupee}>Payment</StageLabel>}
         status={status.payment}
-        summary={journey.paymentCompletedAt ? `Paid ${formatDate(journey.paymentCompletedAt)}` : undefined}
+        summary={
+          journey.paymentCompletedAt
+            ? `Paid ${formatDate(journey.paymentCompletedAt)}`
+            : tracking?.invoiceReceivedAt
+              ? 'Invoice in'
+              : undefined
+        }
       >
-        <PaymentFields {...props} />
+        <PaymentFields {...props} pay={pay} tracking={tracking} canSeePayments={canSeePayments} />
       </JourneyRow>
-    </div>
-  );
-}
-
-/**
- * One creator's whole campaign journey, not just script/video: agreement
- * (commercials -> MOU -> finalized, one merged stage) -> shipping -> script
- * -> video -> completed -> payment. Collapsed overview (unchanged) is the
- * compact ChecklistRow every
- * creator card always shows; opening a card swaps in
- * CreatorJourneyDetail's vertical checklist, one stage per row, so the
- * whole journey is scannable at a glance and only the stage that actually
- * needs attention is expanded.
- */
-export default function CreatorJourney({
-  shortlist,
-  brandId,
-  briefId,
-}: {
-  shortlist: ShortlistEntry[];
-  brandId: string;
-  briefId: string;
-}) {
-  const [expandedId, setExpandedId] = useState<string | null>(null);
-  const accepted = shortlist.filter((s) => s.decision === 'accepted');
-
-  if (accepted.length === 0) {
-    return (
-      <p className={styles.muted}>
-        No accepted creators yet. Once a creator is accepted, their full campaign journey — commercials through
-        completion — will appear here.
-      </p>
-    );
-  }
-
-  return (
-    <div>
-      {accepted.map((s) => {
-        const isExpanded = expandedId === s.creatorId;
-
-        return (
-          <div key={s.creatorId} className={styles.journeyCard}>
-            <button
-              type="button"
-              className={styles.journeyHead}
-              style={{
-                width: '100%',
-                background: 'none',
-                border: 0,
-                cursor: 'pointer',
-                font: 'inherit',
-                textAlign: 'left',
-                flexDirection: 'column',
-                alignItems: 'flex-start',
-                justifyContent: 'flex-start',
-                gap: '0.5rem',
-              }}
-              onClick={() => setExpandedId(isExpanded ? null : s.creatorId)}
-            >
-              <span className={styles.name}>{s.fullName}</span>
-              <ChecklistRow steps={deriveChecklist(s)} />
-            </button>
-
-            {isExpanded && (
-              <CreatorJourneyDetail
-                briefId={briefId}
-                creatorId={s.creatorId}
-                brandId={brandId}
-                journey={s.journey}
-                deliverables={s.deliverables}
-                shippingAddress={s.shippingAddress}
-                approvals={s.approvals}
-              />
-            )}
-          </div>
-        );
-      })}
     </div>
   );
 }

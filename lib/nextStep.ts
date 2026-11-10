@@ -1,5 +1,5 @@
 import type { BriefReviewStatus } from '@/lib/database.types';
-import type { ShortlistEntry } from '@/lib/journeyStage';
+import { slotOf, videoFor, videoSummary, type ShortlistEntry } from '@/lib/journeyStage';
 
 /**
  * "What do I do now?" for the creator and brand portals, worked out from
@@ -23,7 +23,10 @@ type CreatorCampaign = Pick<ShortlistEntry, 'journey' | 'deliverables'>;
 /** One campaign, from the creator's side. Follows the order the creator's
  *  campaign card unlocks things in: agreement, then script, then video. */
 export function creatorNextStep({ journey, deliverables }: CreatorCampaign): NextStep {
-  const { script, video } = deliverables;
+  const videos = videoSummary(deliverables);
+  const many = videos.expected > 1;
+  // The first video slot with nothing sent yet.
+  const nextSlot = Array.from({ length: videos.expected }, (_, i) => i + 1).find((n) => !videoFor(deliverables, n));
 
   if (journey.paymentCompletedAt) {
     return { title: 'All done', detail: 'This campaign is complete and paid.', needsYou: false };
@@ -59,35 +62,40 @@ export function creatorNextStep({ journey, deliverables }: CreatorCampaign): Nex
     }
     return {
       title: 'Sign and upload your agreement',
-      detail: 'Download the agreement, sign it, then upload the signed copy. Your script unlocks once BCN accepts it.',
+      detail: 'Read the agreement, sign it, then send back the signed copy (a file or a link). Your script unlocks once BCN accepts it.',
       needsYou: true,
     };
   }
-  if (video?.status === 'rejected') {
+  const reshoot = deliverables.videos.find((v) => v.status === 'rejected');
+  if (reshoot) {
     return {
       title: 'Make the changes and resubmit',
-      detail: 'BCN asked for changes on your video. Read the note, then send a new link.',
+      detail: `BCN asked for changes on ${many ? `Video ${slotOf(reshoot)}` : 'your video'}. Read the note, then send a new link.`,
       needsYou: true,
     };
   }
-  if (video?.status === 'approved') {
+  if (videos.allApproved) {
     return {
-      title: 'Video approved',
+      title: many ? 'Videos approved' : 'Video approved',
       detail: 'Nothing to do. BCN will close the campaign and start your payment.',
       needsYou: false,
     };
   }
-  if (video) {
-    return { title: 'Video in review', detail: 'BCN is reviewing your video. The result will show here.', needsYou: false };
-  }
-  if (script) {
+  if (deliverables.scripts.length > 0 && nextSlot) {
     return {
-      title: 'Shoot and submit your video',
+      title: many ? `Shoot and submit Video ${nextSlot}` : 'Shoot and submit your video',
       detail:
         journey.shippingStatus === 'not_shipped'
-          ? 'Your script is ready. If this campaign has a product, shoot once it reaches you. Then upload the video (Drive, or YouTube unlisted) and paste the link here.'
-          : 'Your script is ready. Shoot the video, upload it (Drive, or YouTube unlisted) and paste the link here.',
+          ? `Your script is ready. If this campaign has a product, shoot once it reaches you. Then upload the video (Drive, or YouTube unlisted) and paste the link here.${many ? ` This campaign needs ${videos.expected} videos, each sent on its own.` : ''}`
+          : `Your script is ready. Shoot the video, upload it (Drive, or YouTube unlisted) and paste the link here.${many ? ` This campaign needs ${videos.expected} videos, each sent on its own.` : ''}`,
       needsYou: true,
+    };
+  }
+  if (videos.submitted > 0) {
+    return {
+      title: many ? 'Videos in review' : 'Video in review',
+      detail: `BCN is reviewing your ${many ? 'videos' : 'video'}. The result will show here.`,
+      needsYou: false,
     };
   }
   return {
@@ -133,11 +141,13 @@ export function brandBriefProgress(brief: BrandBrief, shortlist: BrandCreator[])
   const working = shortlist.filter((s) => s.decision === 'accepted');
   const of = working.length;
   const needed = brief.creators_needed ?? null;
-  const completed = working.filter((s) => s.journey.completedAt).length;
-  const videos = working.filter((s) => s.journey.completedAt || s.deliverables.video?.status === 'approved').length;
+  // The brand's view ends at videos approved: BCN's own wrap-up (marking
+  // creators done, paying them) isn't theirs to track. A creator BCN marked
+  // done counts as having their videos in.
+  const videos = working.filter((s) => s.journey.completedAt || videoSummary(s.deliverables).allApproved).length;
 
   const approved = !(brief.origin === 'brand' && brief.review_status !== 'approved');
-  const allComplete = of > 0 && completed === of;
+  const allComplete = of > 0 && videos === of;
   const stages: { label: string; done: boolean; count?: { done: number; of: number } }[] = [
     { label: 'Brief approved', done: approved },
     {
@@ -145,8 +155,7 @@ export function brandBriefProgress(brief: BrandBrief, shortlist: BrandCreator[])
       done: of > 0 && (needed === null || of >= needed || allComplete),
       count: needed !== null ? { done: Math.min(of, needed), of: needed } : undefined,
     },
-    { label: 'Videos approved', done: of > 0 && videos === of, count: of > 0 ? { done: videos, of } : undefined },
-    { label: 'Campaign complete', done: allComplete, count: of > 0 ? { done: completed, of } : undefined },
+    { label: 'Videos approved', done: allComplete, count: of > 0 ? { done: videos, of } : undefined },
   ];
 
   const current = stages.findIndex((stage) => !stage.done);
@@ -157,7 +166,7 @@ export function brandBriefProgress(brief: BrandBrief, shortlist: BrandCreator[])
   }));
 
   let status: string;
-  if (current === -1) status = 'Campaign complete';
+  if (current === -1) status = 'All videos approved';
   else if (current === 0)
     status =
       brief.review_status === 'draft'
@@ -170,8 +179,7 @@ export function brandBriefProgress(brief: BrandBrief, shortlist: BrandCreator[])
       of === 0 || needed === null
         ? 'BCN is picking creators for this brief'
         : `BCN is picking creators · ${of} of ${needed} picked`;
-  else if (current === 2) status = `Videos in production · ${videos} of ${of} approved`;
-  else status = `Wrapping up · ${completed} of ${of} complete`;
+  else status = `Videos in production · ${videos} of ${of} approved`;
 
   const count = current === -1 ? undefined : steps[current].count;
   const partial = count ? count.done / count.of : 0;
@@ -236,12 +244,16 @@ export function brandNextStep({
 /** Which tab of the brand's Briefs page a brief belongs to. */
 export function brandBriefPhase(
   brief: BrandBrief,
-  shortlist: Pick<ShortlistEntry, 'decision' | 'journey'>[]
+  shortlist: Pick<ShortlistEntry, 'decision' | 'journey' | 'deliverables'>[]
 ): 'draft' | 'with_bcn' | 'active' | 'finished' {
   if (brief.review_status === 'draft') return 'draft';
   if (brief.origin === 'brand' && brief.review_status !== 'approved') return 'with_bcn';
   const working = shortlist.filter((s) => s.decision === 'accepted');
-  if (working.length > 0 && working.every((s) => s.journey.completedAt)) return 'finished';
+  // Finished for the brand once every video is approved, not when BCN
+  // marks creators done (its own wrap-up, which brands don't see).
+  if (working.length > 0 && working.every((s) => s.journey.completedAt || videoSummary(s.deliverables).allApproved)) {
+    return 'finished';
+  }
   return 'active';
 }
 

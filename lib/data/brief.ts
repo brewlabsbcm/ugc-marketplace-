@@ -1,7 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCreatorPayByBrief } from '@/lib/data/pricing';
-import { getVideoDueDates } from '@/lib/data/schemaGuard';
+import { getVideoDueDates, isMissingSchema } from '@/lib/data/schemaGuard';
+import { getTrackingByCreator } from '@/lib/data/tracking';
+import { linkedCopy } from '@/lib/agreementLinks';
 import { createClient } from '@/lib/supabase/server';
 import { getCategoryTagsByCreator } from '@/lib/data/admin';
 import type {
@@ -14,16 +16,81 @@ import type {
   BriefApproval,
 } from '@/lib/types';
 import type { Database } from '@/lib/database.types';
-import type { CreatorDeliverables, ShortlistEntry } from '@/lib/journeyStage';
+import { groupDeliverables, owesVideo, type CreatorDeliverables, type CreatorJourney, type ShortlistEntry } from '@/lib/journeyStage';
+import { overdueDays, payFor, productCost, trackerStage, type Who } from '@/lib/tracker';
 
 const IN_REVIEW_STATUSES = new Set(['pending_admin', 'pending_brand']);
 
-/**
- * Briefs, scoped to a brand. Admin-side reads use the service role, gated
- * by the admin session cookie. The brand's own dashboard read uses the
- * RLS-bound client — RLS on briefs/brief_creators (migration 0008) is the
- * actual boundary there, same as it already is for creators.
- */
+/** Every brief_creators column the creator journey reads. */
+const JOURNEY_COLUMNS =
+  'creator_id, decision, decided_at, commercial_rate, commercial_notes, commercials_agreed_at, mou_link, mou_file_path, mou_sent_at, signed_mou_path, signed_mou_uploaded_at, signed_mou_feedback, mou_received_at, finalized_at, shipping_status, shipping_tracking, shipped_at, delivered_at, completed_at, payment_completed_at';
+
+type JourneyRow = Pick<
+  Database['public']['Tables']['brief_creators']['Row'],
+  | 'creator_id'
+  | 'decision'
+  | 'decided_at'
+  | 'commercial_rate'
+  | 'commercial_notes'
+  | 'commercials_agreed_at'
+  | 'mou_link'
+  | 'mou_file_path'
+  | 'mou_sent_at'
+  | 'signed_mou_path'
+  | 'signed_mou_uploaded_at'
+  | 'signed_mou_feedback'
+  | 'mou_received_at'
+  | 'finalized_at'
+  | 'shipping_status'
+  | 'shipping_tracking'
+  | 'shipped_at'
+  | 'delivered_at'
+  | 'completed_at'
+  | 'payment_completed_at'
+>;
+
+/** A brief_creators row as the journey shape. `includePricing` false (a
+ *  brand's read) leaves out what BCN pays the creator and their agreement
+ *  link, which are between BCN and the creator. */
+function toJourney(l: JourneyRow, dueDate: string | null, includePricing: boolean): CreatorJourney {
+  return {
+    commercialRate: includePricing ? l.commercial_rate : null,
+    commercialNotes: includePricing ? l.commercial_notes : null,
+    commercialsAgreedAt: l.commercials_agreed_at,
+    mouLink: includePricing ? l.mou_link : null,
+    mouHasFile: Boolean(l.mou_file_path),
+    mouSentAt: l.mou_sent_at,
+    signedMouUploadedAt: l.signed_mou_uploaded_at,
+    hasSignedMou: Boolean(l.signed_mou_path),
+    signedMouLink: includePricing ? linkedCopy(l.signed_mou_path) : null,
+    signedMouFeedback: l.signed_mou_feedback,
+    mouReceivedAt: l.mou_received_at,
+    finalizedAt: l.finalized_at,
+    shippingStatus: l.shipping_status,
+    shippingTracking: l.shipping_tracking,
+    shippedAt: l.shipped_at,
+    deliveredAt: l.delivered_at,
+    completedAt: l.completed_at,
+    paymentCompletedAt: l.payment_completed_at,
+    videoDueDate: dueDate,
+  };
+}
+
+/** Where a brief's creators stand, for the Briefs and Brands lists: how
+ *  many are with whom (lib/tracker.ts), what's overdue, and the money. */
+export interface BriefTrackerSummary {
+  who: Record<Who, number>;
+  overdue: number;
+  /** The soonest video due date still waiting on a creator. */
+  nextDue: string | null;
+  /** Rate x videos, added up over the creators working on it. */
+  pay: number;
+  productCost: number;
+  paid: number;
+  /** Creators confirmed on it, and how many of those have been paid. */
+  accepted: number;
+  paidCount: number;
+}
 
 export interface BriefRow extends Brief {
   shortlist_count: number;
@@ -35,83 +102,121 @@ export interface BriefRow extends Brief {
   completed_count: number;
   in_review_count: number;
   awaiting_creator_count: number;
+  tracker: BriefTrackerSummary;
+  /** BCN's price per creator (migration 0041), null until set: what each
+   *  creator on the brief is paid. */
+  creatorPay: number | null;
 }
+
+const emptyWho = (): Record<Who, number> => ({ bcn: 0, creator: 0, brand: 0, done: 0, out: 0 });
 
 /**
  * Shared by getBriefsForBrand and getAllBriefs: given briefs that already
- * carry a shortlist_count, batch-attach completion counts across the whole
- * set in two queries — not one query per brief.
+ * carry a shortlist_count, batch-attach progress across the whole set in a
+ * handful of queries, not one per brief.
  */
-async function attachProgress<T extends { id: string; shortlist_count: number }>(
+async function attachProgress<T extends Brief & { shortlist_count: number }>(
   supabase: SupabaseClient<Database>,
   briefs: T[]
 ): Promise<(T & Omit<BriefRow, keyof Brief | 'shortlist_count'>)[]> {
   const briefIds = briefs.map((b) => b.id);
-  if (briefIds.length === 0) return briefs.map((b) => withEmptyProgress(b));
+  if (briefIds.length === 0) return [];
 
-  const [{ data: accepted, error: acceptedError }, { data: deliverables, error: deliverablesError }] =
-    await Promise.all([
-      supabase
-        .from('brief_creators')
-        .select('brief_id, creator_id, completed_at')
-        .eq('decision', 'accepted')
-        .in('brief_id', briefIds),
-      supabase.from('deliverables').select('brief_id, creator_id, type, status').in('brief_id', briefIds),
-    ]);
-  if (acceptedError) throw acceptedError;
+  const [
+    { data: links, error: linksError },
+    { data: deliverables, error: deliverablesError },
+    { data: approvals, error: approvalsError },
+    dueDates,
+    tracking,
+    payByBrief,
+  ] = await Promise.all([
+    supabase.from('brief_creators').select(`brief_id, ${JOURNEY_COLUMNS}`).in('brief_id', briefIds),
+    supabase.from('deliverables').select('*').in('brief_id', briefIds),
+    supabase.from('brief_approvals').select('*').in('brief_id', briefIds).order('created_at', { ascending: false }),
+    getVideoDueDates(supabase, briefIds),
+    getTrackingByCreator(supabase, briefIds, { includeInvoice: false }),
+    getCreatorPayByBrief(supabase, briefIds),
+  ]);
+  if (linksError) throw linksError;
   if (deliverablesError) throw deliverablesError;
+  if (approvalsError) throw approvalsError;
 
-  const acceptedByBrief = new Map<string, { creatorId: string; completedAt: string | null }[]>();
-  for (const row of accepted) {
-    const list = acceptedByBrief.get(row.brief_id) ?? [];
-    list.push({ creatorId: row.creator_id, completedAt: row.completed_at });
-    acceptedByBrief.set(row.brief_id, list);
-  }
-
-  const deliverableIndex = new Map<string, { script?: string; video?: string }>();
+  const deliverableRows = new Map<string, Deliverable[]>();
   for (const d of deliverables) {
     const key = `${d.brief_id}:${d.creator_id}`;
-    const entry = deliverableIndex.get(key) ?? {};
-    if (d.type === 'script') entry.script = d.status;
-    else entry.video = d.status;
-    deliverableIndex.set(key, entry);
+    deliverableRows.set(key, [...(deliverableRows.get(key) ?? []), d]);
+  }
+  const approvalIndex = new Map<string, BriefApproval[]>();
+  for (const a of approvals) {
+    const key = `${a.brief_id}:${a.creator_id}`;
+    approvalIndex.set(key, [...(approvalIndex.get(key) ?? []), a]);
+  }
+  const linksByBrief = new Map<string, (JourneyRow & { brief_id: string })[]>();
+  for (const l of links as (JourneyRow & { brief_id: string })[]) {
+    linksByBrief.set(l.brief_id, [...(linksByBrief.get(l.brief_id) ?? []), l]);
   }
 
   return briefs.map((brief) => {
-    const acceptedCreators = acceptedByBrief.get(brief.id) ?? [];
+    let accepted = 0;
     let completed = 0;
     let inReview = 0;
     let awaitingCreator = 0;
+    const summary: BriefTrackerSummary = {
+      who: emptyWho(),
+      overdue: 0,
+      nextDue: null,
+      pay: 0,
+      productCost: 0,
+      paid: 0,
+      accepted: 0,
+      paidCount: 0,
+    };
 
-    for (const { creatorId, completedAt } of acceptedCreators) {
-      // "Completed" is admin's own explicit mark now, not just a proxy
-      // (video approval) — the campaign journey has real steps after that.
-      if (completedAt) {
+    for (const l of linksByBrief.get(brief.id) ?? []) {
+      const key = `${brief.id}:${l.creator_id}`;
+      const entry = {
+        decision: l.decision,
+        journey: toJourney(l, dueDates.get(key) ?? null, true),
+        deliverables: groupDeliverables(deliverableRows.get(key) ?? [], brief.videos_needed),
+        approvals: approvalIndex.get(key) ?? [],
+        tracking: tracking.get(key) ?? null,
+      };
+      summary.who[trackerStage(entry, brief.product_needed === true).who] += 1;
+      if (l.decision !== 'accepted') continue;
+
+      accepted += 1;
+      summary.accepted += 1;
+      if (l.payment_completed_at) summary.paidCount += 1;
+      const late = overdueDays(entry);
+      if (late > 0) summary.overdue += 1;
+      const due = entry.journey.videoDueDate;
+      const waiting = owesVideo(entry.deliverables);
+      if (due && waiting && !l.completed_at && (!summary.nextDue || due < summary.nextDue)) summary.nextDue = due;
+      const pay = payFor(entry, payByBrief.get(brief.id) ?? null);
+      summary.pay += pay ?? 0;
+      if (l.payment_completed_at) summary.paid += pay ?? 0;
+      summary.productCost += productCost(entry.tracking) ?? 0;
+
+      // "Completed" is admin's own explicit mark, not just a proxy (video
+      // approval): the campaign journey has real steps after that.
+      if (l.completed_at) {
         completed += 1;
         continue;
       }
-      const entry = deliverableIndex.get(`${brief.id}:${creatorId}`);
-      const anyInReview =
-        (entry?.script && IN_REVIEW_STATUSES.has(entry.script)) || (entry?.video && IN_REVIEW_STATUSES.has(entry.video));
-
-      if (anyInReview) inReview += 1;
+      if (entry.deliverables.videos.some((v) => IN_REVIEW_STATUSES.has(v.status))) inReview += 1;
       else awaitingCreator += 1;
     }
 
     return {
       ...brief,
-      accepted_count: acceptedCreators.length,
+      accepted_count: accepted,
       completed_count: completed,
       in_review_count: inReview,
       awaiting_creator_count: awaitingCreator,
+      tracker: summary,
+      creatorPay: payByBrief.get(brief.id) ?? null,
     };
   });
-}
-
-function withEmptyProgress<T extends { shortlist_count: number }>(
-  brief: T
-): T & Omit<BriefRow, keyof Brief | 'shortlist_count'> {
-  return { ...brief, accepted_count: 0, completed_count: 0, in_review_count: 0, awaiting_creator_count: 0 };
 }
 
 export async function getBriefsForBrand(brandId: string): Promise<BriefRow[]> {
@@ -135,8 +240,6 @@ export async function getBriefsForBrand(brandId: string): Promise<BriefRow[]> {
 
 export interface BriefWithBrand extends BriefRow {
   brandName: string;
-  /** BCN's price per creator (migration 0041), null until set. */
-  creatorPay: number | null;
   /** Find work applications on this brief still waiting for BCN. */
   waitingApplications: number;
 }
@@ -160,12 +263,8 @@ export async function getAllBriefs(): Promise<BriefWithBrand[]> {
     return { ...brief, shortlist_count: brief_creators[0]?.count ?? 0, brandName: brands?.name ?? '' };
   });
 
-  const [withProgress, payByBrief, { data: waiting, error: waitingError }] = await Promise.all([
+  const [withProgress, { data: waiting, error: waitingError }] = await Promise.all([
     attachProgress(supabase, briefs),
-    getCreatorPayByBrief(
-      supabase,
-      briefs.map((b) => b.id)
-    ),
     supabase.from('brief_applications').select('brief_id').eq('status', 'pending'),
   ]);
   if (waitingError) throw waitingError;
@@ -174,7 +273,6 @@ export async function getAllBriefs(): Promise<BriefWithBrand[]> {
 
   return withProgress.map((b) => ({
     ...b,
-    creatorPay: payByBrief.get(b.id) ?? null,
     waitingApplications: waitingByBrief.get(b.id) ?? 0,
   }));
 }
@@ -276,19 +374,15 @@ async function getSampleLinksByCreator(
  */
 async function getDeliverablesByCreator(
   authClient: SupabaseClient<Database>,
-  briefId: string
+  briefId: string,
+  videosNeeded: number | null
 ): Promise<Map<string, CreatorDeliverables>> {
   const { data, error } = await authClient.from('deliverables').select('*').eq('brief_id', briefId);
   if (error) throw error;
 
-  const byCreator = new Map<string, CreatorDeliverables>();
-  for (const d of data) {
-    const entry = byCreator.get(d.creator_id) ?? { script: null, video: null };
-    if (d.type === 'script') entry.script = d;
-    else entry.video = d;
-    byCreator.set(d.creator_id, entry);
-  }
-  return byCreator;
+  const rows = new Map<string, Deliverable[]>();
+  for (const d of data) rows.set(d.creator_id, [...(rows.get(d.creator_id) ?? []), d]);
+  return new Map([...rows].map(([creatorId, list]) => [creatorId, groupDeliverables(list, videosNeeded)]));
 }
 
 /**
@@ -315,13 +409,14 @@ async function getDeliverablesByCreator(
 async function getShortlist(
   authClient: SupabaseClient<Database>,
   briefId: string,
-  includePricing = true
+  includePricing = true,
+  includeInvoice = false,
+  /** The brief's videos per creator: how many video slots each one has. */
+  videosNeeded: number | null = null
 ): Promise<ShortlistEntry[]> {
   const { data: links, error: linksError } = await authClient
     .from('brief_creators')
-    .select(
-      'creator_id, decision, decided_at, commercial_rate, commercial_notes, commercials_agreed_at, mou_link, mou_file_path, mou_sent_at, signed_mou_path, signed_mou_uploaded_at, signed_mou_feedback, mou_received_at, finalized_at, shipping_status, shipping_tracking, shipped_at, delivered_at, completed_at, payment_completed_at'
-    )
+    .select(JOURNEY_COLUMNS)
     .eq('brief_id', briefId);
   if (linksError) throw linksError;
   if (links.length === 0) return [];
@@ -337,18 +432,20 @@ async function getShortlist(
     deliverablesByCreator,
     shippingAddressByCreator,
     approvalsByCreator,
+    trackingByCreator,
   ] = await Promise.all([
-    admin.from('creators').select('id, full_name, city, content_styles, languages, rate_band').in('id', creatorIds),
+    admin.from('creators').select('id, full_name, city, content_styles, languages, rate_band, turnaround').in('id', creatorIds),
     getCategoryTagsByCreator(admin, creatorIds),
     getInstagramHandlesByCreator(admin, creatorIds),
     getSampleLinksByCreator(admin, creatorIds),
-    getDeliverablesByCreator(authClient, briefId),
+    getDeliverablesByCreator(authClient, briefId, videosNeeded),
     // Same admin-only gate as rateBand below — a brand's own dashboard read
     // (includePricing = false) never needs a creator's address or the
     // internal approvals-sent-so-far list (the brand's own Approvals tab
     // reads brief_approvals directly, scoped by its own RLS).
     includePricing ? getShippingAddressByCreator(admin, creatorIds) : Promise.resolve(new Map<string, ShippingAddress>()),
     includePricing ? getApprovalsByCreator(admin, briefId) : Promise.resolve(new Map<string, BriefApproval[]>()),
+    includePricing ? getTrackingByCreator(admin, [briefId], { includeInvoice }) : Promise.resolve(null),
   ]);
   const dueDates = await getVideoDueDates(authClient, [briefId]);
   if (creatorsError) throw creatorsError;
@@ -362,6 +459,7 @@ async function getShortlist(
         content_styles: string[];
         languages: string[];
         rate_band: string | null;
+        turnaround: string | null;
       }[]
     ).map((c) => [c.id, c])
   );
@@ -381,29 +479,14 @@ async function getShortlist(
       rateBand: includePricing ? details?.rate_band ?? '' : '',
       decision: l.decision,
       decidedAt: l.decided_at,
-      deliverables: deliverablesByCreator.get(l.creator_id) ?? { script: null, video: null },
+      deliverables: deliverablesByCreator.get(l.creator_id) ?? groupDeliverables([], videosNeeded),
       shippingAddress: shippingAddressByCreator.get(l.creator_id) ?? null,
       approvals: approvalsByCreator.get(l.creator_id) ?? [],
-      journey: {
-        commercialRate: l.commercial_rate,
-        commercialNotes: l.commercial_notes,
-        commercialsAgreedAt: l.commercials_agreed_at,
-        mouLink: l.mou_link,
-        mouHasFile: Boolean(l.mou_file_path),
-        mouSentAt: l.mou_sent_at,
-        signedMouUploadedAt: l.signed_mou_uploaded_at,
-        hasSignedMou: Boolean(l.signed_mou_path),
-        signedMouFeedback: l.signed_mou_feedback,
-        mouReceivedAt: l.mou_received_at,
-        finalizedAt: l.finalized_at,
-        shippingStatus: l.shipping_status,
-        shippingTracking: l.shipping_tracking,
-        shippedAt: l.shipped_at,
-        deliveredAt: l.delivered_at,
-        completedAt: l.completed_at,
-        paymentCompletedAt: l.payment_completed_at,
-        videoDueDate: dueDates.get(`${briefId}:${l.creator_id}`) ?? null,
-      },
+      ...(trackingByCreator && {
+        tracking: trackingByCreator.get(`${briefId}:${l.creator_id}`) ?? null,
+        turnaround: details?.turnaround ?? null,
+      }),
+      journey: toJourney(l, dueDates.get(`${briefId}:${l.creator_id}`) ?? null, includePricing),
     };
   });
 }
@@ -421,7 +504,8 @@ export async function getBriefTargetCategoryIds(
 }
 
 export async function getBrief(
-  briefId: string
+  briefId: string,
+  { includeInvoice = false }: { includeInvoice?: boolean } = {}
 ): Promise<{
   brief: Brief;
   brand: Brand;
@@ -445,7 +529,7 @@ export async function getBrief(
   if (!brand) return null;
 
   const [shortlist, targetCategoryIds, payByBrief] = await Promise.all([
-    getShortlist(supabase, briefId),
+    getShortlist(supabase, briefId, true, includeInvoice, brief.videos_needed),
     getBriefTargetCategoryIds(supabase, briefId),
     getCreatorPayByBrief(supabase, [briefId]),
   ]);
@@ -540,8 +624,48 @@ export async function getBrandDashboard(): Promise<{ brand: Brand; briefs: Brand
   if (briefsError) throw briefsError;
 
   const briefs = await Promise.all(
-    briefRows.map(async (brief) => ({ brief, shortlist: await getShortlist(supabase, brief.id, false) }))
+    briefRows.map(async (brief) => ({ brief, shortlist: await getShortlist(supabase, brief.id, false, false, brief.videos_needed) }))
   );
 
   return { brand, briefs };
+}
+
+export interface ReturnedBrief {
+  id: string;
+  brand_id: string;
+  brandName: string;
+  title: string;
+  returnNote: string | null;
+  returnedAt: string;
+}
+
+/** Brand requests BCN sent back with questions (migration 0049): drafts
+ *  again on the brand's side, still listed under Briefs → Requests as "With
+ *  the brand" until they send them again. Empty before 0049. */
+export async function getReturnedBriefs(): Promise<ReturnedBrief[]> {
+  const { data, error } = await createAdminClient()
+    .from('briefs')
+    .select('id, brand_id, title, return_note, returned_at, brands(name)')
+    .eq('review_status', 'draft')
+    .not('returned_at', 'is', null)
+    .order('returned_at', { ascending: false });
+  if (error) {
+    if (!isMissingSchema(error)) throw error;
+    return [];
+  }
+  return (data as unknown as {
+    id: string;
+    brand_id: string;
+    title: string;
+    return_note: string | null;
+    returned_at: string;
+    brands: { name: string } | null;
+  }[]).map((b) => ({
+    id: b.id,
+    brand_id: b.brand_id,
+    brandName: b.brands?.name ?? '',
+    title: b.title,
+    returnNote: b.return_note,
+    returnedAt: b.returned_at,
+  }));
 }

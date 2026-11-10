@@ -8,8 +8,9 @@ import { getAdminSession } from '@/lib/admin/guard';
 import { getBrandById } from '@/lib/data/brand';
 import { getBriefsForBrand } from '@/lib/data/brief';
 import { ROUTES } from '@/lib/routes';
+import styles from '@/components/admin/admin.module.css';
 
-export const metadata = { title: 'Edit brand · blackcoffee. UGC' };
+export const metadata = { title: 'Brand · blackcoffee. UGC' };
 
 export default async function EditBrandPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
   const params = await paramsPromise;
@@ -26,16 +27,19 @@ export default async function EditBrandPage({ params: paramsPromise }: { params:
       <div style={{ margin: '2.4rem 0' }}>
         <BriefList brandId={brand.id} briefs={briefs} />
       </div>
-      <BrandForm
-        mode="edit"
-        brandId={brand.id}
-        initialValues={{
-          name: brand.name,
-          contactEmail: brand.contact_email ?? '',
-          contactPhone: brand.contact_phone ?? '',
-          status: brand.status,
-        }}
-      />
+      <details className={styles.editDetails} open={!brand.contact_email}>
+        <summary>Edit brand details{!brand.contact_email && ' (no contact email yet)'}</summary>
+        <BrandForm
+          mode="edit"
+          brandId={brand.id}
+          initialValues={{
+            name: brand.name,
+            contactEmail: brand.contact_email ?? '',
+            contactPhone: brand.contact_phone ?? '',
+            status: brand.status,
+          }}
+        />
+      </details>
     </AdminShell>
   );
 }

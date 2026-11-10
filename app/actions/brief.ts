@@ -7,11 +7,14 @@ import { getAdminSession } from '@/lib/admin/guard';
 import { getCreatorContact } from '@/lib/data/admin';
 import { sendEmail } from '@/lib/email';
 import { shortlistedEmail, scriptSharedEmail, revisionRequestedEmail, videoApprovedEmail } from '@/lib/emails/creator';
-import { brandBriefReviewedEmail, briefMessageToBrandEmail } from '@/lib/emails/brief';
+import { brandBriefReviewedEmail, briefMessageToBrandEmail, briefReturnedEmail } from '@/lib/emails/brief';
 import { logBriefEvent } from '@/lib/activity';
 import { isMissingSchema, NEEDS_0042 } from '@/lib/data/schemaGuard';
+import { setAutoDueDate } from '@/lib/data/autoDue';
+import { videoStageLabel } from '@/lib/tracker';
 import { ADMIN_EMAILS } from '@/lib/admin/credentials';
-import { briefDetailsSchema } from '@/lib/schemas/brief';
+import { briefDetailsSchema, briefRequestColumns, briefRequestSchema } from '@/lib/schemas/brief';
+import { checkReferenceFile, storeReferenceFile, MAX_REFERENCE_FILES } from '@/lib/briefReferences';
 import { isMissingPricingTable } from '@/lib/data/pricing';
 import { ROUTES } from '@/lib/routes';
 import type { BriefDecision } from '@/lib/types';
@@ -60,21 +63,26 @@ const briefInputSchema = z
     // policies use (migration 0032).
     targetCategoryIds: z.array(z.string().uuid()).default([]),
   })
-  // Creators, videos, max budget, pay per creator and content format are
-  // the brand's answers (asked on /brand/briefs/new) — admin's form doesn't
-  // ask or write them, so saving a brief here never clears what the brand
-  // sent.
-  .merge(briefDetailsSchema.pick({ deliverables: true, deadline: true, requiredPlatform: true }));
+  // Creators, max budget, pay per creator and content format are the
+  // brand's answers (asked on /brand/briefs/new); admin's form doesn't ask
+  // or write them, so saving a brief here never clears what the brand
+  // sent. Videos per creator is here too: it's how many video slots each
+  // creator has (migration 0050), and BCN may need to change it after
+  // accepting the brief. The form starts from the brand's number.
+  .merge(briefDetailsSchema.pick({ deliverables: true, deadline: true, requiredPlatform: true, videosNeeded: true }));
 
 export type BriefFormInput = z.infer<typeof briefInputSchema>;
 
 /** `''`/empty-array reads as "not set". Only the columns admin's form
  *  owns; the brand's own answers are left as they are. */
-function detailColumns(parsed: Pick<BriefFormInput, 'deliverables' | 'deadline' | 'requiredPlatform'>) {
+function detailColumns(
+  parsed: Pick<BriefFormInput, 'deliverables' | 'deadline' | 'requiredPlatform'> & { videosNeeded?: number | null }
+) {
   return {
     deliverables: parsed.deliverables || null,
     deadline: parsed.deadline || null,
     required_platform: parsed.requiredPlatform.length > 0 ? parsed.requiredPlatform : null,
+    ...(parsed.videosNeeded !== undefined ? { videos_needed: parsed.videosNeeded } : {}),
   };
 }
 
@@ -167,23 +175,18 @@ async function replaceTargetCategories(briefId: string, categoryIds: string[]) {
   if (insertError) throw insertError;
 }
 
-const newBriefSchema = z
-  .object({
-    brandId: z.string().uuid('Pick the brand this brief is for.'),
-    title: z.string().trim().min(2, 'Title is required.').max(120),
-    message: z.string().trim().max(4000),
-    creatorPay: creatorPaySchema,
-  })
-  .merge(briefDetailsSchema.pick({ deliverables: true, deadline: true, requiredPlatform: true }));
+const newBriefSchema = z.object({ brandId: z.string().uuid('Pick the brand this brief is for.') }).merge(briefRequestSchema);
 
-export type NewBriefInput = z.infer<typeof newBriefSchema>;
+export type NewBriefInput = z.input<typeof newBriefSchema>;
 
-/** A brief BCN writes for a brand (Briefs → New brief), as opposed to one
- *  the brand sends itself. It is the brand's brief from the start, so it is
- *  shared with the brand straight away (`shared_at`, the gate the brand's
- *  read policy checks for BCN-made briefs, migration 0014). It reaches
- *  creators the same way a brand's brief does: "Publish to Find work" on
- *  the brief once it is ready. */
+/**
+ * A brief BCN starts for a brand (Briefs → New brief), on the same form a
+ * brand fills in (CreateBriefForm), so both carry the same fields. It's the
+ * brand's brief from the start and needs no review: approved, and shared
+ * with the brand straight away (`shared_at`, the gate the brand's read
+ * policy checks for BCN-made briefs, migration 0014). BCN's creator pay is
+ * set on the brief's own page, before publishing it to Find work.
+ */
 export async function createBrief(input: NewBriefInput): Promise<BriefActionResult & { briefId?: string }> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: 'Not permitted.' };
@@ -191,29 +194,99 @@ export async function createBrief(input: NewBriefInput): Promise<BriefActionResu
   const parsed = newBriefSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
-  const { brandId, title, message, creatorPay, ...details } = parsed.data;
+  const { brandId, ...form } = parsed.data;
   const admin = createAdminClient();
   const { data, error } = await admin
     .from('briefs')
     .insert({
       brand_id: brandId,
-      title,
-      message,
       created_by: session.email,
       shared_at: new Date().toISOString(),
-      ...detailColumns(details),
+      ...briefRequestColumns(form),
     })
     .select('id')
     .single();
   if (error || !data) return { ok: false, message: 'Could not create the brief.' };
-
-  const payError = await saveCreatorPay(data.id, creatorPay);
-  if (payError) return { ok: false, message: `Brief created, but: ${payError}`, briefId: data.id };
   await logBriefEvent({ briefId: data.id, actor: session.email, summary: 'Created this brief for the brand' });
 
   revalidatePath(ROUTES.admin.briefs);
   revalidatePath(`${ROUTES.admin.brands}/${brandId}`);
   return { ok: true, message: 'Created.', briefId: data.id };
+}
+
+/** A reference file (photo or PDF) BCN attaches to a brief, the admin
+ *  side of the brand's own upload (app/actions/brand-portal.ts). */
+export async function uploadBriefReferenceAsAdmin(formData: FormData): Promise<BriefActionResult> {
+  const session = await getAdminSession();
+  if (!session) return { ok: false, message: 'Not permitted.' };
+  const briefId = String(formData.get('briefId') ?? '');
+  const checked = checkReferenceFile(formData.get('file'));
+  if (!checked.ok) return checked;
+
+  const admin = createAdminClient();
+  const { data: brief } = await admin.from('briefs').select('brand_id').eq('id', briefId).maybeSingle();
+  if (!brief) return { ok: false, message: 'Brief not found.' };
+  const { count } = await admin.from('brief_reference_files').select('id', { count: 'exact', head: true }).eq('brief_id', briefId);
+  if ((count ?? 0) >= MAX_REFERENCE_FILES) return { ok: false, message: `Up to ${MAX_REFERENCE_FILES} files per brief.` };
+
+  const path = await storeReferenceFile(admin, briefId, checked.file, checked.ext);
+  if (!path) return { ok: false, message: `Could not upload ${checked.file.name}. Try again.` };
+  const { error } = await admin.from('brief_reference_files').insert({
+    brief_id: briefId,
+    path,
+    name: checked.file.name.slice(0, 200),
+    size: checked.file.size,
+    content_type: checked.file.type,
+  });
+  if (error) return { ok: false, message: `Could not save ${checked.file.name}.` };
+
+  revalidatePath(`${ROUTES.admin.brands}/${brief.brand_id}/briefs/${briefId}`);
+  return { ok: true, message: 'Attached.' };
+}
+
+/**
+ * Sends a brand's request back to them before accepting it, with BCN's
+ * questions (migration 0049): it goes back to the brand's drafts with the
+ * note on it, the note also goes on the brief's thread so they can reply,
+ * and the brand is emailed. Admin still sees it under Requests as "With
+ * the brand"; when the brand sends it again it's a new request.
+ */
+export async function returnBriefToBrand(briefId: string, brandId: string, note: string): Promise<BriefActionResult> {
+  const session = await getAdminSession();
+  if (!session) return { ok: false, message: 'Not permitted.' };
+  const text = note.trim();
+  if (text.length < 5) return { ok: false, message: 'Write what the brand needs to clear up.' };
+  if (text.length > 2000) return { ok: false, message: 'Keep the note under 2,000 characters.' };
+
+  const admin = createAdminClient();
+  const { data: updated, error } = await admin
+    .from('briefs')
+    .update({ review_status: 'draft', returned_at: new Date().toISOString(), return_note: text })
+    .eq('id', briefId)
+    .eq('origin', 'brand')
+    .eq('review_status', 'pending')
+    .select('title')
+    .maybeSingle();
+  if (isMissingSchema(error)) return { ok: false, message: 'This needs migration 0049. Apply it in the Supabase SQL Editor first.' };
+  if (error || !updated) return { ok: false, message: 'Only a request still waiting for review can be sent back.' };
+
+  const { error: messageError } = await admin
+    .from('brief_messages')
+    .insert({ brief_id: briefId, author: 'bcn', author_email: session.email, body: text });
+  if (messageError && !isMissingSchema(messageError)) console.error('[brief] could not save the send-back note:', messageError.message);
+
+  const { data: brand } = await admin.from('brands').select('name, contact_email').eq('id', brandId).maybeSingle();
+  if (brand?.contact_email) {
+    const { subject, html } = briefReturnedEmail(brand.name, updated.title, text);
+    await sendEmail(brand.contact_email, subject, html, { context: { briefId, brandId } });
+  }
+  await logBriefEvent({ briefId, actor: session.email, summary: `Sent the request back to the brand: "${text}"` });
+
+  revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
+  revalidatePath(ROUTES.admin.briefs);
+  revalidatePath(ROUTES.brand.dashboard);
+  revalidatePath(ROUTES.brand.home);
+  return { ok: true, message: 'Sent back. The brand sees your note on their draft.' };
 }
 
 export type BriefSaveIntent = 'save' | 'accept' | 'publish' | 'close';
@@ -276,7 +349,10 @@ export async function updateBrief(
       title: parsed.data.title,
       message: parsed.data.message,
       ...detailColumns(parsed.data),
-      ...(approving ? { review_status: 'approved' as const } : {}),
+      // Accepting a brand's request also shares it back with them: the
+      // brand's read of its creators and their work needs `shared_at`
+      // (migration 0014), which a brand's own brief starts without.
+      ...(approving ? { review_status: 'approved' as const, shared_at: new Date().toISOString() } : {}),
       ...(intent === 'publish' ? { open_for_applications: true } : {}),
       ...(intent === 'close' ? { open_for_applications: false } : {}),
     })
@@ -444,64 +520,6 @@ export async function adminSetDecision(
 }
 
 /**
- * Admin deciding on a brief a brand submitted itself (migration 0026),
- * rather than one admin created. Approving does nothing beyond flipping
- * `review_status` — an approved brand-submitted brief behaves exactly like
- * an admin-created one from this point on (shortlist, share, mark open for
- * Opportunities, all unchanged). Declining leaves the row in place, visible
- * to the brand as declined, rather than deleting their submission.
- */
-export async function reviewBrandBrief(
-  briefId: string,
-  brandId: string,
-  decision: 'approved' | 'declined',
-  reason?: string
-): Promise<BriefActionResult> {
-  const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
-
-  const admin = createAdminClient();
-  const why = reason?.trim().slice(0, 4000) || null;
-
-  const { data: brief } = await admin.from('briefs').select('title').eq('id', briefId).maybeSingle();
-  if (!brief) return { ok: false, message: 'Brief not found.' };
-
-  // A declined request also comes out of Find work, if it was ever in it.
-  const { error } = await admin
-    .from('briefs')
-    .update({ review_status: decision, ...(decision === 'declined' ? { open_for_applications: false } : {}) })
-    .eq('id', briefId);
-  if (error) return { ok: false, message: 'Could not update this brief.' };
-
-  const { data: brand } = await admin.from('brands').select('name, contact_email').eq('id', brandId).maybeSingle();
-  if (brand?.contact_email) {
-    const { subject, html } = brandBriefReviewedEmail(brand.name, brief.title, decision, why);
-    await sendEmail(brand.contact_email, subject, html, { context: { briefId, brandId } });
-  }
-
-  // The reason also goes on the brief's thread, so the brand can reply to it.
-  if (why) {
-    const { error: messageError } = await admin
-      .from('brief_messages')
-      .insert({ brief_id: briefId, author: 'bcn', author_email: session.email, body: why });
-    if (messageError && !isMissingSchema(messageError)) console.error('[brief] could not save decline reason:', messageError.message);
-  }
-  await logBriefEvent({
-    briefId,
-    actor: session.email,
-    summary: decision === 'approved' ? 'Accepted the request' : `Declined the request${why ? `: "${why}"` : ''}`,
-  });
-
-  revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
-  revalidatePath(`${ROUTES.admin.brands}/${brandId}`);
-  revalidatePath(ROUTES.admin.briefs);
-  return {
-    ok: true,
-    message: decision === 'approved' ? SAVE_MESSAGE.accept : 'Declined. The brand has been told by email.',
-  };
-}
-
-/**
  * Admin accepting a creator's self-serve application (from the Opportunities
  * tab, migration 0025) — this reuses the exact same `addCreatorsToBrief` path
  * admin's add-by-name search goes through, so everything past
@@ -663,11 +681,13 @@ export async function sendBriefMessage(briefId: string, brandId: string, body: s
 
 
 /**
- * Admin's review of a submitted video — the only deliverable review left
- * (see migration 0016; the brand no longer reviews anything here). Approving
- * is final, not a handoff to anyone else. Runs on the service role, which is
- * why this sets every field itself rather than leaning on the resubmission
- * trigger, which only fires for a creator's own update.
+ * BCN's internal review of a submitted video. The brand has the final
+ * word on every video: approving here sends it to the brand (status
+ * `pending_brand`, and a "Video 2" request in the brand's Approvals with
+ * the video's link). The brand approving it is what makes it approved and
+ * emails the creator (app/actions/approvals.ts). Asking for a reshoot,
+ * whether BCN's own call or passing on the brand's note, sends it back to
+ * the creator. Runs on the service role, so this sets every field itself.
  */
 export async function adminReviewDeliverable(
   deliverableId: string,
@@ -682,60 +702,130 @@ export async function adminReviewDeliverable(
   const admin = createAdminClient();
   const trimmedFeedback = decision === 'rejected' ? feedback?.trim() || null : null;
 
-  // `type: 'video'` is filtered at the query, not just checked afterward —
-  // a script is admin-authored and shared straight to `approved` by
-  // shareScript(), never a review item (see DECISIONS.md). Filtering here
-  // means this update can never touch a script row at all, even if some
-  // future or malformed request passed one's id in: zero rows match, and
-  // the call fails the same way an unknown id would.
+  // `type: 'video'` is filtered at the query: a script is never a review
+  // item, so this can never touch one even if its id were passed in.
   const { data: updated, error } = await admin
     .from('deliverables')
     .update({
-      status: decision,
+      status: decision === 'approved' ? 'pending_brand' : 'rejected',
       rejected_by: decision === 'rejected' ? 'admin' : null,
       feedback: trimmedFeedback,
       admin_decided_at: new Date().toISOString(),
     })
     .eq('id', deliverableId)
     .eq('type', 'video')
-    .select('creator_id, type')
+    .select('*')
     .single();
-
   if (error || !updated) return { ok: false, message: 'Could not save that review.' };
 
-  // Only the video review is worth emailing about — a rejected script is
-  // never sent to a creator in the first place (see shareScript's own
-  // comment: admin writes the script, there's no creator-facing review
-  // step for it), so "revision requested" only ever applies to a video.
-  if (updated.type === 'video') {
-    const [contact, brief] = await Promise.all([
-      getCreatorContact(admin, updated.creator_id),
-      admin.from('briefs').select('title').eq('id', briefId).maybeSingle(),
-    ]);
-    const briefTitle = brief.data?.title ?? 'your campaign';
+  const [contact, brief] = await Promise.all([
+    getCreatorContact(admin, updated.creator_id),
+    admin.from('briefs').select('title, videos_needed').eq('id', briefId).maybeSingle(),
+  ]);
+  const briefTitle = brief.data?.title ?? 'your campaign';
+  const slot = updated.slot ?? 1;
+  // "Video 2" when the creator owes more than one (migration 0050).
+  const label = videoStageLabel(slot, brief.data?.videos_needed ?? 1);
+  const which = label === 'Video' ? 'video' : label;
+  const name = contact?.fullName ?? 'the creator';
 
-    if (contact) {
-      if (contact.email) {
-        const { subject, html } =
-          decision === 'approved'
-            ? videoApprovedEmail(contact.fullName, briefTitle)
-            : revisionRequestedEmail(contact.fullName, briefTitle, trimmedFeedback);
-        await sendEmail(contact.email, subject, html, { context: { briefId, creatorId: updated.creator_id } });
-      }
-      await logBriefEvent({
-        briefId,
-        creatorId: updated.creator_id,
-        actor: session.email,
-        summary:
-          decision === 'approved'
-            ? `Approved ${contact.fullName}'s video`
-            : `Asked ${contact.fullName} for changes on their video${trimmedFeedback ? `: "${trimmedFeedback}"` : ''}`,
-      });
+  if (decision === 'approved') {
+    // Into the brand's Approvals, unless it's already waiting there.
+    const { data: waiting } = await admin
+      .from('brief_approvals')
+      .select('id')
+      .eq('brief_id', briefId)
+      .eq('creator_id', updated.creator_id)
+      .eq('stage_label', label)
+      .eq('status', 'pending')
+      .limit(1);
+    if (!waiting?.length) {
+      const { error: sendError } = await admin
+        .from('brief_approvals')
+        .insert({ brief_id: briefId, creator_id: updated.creator_id, stage_label: label, link: updated.content, details: null });
+      if (sendError) return { ok: false, message: 'Approved, but could not send it to the brand. Try again.' };
     }
+    await logBriefEvent({
+      briefId,
+      creatorId: updated.creator_id,
+      actor: session.email,
+      summary: `Approved ${name}'s ${which} and sent it to the brand for final approval`,
+    });
+  } else {
+    if (contact?.email) {
+      const { subject, html } = revisionRequestedEmail(contact.fullName, briefTitle, trimmedFeedback);
+      await sendEmail(contact.email, subject, html, { context: { briefId, creatorId: updated.creator_id } });
+    }
+    await logBriefEvent({
+      briefId,
+      creatorId: updated.creator_id,
+      actor: session.email,
+      summary: `Asked ${name} for changes on their ${which}${trimmedFeedback ? `: "${trimmedFeedback}"` : ''}`,
+    });
   }
 
   revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
-  return { ok: true, message: 'Reviewed.' };
+  revalidatePath(ROUTES.brand.approvals);
+  revalidatePath(ROUTES.brand.home);
+  revalidatePath(ROUTES.brand.dashboard);
+  revalidatePath(ROUTES.creator.briefs);
+  return {
+    ok: true,
+    message: decision === 'approved' ? 'Sent to the brand for final approval.' : 'Sent back to the creator.',
+  };
+}
+
+/**
+ * For a brand that approved a video outside the platform (no login, or
+ * over email): BCN records the brand's approval itself. The video is
+ * approved, the brand's waiting request is closed as approved, and the
+ * creator is emailed, exactly as when the brand approves it.
+ */
+export async function markVideoBrandApproved(
+  deliverableId: string,
+  brandId: string,
+  briefId: string
+): Promise<BriefActionResult> {
+  const session = await getAdminSession();
+  if (!session) return { ok: false, message: 'Not permitted.' };
+
+  const admin = createAdminClient();
+  const { data: updated, error } = await admin
+    .from('deliverables')
+    .update({ status: 'approved', rejected_by: null, feedback: null, brand_decided_at: new Date().toISOString() })
+    .eq('id', deliverableId)
+    .eq('type', 'video')
+    .eq('status', 'pending_brand')
+    .select('*')
+    .maybeSingle();
+  if (error || !updated) return { ok: false, message: 'Only a video waiting on the brand can be marked approved.' };
+
+  const { data: brief } = await admin.from('briefs').select('title, videos_needed').eq('id', briefId).maybeSingle();
+  const label = videoStageLabel(updated.slot ?? 1, brief?.videos_needed ?? 1);
+  await admin
+    .from('brief_approvals')
+    .update({ status: 'approved', brand_note: 'Approved outside the platform (recorded by BCN).', responded_at: new Date().toISOString() })
+    .eq('brief_id', briefId)
+    .eq('creator_id', updated.creator_id)
+    .in('stage_label', label === 'Video 1' ? ['Video 1', 'Video'] : [label])
+    .eq('status', 'pending');
+
+  const contact = await getCreatorContact(admin, updated.creator_id);
+  if (contact?.email) {
+    const { subject, html } = videoApprovedEmail(contact.fullName, brief?.title ?? 'your campaign');
+    await sendEmail(contact.email, subject, html, { context: { briefId, creatorId: updated.creator_id } });
+  }
+  await logBriefEvent({
+    briefId,
+    creatorId: updated.creator_id,
+    actor: session.email,
+    summary: `Recorded the brand's approval of ${contact?.fullName ?? 'the creator'}'s ${label === 'Video' ? 'video' : label}`,
+  });
+
+  revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
+  revalidatePath(ROUTES.brand.approvals);
+  revalidatePath(ROUTES.creator.briefs);
+  return { ok: true, message: 'Recorded as approved by the brand.' };
 }
 
 const scriptContentSchema = z.string().trim().min(1, 'Write the script first.').max(4000);
@@ -751,15 +841,19 @@ export async function shareScript(
   briefId: string,
   creatorId: string,
   content: string,
-  brandId: string
+  brandId: string,
+  /** Which video it's for (migration 0050). Video 1's script covers every
+   *  video that has none of its own. */
+  slot = 1
 ): Promise<BriefActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!Number.isInteger(slot) || slot < 1 || slot > 20) return { ok: false, message: 'Pick which video it is for.' };
 
   const parsed = scriptContentSchema.safeParse(content);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
-  const result = await shareScriptFor(briefId, creatorId, parsed.data, session.email);
+  const result = await shareScriptFor(briefId, creatorId, parsed.data, session.email, slot);
   if (!result.ok) return result;
 
   revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
@@ -800,17 +894,21 @@ async function shareScriptFor(
   briefId: string,
   creatorId: string,
   content: string,
-  actor: string
+  actor: string,
+  slot = 1
 ): Promise<BriefActionResult> {
   const admin = createAdminClient();
-  const { data: existing, error: fetchError } = await admin
+  // Every script they have, matched to the slot here rather than in the
+  // query, so this works before migration 0050 adds `slot` (all slot 1).
+  const { data: scripts, error: fetchError } = await admin
     .from('deliverables')
-    .select('id')
+    .select('*')
     .eq('brief_id', briefId)
     .eq('creator_id', creatorId)
-    .eq('type', 'script')
-    .maybeSingle();
+    .eq('type', 'script');
   if (fetchError) return { ok: false, message: 'Could not check the existing script.' };
+  const existing = (scripts ?? []).find((d) => (d.slot ?? 1) === slot) ?? null;
+  const firstScript = (scripts ?? []).length === 0;
 
   if (existing) {
     const { error } = await admin
@@ -826,12 +924,15 @@ async function shareScriptFor(
       content: content,
       status: 'approved',
       admin_decided_at: new Date().toISOString(),
+      ...(slot > 1 ? { slot } : {}),
     });
+    if (isMissingSchema(error)) return { ok: false, message: 'A script per video needs migration 0050. Apply it in the Supabase SQL Editor first.' };
     if (error) return { ok: false, message: 'Could not share the script.' };
+  }
 
-    // Only the first share is worth an email — a later edit to the same
-    // script (the `existing` branch above) is a correction, not a new
-    // "your script is ready" moment.
+  // Only their first script is worth an email; an edit, or a script for
+  // another of their videos, isn't a new "your script is ready" moment.
+  if (firstScript) {
     const [contact, brief] = await Promise.all([
       getCreatorContact(admin, creatorId),
       admin.from('briefs').select('title').eq('id', briefId).maybeSingle(),
@@ -840,6 +941,11 @@ async function shareScriptFor(
       const { subject, html } = scriptSharedEmail(contact.fullName, brief.data?.title ?? 'your campaign');
       await sendEmail(contact.email, subject, html, { context: { briefId, creatorId } });
     }
+
+    // No product to wait for: the clock starts with the script, unless BCN
+    // already set a due date (lib/data/autoDue.ts).
+    const { data: needs } = await admin.from('briefs').select('product_needed').eq('id', briefId).maybeSingle();
+    if (needs && !needs.product_needed) await setAutoDueDate(admin, briefId, creatorId, { onlyIfEmpty: true });
   }
 
   const names = await creatorNames(admin, [creatorId]);
@@ -847,7 +953,7 @@ async function shareScriptFor(
     briefId,
     creatorId,
     actor,
-    summary: `${existing ? 'Updated' : 'Shared'} the script for ${names.get(creatorId) ?? 'a creator'}`,
+    summary: `${existing ? 'Updated' : 'Shared'} the script${slot > 1 ? ` for Video ${slot}` : ''} for ${names.get(creatorId) ?? 'a creator'}`,
   });
   return { ok: true, message: 'Shared.' };
 }

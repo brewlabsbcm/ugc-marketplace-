@@ -1,22 +1,27 @@
 import { notFound, redirect } from 'next/navigation';
 import AdminShell from '@/components/admin/AdminShell';
-import BriefOverview from '@/components/admin/BriefOverview';
+import BriefSummary from '@/components/admin/BriefSummary';
 import BriefForm from '@/components/admin/BriefForm';
 import BriefActions from '@/components/admin/BriefActions';
-import BriefTabs from '@/components/admin/BriefTabs';
+import BriefTabs, { type BriefTab } from '@/components/admin/BriefTabs';
 import BriefThread from '@/components/admin/BriefThread';
 import BriefTimeline from '@/components/admin/BriefTimeline';
+import CampaignSheet from '@/components/admin/CampaignSheet';
 import { getAdminSession } from '@/lib/admin/guard';
 import { getCreatorQueue } from '@/lib/data/admin';
 import { getCategories } from '@/lib/data/options';
 import { getBrief, getApplicationsForBrief } from '@/lib/data/brief';
-import { getInboxItems } from '@/lib/data/inbox';
 import { getBriefMessages, getBriefTimeline, getReferenceFiles } from '@/lib/data/operations';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ADMIN_EMAILS } from '@/lib/admin/credentials';
+import { trackerStage } from '@/lib/tracker';
 import { ROUTES } from '@/lib/routes';
+import styles from '@/components/admin/admin.module.css';
+import { Fragment, type ReactNode } from 'react';
 
-export const metadata = { title: 'Edit brief · blackcoffee. UGC' };
+export const metadata = { title: 'Campaign · blackcoffee. UGC' };
+
+const TABS: BriefTab[] = ['creators', 'timeline', 'messages', 'brief'];
 
 export default async function EditBriefPage({
   params: paramsPromise,
@@ -29,90 +34,157 @@ export default async function EditBriefPage({
   const searchParams = await searchParamsPromise;
   const session = await getAdminSession();
   if (!session) redirect(ROUTES.admin.login);
+  const isOwner = session.role === 'owner';
 
-  const [found, rows, categories, inbox, applications, messages, timeline, referenceFiles] = await Promise.all([
-    getBrief(params.briefId),
+  const [found, rows, categories, applications, messages, timeline, referenceFiles] = await Promise.all([
+    getBrief(params.briefId, { includeInvoice: isOwner }),
     getCreatorQueue(),
     getCategories(),
-    getInboxItems(),
     getApplicationsForBrief(params.briefId),
     getBriefMessages(createAdminClient(), params.briefId),
     getBriefTimeline(params.briefId),
     getReferenceFiles([params.briefId]),
   ]);
-  // A brand's draft isn't BCN's to see until it's sent.
-  if (!found || found.brand.id !== params.id || found.brief.review_status === 'draft') notFound();
+  // A brand's draft isn't BCN's to see until it's sent, unless BCN sent it
+  // back to them with questions (migration 0049).
+  if (!found || found.brand.id !== params.id) notFound();
+  if (found.brief.review_status === 'draft' && !found.brief.returned_at) notFound();
 
+  const { brief, brand, shortlist } = found;
+  const productNeeded = brief.product_needed === true;
   const approvedCreators = rows.filter((c) => c.status === 'approved');
-  const pendingItems = inbox.filter((item) => item.briefId === found.brief.id);
-  const tab = searchParams.tab === 'actions' || searchParams.tab === 'timeline' ? searchParams.tab : 'brief';
+  const needsUs = shortlist.filter((s) => trackerStage(s, productNeeded).who === 'bcn').length;
+  const isRequest = brief.origin === 'brand' && brief.review_status === 'pending';
+  const isReturned = brief.review_status === 'draft' && Boolean(brief.returned_at);
+  const isDeclined = brief.origin === 'brand' && brief.review_status === 'declined';
+  // Before a request is accepted there are no creators to run yet: just
+  // the brief and its activity.
+  const beforeCampaign = isRequest || isReturned || isDeclined;
 
-  return (
-    <AdminShell pageTitle={found.brief.title} pageSub={found.brand.name} sessionEmail={session.email}>
-      <BriefOverview
-        brief={found.brief}
-        shortlist={found.shortlist}
-        pendingItems={pendingItems}
-        admins={ADMIN_EMAILS}
-      />
-      <BriefTabs
-        initialTab={tab}
-        waitingCount={applications.length}
-        timeline={<BriefTimeline briefId={found.brief.id} brandId={found.brand.id} entries={timeline} />}
-        brief={
-          <>
-          <BriefThread
-            briefId={found.brief.id}
-            brandId={found.brand.id}
-            brandName={found.brand.name}
-            messages={messages}
-          />
+  // Adding creators is part of the Creators tab. Older links said
+  // ?tab=actions or ?tab=add; ?tab=add still opens the add tools.
+  const openAdd = searchParams.tab === 'add';
+  const asked =
+    searchParams.tab === 'actions' || openAdd ? 'creators' : TABS.find((t) => t === searchParams.tab);
+  const tab: BriefTab = beforeCampaign
+    ? asked === 'timeline' || asked === 'messages'
+      ? asked
+      : 'brief'
+    : asked ?? 'creators';
+
+  const allTabs: { key: BriefTab; label: string; badge?: number; content: ReactNode }[] = [
+    {
+      key: 'creators',
+      label: `Creators (${shortlist.length})`,
+      badge: needsUs + applications.length,
+      content: (
+        <CampaignSheet
+          key="creators"
+          briefId={brief.id}
+          brandId={brand.id}
+          briefTitle={brief.title}
+          brandName={brand.name}
+          productNeeded={productNeeded}
+          productReturn={brief.product_return === true}
+          briefVideos={brief.videos_needed}
+          briefPay={found.creatorPay}
+          shortlist={shortlist}
+          canSeePayments={isOwner}
+          applicants={applications.length}
+          openAdd={openAdd}
+          addPanel={
+            <BriefActions
+              key="add"
+              briefId={brief.id}
+              brandId={brand.id}
+              shortlist={shortlist}
+              approvedCreators={approvedCreators}
+              categories={categories}
+              applications={applications}
+              creatorsNeeded={brief.creators_needed}
+              openForApplications={brief.open_for_applications}
+            />
+          }
+        />
+      ),
+    },
+    {
+      key: 'timeline',
+      label: 'Activity',
+      content: <BriefTimeline key="timeline" briefId={brief.id} brandId={brand.id} entries={timeline} />,
+    },
+    {
+      key: 'messages',
+      label: `Messages${messages.length ? ` (${messages.length})` : ''}`,
+      content: (
+        <BriefThread key="messages" briefId={brief.id} brandId={brand.id} brandName={brand.name} messages={messages} />
+      ),
+    },
+    {
+      key: 'brief',
+      label: isRequest ? 'Brief (review)' : 'Brief',
+      content: (
+        <Fragment key="brief">
           <BriefForm
-            brandId={found.brand.id}
-            briefId={found.brief.id}
+            brandId={brand.id}
+            briefId={brief.id}
             initialValues={{
-              title: found.brief.title,
-              message: found.brief.message,
-              deliverables: found.brief.deliverables,
-              deadline: found.brief.deadline,
-              requiredPlatform: found.brief.required_platform,
+              title: brief.title,
+              message: brief.message,
+              deliverables: brief.deliverables,
+              deadline: brief.deadline,
+              requiredPlatform: brief.required_platform,
               targetCategoryIds: found.targetCategoryIds,
               creatorPay: found.creatorPay,
+              videosNeeded: brief.videos_needed,
             }}
             categories={categories}
-            origin={found.brief.origin}
-            reviewStatus={found.brief.review_status}
-            openForApplications={found.brief.open_for_applications}
-            acceptedCount={found.shortlist.filter((s) => s.decision === 'accepted').length}
-            createdAt={found.brief.created_at}
+            origin={brief.origin}
+            reviewStatus={brief.review_status}
+            openForApplications={brief.open_for_applications}
+            acceptedCount={shortlist.filter((s) => s.decision === 'accepted').length}
+            createdAt={brief.created_at}
+            returned={isReturned ? { note: brief.return_note, at: brief.returned_at! } : null}
             brandAsk={{
-              creatorsNeeded: found.brief.creators_needed,
-              videosNeeded: found.brief.videos_needed,
-              maxBudget: found.brief.max_budget,
-              estimatedPay: found.brief.estimated_pay,
-              contentFormat: found.brief.content_format,
-              productNeeded: found.brief.product_needed,
-              productDetails: found.brief.product_details,
-              productUnits: found.brief.product_units,
-              productReturn: found.brief.product_return,
-              referenceLinks: found.brief.reference_links ?? [],
+              creatorsNeeded: brief.creators_needed,
+              videosNeeded: brief.videos_needed,
+              maxBudget: brief.max_budget,
+              estimatedPay: brief.estimated_pay,
+              contentFormat: brief.content_format,
+              productNeeded: brief.product_needed,
+              productDetails: brief.product_details,
+              productUnits: brief.product_units,
+              productReturn: brief.product_return,
+              referenceLinks: brief.reference_links ?? [],
               referenceFiles: referenceFiles[params.briefId] ?? [],
             }}
           />
-          </>
-        }
-        actions={
-          <BriefActions
-            briefId={found.brief.id}
-            brandId={found.brand.id}
-            shortlist={found.shortlist}
-            approvedCreators={approvedCreators}
-            categories={categories}
-            applications={applications}
-            creatorsNeeded={found.brief.creators_needed}
-            openForApplications={found.brief.open_for_applications}
-          />
-        }
+        </Fragment>
+      ),
+    },
+  ];
+
+  return (
+    <AdminShell pageTitle={brief.title} pageSub={brand.name} sessionEmail={session.email}>
+      {beforeCampaign ? (
+        <div className={styles.card}>
+          <p className={styles.cardTitle} style={{ marginBottom: '0.4rem' }}>
+            {isRequest ? `New request from ${brand.name}` : isReturned ? `With ${brand.name} for changes` : 'Declined request'}
+          </p>
+          <p className={styles.muted}>
+            {isRequest
+              ? 'Read what they asked for below. Accept it to move it to Briefs → Active and start adding creators. If anything is unclear, send it back to the brand with your questions.'
+              : isReturned
+                ? 'You sent this back with questions. It returns to Briefs → Requests when the brand updates it and sends it again. Their replies show in the messages below.'
+                : 'You declined this request and the brand was told. It stays here for the record.'}
+          </p>
+        </div>
+      ) : (
+        <BriefSummary brief={brief} shortlist={shortlist} admins={ADMIN_EMAILS} briefPay={found.creatorPay} />
+      )}
+      <BriefTabs
+        initialTab={tab}
+        tabs={beforeCampaign ? allTabs.filter((t) => t.key !== 'creators') : allTabs}
       />
     </AdminShell>
   );

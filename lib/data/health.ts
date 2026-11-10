@@ -42,6 +42,10 @@ const MIGRATIONS: [string, string][] = [
   ['m0045', '0045 creator self-insert closed'],
   ['m0046', '0046 security fixes'],
   ['m0047', '0047 team roles and health'],
+  ['m0048', '0048 campaign tracker'],
+  ['m0049', '0049 send a request back'],
+  ['m0050', '0050 more than one video per creator'],
+  ['m0051', '0051 product returns'],
 ];
 
 const SOURCE_LABEL: Record<string, string> = {

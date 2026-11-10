@@ -5,23 +5,20 @@ import { ROUTES } from '@/lib/routes';
 import AdminSearch from './AdminSearch';
 
 /**
- * Flat, five items, no nested dropdowns — each one a single click. The
- * switches that used to be separate nav sub-items (Applications vs. All
- * Creators; Brands vs. Briefs) now live inside the page itself as a tab
- * bar (see CreatorsTabs.tsx and BrandsBriefsTabBar.tsx). "Approvals" (every
- * creator's self-serve application to an open brief, migration 0025) used
- * to be its own cross-brief nav item too — now it lives inside each
- * brief's own Actions tab (BriefApplicationsList.tsx), next to the
- * shortlist it feeds into, since every application already belongs to one
- * specific brief. "Inbox" is everything waiting on BCN across every brief
+ * Flat, one click each. Brands and Briefs are separate items, each with its
+ * own tabs on the page (SectionTabs): Brands → Active, Leads; Briefs →
+ * Requests, Active. A brief's own page lives under /admin/brands/[id]/
+ * briefs/[briefId], so Briefs (not Brands) is highlighted there.
+ * "Inbox" is everything waiting on BCN across every brief
  * (lib/data/inbox.ts), applicants included.
  */
 const NAV: NavEntry[] = [
   { label: 'Dashboard', href: ROUTES.admin.dashboard },
-  { label: 'Creators', href: ROUTES.admin.creators },
-  { label: 'Brands & Briefs', href: ROUTES.admin.brands },
+  { label: 'Creators', href: ROUTES.admin.creators, under: [ROUTES.admin.creators] },
+  { label: 'Brands', href: ROUTES.admin.brands, under: [ROUTES.admin.brands, ROUTES.admin.leads], except: ['/briefs/'] },
+  { label: 'Briefs', href: ROUTES.admin.briefs, under: [ROUTES.admin.briefs], within: ['/briefs/'] },
   { label: 'Inbox', href: ROUTES.admin.inbox },
-  { label: 'Settings', href: ROUTES.admin.settings },
+  { label: 'Settings', href: ROUTES.admin.settings, under: [ROUTES.admin.settings] },
 ];
 
 export default function AdminShell({

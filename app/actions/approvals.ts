@@ -6,6 +6,9 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { logBriefEvent } from '@/lib/activity';
 import { getAdminSession } from '@/lib/admin/guard';
 import { ROUTES } from '@/lib/routes';
+import { getCreatorContact } from '@/lib/data/admin';
+import { sendEmail } from '@/lib/email';
+import { videoApprovedEmail } from '@/lib/emails/creator';
 import type { BriefApprovalStatus } from '@/lib/types';
 
 export interface ApprovalActionResult {
@@ -100,7 +103,57 @@ export async function respondToApproval(
         : `Asked for changes on ${what}: "${note.trim()}"`,
   });
 
+  const videoSlot = row.stage_label === 'Video' ? 1 : Number(row.stage_label.match(/^Video (\d+)$/)?.[1] ?? 0);
+  if (decision === 'approved' && videoSlot > 0) await approveVideoAfterBrand(row.brief_id, row.creator_id, videoSlot);
+
   revalidatePath(ROUTES.brand.approvals);
   revalidatePath(ROUTES.brand.home);
+  revalidatePath(ROUTES.admin.briefs);
   return { ok: true, message: decision === 'approved' ? 'Approved.' : 'Changes requested.' };
+}
+
+/**
+ * The brand approving a video it was sent is the final word on it (the
+ * sheet's "Video ARKs approved"), so that video ("Video 2" when a creator
+ * owes several) is approved and they're emailed, without BCN approving it
+ * again. Only a video still
+ * waiting on BCN moves; if BCN already decided, nothing changes.
+ */
+async function approveVideoAfterBrand(briefId: string, creatorId: string, slot: number) {
+  const admin = createAdminClient();
+  // The video the brand was sent ("Video 2"), matched to its slot here so
+  // this works before migration 0050 adds `slot` (every video is slot 1).
+  const { data: videos } = await admin
+    .from('deliverables')
+    .select('*')
+    .eq('brief_id', briefId)
+    .eq('creator_id', creatorId)
+    .eq('type', 'video')
+    .in('status', ['pending_admin', 'pending_brand']);
+  const video = (videos ?? []).find((v) => (v.slot ?? 1) === slot);
+  if (!video) return;
+  const { data: updated } = await admin
+    .from('deliverables')
+    .update({ status: 'approved', rejected_by: null, feedback: null, brand_decided_at: new Date().toISOString() })
+    .eq('id', video.id)
+    .in('status', ['pending_admin', 'pending_brand'])
+    .select('id');
+  if (!updated?.length) return;
+
+  const [contact, { data: brief }] = await Promise.all([
+    getCreatorContact(admin, creatorId),
+    admin.from('briefs').select('title, brand_id').eq('id', briefId).maybeSingle(),
+  ]);
+  if (contact?.email) {
+    const { subject, html } = videoApprovedEmail(contact.fullName, brief?.title ?? 'your campaign');
+    await sendEmail(contact.email, subject, html, { context: { briefId, creatorId } });
+  }
+  await logBriefEvent({
+    briefId,
+    creatorId,
+    actor: 'Automatic',
+    summary: `Approved ${contact?.fullName ?? 'the creator'}'s ${slot > 1 ? `Video ${slot}` : 'video'} because the brand approved it`,
+  });
+  if (brief) revalidateBrief(brief.brand_id, briefId);
+  revalidatePath(ROUTES.creator.briefs);
 }

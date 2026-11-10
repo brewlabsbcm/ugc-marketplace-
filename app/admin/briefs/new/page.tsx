@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import AdminShell from '@/components/admin/AdminShell';
-import NewBriefForm from '@/components/admin/NewBriefForm';
+import AdminNewBrief from '@/components/admin/AdminNewBrief';
 import { getAdminSession } from '@/lib/admin/guard';
 import { getBrands } from '@/lib/data/brand';
 import { ROUTES } from '@/lib/routes';
@@ -20,10 +20,10 @@ export default async function NewBriefPage({ searchParams: searchParamsPromise }
   return (
     <AdminShell
       pageTitle="New brief"
-      pageSub="Write a brief for a brand. Then shortlist creators or share it with creators from the brief."
+      pageSub="The same form a brand fills in. It goes straight to Briefs → Active; add creators from the brief."
       sessionEmail={session.email}
     >
-      <NewBriefForm brands={brands.map((b) => ({ id: b.id, name: b.name }))} initialBrandId={initialBrandId} />
+      <AdminNewBrief brands={brands.map((b) => ({ id: b.id, name: b.name }))} initialBrandId={initialBrandId} />
     </AdminShell>
   );
 }

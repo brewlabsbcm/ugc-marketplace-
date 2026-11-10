@@ -1,22 +1,20 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import CreatorJourney from './CreatorJourney';
+import { useState } from 'react';
 import BriefApplicationsList from './BriefApplicationsList';
 import ShortlistPicker from './ShortlistPicker';
-import BulkSteps from './BulkSteps';
+import PasteCreatorList from './PasteCreatorList';
 import { adminSetDecision } from '@/app/actions/brief';
 import type { CreatorRow } from '@/lib/data/admin';
 import type { AdminApplicationRow, ShortlistEntry } from '@/lib/data/brief';
 import type { Category, BriefDecision } from '@/lib/types';
-import styles from './admin.module.css';
 
 /**
- * Who's on this brief, and every communication action for each of them —
- * send script, send to brand for approval, mark MOU/shipping/payment
- * received, etc. (all inside CreatorJourney). Split out from BriefForm's
- * own fields on purpose: picking a shortlist and editing a brief's title
- * aren't the same action, so they don't share one save button anymore.
+ * Adding creators to a campaign, opened from the Creators tab's "Add
+ * creators" button (CampaignSheet): who applied through Find work, a
+ * pasted list of handles (a sheet column, straight in), and search by
+ * name. Who's already on it is the sheet itself, so the search leaves its
+ * own list of them out.
  */
 export default function BriefActions({
   briefId,
@@ -46,13 +44,6 @@ export default function BriefActions({
     void adminSetDecision(briefId, creatorId, decision, brandId);
   };
 
-  // The picker's decision override is local state until the page refreshes
-  // — the journey below needs to reflect it live, not the stale prop value.
-  const effectiveShortlist = useMemo(
-    () => shortlist.map((s) => ({ ...s, decision: decisions[s.creatorId] ?? s.decision })),
-    [shortlist, decisions]
-  );
-
   return (
     <div>
       <BriefApplicationsList
@@ -61,6 +52,8 @@ export default function BriefActions({
         applications={applications}
         approvedCreators={approvedCreators}
       />
+
+      <PasteCreatorList briefId={briefId} brandId={brandId} />
 
       <ShortlistPicker
         briefId={briefId}
@@ -73,20 +66,8 @@ export default function BriefActions({
         applicantIds={applications.map((a) => a.creatorId)}
         creatorsNeeded={creatorsNeeded}
         openForApplications={openForApplications}
+        compact
       />
-
-      <BulkSteps
-        briefId={briefId}
-        brandId={brandId}
-        accepted={effectiveShortlist.filter((s) => s.decision === 'accepted')}
-      />
-
-      <div className={styles.card}>
-        <p className={styles.cardTitle}>
-          Creator journey ({effectiveShortlist.filter((s) => s.decision === 'accepted').length})
-        </p>
-        <CreatorJourney shortlist={effectiveShortlist} brandId={brandId} briefId={briefId} />
-      </div>
     </div>
   );
 }

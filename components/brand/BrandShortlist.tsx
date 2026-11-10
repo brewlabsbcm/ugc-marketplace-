@@ -281,7 +281,7 @@ function BriefRow({
   const creatorCount = brief.creators_needed ?? (working.length > 0 ? working.length : null);
   const size = [
     creatorCount !== null && plural(creatorCount, 'creator'),
-    brief.videos_needed !== null && plural(brief.videos_needed, 'video'),
+    brief.videos_needed !== null && `${plural(brief.videos_needed, 'video')} each`,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -317,6 +317,14 @@ function BriefRow({
 
       {isOpen && (
         <div className={styles.briefBody}>
+          {brief.review_status === 'draft' && brief.return_note && (
+            <div className={styles.returnNote}>
+              <strong>BCN sent this back with a few questions:</strong>
+              <p>{brief.return_note}</p>
+              <span>Update the brief and send it again, or reply in Messages below.</span>
+            </div>
+          )}
+
           <section className={styles.briefSection}>
             <div className={styles.briefSectionHead}>
               <h3 className={styles.sectionTitle}>Project status</h3>
@@ -324,7 +332,7 @@ function BriefRow({
             <ProjectSteps steps={progress.steps} />
           </section>
 
-          {brief.review_status !== 'draft' && (
+          {(brief.review_status !== 'draft' || brief.returned_at) && (
             <section className={styles.briefSection}>
               <div className={styles.briefSectionHead}>
                 <h3 className={styles.sectionTitle}>Messages with BCN{messages.length > 0 && ` (${messages.length})`}</h3>
@@ -338,7 +346,7 @@ function BriefRow({
               <h3 className={styles.sectionTitle}>About this brief</h3>
               {brief.review_status === 'draft' || brief.review_status === 'pending' ? (
                 <Button variant="ghost" size="small" href={`/brand/briefs/${brief.id}/edit`}>
-                  {brief.review_status === 'draft' ? 'Continue draft' : 'Edit brief'}
+                  {brief.review_status === 'draft' ? (brief.returned_at ? 'Update and send again' : 'Continue draft') : 'Edit brief'}
                 </Button>
               ) : (
                 !isEditing && (
@@ -364,7 +372,7 @@ function BriefRow({
                 {brief.message && <p className={styles.briefMessage}>{brief.message}</p>}
                 <dl className={styles.factGrid}>
                   <Fact label="Creators">{brief.creators_needed}</Fact>
-                  <Fact label="Videos">{brief.videos_needed}</Fact>
+                  <Fact label="Videos per creator">{brief.videos_needed}</Fact>
                   <Fact label="Max budget">{brief.max_budget !== null && formatRupees(brief.max_budget)}</Fact>
                   <Fact label="Pay per creator">{brief.estimated_pay}</Fact>
                   <Fact label="Content format">{formats}</Fact>

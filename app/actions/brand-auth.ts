@@ -84,7 +84,7 @@ export async function brandSignIn(_prev: BrandAuthResult | null, formData: FormD
  * without one, exactly like a creator application — a recovery link is
  * emailed instead, and the account isn't actually usable until that link
  * is used to set a password (app/brand/create-password). The real gate in
- * this product is, and stays, brief review (reviewBrandBrief in
+ * this product is, and stays, brief review (updateBrief in
  * app/actions/brief.ts) — a self-serve account on its own can't put
  * anything in front of a creator, so there's no quality-control reason to
  * also gate account creation behind a human.

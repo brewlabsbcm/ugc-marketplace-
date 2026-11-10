@@ -4,7 +4,7 @@ import DeliverableSection from './DeliverableSection';
 import AgreementView from './AgreementView';
 import ChecklistRow from '@/components/shared/ChecklistRow';
 import StatusPill from '@/components/shared/StatusPill';
-import { deriveChecklist, deriveJourneyStage, stageTone } from '@/lib/journeyStage';
+import { deriveChecklist, deriveJourneyStage, owesVideo, scriptFor, slotOf, stageTone, videoFor, videoSlots } from '@/lib/journeyStage';
 import { creatorNextStep } from '@/lib/nextStep';
 import { agreementHref } from '@/lib/agreementLinks';
 import { ROUTES } from '@/lib/routes';
@@ -117,7 +117,7 @@ export default function MyBriefs({ briefs, hasAddress = true }: { briefs: MyBrie
             <div className={cx(styles.cardNext, step.needsYou && styles.cardNextYou)}>
               <strong>{step.needsYou ? `Next: ${step.title}` : step.title}</strong>
               {step.detail}
-              {b.journey.videoDueDate && !b.deliverables.video && !b.journey.completedAt && (
+              {b.journey.videoDueDate && owesVideo(b.deliverables) && !b.journey.completedAt && (
                 <span
                   className={styles.dueLine}
                   data-overdue={b.journey.videoDueDate < new Date().toISOString().slice(0, 10)}
@@ -147,14 +147,48 @@ export default function MyBriefs({ briefs, hasAddress = true }: { briefs: MyBrie
                     </a>
                   </p>
                 )}
-                <ScriptView content={b.deliverables.script?.content ?? null} />
-                <DeliverableSection
-                  briefId={b.briefId}
-                  deliverable={b.deliverables.video}
-                  history={b.videoHistory}
-                  locked={!b.deliverables.script}
-                  lockedMessage="BCN will share a script here first — the video opens up once they do."
-                />
+                {(() => {
+                  // One script and one video box per video the campaign asks
+                  // for (migration 0050); Video 1's script covers the others.
+                  const slots = Array.from({ length: videoSlots(b.deliverables) }, (_, i) => i + 1);
+                  const many = slots.length > 1;
+                  const ownScripts = b.deliverables.scripts.filter((d) => slotOf(d) > 1).length > 0;
+                  return (
+                    <>
+                      {!many || !ownScripts ? (
+                        <ScriptView content={scriptFor(b.deliverables, 1)?.content ?? null} />
+                      ) : null}
+                      {many && (
+                        <p className={styles.groupHint}>
+                          This campaign needs {slots.length} videos. Send each one in its own box below.
+                        </p>
+                      )}
+                      {slots.map((slot) => {
+                        const video = videoFor(b.deliverables, slot);
+                        const own = b.deliverables.scripts.find((d) => slotOf(d) === slot);
+                        return (
+                          <div key={slot}>
+                            {many && ownScripts && (
+                              <ScriptView
+                                content={scriptFor(b.deliverables, slot)?.content ?? null}
+                                label={own || slot === 1 ? `Script for Video ${slot}` : `Script for Video ${slot} (same as Video 1)`}
+                              />
+                            )}
+                            <DeliverableSection
+                              briefId={b.briefId}
+                              slot={slot}
+                              label={many ? `Video ${slot}` : 'Video'}
+                              deliverable={video}
+                              history={video ? b.videoHistory[video.id] ?? [] : []}
+                              locked={b.deliverables.scripts.length === 0}
+                              lockedMessage="BCN will share a script here first — the video opens up once they do."
+                            />
+                          </div>
+                        );
+                      })}
+                    </>
+                  );
+                })()}
               </>
             ) : (
               <AgreementView briefId={b.briefId} journey={b.journey} />

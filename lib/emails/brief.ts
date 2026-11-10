@@ -69,6 +69,18 @@ export function brandBriefReviewedEmail(
   };
 }
 
+/** BCN sent a brand's request back to its drafts with questions, before
+ *  accepting it (app/actions/brief.ts returnBriefToBrand). */
+export function briefReturnedEmail(brandName: string, title: string, note: string) {
+  return {
+    subject: `BCN has a few questions about "${title}"`,
+    html: wrap(
+      brandName,
+      `<p style="margin:0;">Before we take on <strong>${escapeHtml(title)}</strong>, we need a few things cleared up:</p>${quote(note)}<p style="margin:16px 0 0;">Your brief is back in your drafts in the BCN portal. Update it and send it to us again, or reply from the brief.</p>`
+    ),
+  };
+}
+
 /** BCN wrote to the brand on a brief's thread (admin brief page). */
 export function briefMessageToBrandEmail(brandName: string, title: string, message: string) {
   return {

@@ -1,10 +1,11 @@
+import { linkedCopy } from '@/lib/agreementLinks';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getVideoDueDates, isMissingSchema } from '@/lib/data/schemaGuard';
 import { getCreatorPayByBrief } from '@/lib/data/pricing';
 import { parseWholeNumber } from '@/lib/schemas/brief';
 import type { CreatorDeliverables } from '@/lib/data/brief';
-import type { CreatorJourney } from '@/lib/journeyStage';
+import { groupDeliverables, type CreatorJourney } from '@/lib/journeyStage';
 import type { Deliverable, BriefDecision } from '@/lib/types';
 
 /**
@@ -28,8 +29,9 @@ export interface MyBriefView {
   journey: CreatorJourney;
   /** Whether the creator gets the brand's product, and about it (migration 0043). */
   product: { needed: boolean; details: string | null; returnAfter: boolean };
-  /** Every video they've sent on this campaign and BCN's answer, oldest first. */
-  videoHistory: VideoVersion[];
+  /** Every version of each video they've sent and BCN's answer, oldest
+   *  first, by the video's id (one entry per Video 1, Video 2, ...). */
+  videoHistory: Record<string, VideoVersion[]>;
   /** What BCN pays them for this campaign, in rupees, when known: the
    *  recorded rate when it's a number, else the brief's creator pay. */
   pay: number | null;
@@ -71,7 +73,7 @@ export async function getMyBriefs(): Promise<MyBriefView[]> {
   // brand email or BCN owner.
   const { data: briefs, error } = await supabase
     .from('briefs')
-    .select('id, brand_id, title, message, created_at, product_needed, product_details, product_return')
+    .select('id, brand_id, title, message, created_at, product_needed, product_details, product_return, videos_needed')
     .in(
       'id',
       links.map((l) => l.brief_id)
@@ -99,13 +101,8 @@ export async function getMyBriefs(): Promise<MyBriefView[]> {
   const brandNameById = new Map((brands as { id: string; name: string }[]).map((b) => [b.id, b.name]));
   const linkByBrief = new Map(links.map((l) => [l.brief_id, l]));
 
-  const deliverablesByBrief = new Map<string, CreatorDeliverables>();
-  for (const d of deliverableRows as Deliverable[]) {
-    const entry = deliverablesByBrief.get(d.brief_id) ?? { script: null, video: null };
-    if (d.type === 'script') entry.script = d;
-    else entry.video = d;
-    deliverablesByBrief.set(d.brief_id, entry);
-  }
+  const rowsByBrief = new Map<string, Deliverable[]>();
+  for (const d of deliverableRows as Deliverable[]) rowsByBrief.set(d.brief_id, [...(rowsByBrief.get(d.brief_id) ?? []), d]);
 
   const videoIds = (deliverableRows as Deliverable[]).filter((d) => d.type === 'video').map((d) => d.id);
   const historyByDeliverable = new Map<string, VideoVersion[]>();
@@ -132,7 +129,7 @@ export async function getMyBriefs(): Promise<MyBriefView[]> {
 
   return briefs.map((b) => {
     const link = linkByBrief.get(b.id);
-    const video = deliverablesByBrief.get(b.id)?.video ?? null;
+    const deliverables = groupDeliverables(rowsByBrief.get(b.id) ?? [], b.videos_needed);
     const recordedPay = link?.commercial_rate ? parseWholeNumber(link.commercial_rate) : null;
     return {
       briefId: b.id,
@@ -140,9 +137,9 @@ export async function getMyBriefs(): Promise<MyBriefView[]> {
       message: b.message,
       brandName: brandNameById.get(b.brand_id) ?? '',
       decision: link?.decision ?? 'pending',
-      deliverables: deliverablesByBrief.get(b.id) ?? { script: null, video: null },
+      deliverables,
       product: { needed: b.product_needed ?? false, details: b.product_details ?? null, returnAfter: b.product_return ?? false },
-      videoHistory: video ? historyByDeliverable.get(video.id) ?? [] : [],
+      videoHistory: Object.fromEntries(deliverables.videos.map((v) => [v.id, historyByDeliverable.get(v.id) ?? []])),
       pay: recordedPay ?? payByBrief.get(b.id) ?? null,
       journey: {
         commercialRate: link?.commercial_rate ?? null,
@@ -153,6 +150,7 @@ export async function getMyBriefs(): Promise<MyBriefView[]> {
         mouSentAt: link?.mou_sent_at ?? null,
         signedMouUploadedAt: link?.signed_mou_uploaded_at ?? null,
         hasSignedMou: Boolean(link?.signed_mou_path),
+        signedMouLink: linkedCopy(link?.signed_mou_path),
         signedMouFeedback: link?.signed_mou_feedback ?? null,
         mouReceivedAt: link?.mou_received_at ?? null,
         finalizedAt: link?.finalized_at ?? null,

@@ -42,7 +42,7 @@ export default function AdminDashboard({
           <p className={styles.cardTitle} style={briefRequestCount > 0 ? { color: 'var(--status-warning)' } : undefined}>
             {briefRequestCount}
           </p>
-          <Button variant="ghost" size="small" href={`${ROUTES.admin.briefs}?tab=requests`}>
+          <Button variant="ghost" size="small" href={ROUTES.admin.briefRequests}>
             Review requests
           </Button>
         </div>
@@ -65,7 +65,7 @@ export default function AdminDashboard({
           <p className={styles.cardTitle}>
             {liveBriefCount} / {totalBriefCount}
           </p>
-          <Button variant="ghost" size="small" href={`${ROUTES.admin.briefs}?tab=published`}>
+          <Button variant="ghost" size="small" href={ROUTES.admin.briefs}>
             View
           </Button>
         </div>

@@ -16,7 +16,9 @@ const csp = [
   // Admin's creator preview plays sample work in place (CreatorPreview.tsx):
   // video files from anywhere, and the hosts lib/sampleLinks.ts embeds.
   "media-src 'self' https:",
-  "frame-src https://www.youtube-nocookie.com https://www.instagram.com https://drive.google.com https://player.vimeo.com",
+  // Plus agreement PDFs shown in place (FilePreview): our own route, which
+  // redirects to Supabase Storage, and a picked file before it's uploaded.
+  `frame-src 'self' blob:${supabaseOrigin ? ` ${supabaseOrigin}` : ''} https://www.youtube-nocookie.com https://www.instagram.com https://drive.google.com https://docs.google.com https://player.vimeo.com`,
   "font-src 'self'",
   `connect-src 'self'${supabaseOrigin ? ` ${supabaseOrigin}` : ''}`,
   "frame-ancestors 'none'",

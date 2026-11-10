@@ -8,7 +8,7 @@ import { checkReferenceFile, storeReferenceFile, MAX_REFERENCE_FILES, REFERENCES
 import { sendEmail } from '@/lib/email';
 import { brandBriefSubmittedEmail, adminBriefSubmittedNotifyEmail, briefMessageToBcnEmail } from '@/lib/emails/brief';
 import { ADMIN_EMAILS } from '@/lib/admin/credentials';
-import { briefDetailsSchema } from '@/lib/schemas/brief';
+import { briefDetailsSchema, briefRequestColumns, briefRequestSchema, type BriefRequestInput } from '@/lib/schemas/brief';
 import { logBriefEvent } from '@/lib/activity';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
 import { ROUTES } from '@/lib/routes';
@@ -65,14 +65,9 @@ export async function updateBriefAsBrand(briefId: string, input: BrandBriefEditI
   return { ok: true, message: 'Saved.' };
 }
 
-const brandBriefCreateSchema = z
-  .object({
-    title: z.string().trim().min(2, 'Title is required.').max(120),
-    message: z.string().trim().max(4000),
-  })
-  .merge(briefDetailsSchema);
+const brandBriefCreateSchema = briefRequestSchema;
 
-export type BrandBriefCreateInput = z.infer<typeof brandBriefCreateSchema>;
+export type BrandBriefCreateInput = BriefRequestInput;
 
 /**
  * A brand requesting a new brief of its own, rather than receiving one from
@@ -82,32 +77,13 @@ export type BrandBriefCreateInput = z.infer<typeof brandBriefCreateSchema>;
  * shared_at=null on the row, not this schema; a crafted request past this
  * action still can't insert an already-approved or already-open brief.
  * Invisible to creators and to admin's normal "everything's fine" view
- * until reviewBrandBrief() (app/actions/brief.ts) approves it.
+ * until BCN accepts it (updateBrief in app/actions/brief.ts).
  */
 export interface BrandBriefResult extends BrandPortalResult {
   briefId?: string;
 }
 
-/** Every column the brand's brief form writes. */
-function brandBriefColumns(d: BrandBriefCreateInput) {
-  return {
-    title: d.title,
-    message: d.message,
-    deliverables: d.deliverables || null,
-    creators_needed: d.creatorsNeeded,
-    videos_needed: d.videosNeeded,
-    max_budget: d.maxBudget,
-    estimated_pay: d.estimatedPay || null,
-    content_format: d.contentFormat.length > 0 ? d.contentFormat : null,
-    deadline: d.deadline || null,
-    required_platform: d.requiredPlatform.length > 0 ? d.requiredPlatform : null,
-    product_needed: d.productNeeded,
-    product_details: d.productNeeded ? d.productDetails || null : null,
-    product_units: d.productNeeded ? d.productUnits : null,
-    product_return: d.productNeeded ? d.productReturn : false,
-    reference_links: d.referenceLinks,
-  };
-}
+const brandBriefColumns = briefRequestColumns;
 
 async function currentBrand(supabase: ReturnType<typeof createClient>) {
   const {
@@ -127,10 +103,15 @@ async function currentBrand(supabase: ReturnType<typeof createClient>) {
 async function announceSent(
   brand: { id: string; name: string; contact_email: string | null },
   briefId: string,
-  d: BrandBriefCreateInput
+  d: BrandBriefCreateInput,
+  again = false
 ) {
   const context = { briefId, brandId: brand.id };
-  await logBriefEvent({ briefId, actor: brand.name, summary: `${brand.name} sent this request` });
+  await logBriefEvent({
+    briefId,
+    actor: brand.name,
+    summary: again ? `${brand.name} updated the request and sent it again` : `${brand.name} sent this request`,
+  });
   const confirmation = brandBriefSubmittedEmail(brand.name);
   if (brand.contact_email) await sendEmail(brand.contact_email, confirmation.subject, confirmation.html, { context });
   const notify = adminBriefSubmittedNotifyEmail({ brandName: brand.name, title: d.title, message: d.message });
@@ -202,8 +183,14 @@ export async function saveBrandBrief(briefId: string, input: BrandBriefCreateInp
     .eq('id', briefId);
   if (error) return { ok: false, message: 'Could not save those changes.' };
 
-  if (sending) await announceSent(brand, briefId, parsed.data);
-  else if (current.review_status === 'pending') {
+  if (sending) {
+    // Sent again after BCN sent it back with questions (migration 0049):
+    // it's back in admin's Requests, so BCN's note is cleared.
+    const admin = createAdminClient();
+    const { data: returned } = await admin.from('briefs').select('returned_at').eq('id', briefId).maybeSingle();
+    if (returned?.returned_at) await admin.from('briefs').update({ returned_at: null, return_note: null }).eq('id', briefId);
+    await announceSent(brand, briefId, parsed.data, Boolean(returned?.returned_at));
+  } else if (current.review_status === 'pending') {
     await logBriefEvent({ briefId, actor: brand.name, summary: `${brand.name} edited the request` });
   }
 

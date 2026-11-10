@@ -15,7 +15,7 @@ const CONTACT_EMAIL = 'brew@blackcoffee.media';
 
 /**
  * The landing page's "Start a campaign" form. Public and unauthenticated.
- * The enquiry is saved as a lead (admin's Brands & Briefs → Leads,
+ * The enquiry is saved as a lead (admin's Brands → Leads,
  * migration 0042), then emailed to the team with reply-to set to the
  * brand, and a confirmation goes to the brand.
  *

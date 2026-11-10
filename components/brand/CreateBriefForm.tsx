@@ -13,6 +13,7 @@ import {
   removeBriefReference,
   type BrandBriefCreateInput,
 } from '@/app/actions/brand-portal';
+import { createBrief, uploadBriefReferenceAsAdmin } from '@/app/actions/brief';
 import { CONTENT_FORMATS, CONTENT_FORMAT_LABELS, PAY_PER_CREATOR_OPTIONS, parseWholeNumber } from '@/lib/schemas/brief';
 import { SOCIAL_PLATFORMS } from '@/lib/schemas/creator';
 import { PLATFORM_LABELS } from '@/lib/options';
@@ -26,6 +27,9 @@ const MAX_FILES = 5;
 export interface BrandBriefDraft {
   id: string;
   reviewStatus: 'draft' | 'pending';
+  /** BCN sent it back with questions before accepting it (migration 0049). */
+  returnNote?: string | null;
+  returnedAt?: string | null;
   title: string;
   message: string;
   deliverables: string | null;
@@ -55,16 +59,24 @@ const withScheme = (link: string) => (/^https?:\/\//i.test(link) ? link : `https
  * RLS and the guard trigger (migrations 0026/0043) are the real boundary:
  * a brand can only save its own brief as a draft or pending, and can't
  * change what it asked for once BCN has accepted it.
+ *
+ * BCN's Briefs → New brief uses this same form (`admin`), so a brief BCN
+ * starts asks for exactly what a brand's does: a brand to pick first, and
+ * one Create button instead of draft and send.
  */
 export default function CreateBriefForm({
   existing,
   onCancel,
   onDone,
+  admin,
 }: {
   existing?: BrandBriefDraft;
   onCancel: () => void;
-  onDone: () => void;
+  /** With the brief's id (and, in admin, the brand picked), once saved. */
+  onDone: (briefId?: string, brandId?: string) => void;
+  admin?: { brands: { id: string; name: string }[]; initialBrandId?: string };
 }) {
+  const [brandId, setBrandId] = useState(admin?.initialBrandId ?? '');
   const [title, setTitle] = useState(existing?.title ?? '');
   const [message, setMessage] = useState(existing?.message ?? '');
   const [deliverables, setDeliverables] = useState(existing?.deliverables ?? '');
@@ -125,7 +137,11 @@ export default function CreateBriefForm({
   const save = (send: boolean) => {
     setError('');
     startTransition(async () => {
-      const result = existing ? await saveBrandBrief(existing.id, input(), send) : await submitBriefAsBrand(input(), send);
+      const result = admin
+        ? await createBrief({ brandId, ...input() })
+        : existing
+          ? await saveBrandBrief(existing.id, input(), send)
+          : await submitBriefAsBrand(input(), send);
       if (!result.ok || !result.briefId) {
         setError(result.message);
         return;
@@ -134,15 +150,28 @@ export default function CreateBriefForm({
         const data = new FormData();
         data.set('briefId', result.briefId);
         data.set('file', file);
-        const uploaded = await uploadBriefReference(data);
+        const uploaded = admin ? await uploadBriefReferenceAsAdmin(data) : await uploadBriefReference(data);
         if (!uploaded.ok) {
           setError(`Brief saved, but ${uploaded.message}`);
           return;
         }
       }
-      onDone();
+      onDone(result.briefId, brandId || undefined);
     });
   };
+
+  const brandName = admin?.brands.find((b) => b.id === brandId)?.name;
+  const askCreate = () =>
+    !brandId || title.trim().length < 2
+      ? save(true) // shows what's missing without asking
+      : confirm(
+          {
+            title: `Create "${title.trim()}" for ${brandName}?`,
+            message: `It goes straight to Briefs → Active, and ${brandName} can see it in their portal. Nothing is published to creators until you do it from the brief.`,
+            confirmLabel: 'Create brief',
+          },
+          () => save(true)
+        );
 
   const askSend = () =>
     title.trim().length < 2
@@ -185,6 +214,34 @@ export default function CreateBriefForm({
 
   return (
     <div className={styles.editBrief} style={{ marginBottom: '1.4rem' }}>
+      {existing?.returnNote && (
+        <div className={styles.returnNote}>
+          <strong>BCN sent this back with a few questions:</strong>
+          <p>{existing.returnNote}</p>
+          <span>Update the brief below, then send it to BCN again.</span>
+        </div>
+      )}
+      {admin && (
+        <div className={styles.selectField} style={{ marginBottom: '1rem' }}>
+          <label className={styles.selectLabel} htmlFor="new-brief-brand">
+            Brand
+          </label>
+          <select
+            id="new-brief-brand"
+            className={styles.select}
+            value={brandId}
+            onChange={(e) => setBrandId(e.target.value)}
+            disabled={isPending}
+          >
+            <option value="">Pick the brand</option>
+            {admin.brands.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <div style={{ marginBottom: '1rem' }}>
         <FormField
           label="Brief title"
@@ -222,13 +279,13 @@ export default function CreateBriefForm({
             placeholder="e.g. 5"
           />
           <FormField
-            label="Videos required"
+            label="Videos per creator"
             type="number"
             inputMode="numeric"
             min={1}
             value={videosNeeded}
             onChange={(e) => setVideosNeeded(e.target.value)}
-            placeholder="e.g. 10"
+            placeholder="e.g. 2"
           />
           <FormField
             label="Max budget (₹)"
@@ -251,6 +308,11 @@ export default function CreateBriefForm({
             </select>
           </div>
         </div>
+        {Number(creatorsNeeded) > 0 && Number(videosNeeded) > 0 && (
+          <p className={styles.meta} style={{ marginBottom: '1rem' }}>
+            {Number(creatorsNeeded) * Number(videosNeeded)} videos in total ({creatorsNeeded} creators × {videosNeeded} each)
+          </p>
+        )}
 
         <span className={styles.filterLabel}>Preferred content format</span>
         <div className={styles.checkboxList} style={{ marginTop: '0.5rem' }}>
@@ -258,6 +320,18 @@ export default function CreateBriefForm({
             <label key={f} className={styles.checkboxRow}>
               <input type="checkbox" checked={contentFormats.has(f)} onChange={() => toggle(contentFormats, f, setContentFormats)} />
               {CONTENT_FORMAT_LABELS[f]}
+            </label>
+          ))}
+        </div>
+
+        <span className={styles.filterLabel} style={{ marginTop: '1rem', display: 'block' }}>
+          Required platform
+        </span>
+        <div className={styles.checkboxList} style={{ marginTop: '0.5rem' }}>
+          {SOCIAL_PLATFORMS.map((p) => (
+            <label key={p} className={styles.checkboxRow}>
+              <input type="checkbox" checked={requiredPlatforms.has(p)} onChange={() => toggle(requiredPlatforms, p, setRequiredPlatforms)} />
+              {PLATFORM_LABELS[p]}
             </label>
           ))}
         </div>
@@ -393,38 +467,26 @@ export default function CreateBriefForm({
         )}
       </fieldset>
 
-      <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', marginTop: '1rem' }}>
-        <div style={{ flex: '1 1 180px' }}>
-          <FormField label="Deadline" type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} disabled={isPending} />
-        </div>
-        <div style={{ flex: '1 1 180px' }}>
-          <span className={styles.filterLabel}>Required platform</span>
-          <div className={styles.checkboxList} style={{ marginTop: '0.5rem' }}>
-            {SOCIAL_PLATFORMS.map((p) => (
-              <label key={p} className={styles.checkboxRow}>
-                <input
-                  type="checkbox"
-                  checked={requiredPlatforms.has(p)}
-                  onChange={() => toggle(requiredPlatforms, p, setRequiredPlatforms)}
-                  disabled={isPending}
-                />
-                {PLATFORM_LABELS[p]}
-              </label>
-            ))}
-          </div>
-        </div>
+      <div style={{ maxWidth: '240px', marginTop: '1rem' }}>
+        <FormField label="Deadline" type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} disabled={isPending} />
       </div>
 
       {error && <p className={styles.authNoteError}>{error}</p>}
 
       <p className={styles.meta} style={{ marginTop: '1rem' }}>
-        {isDraft
+        {admin
+          ? 'Only the brand and title are required. The brand sees it in their portal once it is created.'
+          : isDraft
           ? 'Only the title is required. Save a draft as often as you like; BCN sees it only once you send it. You can still change it until BCN accepts it.'
           : 'BCN has this brief and is reviewing it. Your changes go to them straight away.'}
       </p>
 
       <div className={styles.actions} style={{ marginTop: '1rem' }}>
-        {isDraft ? (
+        {admin ? (
+          <Button variant="primary" size="small" disabled={isPending} onClick={askCreate}>
+            {isPending ? 'Creating' : 'Create brief'}
+          </Button>
+        ) : isDraft ? (
           <>
             <Button variant="primary" size="small" disabled={isPending} onClick={askSend}>
               {isPending ? 'Saving' : 'Send to BCN'}

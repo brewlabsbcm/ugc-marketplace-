@@ -9,6 +9,7 @@ import { cx, formatDate } from '@/lib/utils';
 import type { BrandApprovalView } from '@/lib/data/approvals';
 import styles from './brand.module.css';
 import { safeHref } from '@/lib/safeUrl';
+import { samplePreview } from '@/lib/sampleLinks';
 
 function ApprovalCard({ approval }: { approval: BrandApprovalView }) {
   const [note, setNote] = useState('');
@@ -49,6 +50,7 @@ function ApprovalCard({ approval }: { approval: BrandApprovalView }) {
             {approval.details}
           </p>
         )}
+        {approval.link && approval.stageLabel.toLowerCase().startsWith('video') && <VideoInPlace url={approval.link} />}
         {approval.link && (
           <a href={safeHref(approval.link)} target="_blank" rel="noreferrer" className={styles.link}>
             Open the {approval.stageLabel.toLowerCase().includes('script') ? 'script' : approval.stageLabel.toLowerCase().includes('video') ? 'video' : 'file'} &rarr;
@@ -146,4 +148,29 @@ export default function BrandApprovals({ approvals }: { approvals: BrandApproval
       )}
     </div>
   );
+}
+
+/** The video the brand is approving, playing right here when its host
+ *  allows it (Drive, YouTube, Instagram, a video file); otherwise the
+ *  "Open the video" link below is the way in. Drive needs the file shared
+ *  "anyone with the link". */
+function VideoInPlace({ url }: { url: string }) {
+  const preview = samplePreview(url);
+  if (preview.kind === 'video') {
+    return <video className={styles.sampleFrame} src={preview.src} controls playsInline preload="metadata" />;
+  }
+  if (preview.kind === 'embed') {
+    return (
+      <iframe
+        className={styles.sampleFrame}
+        data-shape={preview.shape}
+        src={preview.src}
+        title="The video to approve"
+        loading="lazy"
+        allow="autoplay; encrypted-media; picture-in-picture"
+        allowFullScreen
+      />
+    );
+  }
+  return null;
 }

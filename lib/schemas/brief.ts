@@ -51,7 +51,8 @@ const countField = (field: string) =>
 export const briefDetailsSchema = z.object({
   deliverables: z.string().trim().max(1000).optional().or(z.literal('')),
   creatorsNeeded: countField('Number of creators'),
-  videosNeeded: countField('Videos required'),
+  /** Videos each creator makes, not the brief's total. */
+  videosNeeded: countField('Videos per creator'),
   /** The brand's maximum budget for the whole brief, in rupees. */
   maxBudget: z
     .number({ error: 'Max budget: use numbers only, e.g. 1,50,000.' })
@@ -80,3 +81,36 @@ export const briefDetailsSchema = z.object({
 });
 
 export type BriefDetailsInput = z.infer<typeof briefDetailsSchema>;
+
+/** The whole brief form, the same for a brand sending a brief and for BCN
+ *  starting one for a brand (Briefs → New brief): title, what they need,
+ *  and every detail above. */
+export const briefRequestSchema = z
+  .object({
+    title: z.string().trim().min(2, 'Title is required.').max(120),
+    message: z.string().trim().max(4000),
+  })
+  .merge(briefDetailsSchema);
+
+export type BriefRequestInput = z.infer<typeof briefRequestSchema>;
+
+/** The briefs columns the brief form writes. */
+export function briefRequestColumns(d: BriefRequestInput) {
+  return {
+    title: d.title,
+    message: d.message,
+    deliverables: d.deliverables || null,
+    creators_needed: d.creatorsNeeded,
+    videos_needed: d.videosNeeded,
+    max_budget: d.maxBudget,
+    estimated_pay: d.estimatedPay || null,
+    content_format: d.contentFormat.length > 0 ? d.contentFormat : null,
+    deadline: d.deadline || null,
+    required_platform: d.requiredPlatform.length > 0 ? d.requiredPlatform : null,
+    product_needed: d.productNeeded,
+    product_details: d.productNeeded ? d.productDetails || null : null,
+    product_units: d.productNeeded ? d.productUnits : null,
+    product_return: d.productNeeded ? d.productReturn : false,
+    reference_links: d.referenceLinks,
+  };
+}

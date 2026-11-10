@@ -811,3 +811,24 @@
 .creatorPreview {
   margin-top: var(--space-3);
 }
+
+/* BCN sent a request back with questions (migration 0049). */
+.returnNote {
+  display: grid;
+  gap: 0.4rem;
+  margin-bottom: 1.2rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--status-warning);
+  border-radius: var(--radius-lg);
+  background: var(--status-warning-wash);
+  font-size: var(--step--1);
+}
+
+.returnNote p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.returnNote span {
+  color: var(--bcm-ash);
+}

@@ -1,0 +1,28 @@
+.wrap {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.6rem 0;
+}
+
+.frame {
+  width: 100%;
+  height: min(70vh, 560px);
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius-lg);
+  background: #fff;
+}
+
+.open {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  justify-self: start;
+  font-size: var(--step--1);
+  color: var(--bcm-ash);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.open:hover {
+  color: var(--bcm-crema);
+}

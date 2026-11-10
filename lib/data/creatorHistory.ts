@@ -3,10 +3,10 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getCreatorForEdit, type CreatorRow } from '@/lib/data/admin';
 import { getCreatorPayByBrief } from '@/lib/data/pricing';
 import { getVideoDueDates, isMissingSchema } from '@/lib/data/schemaGuard';
-import { deriveJourneyStage } from '@/lib/journeyStage';
+import { deriveJourneyStage, groupDeliverables } from '@/lib/journeyStage';
 import { parseWholeNumber } from '@/lib/schemas/brief';
 import { creatorStats, type CreatorStats } from '@/lib/creatorStats';
-import type { BriefApplicationStatus, BriefDecision, PayoutDetails, ShippingAddress } from '@/lib/types';
+import type { BriefApplicationStatus, BriefDecision, Deliverable, PayoutDetails, ShippingAddress } from '@/lib/types';
 
 export interface CreatorCampaign {
   briefId: string;
@@ -77,7 +77,7 @@ export async function getCreatorHistory(
       .select('id, brief_id, status, applied_at')
       .eq('creator_id', creatorId)
       .order('applied_at', { ascending: false }),
-    admin.from('deliverables').select('brief_id, type, status, submitted_at').eq('creator_id', creatorId),
+    admin.from('deliverables').select('*').eq('creator_id', creatorId),
   ]);
   if (links.error) throw links.error;
   if (apps.error) throw apps.error;
@@ -86,8 +86,8 @@ export async function getCreatorHistory(
   const briefIds = Array.from(new Set([...links.data.map((l) => l.brief_id), ...apps.data.map((a) => a.brief_id)]));
   const [{ data: briefs }, payByBrief, dueDates, emailRows] = await Promise.all([
     briefIds.length
-      ? admin.from('briefs').select('id, title, brand_id').in('id', briefIds)
-      : Promise.resolve({ data: [] as { id: string; title: string; brand_id: string }[] }),
+      ? admin.from('briefs').select('id, title, brand_id, videos_needed').in('id', briefIds)
+      : Promise.resolve({ data: [] as { id: string; title: string; brand_id: string; videos_needed: number | null }[] }),
     getCreatorPayByBrief(admin, briefIds),
     getVideoDueDates(admin, briefIds),
     creator.email
@@ -106,12 +106,12 @@ export async function getCreatorHistory(
   const briefById = new Map((briefs ?? []).map((b) => [b.id, b]));
   const brandName = new Map((brands ?? []).map((b) => [b.id, b.name]));
 
-  const deliverable = new Map(videos.data.map((d) => [`${d.brief_id}:${d.type}`, d]));
+  const rowsByBrief = new Map<string, Deliverable[]>();
+  for (const d of videos.data) rowsByBrief.set(d.brief_id, [...(rowsByBrief.get(d.brief_id) ?? []), d]);
 
   const campaigns: CreatorCampaign[] = links.data.map((l) => {
     const brief = briefById.get(l.brief_id);
-    const script = deliverable.get(`${l.brief_id}:script`) ?? null;
-    const video = deliverable.get(`${l.brief_id}:video`) ?? null;
+    const deliverables = groupDeliverables(rowsByBrief.get(l.brief_id) ?? [], brief?.videos_needed ?? null);
     const recorded = l.commercial_rate ? parseWholeNumber(l.commercial_rate) : null;
     const journey = {
       commercialRate: l.commercial_rate,
@@ -122,6 +122,7 @@ export async function getCreatorHistory(
       mouSentAt: l.mou_sent_at,
       signedMouUploadedAt: l.signed_mou_uploaded_at,
       hasSignedMou: false,
+      signedMouLink: null,
       signedMouFeedback: null,
       mouReceivedAt: l.mou_received_at,
       finalizedAt: l.finalized_at,
@@ -139,13 +140,10 @@ export async function getCreatorHistory(
       briefTitle: brief?.title ?? 'A brief',
       brandName: brandName.get(brief?.brand_id ?? '') ?? '',
       decision: l.decision,
-      // deriveJourneyStage only reads status fields of the deliverables.
-      stage: deriveJourneyStage(
-        { decision: l.decision, journey, deliverables: { script, video } as never },
-        true
-      ),
+      stage: deriveJourneyStage({ decision: l.decision, journey, deliverables }, true),
       videoDueDate: journey.videoDueDate,
-      videoSubmittedAt: video?.submitted_at ?? null,
+      // The latest video they sent on this campaign.
+      videoSubmittedAt: deliverables.videos.map((v) => v.submitted_at).sort().at(-1) ?? null,
       pay: recorded ?? payByBrief.get(l.brief_id) ?? null,
       completedAt: l.completed_at,
       paymentCompletedAt: l.payment_completed_at,

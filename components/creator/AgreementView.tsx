@@ -1,10 +1,12 @@
 'use client';
 
 import { useRef, useState, useTransition } from 'react';
-import { FileSignature, Download, Upload } from 'lucide-react';
+import { ExternalLink, FileSignature, Upload } from 'lucide-react';
 import StatusPill from '@/components/shared/StatusPill';
 import Button from '@/components/shared/Button';
-import { uploadSignedAgreement } from '@/app/actions/creator-journey';
+import FilePreview from '@/components/shared/FilePreview';
+import { sendSignedAgreementLink, uploadSignedAgreement } from '@/app/actions/creator-journey';
+import { safeHref } from '@/lib/safeUrl';
 import { useConfirm } from '@/components/shared/useConfirm';
 import { agreementHref } from '@/lib/agreementLinks';
 import { formatDate } from '@/lib/utils';
@@ -14,13 +16,15 @@ import styles from './creator.module.css';
 /**
  * The per-brief campaign agreement (rate and deliverables for this one
  * campaign), not the platform-wide Creator Agreement signed once at
- * onboarding. Three steps: download what BCN sent, sign it, upload the
- * signed copy. BCN then checks it and accepts it (or asks for a new one,
- * with a note shown here), which is what unlocks the script and video.
+ * onboarding. Three steps: read what BCN sent (shown right here, no
+ * download needed), sign it, and send the signed copy back, as a file or
+ * a link. BCN then checks it and accepts it (or asks for a new one, with a
+ * note shown here), which is what unlocks the script and video.
  */
 export default function AgreementView({ briefId, journey }: { briefId: string; journey: CreatorJourney }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState('');
+  const [link, setLink] = useState('');
   const [replacing, setReplacing] = useState(false);
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
@@ -36,14 +40,27 @@ export default function AgreementView({ briefId, journey }: { briefId: string; j
           </span>
         </div>
         <p className={styles.groupHint}>
-          BCN is setting the rate and deliverables. Your agreement will appear here to download and sign.
+          BCN is preparing your agreement. It will appear here to read and sign.
         </p>
       </div>
     );
   }
 
-  const downloadHref = journey.mouHasFile ? agreementHref(briefId, 'me', 'agreement') : journey.mouLink;
+  const agreementFile = journey.mouHasFile ? agreementHref(briefId, 'me', 'agreement') : null;
+  const agreementLink = !agreementFile ? safeHref(journey.mouLink) : undefined;
   const waitingOnBcn = Boolean(journey.signedMouUploadedAt) && !replacing;
+
+  const sendLink = () => {
+    setError('');
+    startTransition(async () => {
+      const result = await sendSignedAgreementLink(briefId, link);
+      if (!result.ok) setError(result.message);
+      else {
+        setReplacing(false);
+        setLink('');
+      }
+    });
+  };
 
   const upload = () => {
     const file = inputRef.current?.files?.[0];
@@ -82,15 +99,20 @@ export default function AgreementView({ briefId, journey }: { briefId: string; j
       {waitingOnBcn ? (
         <div className={styles.agreementDone}>
           <p>
-            You uploaded your signed copy on {formatDate(journey.signedMouUploadedAt!)}. BCN is checking it; your
+            You sent your signed copy on {formatDate(journey.signedMouUploadedAt!)}. BCN is checking it; your
             script appears here once it is accepted.
           </p>
           <div className={styles.agreementLinks}>
-            <a href={agreementHref(briefId, 'me', 'signed')} target="_blank" rel="noreferrer" className={styles.contentLink}>
+            <a
+              href={journey.signedMouLink ? safeHref(journey.signedMouLink) : agreementHref(briefId, 'me', 'signed')}
+              target="_blank"
+              rel="noreferrer"
+              className={styles.contentLink}
+            >
               View what you sent
             </a>
             <button type="button" className={styles.textButton} onClick={() => setReplacing(true)}>
-              Upload a different file
+              Send a different copy
             </button>
           </div>
         </div>
@@ -102,16 +124,18 @@ export default function AgreementView({ briefId, journey }: { briefId: string; j
 
           <ol className={styles.agreementSteps}>
             <li>
-              <span className={styles.agreementStepTitle}>Download the agreement</span>
+              <span className={styles.agreementStepTitle}>Read the agreement</span>
               <span className={styles.groupHint}>It has the rate and deliverables for this campaign.</span>
-              {downloadHref ? (
-                // A plain link, not Button's client-side <Link>: it is a file
-                // download from an API route (or BCN's own link), not a page.
-                <a href={downloadHref} target="_blank" rel="noreferrer" className={styles.downloadButton}>
-                  <Download size={14} aria-hidden="true" /> Download agreement
+              {agreementFile ? (
+                <FilePreview src={agreementFile} title="Your campaign agreement" />
+              ) : agreementLink ? (
+                // A plain link, not Button's client-side <Link>: BCN's own
+                // link to the agreement, on another site.
+                <a href={agreementLink} target="_blank" rel="noreferrer" className={styles.downloadButton}>
+                  <ExternalLink size={14} aria-hidden="true" /> Open the agreement
                 </a>
               ) : (
-                <span className={styles.groupHint}>BCN has not attached the file yet. Check back shortly.</span>
+                <span className={styles.groupHint}>BCN has not attached the agreement yet. Check back shortly.</span>
               )}
             </li>
             <li>
@@ -122,8 +146,10 @@ export default function AgreementView({ briefId, journey }: { briefId: string; j
               </span>
             </li>
             <li>
-              <span className={styles.agreementStepTitle}>Upload the signed copy</span>
-              <span className={styles.groupHint}>A PDF, or a clear photo of each signed page. Up to 10 MB.</span>
+              <span className={styles.agreementStepTitle}>Send the signed copy</span>
+              <span className={styles.groupHint}>
+                A PDF or a clear photo of each signed page (up to 10 MB), or a link to it (Drive, or the e-sign page).
+              </span>
               <label className={styles.filePick}>
                 <input
                   ref={inputRef}
@@ -159,6 +185,34 @@ export default function AgreementView({ briefId, journey }: { briefId: string; j
                     Cancel
                   </button>
                 )}
+              </div>
+              <span className={styles.groupHint}>Or paste a link instead:</span>
+              <div className={styles.agreementLinks}>
+                <input
+                  className={styles.linkInput}
+                  placeholder="https://drive.google.com/…"
+                  value={link}
+                  onChange={(e) => setLink(e.target.value)}
+                  disabled={isPending}
+                  aria-label="Link to your signed agreement"
+                />
+                <Button
+                  variant="secondary"
+                  size="small"
+                  disabled={isPending || !link.trim()}
+                  onClick={() =>
+                    confirm(
+                      {
+                        title: 'Send this link to your signed agreement?',
+                        message: 'BCN opens it to check your signature. Make sure anyone with the link can view it.',
+                        confirmLabel: 'Send link',
+                      },
+                      sendLink
+                    )
+                  }
+                >
+                  Send link
+                </Button>
               </div>
             </li>
           </ol>

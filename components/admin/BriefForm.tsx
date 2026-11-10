@@ -11,7 +11,7 @@ import BriefStatusPill from './BriefStatusPill';
 import {
   updateBrief,
   deleteBrief,
-  reviewBrandBrief,
+  returnBriefToBrand,
   type BriefFormInput,
   type BriefSaveIntent,
 } from '@/app/actions/brief';
@@ -93,6 +93,7 @@ export default function BriefForm({
   acceptedCount,
   createdAt,
   brandAsk,
+  returned = null,
 }: {
   brandId: string;
   briefId: string;
@@ -104,6 +105,8 @@ export default function BriefForm({
     requiredPlatform?: SocialPlatform[] | null;
     targetCategoryIds?: string[];
     creatorPay: number | null;
+    /** How many videos each creator sends (migration 0050). */
+    videosNeeded?: number | null;
   };
   categories: Category[];
   origin: BriefOrigin;
@@ -112,12 +115,18 @@ export default function BriefForm({
   acceptedCount: number;
   createdAt: string;
   brandAsk: BrandAsk;
+  /** Sent back to the brand with questions (migration 0049): back in their
+   *  drafts until they send it again, so nothing here can move it on. */
+  returned?: { note: string | null; at: string } | null;
 }) {
   const router = useRouter();
   const [title, setTitle] = useState(initialValues.title);
   const [message, setMessage] = useState(initialValues.message);
   const [deliverables, setDeliverables] = useState(initialValues.deliverables ?? '');
   const [deadline, setDeadline] = useState(initialValues.deadline ?? '');
+  const [videosNeeded, setVideosNeeded] = useState(
+    initialValues.videosNeeded != null ? String(initialValues.videosNeeded) : ''
+  );
   const [requiredPlatforms, setRequiredPlatforms] = useState<Set<SocialPlatform>>(
     new Set(initialValues.requiredPlatform ?? [])
   );
@@ -130,10 +139,10 @@ export default function BriefForm({
   );
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [declineConfirmOpen, setDeclineConfirmOpen] = useState(false);
-  const [declineReason, setDeclineReason] = useState('');
+  const [returnOpen, setReturnOpen] = useState(false);
+  const [returnNote, setReturnNote] = useState('');
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-  const [busy, setBusy] = useState<BriefSaveIntent | 'decline' | null>(null);
+  const [busy, setBusy] = useState<BriefSaveIntent | 'return' | null>(null);
   const [isSaving, startSaving] = useTransition();
   const [isDeleting, startDeleting] = useTransition();
 
@@ -205,6 +214,7 @@ export default function BriefForm({
       creatorPay: pay,
       deliverables,
       deadline,
+      videosNeeded: parseWholeNumber(videosNeeded),
       requiredPlatform: Array.from(requiredPlatforms),
       targetCategoryIds: openToAllCategories ? [] : Array.from(targetCategoryIds),
     };
@@ -221,19 +231,21 @@ export default function BriefForm({
     });
   };
 
-  const decline = () => {
+  const sendBack = () => {
     setError('');
     setNotice('');
-    setBusy('decline');
+    setBusy('return');
     startSaving(async () => {
-      const result = await reviewBrandBrief(briefId, brandId, 'declined', declineReason);
+      const result = await returnBriefToBrand(briefId, brandId, returnNote);
       setBusy(null);
-      setDeclineConfirmOpen(false);
-      if (!result.ok) setError(result.message);
-      else {
-        setNotice(result.message);
-        router.refresh();
+      if (!result.ok) {
+        setError(result.message);
+        return;
       }
+      setReturnOpen(false);
+      setReturnNote('');
+      router.push(ROUTES.admin.briefRequests);
+      router.refresh();
     });
   };
 
@@ -267,7 +279,7 @@ export default function BriefForm({
 
   const askFacts: [string, string][] = [];
   if (brandAsk.creatorsNeeded !== null) askFacts.push(['Creators', String(brandAsk.creatorsNeeded)]);
-  if (brandAsk.videosNeeded !== null) askFacts.push(['Videos', String(brandAsk.videosNeeded)]);
+  if (brandAsk.videosNeeded !== null) askFacts.push(['Videos per creator', String(brandAsk.videosNeeded)]);
   if (brandAsk.contentFormat?.length) {
     askFacts.push(['Content format', brandAsk.contentFormat.map((f) => CONTENT_FORMAT_LABELS[f]).join(', ')]);
   }
@@ -312,7 +324,12 @@ export default function BriefForm({
           />
         </div>
 
-        {isDeclined ? (
+        {returned ? (
+          <div className={styles.warningBox} style={{ marginTop: '0.8rem', display: 'block' }}>
+            <strong>With the brand since {formatDate(returned.at)}.</strong> You sent it back with: &ldquo;{returned.note}&rdquo;.
+            When they update it and send it again, it comes back to Briefs → Requests.
+          </div>
+        ) : isDeclined ? (
           <p className={styles.muted} style={{ marginTop: '0.8rem' }}>
             You declined this request and the brand was told. It stays here for the record.
           </p>
@@ -388,6 +405,22 @@ export default function BriefForm({
               onChange={(e) => setDeadline(e.target.value)}
               disabled={isPending}
             />
+            <div style={{ marginTop: '1rem' }}>
+              <FormField
+                label="Videos per creator"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={20}
+                value={videosNeeded}
+                onChange={(e) => setVideosNeeded(e.target.value)}
+                disabled={isPending}
+              />
+              <p className={styles.muted} style={{ marginTop: '0.4rem', fontSize: '12px' }}>
+                Every creator on the brief gets this many video boxes (Video 1, Video 2…). Changing it updates them all;
+                videos already sent are kept.
+              </p>
+            </div>
           </div>
           <div style={{ flex: '1 1 200px' }}>
             <span className={styles.filterLabel}>Required platform</span>
@@ -497,6 +530,7 @@ export default function BriefForm({
       </div>
 
       {/* The next step for this brief, saving the form with it. */}
+      {!returned && (
       <div className={cx(styles.card, styles.actionBar)}>
         <p className={styles.muted}>
           {isDeclined
@@ -514,8 +548,8 @@ export default function BriefForm({
 
         <div className={styles.ctaGroup}>
           {isRequest && (
-            <Button variant="danger" size="small" disabled={isPending} onClick={() => setDeclineConfirmOpen(true)}>
-              Decline
+            <Button variant="secondary" size="small" disabled={isPending} onClick={() => setReturnOpen(true)}>
+              Send back to brand
             </Button>
           )}
           {isRequest && (
@@ -539,25 +573,26 @@ export default function BriefForm({
         </div>
       </div>
 
+      )}
+
       {confirmDialog}
 
       <ConfirmDialog
-        open={declineConfirmOpen}
-        title="Decline this request?"
-        message={`The brand is emailed that BCN can't take "${title}" on, with your reason. It also goes on the brief's thread so they can reply.`}
-        confirmLabel="Decline request"
-        danger
-        isPending={busy === 'decline'}
-        onConfirm={decline}
-        onCancel={() => setDeclineConfirmOpen(false)}
+        open={returnOpen}
+        title="Send this request back to the brand?"
+        message="It goes back to their drafts with your note, and they're emailed. The note also goes on the brief's messages so they can reply. When they send it again, it comes back to Requests."
+        confirmLabel="Send back"
+        isPending={busy === 'return'}
+        onConfirm={sendBack}
+        onCancel={() => setReturnOpen(false)}
       >
         <textarea
           className={styles.textarea}
-          rows={3}
-          value={declineReason}
-          onChange={(e) => setDeclineReason(e.target.value)}
-          placeholder="Reason for the brand (recommended), e.g. budget is too low for 10 videos"
-          aria-label="Reason for declining"
+          rows={4}
+          value={returnNote}
+          onChange={(e) => setReturnNote(e.target.value)}
+          placeholder="What the brand needs to clear up, e.g. Which sizes can you send? Is ₹40,000 the budget for all 10 videos?"
+          aria-label="Your questions for the brand"
           style={{ marginBottom: '1rem' }}
         />
       </ConfirmDialog>
@@ -567,26 +602,20 @@ export default function BriefForm({
       <div className={styles.card}>
         <p className={styles.cardTitle}>Brief actions</p>
         <div className={styles.ctaBar}>
-          <Button variant="ghost" href={`${ROUTES.admin.brands}/${brandId}`}>
-            Back to brand
+          <Button variant="danger" disabled={isPending} onClick={() => setDeleteConfirmOpen(true)}>
+            {isDeleting ? 'Deleting' : 'Delete brief'}
           </Button>
 
-          <div className={styles.ctaDanger}>
-            <Button variant="danger" disabled={isPending} onClick={() => setDeleteConfirmOpen(true)}>
-              {isDeleting ? 'Deleting' : 'Delete brief'}
-            </Button>
-
-            <ConfirmDialog
-              open={deleteConfirmOpen}
-              title="Delete this brief?"
-              message={`Delete "${title}"? This removes its whole shortlist. This can't be undone.`}
-              confirmLabel="Delete brief"
-              danger
-              isPending={isDeleting}
-              onConfirm={remove}
-              onCancel={() => setDeleteConfirmOpen(false)}
-            />
-          </div>
+          <ConfirmDialog
+            open={deleteConfirmOpen}
+            title="Delete this brief?"
+            message={`Delete "${title}"? This removes its whole shortlist. This can't be undone.`}
+            confirmLabel="Delete brief"
+            danger
+            isPending={isDeleting}
+            onConfirm={remove}
+            onCancel={() => setDeleteConfirmOpen(false)}
+          />
         </div>
       </div>
     </div>

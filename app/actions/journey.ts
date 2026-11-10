@@ -15,6 +15,9 @@ import {
   paymentCompletedEmail,
 } from '@/lib/emails/creator';
 import { checkAgreementFile, storeAgreementFile } from '@/lib/agreements';
+import { setAutoDueDate } from '@/lib/data/autoDue';
+import { formatDate } from '@/lib/utils';
+import { isHttpUrl } from '@/lib/safeUrl';
 import { ROUTES } from '@/lib/routes';
 import type { ShippingStatus } from '@/lib/types';
 import type { Database } from '@/lib/database.types';
@@ -66,33 +69,6 @@ async function logStep(
   await logBriefEvent({ briefId, creatorId, actor, summary: summary(data?.full_name ?? 'a creator') });
 }
 
-export async function recordCommercials(
-  briefId: string,
-  creatorId: string,
-  brandId: string,
-  rate: string,
-  notes: string
-): Promise<JourneyActionResult> {
-  const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
-
-  const admin = createAdminClient();
-  const { error } = await admin
-    .from('brief_creators')
-    .update({
-      commercial_rate: rate.trim() || null,
-      commercial_notes: notes.trim() || null,
-      commercials_agreed_at: new Date().toISOString(),
-    })
-    .eq('brief_id', briefId)
-    .eq('creator_id', creatorId);
-
-  if (error) return { ok: false, message: 'Could not save commercials.' };
-  revalidateBrief(brandId, briefId);
-  await logStep(createAdminClient(), briefId, creatorId, session.email, (n) => `Recorded terms with ${n}${rate.trim() ? ` (${rate.trim()})` : ''}`);
-  return { ok: true, message: 'Commercials recorded.' };
-}
-
 export async function sendMou(
   briefId: string,
   creatorId: string,
@@ -103,14 +79,33 @@ export async function sendMou(
   if (!session) return { ok: false, message: 'Not permitted.' };
 
   const trimmedLink = mouLink.trim() || null;
+  if (trimmedLink && !isHttpUrl(trimmedLink)) return { ok: false, message: 'Paste the full link, starting with https://' };
+
   const admin = createAdminClient();
-  const { error } = await admin
+  const { data: before } = await admin
     .from('brief_creators')
-    .update({ mou_link: trimmedLink, mou_sent_at: new Date().toISOString() })
+    .select('mou_sent_at')
     .eq('brief_id', briefId)
-    .eq('creator_id', creatorId);
+    .eq('creator_id', creatorId)
+    .maybeSingle();
+  // A link replaces whatever was sent before: an uploaded PDF, and any
+  // signed copy of it, which no longer matches what they're signing.
+  const { data: updated, error } = await admin
+    .from('brief_creators')
+    .update({
+      mou_link: trimmedLink,
+      mou_sent_at: new Date().toISOString(),
+      ...(trimmedLink
+        ? { mou_file_path: null, signed_mou_path: null, signed_mou_uploaded_at: null, signed_mou_feedback: null }
+        : {}),
+    })
+    .eq('brief_id', briefId)
+    .eq('creator_id', creatorId)
+    .is('mou_received_at', null)
+    .select('creator_id');
 
   if (error) return { ok: false, message: 'Could not record the MOU as sent.' };
+  if (!updated?.length) return { ok: false, message: 'Their agreement is already signed and accepted.' };
 
   if (trimmedLink) {
     await notifyCreator(admin, briefId, creatorId, (fullName, briefTitle) =>
@@ -119,8 +114,11 @@ export async function sendMou(
   }
 
   revalidateBrief(brandId, briefId);
-  await logStep(createAdminClient(), briefId, creatorId, session.email, (n) => `Sent the agreement to ${n}`);
-  return { ok: true, message: 'MOU marked as sent.' };
+  revalidatePath(ROUTES.creator.briefs);
+  await logStep(createAdminClient(), briefId, creatorId, session.email, (n) =>
+    before?.mou_sent_at ? `Changed ${n}'s agreement to a link` : `Sent the agreement to ${n}`
+  );
+  return { ok: true, message: before?.mou_sent_at ? 'Agreement updated. The creator has been emailed.' : 'Agreement sent.' };
 }
 
 /**
@@ -148,6 +146,7 @@ export async function uploadAgreement(formData: FormData): Promise<JourneyAction
     .from('brief_creators')
     .update({
       mou_file_path: path,
+      mou_link: null,
       mou_sent_at: new Date().toISOString(),
       signed_mou_path: null,
       signed_mou_uploaded_at: null,
@@ -162,6 +161,18 @@ export async function uploadAgreement(formData: FormData): Promise<JourneyAction
   revalidateBrief(brandId, briefId);
   await logStep(createAdminClient(), briefId, creatorId, session.email, (n) => `Uploaded and sent the agreement to ${n}`);
   return { ok: true, message: 'Agreement sent to the creator.' };
+}
+
+/** Once the agreement is signed the creator is locked in for the campaign:
+ *  `finalized_at` used to be its own "Mark finalized" click straight after,
+ *  so it's stamped here instead (only if it isn't set already). */
+async function finalizeIfNeeded(admin: ReturnType<typeof createAdminClient>, briefId: string, creatorId: string) {
+  await admin
+    .from('brief_creators')
+    .update({ finalized_at: new Date().toISOString() })
+    .eq('brief_id', briefId)
+    .eq('creator_id', creatorId)
+    .is('finalized_at', null);
 }
 
 /** Accepts the creator's signed copy: the agreement is done and their
@@ -183,6 +194,7 @@ export async function acceptSignedAgreement(
     .not('signed_mou_path', 'is', null)
     .select('brief_id');
   if (error || !data?.length) return { ok: false, message: 'Could not accept the signed agreement.' };
+  await finalizeIfNeeded(admin, briefId, creatorId);
 
   revalidateBrief(brandId, briefId);
   revalidatePath(ROUTES.creator.briefs);
@@ -233,26 +245,10 @@ export async function receiveMou(briefId: string, creatorId: string, brandId: st
     .eq('creator_id', creatorId);
 
   if (error) return { ok: false, message: 'Could not record the MOU as received.' };
+  await finalizeIfNeeded(admin, briefId, creatorId);
   revalidateBrief(brandId, briefId);
   await logStep(createAdminClient(), briefId, creatorId, session.email, (n) => `Marked ${n}'s agreement as signed`);
   return { ok: true, message: 'MOU marked as received.' };
-}
-
-export async function finalizeCreator(briefId: string, creatorId: string, brandId: string): Promise<JourneyActionResult> {
-  const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
-
-  const admin = createAdminClient();
-  const { error } = await admin
-    .from('brief_creators')
-    .update({ finalized_at: new Date().toISOString() })
-    .eq('brief_id', briefId)
-    .eq('creator_id', creatorId);
-
-  if (error) return { ok: false, message: 'Could not finalize this creator.' };
-  revalidateBrief(brandId, briefId);
-  await logStep(createAdminClient(), briefId, creatorId, session.email, (n) => `Finalized ${n}`);
-  return { ok: true, message: 'Creator finalized.' };
 }
 
 export async function updateShipping(
@@ -286,9 +282,22 @@ export async function updateShipping(
     );
   }
 
+  await logStep(admin, briefId, creatorId, session.email, (n) => `Set ${n}'s shipping to ${status.replace(/_/g, ' ')}`);
+
+  // The clock starts when the product arrives: the video is due the
+  // creator's turnaround after today.
+  let message = 'Shipping updated.';
+  if (status === 'delivered') {
+    const due = await setAutoDueDate(admin, briefId, creatorId, { onlyIfEmpty: false });
+    if (due) {
+      message = `Marked delivered. Video due ${formatDate(due.date)} (${due.days} days).`;
+      await logStep(admin, briefId, creatorId, 'Automatic', (n) => `Set ${n}'s video due date to ${due.date}, ${due.days} days after delivery`);
+    }
+    revalidatePath(ROUTES.creator.briefs);
+  }
+
   revalidateBrief(brandId, briefId);
-  await logStep(createAdminClient(), briefId, creatorId, session.email, (n) => `Set ${n}'s shipping to ${status.replace(/_/g, ' ')}`);
-  return { ok: true, message: 'Shipping updated.' };
+  return { ok: true, message };
 }
 
 export async function markCreatorCompleted(
@@ -313,6 +322,33 @@ export async function markCreatorCompleted(
   revalidateBrief(brandId, briefId);
   await logStep(createAdminClient(), briefId, creatorId, session.email, (n) => `Marked ${n} as completed`);
   return { ok: true, message: 'Marked complete.' };
+}
+
+/** Takes back "Mark creator completed", e.g. when it was clicked too
+ *  early. Not once they've been paid. The creator isn't emailed again. */
+export async function undoCreatorCompleted(
+  briefId: string,
+  creatorId: string,
+  brandId: string
+): Promise<JourneyActionResult> {
+  const session = await getAdminSession();
+  if (!session) return { ok: false, message: 'Not permitted.' };
+
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from('brief_creators')
+    .update({ completed_at: null })
+    .eq('brief_id', briefId)
+    .eq('creator_id', creatorId)
+    .is('payment_completed_at', null)
+    .select('creator_id');
+  if (error) return { ok: false, message: 'Could not undo that.' };
+  if (!data?.length) return { ok: false, message: 'They have already been paid, so this can no longer be undone.' };
+
+  revalidateBrief(brandId, briefId);
+  revalidatePath(ROUTES.creator.briefs);
+  await logStep(admin, briefId, creatorId, session.email, (n) => `Undid marking ${n} as completed`);
+  return { ok: true, message: 'Undone. They are no longer marked completed.' };
 }
 
 /**

@@ -1,6 +1,7 @@
 import type { CreatorCategoryTag } from '@/lib/data/admin';
 import type { BriefApproval, BriefDecision, Deliverable, ShippingAddress, ShippingStatus } from '@/lib/types';
 import type { Tone } from '@/components/shared/StatusPill';
+import type { TrackerFields } from '@/lib/tracker';
 
 /**
  * Pure shapes and functions for "where is this creator right now" —
@@ -14,9 +15,74 @@ import type { Tone } from '@/components/shared/StatusPill';
  * the types. Import from here, not from lib/data/brief, in client code.
  */
 
+/**
+ * A creator's scripts and videos on one brief (migration 0050). A brief
+ * asks each creator for `videosExpected` videos (its videos per creator),
+ * each in its own slot: Video 1, Video 2, ... with its own link, review and
+ * version history. Scripts are per slot too, but one script in slot 1
+ * covers every video that has none of its own.
+ */
 export interface CreatorDeliverables {
-  script: Deliverable | null;
-  video: Deliverable | null;
+  scripts: Deliverable[];
+  videos: Deliverable[];
+  videosExpected: number;
+}
+
+export const NO_DELIVERABLES: CreatorDeliverables = { scripts: [], videos: [], videosExpected: 1 };
+
+/** A deliverable's slot; rows from before migration 0050 have none (1). */
+export const slotOf = (d: Pick<Deliverable, 'slot'>) => d.slot ?? 1;
+
+/** Groups a creator's deliverable rows into scripts and videos, by slot. */
+export function groupDeliverables(rows: Deliverable[], videosExpected: number | null): CreatorDeliverables {
+  const bySlot = (a: Deliverable, b: Deliverable) => slotOf(a) - slotOf(b);
+  return {
+    scripts: rows.filter((d) => d.type === 'script').sort(bySlot),
+    videos: rows.filter((d) => d.type === 'video').sort(bySlot),
+    videosExpected: Math.max(1, videosExpected ?? 1),
+  };
+}
+
+/** How many video slots to show: the brief's number, or more if more were
+ *  sent (e.g. the brief's number was lowered afterwards). */
+export const videoSlots = (d: CreatorDeliverables) =>
+  Math.max(d.videosExpected, ...d.videos.map(slotOf), 1);
+
+export const videoFor = (d: CreatorDeliverables, slot: number) => d.videos.find((v) => slotOf(v) === slot) ?? null;
+
+/** The script for a video: its own, else Video 1's (which covers them all). */
+export function scriptFor(d: CreatorDeliverables, slot: number): Deliverable | null {
+  return d.scripts.find((s) => slotOf(s) === slot) ?? d.scripts.find((s) => slotOf(s) === 1) ?? d.scripts[0] ?? null;
+}
+
+export interface VideoSummary {
+  expected: number;
+  submitted: number;
+  approved: number;
+  /** Waiting on BCN (or the brand) to review. */
+  inReview: number;
+  rejected: number;
+  allApproved: boolean;
+}
+
+/** Still owes a video: one not sent yet, or one sent back for a reshoot. */
+export function owesVideo(d: CreatorDeliverables): boolean {
+  const v = videoSummary(d);
+  return v.submitted - v.rejected < v.expected;
+}
+
+/** Where a creator's videos stand together, e.g. 1 of 2 approved. */
+export function videoSummary(d: CreatorDeliverables): VideoSummary {
+  const expected = videoSlots(d);
+  const approved = d.videos.filter((v) => v.status === 'approved').length;
+  return {
+    expected,
+    submitted: d.videos.length,
+    approved,
+    inReview: d.videos.filter((v) => v.status === 'pending_admin' || v.status === 'pending_brand').length,
+    rejected: d.videos.filter((v) => v.status === 'rejected').length,
+    allApproved: approved >= expected,
+  };
 }
 
 /** The part of the campaign lifecycle that happens outside the platform —
@@ -36,6 +102,9 @@ export interface CreatorJourney {
   signedMouUploadedAt: string | null;
   /** A signed copy is on file (download through …/signed). */
   hasSignedMou: boolean;
+  /** The signed copy, when the creator sent it as a link rather than a
+   *  file (lib/agreementLinks.ts linkedCopy). Null for a file. */
+  signedMouLink: string | null;
   /** BCN's note when it asked the creator to upload the signed copy again. */
   signedMouFeedback: string | null;
   /** Set when BCN accepts the signed copy (or records one signed elsewhere). */
@@ -78,6 +147,11 @@ export interface ShortlistEntry {
    *  brand's own equivalent view is the dedicated Approvals tab, not this
    *  shortlist. */
   approvals: BriefApproval[];
+  /** BCN's tracker columns (turnaround, products, invoice, note;
+   *  migration 0048). Admin reads only: absent on a brand's read. */
+  tracking?: TrackerFields | null;
+  /** The creator's own turnaround answer (TURNAROUNDS), admin reads only. */
+  turnaround?: string | null;
 }
 
 /**
@@ -100,14 +174,18 @@ export function deriveJourneyStage(
   if (journey.paymentCompletedAt) return 'Payment done';
   if (journey.completedAt) return 'Completed';
 
-  if (deliverables.video) {
-    if (deliverables.video.status === 'approved') return 'Video approved';
-    if (deliverables.video.status === 'rejected') return forCreator ? 'Changes requested' : 'Video being reworked';
-    return forCreator ? 'Video in review' : 'Video in BCN review';
+  const videos = videoSummary(deliverables);
+  const plural = videos.expected > 1;
+  if (videos.submitted > 0) {
+    if (videos.allApproved) return plural ? 'Videos approved' : 'Video approved';
+    if (videos.rejected > 0) return forCreator ? 'Changes requested' : plural ? 'A video being reworked' : 'Video being reworked';
+    if (videos.inReview > 0) return forCreator ? 'Video in review' : 'Video in BCN review';
+    // Some approved, the rest not sent yet.
+    return forCreator ? `${videos.approved} of ${videos.expected} videos approved` : 'Creator is shooting';
   }
   // A script has no review state of its own — admin shares it straight to
   // the creator, so its mere existence means the creator is clear to shoot.
-  if (deliverables.script) return forCreator ? 'Script ready to shoot' : 'Creator is shooting';
+  if (deliverables.scripts.length > 0) return forCreator ? 'Script ready to shoot' : 'Creator is shooting';
 
   if (journey.deliveredAt) return 'Product delivered';
   if (journey.shippedAt) return forCreator ? 'Product received' : 'Product on its way';
@@ -180,18 +258,21 @@ export function deriveChecklist(
 ): { label: string; state: 'done' | 'current' | 'pending' }[] {
   const { journey, deliverables } = entry;
 
+  // Signed is enough: there's no separate rate to agree, the creator is
+  // paid the brief's creator pay.
   const deliverablesAgreement = {
-    label: forCreator ? 'Campaign agreement' : 'Commercials & MOU agreed',
-    done: Boolean(journey.commercialsAgreedAt) && Boolean(journey.mouReceivedAt),
+    label: forCreator ? 'Campaign agreement' : 'Agreement signed',
+    done: Boolean(journey.mouReceivedAt || journey.finalizedAt),
   };
   const productShipped = {
     label: forCreator ? 'Product received' : 'Product shipped',
     done: journey.shippingStatus !== 'not_shipped',
   };
-  const scriptShared = { label: 'Script shared', done: Boolean(deliverables.script) };
+  const scriptShared = { label: 'Script shared', done: deliverables.scripts.length > 0 };
   const videoStep = {
-    label: forCreator ? 'Video delivered' : 'Video submitted',
-    done: deliverables.video?.status === 'approved',
+    label: forCreator ? (deliverables.videosExpected > 1 ? 'Videos delivered' : 'Video delivered') : 'Video submitted',
+    // Marked done counts too: imported campaigns sent every video in one folder.
+    done: videoSummary(deliverables).allApproved || Boolean(journey.completedAt),
   };
   const completed = { label: 'Completed', done: Boolean(journey.completedAt) };
   const paymentDone = { label: 'Payment done', done: Boolean(journey.paymentCompletedAt) };

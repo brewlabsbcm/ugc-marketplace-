@@ -14,7 +14,7 @@ import { safeHref } from '@/lib/safeUrl';
 
 const STATUS_LABEL: Record<Deliverable['status'], string> = {
   pending_admin: 'Waiting on BCN review',
-  pending_brand: 'Waiting on BCN review',
+  pending_brand: 'With the brand for approval',
   approved: 'Approved',
   rejected: 'Changes requested',
 };
@@ -27,16 +27,24 @@ const STATUS_TONE: Record<Deliverable['status'], 'success' | 'warning' | 'danger
 };
 
 /** Video only now — the creator never submits a script (see ScriptView and
- *  migration 0016). */
+ *  migration 0016). One of these per video when a campaign asks for
+ *  several (Video 1, Video 2; migration 0050), each sent and reviewed on
+ *  its own. */
 export default function DeliverableSection({
   briefId,
   deliverable,
   history = [],
   locked,
   lockedMessage,
+  slot = 1,
+  label = 'Video',
 }: {
   briefId: string;
   deliverable: Deliverable | null;
+  /** Which of their videos this box is for. */
+  slot?: number;
+  /** "Video", or "Video 2" when there are several. */
+  label?: string;
   /** Every version sent so far and BCN's answer on each (migration 0043). */
   history?: VideoVersion[];
   locked?: boolean;
@@ -50,7 +58,7 @@ export default function DeliverableSection({
   const submit = () => {
     setError('');
     startTransition(async () => {
-      const result = await submitDeliverable(briefId, content);
+      const result = await submitDeliverable(briefId, content, slot);
       if (!result.ok) setError(result.message);
       else if (deliverable?.status !== 'rejected') setContent('');
     });
@@ -62,7 +70,7 @@ export default function DeliverableSection({
         <div className={styles.deliverableHead}>
           <span className={styles.groupLabel}>
             <Lock size={13} aria-hidden="true" />
-            Video
+            {label}
           </span>
         </div>
         <p className={styles.groupHint}>{lockedMessage}</p>
@@ -77,7 +85,7 @@ export default function DeliverableSection({
       <div className={styles.deliverableHead}>
         <span className={styles.groupLabel}>
           <Video size={14} aria-hidden="true" />
-          Video
+          {label}
         </span>
         {deliverable && (
           <StatusPill status={deliverable.status} tone={STATUS_TONE[deliverable.status]} label={STATUS_LABEL[deliverable.status]} />

@@ -3,70 +3,52 @@
 import { useState, type ReactNode } from 'react';
 import styles from './admin.module.css';
 
-type Tab = 'brief' | 'actions' | 'timeline';
+export type BriefTab = 'creators' | 'brief' | 'timeline' | 'messages';
 
-/** Brief details vs. everything that happens with the creators already on
- *  it — two different jobs, so they're two tabs, not one long scroll.
- *  `brief`/`actions` are pre-rendered elements the page builds (BriefForm /
- *  BriefActions) — this component only owns which one is showing. */
+/**
+ * A brief's jobs, one tab each, in this order: the creators on it (the
+ * campaign sheet, with adding more inside it), its activity, messages with
+ * the brand, and the brief itself. The tab is kept
+ * in the address (?tab=), so a refresh or a shared link lands on it.
+ */
 export default function BriefTabs({
-  brief,
-  actions,
-  timeline,
-  initialTab = 'brief',
-  waitingCount = 0,
+  initialTab,
+  tabs,
 }: {
-  brief: ReactNode;
-  actions: ReactNode;
-  /** Activity, notes and emails on the brief (BriefTimeline). */
-  timeline: ReactNode;
-  initialTab?: Tab;
-  /** Find work applicants waiting on BCN, flagged on the Actions tab. */
-  waitingCount?: number;
+  initialTab: BriefTab;
+  tabs: { key: BriefTab; label: string; badge?: number; content: ReactNode }[];
 }) {
-  const [tab, setTab] = useState<Tab>(initialTab);
+  const [tab, setTab] = useState<BriefTab>(initialTab);
+  const pick = (key: BriefTab) => {
+    setTab(key);
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', key);
+    window.history.replaceState(null, '', url);
+  };
 
   return (
     <div>
       <div className={styles.tabGroup} role="tablist" aria-label="Brief">
-        <button
-          type="button"
-          role="tab"
-          className={styles.tab}
-          data-active={tab === 'brief'}
-          aria-selected={tab === 'brief'}
-          onClick={() => setTab('brief')}
-        >
-          Brief
-        </button>
-        <button
-          type="button"
-          role="tab"
-          className={styles.tab}
-          data-active={tab === 'actions'}
-          aria-selected={tab === 'actions'}
-          onClick={() => setTab('actions')}
-        >
-          Actions
-          {waitingCount > 0 && (
-            <span className={styles.tabBadge} aria-label={`${waitingCount} waiting`}>
-              {waitingCount}
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          className={styles.tab}
-          data-active={tab === 'timeline'}
-          aria-selected={tab === 'timeline'}
-          onClick={() => setTab('timeline')}
-        >
-          Timeline
-        </button>
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            className={styles.tab}
+            data-active={tab === t.key}
+            aria-selected={tab === t.key}
+            onClick={() => pick(t.key)}
+          >
+            {t.label}
+            {t.badge ? (
+              <span className={styles.tabBadge} aria-label={`${t.badge} need you`}>
+                {t.badge}
+              </span>
+            ) : null}
+          </button>
+        ))}
       </div>
-
-      {tab === 'brief' ? brief : tab === 'actions' ? actions : timeline}
+      {tabs.find((t) => t.key === tab)?.content}
     </div>
   );
 }

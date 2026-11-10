@@ -97,10 +97,6 @@
   gap: var(--space-2);
 }
 
-.ctaDanger {
-  padding-left: var(--space-4);
-  border-left: 1px solid var(--bcm-line);
-}
 
 @media (max-width: 700px) {
   .ctaBar {
@@ -1302,31 +1298,13 @@ button.pickAdd:hover {
   font-size: var(--step--1);
 }
 
-/* ---- Bulk steps (BulkSteps) --------------------------------------------- */
-
-.bulkList {
-  display: grid;
-  gap: 0.1rem;
-  max-height: 240px;
-  overflow-y: auto;
-}
+/* ---- Bulk bar on the campaign sheet (SheetBulkBar) ----------------------- */
 
 .bulkForm {
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
   align-items: center;
-  margin-top: 0.9rem;
-  padding-top: 0.9rem;
-  border-top: 1px solid var(--bcm-line);
-}
-
-.bulkTracking {
-  display: grid;
-  grid-template-columns: minmax(120px, 200px) 1fr;
-  align-items: center;
-  gap: 0.6rem;
-  font-size: var(--step--1);
 }
 
 /* ---- Leads (LeadsList) -------------------------------------------------- */
@@ -1562,4 +1540,453 @@ button.pickAdd:hover {
     grid-template-columns: 1fr;
     gap: 0.2rem;
   }
+}
+
+/* ---- Campaign sheet (CampaignSheet, CreatorPanel, CreatorDealForm) ------- */
+
+/* Who a creator's next move is with: the same dot everywhere (sheet rows,
+   the brief summary, the Briefs and Brands bars). Gold is us. */
+.whoDot {
+  --who: var(--bcm-ash-dim);
+  display: inline-block;
+  flex-shrink: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--who);
+}
+.whoDot[data-who='bcn'],
+.whoBar > [data-who='bcn'] {
+  --who: var(--bcm-accent);
+}
+.whoDot[data-who='creator'],
+.whoBar > [data-who='creator'] {
+  --who: var(--status-info);
+}
+.whoDot[data-who='brand'],
+.whoBar > [data-who='brand'] {
+  --who: #a78bd4;
+}
+.whoDot[data-who='done'],
+.whoBar > [data-who='done'] {
+  --who: var(--status-success);
+}
+.whoDot[data-who='out'],
+.whoBar > [data-who='out'] {
+  --who: var(--bcm-ash-dim);
+}
+
+.sheetToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-bottom: 0.8rem;
+}
+
+.sheetTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sheetSearch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius-full);
+  color: var(--bcm-ash);
+  font-size: var(--step--1);
+}
+
+.sheetSearch input {
+  width: 11rem;
+  background: none;
+  border: 0;
+  color: var(--bcm-crema);
+  font: inherit;
+  outline: none;
+}
+
+.sheetWrap,
+.tableScroll {
+  overflow-x: auto;
+  border-radius: var(--radius-lg);
+}
+
+.sheetWrap {
+  margin-top: 0.8rem;
+  border: 1px solid var(--bcm-line);
+  background: var(--bcm-roast);
+}
+
+.sheet {
+  width: 100%;
+  min-width: 920px;
+  border-collapse: collapse;
+  font-size: var(--step--1);
+}
+
+.sheet th {
+  position: sticky;
+  top: 0;
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--bcm-ash-dim);
+  padding: 0.75rem 0.9rem;
+  border-bottom: 1px solid var(--bcm-line);
+  background: var(--bcm-roast);
+  white-space: nowrap;
+}
+
+.sheet td {
+  padding: 0.7rem 0.9rem;
+  border-bottom: 1px solid var(--bcm-line);
+  vertical-align: middle;
+}
+
+.sheet tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.sheetRow {
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease);
+}
+
+.sheetRow:hover {
+  background: var(--bcm-roast-hi);
+}
+
+.sheetRow[data-who='bcn'] td:first-child {
+  box-shadow: inset 3px 0 0 var(--bcm-accent);
+}
+
+.sheetRowSelected,
+.sheetRowSelected:hover {
+  background: var(--bcm-accent-wash);
+}
+
+.sheetCheck {
+  width: 2.4rem;
+}
+
+.sheetSub {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--bcm-ash);
+  font-size: 12px;
+}
+
+.sheetEmpty {
+  padding: 2rem;
+  text-align: center;
+  color: var(--bcm-ash-dim);
+  font-size: var(--step--1);
+}
+
+.stageCell {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.stageCell .whoDot {
+  margin-top: 0.35em;
+}
+
+.warnTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.35rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: var(--radius-full);
+  background: var(--status-warning-wash);
+  color: var(--status-warning);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.panelStage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius-lg);
+  background: var(--bcm-grounds);
+}
+
+.panelStage > .stageCell {
+  flex-basis: 100%;
+}
+
+.dealForm {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.dealGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.dealField {
+  display: grid;
+  gap: 0.3rem;
+  color: var(--bcm-ash);
+  font-size: 12px;
+}
+
+.dealField .filterSelect {
+  width: 100%;
+}
+
+.dealTotal {
+  padding: 0.45rem 0;
+  color: var(--bcm-crema);
+  font-size: var(--step-0);
+}
+
+.dealHint {
+  margin-top: -0.3rem;
+  color: var(--bcm-ash-dim);
+  font-size: 12px;
+}
+
+.dealSub {
+  margin-bottom: 0.4rem;
+  color: var(--bcm-ash);
+  font-size: 12px;
+}
+
+.productRow {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr) auto;
+  gap: 0.4rem;
+  margin-bottom: 0.4rem;
+}
+
+.productRow .filterSelect {
+  width: 100%;
+  min-width: 0;
+}
+
+.iconButton {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius);
+  color: var(--bcm-ash);
+}
+
+.iconButton:hover {
+  color: var(--status-danger);
+  border-color: var(--status-danger);
+}
+
+.pasteResults {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.8rem;
+  font-size: var(--step--1);
+}
+
+/* ---- Brief summary (BriefSummary) ---------------------------------------- */
+
+.summaryGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 0.6rem;
+}
+
+.summaryCell {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius-lg);
+}
+
+.summaryCell[data-hot='true'] {
+  border-color: var(--bcm-accent);
+  background: var(--bcm-accent-wash);
+}
+
+.summaryLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--bcm-ash);
+  font-size: 12px;
+}
+
+.summaryValue {
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.flowGuide {
+  margin-top: 1rem;
+  font-size: var(--step--1);
+}
+
+.flowGuide > summary {
+  cursor: pointer;
+  color: var(--bcm-ash);
+}
+
+.flowList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  margin: 0.8rem 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.flowList li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  counter-increment: step;
+}
+
+.flowList li::before {
+  content: counter(step) '.';
+  color: var(--bcm-ash-dim);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.phasePill {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.findWorkTag {
+  padding: 0.05rem 0.5rem;
+  border: 1px solid var(--bcm-line-strong);
+  border-radius: var(--radius-full);
+  color: var(--bcm-ash);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* ---- Briefs and Brands lists (WhoBar) ------------------------------------ */
+
+.whoBarWrap {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 150px;
+}
+
+.whoBar {
+  display: flex;
+  gap: 2px;
+  height: 7px;
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  background: var(--bcm-line);
+}
+
+.whoBar > span {
+  background: var(--who);
+}
+
+.editDetails {
+  margin-top: 2.4rem;
+}
+
+.editDetails > summary {
+  cursor: pointer;
+  margin-bottom: 1rem;
+  color: var(--bcm-ash);
+  font-size: var(--step--1);
+}
+
+@media (max-width: 760px) {
+  .dealGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .productRow {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .sheetSearch input {
+    width: 8rem;
+  }
+}
+
+.tabCount {
+  margin-left: 0.5rem;
+  opacity: 0.6;
+  letter-spacing: 0;
+}
+
+/* The Creators tab's add tools (CampaignSheet → BriefActions). */
+.addBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+  margin-bottom: 1rem;
+}
+
+.addPanel {
+  margin-bottom: 1.6rem;
+  padding: 1rem 1rem 0.2rem;
+  border: 1px dashed var(--bcm-line-strong);
+  border-radius: var(--radius-lg);
+}
+
+/* Editing an agreement that was already sent (CreatorJourney MouFields). */
+.mouEdit {
+  margin: 0.6rem 0;
+  padding: 0.8rem;
+  border: 1px dashed var(--bcm-line-strong);
+  border-radius: var(--radius-lg);
+}
+
+/* One video (or its script) when a creator owes several (migration 0050). */
+.slotBlock {
+  margin-top: 0.8rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--bcm-line);
+}
+
+.slotBlock:first-of-type {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* A product that goes back after the shoot (CreatorDetailsFields ProductReturn). */
+.returnBox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  margin-top: 0.9rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius-lg);
+  font-size: var(--step--1);
 }

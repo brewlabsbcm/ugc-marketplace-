@@ -4,6 +4,8 @@ import { getCreatorPayByBrief } from '@/lib/data/pricing';
 import { getVideoDueDates, isMissingSchema } from '@/lib/data/schemaGuard';
 import { rankInbox, type InboxItem, type RankedInboxItem } from '@/lib/inbox';
 import { ROUTES } from '@/lib/routes';
+import { groupDeliverables, owesVideo, slotOf } from '@/lib/journeyStage';
+import type { Deliverable } from '@/lib/types';
 
 /**
  * Everything waiting on BCN, across every brand and brief, ranked by
@@ -18,7 +20,7 @@ export async function getInboxItems(): Promise<RankedInboxItem[]> {
 
   const { data: briefs, error } = await admin
     .from('briefs')
-    .select('id, title, brand_id, origin, review_status, open_for_applications, created_at')
+    .select('id, title, brand_id, origin, review_status, open_for_applications, created_at, videos_needed')
     .neq('review_status', 'draft');
   if (error) throw error;
   const briefIds = briefs.map((b) => b.id);
@@ -31,7 +33,7 @@ export async function getInboxItems(): Promise<RankedInboxItem[]> {
         'brief_id, creator_id, created_at, decided_at, mou_sent_at, signed_mou_uploaded_at, mou_received_at, finalized_at, shipping_status, completed_at, payment_completed_at'
       )
       .eq('decision', 'accepted'),
-    admin.from('deliverables').select('brief_id, creator_id, type, status, submitted_at'),
+    admin.from('deliverables').select('*'),
     admin.from('brief_applications').select('brief_id, applied_at').eq('status', 'pending'),
     admin
       .from('brief_approvals')
@@ -56,14 +58,16 @@ export async function getInboxItems(): Promise<RankedInboxItem[]> {
   const brandName = new Map((brands ?? []).map((b) => [b.id, b.name]));
   const briefById = new Map(briefs.map((b) => [b.id, { ...b, brandName: brandName.get(b.brand_id) ?? '' }]));
   const items: InboxItem[] = [];
-  const base = (briefId: string, tab: 'brief' | 'actions') => {
+  const base = (briefId: string, tab: 'brief' | 'actions' | 'add' | 'messages') => {
     const b = briefById.get(briefId)!;
     return {
       briefId,
       brandId: b.brand_id,
       brandName: b.brandName,
       briefTitle: b.title,
-      href: `${ROUTES.admin.brands}/${b.brand_id}/briefs/${briefId}${tab === 'actions' ? '?tab=actions' : ''}`,
+      // The brief's own tab for requests and messages; the Creators tab
+      // (with its add tools open, for applicants) for everything else.
+      href: `${ROUTES.admin.brands}/${b.brand_id}/briefs/${briefId}?tab=${tab === 'actions' ? 'creators' : tab}`,
     };
   };
 
@@ -94,7 +98,7 @@ export async function getInboxItems(): Promise<RankedInboxItem[]> {
       title: `Reply to ${b.brandName}`,
       detail: `“${m.body.length > 140 ? `${m.body.slice(0, 140)}…` : m.body}”`,
       since: m.created_at,
-      ...base(briefId, 'brief'),
+      ...base(briefId, 'messages'),
     });
   }
 
@@ -113,13 +117,16 @@ export async function getInboxItems(): Promise<RankedInboxItem[]> {
       title: `${w.count} applicant${w.count === 1 ? '' : 's'} waiting`,
       detail: 'Applied through Find work.',
       since: w.oldest,
-      ...base(briefId, 'actions'),
+      ...base(briefId, 'add'),
     });
   }
 
   // Each creator's next step, when it's BCN's to take or overdue with them.
-  const deliverableOf = new Map<string, { status: string; submitted_at: string }>();
-  for (const d of deliverables.data ?? []) deliverableOf.set(`${d.brief_id}:${d.creator_id}:${d.type}`, d);
+  const deliverableRows = new Map<string, Deliverable[]>();
+  for (const d of deliverables.data ?? []) {
+    const k = `${d.brief_id}:${d.creator_id}`;
+    deliverableRows.set(k, [...(deliverableRows.get(k) ?? []), d]);
+  }
   const today = new Date().toISOString().slice(0, 10);
 
   for (const l of links.data ?? []) {
@@ -128,8 +135,9 @@ export async function getInboxItems(): Promise<RankedInboxItem[]> {
     const name = nameOf.get(l.creator_id) ?? 'A creator';
     const key = `${l.brief_id}:${l.creator_id}`;
     const at = { creatorId: l.creator_id, ...base(l.brief_id, 'actions') };
-    const script = deliverableOf.get(`${key}:script`);
-    const video = deliverableOf.get(`${key}:video`);
+    const owed = groupDeliverables(deliverableRows.get(key) ?? [], b.videos_needed ?? null);
+    const script = owed.scripts.length > 0;
+    const many = owed.videosExpected > 1;
     const due = dueDates.get(key);
 
     if (l.payment_completed_at) continue;
@@ -153,9 +161,19 @@ export async function getInboxItems(): Promise<RankedInboxItem[]> {
     if (l.mou_received_at && !script) {
       items.push({ key: `script:${key}`, kind: 'script', title: `Share ${name}'s script`, detail: null, since: l.mou_received_at, ...at });
     }
-    if (video?.status === 'pending_admin') {
-      items.push({ key: `video:${key}`, kind: 'video_review', title: `Review ${name}'s video`, detail: null, since: video.submitted_at, ...at });
-    } else if (script && (!video || video.status === 'rejected') && due && due < today) {
+    // Each video waiting on BCN is its own item ("Video 2" when they owe several).
+    const toReview = owed.videos.filter((v) => v.status === 'pending_admin');
+    for (const v of toReview) {
+      items.push({
+        key: `video:${key}:${slotOf(v)}`,
+        kind: 'video_review',
+        title: `Review ${name}'s ${many ? `Video ${slotOf(v)}` : 'video'}`,
+        detail: null,
+        since: v.submitted_at,
+        ...at,
+      });
+    }
+    if (toReview.length === 0 && script && owesVideo(owed) && due && due < today) {
       items.push({
         key: `chase_video:${key}`,
         kind: 'chase_video',
