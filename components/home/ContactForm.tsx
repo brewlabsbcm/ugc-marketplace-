@@ -64,10 +64,10 @@ export default function ContactForm() {
     return (
       <div className={styles.sent} role="status">
         <h3 ref={sentRef} tabIndex={-1} className={styles.sentTitle}>
-          Enquiry sent.
+          Message received.
         </h3>
         <p className={styles.sentText}>
-          Thanks, {sent.name}. A copy is on its way to {sent.email}, and we&rsquo;ll reply to you there.
+          Thanks, {sent.name}. We&rsquo;ve received your message and will get in touch shortly at {sent.email}.
         </p>
         <button type="button" className={cx(landing.button, landing.secondary)} onClick={() => setSent(null)}>
           Send another enquiry

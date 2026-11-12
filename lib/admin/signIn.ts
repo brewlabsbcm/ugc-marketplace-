@@ -1,6 +1,6 @@
 import 'server-only';
 import { cookies, headers } from 'next/headers';
-import { recordStaffSignIn, verifyStaffPassword } from '@/lib/admin/staff';
+import { getOwnerEmails, recordStaffSignIn, verifyStaffPassword } from '@/lib/admin/staff';
 import {
   ADMIN_CODE_COOKIE,
   ADMIN_SESSION_COOKIE,
@@ -54,7 +54,7 @@ async function sendCode(email: string, ip: string): Promise<AdminSignInResult> {
  * the shared counter (lib/rate-limit.ts), so spreading guesses across IPs
  * or Vercel instances doesn't get around them. Once the password is right
  * it emails a 6-digit code (lib/admin/loginCode.ts), and the next submit
- * must carry it. Emails the admin on every successful sign-in. Sets the
+ * must carry it. Emails every owner on each successful sign-in. Sets the
  * session cookie; the caller redirects.
  */
 export async function signInAdmin(
@@ -100,8 +100,10 @@ export async function signInAdmin(
 
   await recordStaffSignIn(email).catch(() => undefined);
 
-  const alert = adminSignInAlertEmail({ at: new Date(), ip, userAgent: headerList.get('user-agent') ?? 'Unknown' });
-  await sendEmail(email, alert.subject, alert.html).catch(() => false);
+  // Every sign-in is emailed to all owners (never Slack), so one nobody made is noticed.
+  const alert = adminSignInAlertEmail({ who: email, at: new Date(), ip, userAgent: headerList.get('user-agent') ?? 'Unknown' });
+  const owners = await getOwnerEmails().catch(() => [email]);
+  await Promise.all(owners.map((to) => sendEmail(to, alert.subject, alert.html, { internal: true }).catch(() => false)));
 
   return { ok: true };
 }

@@ -56,6 +56,7 @@ const SOURCE_LABEL: Record<string, string> = {
   'server:route': 'File download / API',
   'server:action': 'Action (button or form)',
   'server:middleware': 'Sign-in gate',
+  slack: 'Slack',
 };
 export const sourceLabel = (source: string) => SOURCE_LABEL[source] ?? source;
 
@@ -151,6 +152,15 @@ export async function getSystemHealth(): Promise<SystemHealth> {
       : realSender
         ? 'On: every admin sign-in needs the 6-digit code emailed to them'
         : 'On, but email isn’t fully set up (RESEND_API_KEY and RESEND_FROM_EMAIL), so codes may not arrive',
+  });
+  add({
+    key: 'slack',
+    group: 'Platform',
+    label: 'Team updates on Slack',
+    status: process.env.SLACK_UPDATES_WEBHOOK_URL ? 'ok' : 'warning',
+    detail: process.env.SLACK_UPDATES_WEBHOOK_URL
+      ? 'Connected: creator and brand updates post to the team channel'
+      : 'SLACK_UPDATES_WEBHOOK_URL isn’t set, so the team gets no updates (Admin → Inbox still lists what’s waiting)',
   });
   add({
     key: 'payout_key',

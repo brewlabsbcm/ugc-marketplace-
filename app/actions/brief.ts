@@ -753,7 +753,7 @@ export async function adminReviewDeliverable(
     });
   } else {
     if (contact?.email) {
-      const { subject, html } = revisionRequestedEmail(contact.fullName, briefTitle, trimmedFeedback);
+      const { subject, html } = revisionRequestedEmail(contact.fullName, briefTitle);
       await sendEmail(contact.email, subject, html, { context: { briefId, creatorId: updated.creator_id } });
     }
     await logBriefEvent({

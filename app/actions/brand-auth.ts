@@ -5,9 +5,8 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { ADMIN_EMAILS } from '@/lib/admin/credentials';
-import { sendEmail } from '@/lib/email';
-import { brandSignedUpNotifyAdminEmail } from '@/lib/emails/brand';
+import { brandSignedUpUpdate } from '@/lib/teamUpdates';
+import { adminLink, notifyTeam } from '@/lib/notifyTeam';
 import { ROUTES } from '@/lib/routes';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
@@ -140,12 +139,9 @@ export async function brandSignUp(_prev: BrandAuthResult | null, formData: FormD
     return { ok: false, message: 'Could not create your account. Try again.' };
   }
 
-  const notify = brandSignedUpNotifyAdminEmail({
-    companyName: parsed.data.name,
-    email: parsed.data.contactEmail,
-    phone: parsed.data.contactPhone,
-  });
-  await Promise.all(ADMIN_EMAILS.map((adminEmail) => sendEmail(adminEmail, notify.subject, notify.html)));
+  await notifyTeam(
+    brandSignedUpUpdate(parsed.data.name, parsed.data.contactEmail, parsed.data.contactPhone, await adminLink(ROUTES.admin.brands))
+  );
 
   return done;
 }

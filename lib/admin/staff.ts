@@ -1,6 +1,6 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { isAllowedAdminEmail, verifyAdminPassword, verifyPasswordHash } from '@/lib/admin/credentials';
+import { ADMIN_EMAILS, isAllowedAdminEmail, verifyAdminPassword, verifyPasswordHash } from '@/lib/admin/credentials';
 
 /**
  * Who can sign in to admin, and as what (migration 0047).
@@ -65,3 +65,13 @@ export async function verifyStaffPassword(email: string, password: string): Prom
 export async function recordStaffSignIn(email: string): Promise<void> {
   await createAdminClient().from('staff_accounts').update({ last_sign_in_at: new Date().toISOString() }).eq('email', email);
 }
+
+/** Every owner's email: the two built-in admins plus active staff added as
+ *  an owner. Internal-team members aren't included. For what only owners
+ *  should get (brand enquiries with budgets). */
+export async function getOwnerEmails(): Promise<string[]> {
+  const { data, error } = await createAdminClient().from('staff_accounts').select('email').eq('role', 'owner').eq('active', true);
+  const added = error ? [] : (data ?? []).map((r) => r.email.toLowerCase());
+  return [...new Set([...ADMIN_EMAILS, ...added])];
+}
+

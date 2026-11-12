@@ -18,6 +18,13 @@ export async function recordSystemEvent(
   message: string,
   details: Record<string, unknown> = {}
 ): Promise<void> {
+  // `next dev` shares the live database, so problems from a laptop (half-saved
+  // files mid-edit, missing local env) would show on the live health page.
+  // In development they go to the terminal instead.
+  if (process.env.NODE_ENV !== 'production') {
+    console.warn(`[health] ${level} ${source}: ${message}`);
+    return;
+  }
   try {
     // Ids and numbers vary between occurrences of the same problem, so
     // they're left out of the fingerprint.

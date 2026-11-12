@@ -31,26 +31,3 @@ export function brandWelcomeEmail(companyName: string, setupLink: string) {
     ),
   };
 }
-
-export interface BrandSignedUpDetails {
-  companyName: string;
-  email: string;
-  phone?: string;
-}
-
-/** A brand signed up on the site. Its account waits for BCN: activating
- *  it in admin emails the brand its set-up link (audit M-6, M-10). */
-export function brandSignedUpNotifyAdminEmail(details: BrandSignedUpDetails) {
-  return {
-    subject: `New brand signup — ${details.companyName}`,
-    html: `
-      <div style="font-family:-apple-system,Helvetica,Arial,sans-serif;max-width:520px;margin:0 auto;padding:32px 20px;color:#1a1a1a;">
-        <p style="font-size:13px;letter-spacing:0.04em;text-transform:uppercase;color:#8a8a8a;margin:0 0 20px;">New brand signup</p>
-        <p style="margin:0 0 4px;"><strong>${escapeHtml(details.companyName)}</strong></p>
-        <p style="margin:0 0 4px;"><a href="mailto:${escapeHtml(details.email)}">${escapeHtml(details.email)}</a></p>
-        ${details.phone ? `<p style="margin:0 0 4px;">${escapeHtml(details.phone)}</p>` : ''}
-        <p style="margin:16px 0 0;">Waiting for you: check it's a real brand, then open it in admin → Brands and set it to Active. That emails them the link to set their password.</p>
-      </div>
-    `,
-  };
-}

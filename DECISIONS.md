@@ -669,3 +669,27 @@ A creator's panel has no general "Products and notes" form any more. **Products*
 - **Email is now needed to sign in to admin.** On the live site, a code that can't be sent stops the sign-in. In local dev without Resend, the code is printed in the terminal. `ADMIN_EMAIL_CODES=off` (Vercel env, then redeploy) is the way back in if email breaks; System health shows red while it's off.
 - The authenticator code (`lib/admin/totp.ts`, `npm run admin:totp`, `ADMIN_*_TOTP_SECRET`) is removed. Those env vars can be deleted from Vercel.
 
+
+## 2026-11-12: Email is for creators and brands only; the team gets Slack
+
+- **Removed (creators)**: the "Your application is in review" email (the In review step is gone from the admin) and the "rejected" email. Rejected applicants hear nothing. Only approval emails the creator, since its link is their way in.
+- **No more emails to the BCN team.** Every update posts once to the team's Slack channel through an incoming webhook (`SLACK_UPDATES_WEBHOOK_URL`, `lib/notifyTeam.ts`, messages in `lib/teamUpdates.ts`), each with an "Open in admin" button:
+  - new creator application,
+  - a creator applying to a campaign through Find work,
+  - signed agreement sent (file or link: one update),
+  - video submitted, or a new link after changes,
+  - a brand approving or asking for changes,
+  - brand enquiry from the landing page, brand sign-up, campaign request sent or resent, brand message,
+- **Why**: one post the whole team sees instead of an email per person; it doesn't use the Resend allowance; Admin → Inbox stays the to-do list.
+- **Still emailed to an admin**, because they're personal: the 6-digit sign-in code, and a new team member's set-password invite.
+- A post that fails never fails the action; it shows in System health (source "Slack"). Without the webhook set, the team gets no updates (System health warns).
+- What people typed is escaped for Slack, so a name like `<!channel>` can't ping the channel.
+- **Emails come from a no-reply address** (`RESEND_FROM_EMAIL`, e.g. `no-reply@blackcoffee.media`). `lib/email.ts` adds a footer to every email: replies aren't read; write to brew@blackcoffee.media or log in and message BCN.
+- **Creator emails are notices only** (`lib/emails/creator.ts`): each says what happened and has a "Log in to your dashboard" button (the creator login, from `configuredSiteOrigin()`). Feedback, BCN's video notes, the agreement link and tracking aren't in the emails any more; the dashboard already shows them (AgreementView, DeliverableSection, MyBriefs). The "upload your signed agreement again" email is removed: the note shows on the creator's agreement.
+- **Owners only, by email, never Slack**: brand enquiries from the landing page (they include the budget; reply-to is the brand) and an alert for every admin sign-in, anyone's, with time, IP and browser (`getOwnerEmails()`: the built-in owners plus active staff with the Owner role). These skip the no-reply footer.
+
+## 2026-11-12: Free secret check instead of GitHub's paid secret scanning
+
+- `scripts/check-secrets.mjs` looks for keys (Supabase JWT and `sb_secret_`, Resend, Slack webhooks and tokens, GitHub, AWS, Google, Upstash, private keys, admin password hashes, `SECRET=`/`TOKEN=`/`_HASH=`-style lines with a real value) and refuses any `.env` file except `.env.example`. It prints where, never the value. `secret-scan:allow` on a line skips it (used for the two fake test secrets).
+- Runs by itself, with no setup: before every commit through `.githooks/pre-commit`, switched on by `npm install` (the `prepare` script sets `core.hooksPath`), and on GitHub for every push and pull request (`.github/workflows/secret-scan.yml`, Node built-ins only).
+- `npm run secrets:check` scans every tracked file by hand.

@@ -17,3 +17,17 @@ export async function siteOrigin(): Promise<string> {
   if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
   return (await headers()).get('origin') ?? 'http://localhost:3000';
 }
+
+/** The site's address without a request to look at (email templates):
+ *  NEXT_PUBLIC_SITE_URL, else Vercel's production or preview address, else
+ *  localhost. */
+export function configuredSiteOrigin(): string {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, '');
+  if (configured) return configured;
+  if (process.env.VERCEL_ENV === 'production' && process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  }
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
+  return 'http://localhost:3000';
+}
+

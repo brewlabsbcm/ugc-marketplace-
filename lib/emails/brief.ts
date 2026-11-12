@@ -23,28 +23,6 @@ export function brandBriefSubmittedEmail(brandName: string) {
   };
 }
 
-export interface BriefSubmittedDetails {
-  brandName: string;
-  title: string;
-  message: string;
-}
-
-/** Internal notification — sent to admin, skips the "Hi {name}" wrap like
- *  brand-inquiry.ts's admin template does. */
-export function adminBriefSubmittedNotifyEmail(details: BriefSubmittedDetails) {
-  return {
-    subject: `New brief submitted — ${details.brandName}`,
-    html: `
-      <div style="font-family:-apple-system,Helvetica,Arial,sans-serif;max-width:520px;margin:0 auto;padding:32px 20px;color:#1a1a1a;">
-        <p style="font-size:13px;letter-spacing:0.04em;text-transform:uppercase;color:#8a8a8a;margin:0 0 20px;">Brief awaiting review</p>
-        <p style="margin:0 0 4px;"><strong>${escapeHtml(details.brandName)}</strong></p>
-        <p style="margin:0 0 16px;">${escapeHtml(details.title)}</p>
-        <p style="margin:0;white-space:pre-wrap;">${escapeHtml(details.message)}</p>
-      </div>
-    `,
-  };
-}
-
 /** A person's message, quoted, escaped for HTML. */
 function quote(text: string): string {
   return `<p style="margin:16px 0 0;padding:12px 16px;border-left:3px solid #d9d9d9;color:#333;white-space:pre-wrap;">${escapeHtml(text)}</p>`;
@@ -87,13 +65,5 @@ export function briefMessageToBrandEmail(brandName: string, title: string, messa
       brandName,
       `<p style="margin:0;">BCN wrote about your brief <strong>${escapeHtml(title)}</strong>:</p>${quote(message)}<p style="margin:16px 0 0;">Reply from the brief in your BCN portal.</p>`
     ),
-  };
-}
-
-/** The brand replied on a brief's thread; goes to the BCN team. */
-export function briefMessageToBcnEmail(brandName: string, title: string, message: string) {
-  return {
-    subject: `${brandName} replied about "${title}"`,
-    html: wrap('team', `<p style="margin:0;"><strong>${escapeHtml(brandName)}</strong> wrote on <strong>${escapeHtml(title)}</strong>:</p>${quote(message)}`),
   };
 }

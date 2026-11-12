@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
+    "secrets:check": "node scripts/check-secrets.mjs --all",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

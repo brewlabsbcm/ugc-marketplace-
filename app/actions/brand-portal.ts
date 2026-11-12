@@ -6,8 +6,9 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { checkReferenceFile, storeReferenceFile, MAX_REFERENCE_FILES, REFERENCES_BUCKET } from '@/lib/briefReferences';
 import { sendEmail } from '@/lib/email';
-import { brandBriefSubmittedEmail, adminBriefSubmittedNotifyEmail, briefMessageToBcnEmail } from '@/lib/emails/brief';
-import { ADMIN_EMAILS } from '@/lib/admin/credentials';
+import { brandBriefSubmittedEmail } from '@/lib/emails/brief';
+import { brandMessageUpdate, briefRequestUpdate } from '@/lib/teamUpdates';
+import { adminBriefLink, notifyTeam } from '@/lib/notifyTeam';
 import { briefDetailsSchema, briefRequestColumns, briefRequestSchema, type BriefRequestInput } from '@/lib/schemas/brief';
 import { logBriefEvent } from '@/lib/activity';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
@@ -98,8 +99,8 @@ async function currentBrand(supabase: ReturnType<typeof createClient>) {
   return brand;
 }
 
-/** The brief has gone to BCN: tell the brand it arrived and the team it's
- *  waiting, and start its timeline. */
+/** The brief has gone to BCN: email the brand it arrived, tell the team
+ *  on Slack it's waiting, and start its timeline. */
 async function announceSent(
   brand: { id: string; name: string; contact_email: string | null },
   briefId: string,
@@ -114,8 +115,7 @@ async function announceSent(
   });
   const confirmation = brandBriefSubmittedEmail(brand.name);
   if (brand.contact_email) await sendEmail(brand.contact_email, confirmation.subject, confirmation.html, { context });
-  const notify = adminBriefSubmittedNotifyEmail({ brandName: brand.name, title: d.title, message: d.message });
-  await Promise.all(ADMIN_EMAILS.map((email) => sendEmail(email, notify.subject, notify.html, { context })));
+  await notifyTeam(briefRequestUpdate(brand.name, d.title, d.message, again, await adminBriefLink(brand.id, briefId)));
 }
 
 /**
@@ -295,12 +295,7 @@ export async function sendBriefMessageAsBrand(briefId: string, body: string): Pr
   if (error) return { ok: false, message: 'Could not send your message. Try again.' };
 
   const { data: brief } = await supabase.from('briefs').select('title').eq('id', briefId).maybeSingle();
-  const notify = briefMessageToBcnEmail(brand.name, brief?.title ?? 'a brief', text);
-  await Promise.all(
-    ADMIN_EMAILS.map((email) =>
-      sendEmail(email, notify.subject, notify.html, { replyTo: brand.contact_email ?? undefined, context: { briefId, brandId: brand.id } })
-    )
-  );
+  await notifyTeam(brandMessageUpdate(brand.name, brief?.title ?? 'a brief', text, await adminBriefLink(brand.id, briefId)));
   await logBriefEvent({ briefId, actor: brand.name, summary: `${brand.name} replied on the thread` });
 
   revalidatePath(ROUTES.brand.dashboard);

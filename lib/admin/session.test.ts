@@ -7,7 +7,7 @@ import {
 } from './session';
 
 beforeAll(() => {
-  process.env.ADMIN_SESSION_SECRET = 'test-secret-for-vitest-only';
+  process.env.ADMIN_SESSION_SECRET = 'test-secret-for-vitest-only'; // secret-scan:allow (test value)
 });
 
 describe('admin tokens', () => {

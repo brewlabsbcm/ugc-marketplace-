@@ -1,0 +1,5 @@
+#!/bin/sh
+# Switched on by `npm install` (package.json "prepare"). Blocks a commit that
+# contains a key, password hash or env file: scripts/check-secrets.mjs.
+command -v node >/dev/null 2>&1 || exit 0
+exec node scripts/check-secrets.mjs

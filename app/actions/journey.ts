@@ -9,7 +9,6 @@ import { logBriefEvent } from '@/lib/activity';
 import { isMissingSchema, NEEDS_0042 } from '@/lib/data/schemaGuard';
 import {
   mouReadyEmail,
-  signedAgreementAgainEmail,
   productShippedEmail,
   campaignCompletedEmail,
   paymentCompletedEmail,
@@ -108,9 +107,7 @@ export async function sendMou(
   if (!updated?.length) return { ok: false, message: 'Their agreement is already signed and accepted.' };
 
   if (trimmedLink) {
-    await notifyCreator(admin, briefId, creatorId, (fullName, briefTitle) =>
-      mouReadyEmail(fullName, briefTitle, trimmedLink)
-    );
+    await notifyCreator(admin, briefId, creatorId, mouReadyEmail);
   }
 
   revalidateBrief(brandId, briefId);
@@ -157,7 +154,7 @@ export async function uploadAgreement(formData: FormData): Promise<JourneyAction
     .is('mou_received_at', null);
   if (error) return { ok: false, message: 'Could not record the agreement as sent.' };
 
-  await notifyCreator(admin, briefId, creatorId, (fullName, briefTitle) => mouReadyEmail(fullName, briefTitle, null));
+  await notifyCreator(admin, briefId, creatorId, mouReadyEmail);
   revalidateBrief(brandId, briefId);
   await logStep(createAdminClient(), briefId, creatorId, session.email, (n) => `Uploaded and sent the agreement to ${n}`);
   return { ok: true, message: 'Agreement sent to the creator.' };
@@ -224,9 +221,7 @@ export async function requestNewSignedAgreement(
     .is('mou_received_at', null);
   if (error) return { ok: false, message: 'Could not send that back.' };
 
-  await notifyCreator(admin, briefId, creatorId, (fullName, briefTitle) =>
-    signedAgreementAgainEmail(fullName, briefTitle, trimmed)
-  );
+  // No email: the note shows on the creator's dashboard (DECISIONS.md 2026-11-12).
   revalidateBrief(brandId, briefId);
   revalidatePath(ROUTES.creator.briefs);
   await logStep(createAdminClient(), briefId, creatorId, session.email, (n) => `Asked ${n} for a new signed copy`);
@@ -276,10 +271,7 @@ export async function updateShipping(
   if (error) return { ok: false, message: 'Could not update shipping.' };
 
   if (status === 'shipped') {
-    const tracking = patch.shipping_tracking ?? null;
-    await notifyCreator(admin, briefId, creatorId, (fullName, briefTitle) =>
-      productShippedEmail(fullName, briefTitle, tracking)
-    );
+    await notifyCreator(admin, briefId, creatorId, productShippedEmail);
   }
 
   await logStep(admin, briefId, creatorId, session.email, (n) => `Set ${n}'s shipping to ${status.replace(/_/g, ' ')}`);

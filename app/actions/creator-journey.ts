@@ -3,13 +3,21 @@
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCurrentCreator } from '@/lib/data/creator';
-import { sendEmail } from '@/lib/email';
 import { logBriefEvent } from '@/lib/activity';
-import { signedAgreementUploadedNotifyEmail } from '@/lib/emails/creator';
-import { ADMIN_EMAILS } from '@/lib/admin/credentials';
+import { signedAgreementUpdate } from '@/lib/teamUpdates';
+import { adminBriefLink, notifyTeam } from '@/lib/notifyTeam';
 import { checkAgreementFile, storeAgreementFile } from '@/lib/agreements';
 import { isHttpUrl } from '@/lib/safeUrl';
 import { ROUTES } from '@/lib/routes';
+
+type AdminClient = ReturnType<typeof createAdminClient>;
+
+/** One Slack update to the team for a signed copy, file or link. */
+async function tellTeam(admin: AdminClient, briefId: string, creator: { id: string; full_name: string }, asLink: boolean) {
+  const { data: brief } = await admin.from('briefs').select('title, brand_id').eq('id', briefId).maybeSingle();
+  const link = await adminBriefLink(brief?.brand_id, briefId);
+  await notifyTeam(signedAgreementUpdate(creator.full_name, brief?.title ?? 'a campaign', asLink, link));
+}
 
 export interface UploadSignedAgreementResult {
   ok: boolean;
@@ -57,11 +65,7 @@ export async function uploadSignedAgreement(formData: FormData): Promise<UploadS
     .eq('creator_id', creator.id);
   if (error) return { ok: false, message: 'Could not save your signed copy. Try again.' };
 
-  const { data: brief } = await admin.from('briefs').select('title').eq('id', briefId).maybeSingle();
-  const notify = signedAgreementUploadedNotifyEmail(creator.full_name, brief?.title ?? 'a campaign');
-  await Promise.all(
-    ADMIN_EMAILS.map((email) => sendEmail(email, notify.subject, notify.html, { context: { briefId, creatorId: creator.id } }))
-  );
+  await tellTeam(admin, briefId, creator, false);
   await logBriefEvent({
     briefId,
     creatorId: creator.id,
@@ -108,11 +112,7 @@ export async function sendSignedAgreementLink(briefId: string, link: string): Pr
     .eq('creator_id', creator.id);
   if (error) return { ok: false, message: 'Could not save your link. Try again.' };
 
-  const { data: brief } = await admin.from('briefs').select('title').eq('id', briefId).maybeSingle();
-  const notify = signedAgreementUploadedNotifyEmail(creator.full_name, brief?.title ?? 'a campaign');
-  await Promise.all(
-    ADMIN_EMAILS.map((email) => sendEmail(email, notify.subject, notify.html, { context: { briefId, creatorId: creator.id } }))
-  );
+  await tellTeam(admin, briefId, creator, true);
   await logBriefEvent({
     briefId,
     creatorId: creator.id,

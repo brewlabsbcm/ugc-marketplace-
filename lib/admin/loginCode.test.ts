@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 
 beforeAll(() => {
-  process.env.ADMIN_SESSION_SECRET = 'test-secret-test-secret-test-secret';
+  process.env.ADMIN_SESSION_SECRET = 'test-secret-test-secret-test-secret'; // secret-scan:allow (test value)
 });
 
 describe('emailed admin sign-in code', async () => {

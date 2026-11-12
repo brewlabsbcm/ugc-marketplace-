@@ -4,6 +4,17 @@ import { recordSystemEvent } from '@/lib/health/events';
 
 const FROM = process.env.RESEND_FROM_EMAIL || 'blackcoffee network <onboarding@resend.dev>';
 
+/** Where people should write instead of replying (the site's contact address). */
+export const SUPPORT_EMAIL = 'brew@blackcoffee.media';
+
+/** Every email comes from a no-reply address (RESEND_FROM_EMAIL), so each
+ *  one says where to write instead. */
+const NO_REPLY_FOOTER = `
+  <div style="font-family:-apple-system,Helvetica,Arial,sans-serif;max-width:480px;margin:0 auto;padding:0 20px 32px;font-size:12px;color:#8a8a8a;">
+    This is an automated email, so replies to it aren’t read. Questions? Write to
+    <a href="mailto:${SUPPORT_EMAIL}" style="color:#8a8a8a;">${SUPPORT_EMAIL}</a>, or log in and message BCN.
+  </div>`;
+
 let client: Resend | null = null;
 function getClient(): Resend | null {
   if (client) return client;
@@ -30,9 +41,10 @@ export async function sendEmail(
   to: string,
   subject: string,
   html: string,
-  options: { replyTo?: string; context?: EmailContext } = {}
+  options: { replyTo?: string; context?: EmailContext; internal?: boolean } = {}
 ): Promise<boolean> {
-  const failure = await deliver(to, subject, html, options.replyTo);
+  // Internal emails (to BCN owners) are meant to be replied to: no no-reply footer.
+  const failure = await deliver(to, subject, options.internal ? html : html + NO_REPLY_FOOTER, options.replyTo);
   const delivered = failure === null;
   await logEmail({ to, subject, delivered, ...options.context });
   if (!delivered) {

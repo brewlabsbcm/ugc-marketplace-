@@ -4,8 +4,10 @@ import { headers } from 'next/headers';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { sendEmail } from '@/lib/email';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { ADMIN_EMAILS } from '@/lib/admin/credentials';
-import { brandInquiryReceivedEmail, brandInquiryNotifyTeamEmail } from '@/lib/emails/brand-inquiry';
+import { brandInquiryOwnersEmail, brandInquiryReceivedEmail } from '@/lib/emails/brand-inquiry';
+import { adminLink } from '@/lib/notifyTeam';
+import { getOwnerEmails } from '@/lib/admin/staff';
+import { ROUTES } from '@/lib/routes';
 import { brandInquirySchema, type BrandInquiryInput } from '@/lib/schemas/brand-inquiry';
 import type { SubmitResult } from '@/app/actions/application';
 
@@ -16,10 +18,11 @@ const CONTACT_EMAIL = 'brew@blackcoffee.media';
 /**
  * The landing page's "Start a campaign" form. Public and unauthenticated.
  * The enquiry is saved as a lead (admin's Brands → Leads,
- * migration 0042), then emailed to the team with reply-to set to the
- * brand, and a confirmation goes to the brand.
+ * migration 0042), emailed to BCN's owners only (not the internal team,
+ * and not Slack: it has the brand's budget) with reply-to set to the
+ * brand, and a confirmation is emailed to the brand.
  *
- * Success is reported if the lead was saved or the team's email was
+ * Success is reported if the lead was saved or an owner's email was
  * accepted. Only if both failed is the brand told so and given the address
  * to write to directly, rather than a "sent" that went nowhere.
  */
@@ -57,9 +60,11 @@ export async function submitBrandInquiry(input: BrandInquiryInput): Promise<Subm
     });
   if (saveError) console.error('[brand-inquiry] could not save the lead:', saveError.message);
 
-  const notify = brandInquiryNotifyTeamEmail(inquiry);
+  const ownersEmail = brandInquiryOwnersEmail(inquiry, await adminLink(ROUTES.admin.leads));
   const delivered = await Promise.all(
-    ADMIN_EMAILS.map((to) => sendEmail(to, notify.subject, notify.html, { replyTo: inquiry.email }))
+    (await getOwnerEmails()).map((to) =>
+      sendEmail(to, ownersEmail.subject, ownersEmail.html, { replyTo: inquiry.email, internal: true })
+    )
   );
 
   if (saveError && !delivered.some(Boolean)) {

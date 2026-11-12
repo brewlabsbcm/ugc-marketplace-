@@ -6,6 +6,9 @@ import { creatorApplicationSchema, type CreatorApplication } from '@/lib/schemas
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { sendEmail } from '@/lib/email';
 import { applicationReceivedEmail } from '@/lib/emails/creator';
+import { newCreatorApplicationUpdate } from '@/lib/teamUpdates';
+import { adminLink, notifyTeam } from '@/lib/notifyTeam';
+import { ROUTES } from '@/lib/routes';
 
 export interface SubmitResult {
   ok: boolean;
@@ -137,6 +140,7 @@ export async function submitApplication(input: CreatorApplication): Promise<Subm
 
   const { subject, html } = applicationReceivedEmail(application.fullName);
   await sendEmail(application.email, subject, html);
+  await notifyTeam(newCreatorApplicationUpdate(application.fullName, await adminLink(`${ROUTES.admin.creators}/${creator.id}`)));
 
   return { ok: true, message: 'Application received.' };
 }

@@ -5,6 +5,9 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentCreator } from '@/lib/data/creator';
 import { logBriefEvent } from '@/lib/activity';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { videoSubmittedUpdate } from '@/lib/teamUpdates';
+import { adminBriefLink, notifyTeam } from '@/lib/notifyTeam';
 import { ROUTES } from '@/lib/routes';
 import { isHttpUrl } from '@/lib/safeUrl';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
@@ -77,6 +80,18 @@ export async function submitDeliverable(
     actor: creator.full_name,
     summary: `${creator.full_name} ${existing ? 'sent a new link for' : 'submitted'} ${slots > 1 ? `Video ${slot}` : 'their video'}`,
   });
+
+  // The team hears about every video to review (Slack).
+  const { data: about } = await createAdminClient().from('briefs').select('title, brand_id').eq('id', briefId).maybeSingle();
+  await notifyTeam(
+    videoSubmittedUpdate(
+      creator.full_name,
+      about?.title ?? 'a campaign',
+      slots > 1 ? `Video ${slot}` : 'their video',
+      Boolean(existing),
+      await adminBriefLink(about?.brand_id, briefId)
+    )
+  );
 
   revalidatePath(ROUTES.creator.briefs);
   return { ok: true, message: 'Submitted.' };

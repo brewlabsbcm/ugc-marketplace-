@@ -7,7 +7,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
 import { ROUTES } from '@/lib/routes';
 import { sendEmail } from '@/lib/email';
-import { inReviewEmail, approvedEmail, rejectedEmail } from '@/lib/emails/creator';
+import { approvedEmail } from '@/lib/emails/creator';
 import type { CreatorStatus } from '@/lib/types';
 
 type AdminClient = ReturnType<typeof createAdminClient>;
@@ -32,10 +32,11 @@ const reviewSchema = z.object({
  * client. `stamp_creator_review` sets `reviewed_at`/`reviewed_by` itself
  * whenever status changes; no need to set them here.
  *
- * Emails the creator whenever this actually changes their status (not on a
- * same-status re-save). `approved` is the one that matters most: a creator
- * has no password and no session at all until this fires — the email's
- * link is their first and only way in. See DECISIONS.md 2026-09-16.
+ * Emails the creator only when they're approved (not on a same-status
+ * re-save): a creator has no password and no session at all until this
+ * fires, and the email's link is their first and only way in. See
+ * DECISIONS.md 2026-09-16. "In review" and "rejected" send nothing
+ * (DECISIONS.md 2026-11-12).
  */
 export async function reviewCreator(creatorId: string, status: CreatorStatus): Promise<ReviewResult> {
   if (!(await getAdminSession())) return { ok: false, message: 'Not permitted.' };
@@ -63,46 +64,27 @@ export async function reviewCreator(creatorId: string, status: CreatorStatus): P
   if (!data || data.length === 0) return { ok: false, message: 'Not permitted.' };
 
   // Creators imported without an email have no login to send them to.
-  if (existing.status !== parsed.data.status && existing.email) {
-    await notifyStatusChange(supabase, existing.email, existing.full_name, parsed.data.status);
+  if (existing.status !== parsed.data.status && parsed.data.status === 'approved' && existing.email) {
+    await sendApprovedEmail(supabase, existing.email, existing.full_name);
   }
 
   revalidatePath(ROUTES.admin.creators);
   return { ok: true, message: 'Updated.' };
 }
 
-async function notifyStatusChange(
-  supabase: AdminClient,
-  email: string,
-  fullName: string,
-  status: CreatorStatus
-): Promise<void> {
-  if (status === 'in_review') {
-    const { subject, html } = inReviewEmail(fullName);
-    await sendEmail(email, subject, html);
-    return;
-  }
+async function sendApprovedEmail(supabase: AdminClient, email: string, fullName: string): Promise<void> {
+  const origin = await siteOrigin();
+  const { data: link } = await supabase.auth.admin.generateLink({
+    type: 'recovery',
+    email,
+    options: { redirectTo: `${origin}/auth/callback?next=${ROUTES.creator.createPassword}` },
+  });
 
-  if (status === 'rejected') {
-    const { subject, html } = rejectedEmail(fullName);
-    await sendEmail(email, subject, html);
-    return;
-  }
+  const actionLink = link?.properties?.action_link;
+  if (!actionLink) return;
 
-  if (status === 'approved') {
-    const origin = await siteOrigin();
-    const { data: link } = await supabase.auth.admin.generateLink({
-      type: 'recovery',
-      email,
-      options: { redirectTo: `${origin}/auth/callback?next=${ROUTES.creator.createPassword}` },
-    });
-
-    const actionLink = link?.properties?.action_link;
-    if (!actionLink) return;
-
-    const { subject, html } = approvedEmail(fullName, actionLink);
-    await sendEmail(email, subject, html);
-  }
+  const { subject, html } = approvedEmail(fullName, actionLink);
+  await sendEmail(email, subject, html);
 }
 
 const noteSchema = z.object({

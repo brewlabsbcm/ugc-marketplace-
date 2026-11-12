@@ -1,4 +1,12 @@
 import { escapeHtml } from './escape';
+import { configuredSiteOrigin } from '@/lib/siteUrl';
+import { ROUTES } from '@/lib/routes';
+
+/**
+ * Emails to creators only tell them something happened and send them to
+ * their dashboard to act on it: the details (agreement, feedback, tracking,
+ * script) live there, never in the email (DECISIONS.md 2026-11-12).
+ */
 
 function wrap(name: string, bodyHtml: string, ctaHtml = ''): string {
   return `
@@ -23,16 +31,6 @@ export function applicationReceivedEmail(fullName: string) {
   };
 }
 
-export function inReviewEmail(fullName: string) {
-  return {
-    subject: 'Your creator application is being reviewed',
-    html: wrap(
-      fullName,
-      `<p style="margin:0;">Your creator application is currently being reviewed. We'll email you again as soon as there's a decision.</p>`
-    ),
-  };
-}
-
 export function approvedEmail(fullName: string, setupLink: string) {
   return {
     subject: "You're approved as a creator!",
@@ -45,120 +43,80 @@ export function approvedEmail(fullName: string, setupLink: string) {
   };
 }
 
-export function rejectedEmail(fullName: string) {
+const dashboardButton = () =>
+  `<a href="${escapeHtml(`${configuredSiteOrigin()}${ROUTES.creator.login}`)}" style="display:inline-block;margin-top:24px;background:#1a1a1a;color:#fff;text-decoration:none;padding:12px 24px;border-radius:6px;font-size:14px;">Log in to your dashboard</a>`;
+
+/** One step in a campaign: what happened, and what to do on the dashboard. */
+function campaignStep(fullName: string, subject: string, what: string, todo: string) {
   return {
-    subject: 'Update on your creator application',
-    html: wrap(
-      fullName,
-      `<p style="margin:0;">Thanks for applying. Unfortunately, we're unable to onboard you at this time.</p>`
-    ),
+    subject,
+    html: wrap(fullName, `<p style="margin:0 0 12px;">${what}</p><p style="margin:0;">${todo}</p>`, dashboardButton()),
   };
 }
 
-export function shortlistedEmail(fullName: string, briefTitle: string) {
-  return {
-    subject: "You've been shortlisted for a new campaign",
-    html: wrap(
-      fullName,
-      `<p style="margin:0;">You've been shortlisted for <strong>${escapeHtml(briefTitle)}</strong>. Log in to your dashboard to see the details.</p>`
-    ),
-  };
-}
+const campaign = (briefTitle: string) => `<strong>${escapeHtml(briefTitle)}</strong>`;
 
-export function mouReadyEmail(fullName: string, briefTitle: string, mouLink: string | null) {
-  return {
-    subject: 'Your campaign agreement is ready to sign',
-    html: wrap(
-      fullName,
-      `<p style="margin:0;">Your campaign agreement for <strong>${escapeHtml(briefTitle)}</strong> is ready. Log in, open My campaigns, download it, sign it and upload the signed copy. Your script unlocks once BCN accepts it.</p>`,
-      mouLink
-        ? `<a href="${escapeHtml(mouLink)}" style="display:inline-block;background:#1a1a1a;color:#fff;text-decoration:none;padding:12px 24px;border-radius:6px;font-size:14px;">View the agreement</a>`
-        : ''
-    ),
-  };
-}
+export const shortlistedEmail = (fullName: string, briefTitle: string) =>
+  campaignStep(
+    fullName,
+    "You've been shortlisted for a new campaign",
+    `You've been shortlisted for ${campaign(briefTitle)}.`,
+    'Sign in to your dashboard to see the campaign details.'
+  );
 
-export function signedAgreementAgainEmail(fullName: string, briefTitle: string, note: string) {
-  return {
-    subject: 'Please upload your signed agreement again',
-    html: wrap(
-      fullName,
-      `<p style="margin:0;">BCN needs a new signed copy of your agreement for <strong>${escapeHtml(briefTitle)}</strong>: ${escapeHtml(note)}</p><p style="margin:12px 0 0;">Log in, open My campaigns and upload it again.</p>`
-    ),
-  };
-}
+export const mouReadyEmail = (fullName: string, briefTitle: string) =>
+  campaignStep(
+    fullName,
+    'Your campaign agreement is ready to sign',
+    `Your agreement for ${campaign(briefTitle)} is ready.`,
+    'Sign in to your dashboard, open My campaigns, download it, sign it and upload the signed copy.'
+  );
 
-/** To the BCN team when a creator uploads a signed agreement. */
-export function signedAgreementUploadedNotifyEmail(creatorName: string, briefTitle: string) {
-  return {
-    subject: `Signed agreement to check — ${creatorName}`,
-    html: wrap(
-      'team',
-      `<p style="margin:0;"><strong>${escapeHtml(creatorName)}</strong> uploaded their signed agreement for <strong>${escapeHtml(briefTitle)}</strong>. Open the brief in admin to check it and accept it, or ask for a new copy.</p>`
-    ),
-  };
-}
+export const productShippedEmail = (fullName: string, briefTitle: string) =>
+  campaignStep(
+    fullName,
+    'Your product has shipped',
+    `Your product for ${campaign(briefTitle)} is on its way.`,
+    'Sign in to your dashboard to track it.'
+  );
 
-export function productShippedEmail(fullName: string, briefTitle: string, tracking: string | null) {
-  return {
-    subject: 'Your product has shipped',
-    html: wrap(
-      fullName,
-      `<p style="margin:0;">Your product for <strong>${escapeHtml(briefTitle)}</strong> is on its way.${tracking ? ` Tracking: ${escapeHtml(tracking)}.` : ''}</p>`
-    ),
-  };
-}
+export const scriptSharedEmail = (fullName: string, briefTitle: string) =>
+  campaignStep(
+    fullName,
+    'Your script is ready',
+    `Your script for ${campaign(briefTitle)} is ready.`,
+    'Sign in to your dashboard to read it, shoot your video and upload it.'
+  );
 
-export function scriptSharedEmail(fullName: string, briefTitle: string) {
-  return {
-    subject: 'Your script is ready',
-    html: wrap(
-      fullName,
-      `<p style="margin:0;">Your script for <strong>${escapeHtml(briefTitle)}</strong> is ready — log in to read it.</p>`
-    ),
-  };
-}
+/** Video only: a script is never a review item. */
+export const revisionRequestedEmail = (fullName: string, briefTitle: string) =>
+  campaignStep(
+    fullName,
+    'Changes requested on your video',
+    `Changes have been requested on your video for ${campaign(briefTitle)}.`,
+    'Sign in to your dashboard to see what to change and upload the new version.'
+  );
 
-/** Video only — a script is never a review item, so there's no script
- *  revision to request (see app/actions/brief.ts's adminReviewDeliverable,
- *  which can't touch a script row at all). */
-export function revisionRequestedEmail(fullName: string, briefTitle: string, feedback: string | null) {
-  return {
-    subject: 'Revisions requested on your video',
-    html: wrap(
-      fullName,
-      `<p style="margin:0 0 16px;">Revisions have been requested on your video for <strong>${escapeHtml(briefTitle)}</strong>.</p>
-       ${feedback ? `<p style="margin:0;color:#555;">"${escapeHtml(feedback)}"</p>` : ''}`
-    ),
-  };
-}
+export const videoApprovedEmail = (fullName: string, briefTitle: string) =>
+  campaignStep(
+    fullName,
+    'Your video is approved',
+    `Your video for ${campaign(briefTitle)} is approved. Nice work.`,
+    'Sign in to your dashboard to see what’s next.'
+  );
 
-export function videoApprovedEmail(fullName: string, briefTitle: string) {
-  return {
-    subject: 'Your video is approved',
-    html: wrap(
-      fullName,
-      `<p style="margin:0;">Your video for <strong>${escapeHtml(briefTitle)}</strong> is approved. Nice work.</p>`
-    ),
-  };
-}
+export const campaignCompletedEmail = (fullName: string, briefTitle: string) =>
+  campaignStep(
+    fullName,
+    'Campaign complete',
+    `${campaign(briefTitle)} is complete. Thanks for the work on this one.`,
+    'Sign in to your dashboard to check your payment details are up to date.'
+  );
 
-export function campaignCompletedEmail(fullName: string, briefTitle: string) {
-  return {
-    subject: 'Campaign complete',
-    html: wrap(
-      fullName,
-      `<p style="margin:0;"><strong>${escapeHtml(briefTitle)}</strong> is complete. Thanks for the work on this one.</p>`
-    ),
-  };
-}
-
-export function paymentCompletedEmail(fullName: string, briefTitle: string) {
-  return {
-    subject: 'Payment sent',
-    html: wrap(
-      fullName,
-      `<p style="margin:0;">Your payment for <strong>${escapeHtml(briefTitle)}</strong> has been sent. That wraps up this campaign — thanks again for the work.</p>`
-    ),
-  };
-}
+export const paymentCompletedEmail = (fullName: string, briefTitle: string) =>
+  campaignStep(
+    fullName,
+    'Payment sent',
+    `Your payment for ${campaign(briefTitle)} has been sent.`,
+    'Sign in to your dashboard to see your payments and find new work.'
+  );

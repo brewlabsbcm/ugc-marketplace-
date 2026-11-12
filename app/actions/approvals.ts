@@ -10,6 +10,8 @@ import { getCreatorContact } from '@/lib/data/admin';
 import { sendEmail } from '@/lib/email';
 import { videoApprovedEmail } from '@/lib/emails/creator';
 import type { BriefApprovalStatus } from '@/lib/types';
+import { brandRespondedUpdate } from '@/lib/teamUpdates';
+import { adminBriefLink, notifyTeam } from '@/lib/notifyTeam';
 
 export interface ApprovalActionResult {
   ok: boolean;
@@ -102,6 +104,21 @@ export async function respondToApproval(
         ? `Approved ${what}${note.trim() ? `: "${note.trim()}"` : ''}`
         : `Asked for changes on ${what}: "${note.trim()}"`,
   });
+
+  const service = createAdminClient();
+  const { data: brief } = await service.from('briefs').select('brand_id').eq('id', row.brief_id).maybeSingle();
+  const { data: brand } = brief
+    ? await service.from('brands').select('name').eq('id', brief.brand_id).maybeSingle()
+    : { data: null };
+  await notifyTeam(
+    brandRespondedUpdate(
+      brand?.name ?? 'The brand',
+      what,
+      decision === 'approved',
+      note.trim() || null,
+      await adminBriefLink(brief?.brand_id, row.brief_id)
+    )
+  );
 
   const videoSlot = row.stage_label === 'Video' ? 1 : Number(row.stage_label.match(/^Video (\d+)$/)?.[1] ?? 0);
   if (decision === 'approved' && videoSlot > 0) await approveVideoAfterBrand(row.brief_id, row.creator_id, videoSlot);
