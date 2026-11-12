@@ -1,4 +1,5 @@
 import 'server-only';
+import { readablePayout } from '@/lib/payoutCrypto';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCreatorForEdit, type CreatorRow } from '@/lib/data/admin';
 import { getCreatorPayByBrief } from '@/lib/data/pricing';
@@ -179,7 +180,7 @@ export async function getCreatorHistory(
     applications,
     emails,
     stats: creatorStats(campaigns.filter((c) => c.decision === 'accepted')),
-    payout: payout.data,
+    payout: readablePayout(payout.data),
     address: address.data,
   };
 }

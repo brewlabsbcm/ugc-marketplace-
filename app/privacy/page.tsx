@@ -308,6 +308,10 @@ export default function PrivacyPolicyPage() {
             directions.
           </li>
           <li>
+            <strong>Email delivery records and campaign activity history:</strong> email records for 12 months and
+            campaign activity for 24 months, then deleted automatically.
+          </li>
+          <li>
             <strong>Marketing data:</strong> until you withdraw consent or unsubscribe.
           </li>
           <li>

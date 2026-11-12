@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ADMIN_EMAILS } from '@/lib/admin/credentials';
 import { sendEmail } from '@/lib/email';
-import { brandWelcomeEmail, brandSignedUpNotifyAdminEmail } from '@/lib/emails/brand';
+import { brandSignedUpNotifyAdminEmail } from '@/lib/emails/brand';
 import { ROUTES } from '@/lib/routes';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
@@ -104,8 +104,19 @@ export async function brandSignUp(_prev: BrandAuthResult | null, formData: FormD
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
+  // The same reply whether or not the email already has an account, so
+  // the form can't be used to find out who's registered (audit L-3).
+  const done: BrandAuthResult = {
+    ok: true,
+    message: 'Thanks — BCN checks each new brand account. Once it’s approved you’ll get an email with a link to set your password.',
+  };
+
   const admin = createAdminClient();
 
+  // No password, and no working account yet (audit M-6, M-10): the brand
+  // starts inactive, BCN is told, and the set-up link is only emailed when
+  // BCN activates it (updateBrand in app/actions/brand.ts). Only the real
+  // owner of the email can use that link.
   const { data: created, error: createError } = await admin.auth.admin.createUser({
     email: parsed.data.contactEmail,
     email_confirm: true,
@@ -113,10 +124,7 @@ export async function brandSignUp(_prev: BrandAuthResult | null, formData: FormD
 
   if (createError || !created.user) {
     const exists = createError?.message?.toLowerCase().includes('already');
-    return {
-      ok: false,
-      message: exists ? 'An account with that email already exists — try logging in instead.' : 'Could not create your account. Try again.',
-    };
+    return exists ? done : { ok: false, message: 'Could not create your account. Try again.' };
   }
 
   const { error: brandError } = await admin.from('brands').insert({
@@ -124,25 +132,12 @@ export async function brandSignUp(_prev: BrandAuthResult | null, formData: FormD
     name: parsed.data.name,
     contact_email: parsed.data.contactEmail,
     contact_phone: parsed.data.contactPhone || null,
-    status: 'active',
+    status: 'inactive',
   });
 
   if (brandError) {
     await admin.auth.admin.deleteUser(created.user.id);
     return { ok: false, message: 'Could not create your account. Try again.' };
-  }
-
-  const origin = (await headers()).get('origin') ?? '';
-  const { data: link } = await admin.auth.admin.generateLink({
-    type: 'recovery',
-    email: parsed.data.contactEmail,
-    options: { redirectTo: `${origin}/auth/callback?next=${ROUTES.brand.createPassword}` },
-  });
-
-  const actionLink = link?.properties?.action_link;
-  if (actionLink) {
-    const welcome = brandWelcomeEmail(parsed.data.name, actionLink);
-    await sendEmail(parsed.data.contactEmail, welcome.subject, welcome.html);
   }
 
   const notify = brandSignedUpNotifyAdminEmail({
@@ -152,7 +147,7 @@ export async function brandSignUp(_prev: BrandAuthResult | null, formData: FormD
   });
   await Promise.all(ADMIN_EMAILS.map((adminEmail) => sendEmail(adminEmail, notify.subject, notify.html)));
 
-  return { ok: true, message: "Account created — check your email for a link to set your password." };
+  return done;
 }
 
 /**

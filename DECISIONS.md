@@ -504,7 +504,7 @@ More importantly, the frames showed the *actual* mechanic is the opposite of bot
 
 - Sample links are previewed by `samplePreview` in `lib/sampleLinks.ts` (unit tested): video files play in a `<video>`; YouTube (watch, Shorts, youtu.be), Instagram posts and reels, Google Drive files and Vimeo load their own embed; anything else is a link. The report-only CSP lists those embed hosts (`frame-src`) and `media-src`, so an enforcing policy later won't silently break it.
 - Admin's creator rows now include `follower_count`.
-- **Demo applicants:** `scripts/seed-demo-applicants.mjs` (run with `node --env-file=.env.local …`, `--remove` to undo) adds five approved demo creators with Instagram handles, follower counts and sample work (the site's own UGC reels), each with a pending application on the demo "Smart plug unboxing and setup" brief. It uses the admin API because a creator needs a real auth user. Sample links point at `http://localhost:3000` unless `DEMO_MEDIA_BASE` is set.
+- **Demo applicants:** a seed script once added five demo creators with applications; it was deleted on 2026-11-10 with all test data, before launch.
 
 ### 2026-10-30: Every major step asks first
 
@@ -530,7 +530,7 @@ What an admin running many briefs needs, from the PM review. **Migration 0042** 
 - **Global search** (sidebar or ⌘K): brands, briefs, creators (name, email, city, handle), leads.
 - **Creator directory**: search, language and follower filters, a Followers column; each creator has a **history page** (`/admin/creators/[id]`) with campaigns, on-time video rate, earnings paid/owed (recorded rate when numeric, else brief creator pay; `lib/creatorStats.ts`, unit tested), applications, and emails sent.
 - **Brand overview** on each brand's page: active campaigns, approvals waiting on them, last message, last heard from them, with the waiting approvals and recent messages listed. (Brand budget vs creator cost and margin were shown at first and removed the same day at the user's request.)
-- **Demo leads**: `scripts/seed-demo-leads.mjs` (`--remove` to undo) adds six enquiries in New / Contacted / Closed, emails @demo-seed.example.com.
+- **Demo leads**: a seed script once added six demo enquiries; it was deleted on 2026-11-10 with all test data, before launch.
 
 - **No ratings or private notes on applicants** (removed the same day at the user's request): the 1–5 fit rating, the private note and "sort by your rating" are gone, and `application_reviews` was taken out of migration 0042 before it was applied.
 
@@ -644,3 +644,28 @@ A creator's panel has no general "Products and notes" form any more. **Products*
 - **Brand approval is a required step for videos.** BCN's *Approve and send to brand* (internal review) moves a video to `pending_brand` and puts it in the brand's Approvals as "Video" or "Video 2", with its link. It plays in place there for Drive, YouTube, Instagram and video files. Only the brand's approval makes it `approved` and emails the creator (`approveVideoAfterBrand`, which also stamps `brand_decided_at`). The brand's *Ask for changes* comes back to BCN (*Brand wants changes on Video 2*), with their note filled in to pass on as a reshoot. For a brand with no login or that approved by email, *Brand approved it elsewhere* records it (`markVideoBrandApproved`). The admin steps are Agreement, Product shipping, Scripts, Videos (BCN's review), **Brand approval**, Completed, Payment. The manual *Send to brand for approval* is gone from videos (it's automatic) and stays on scripts, which remain optional.
 - **Brands don't see BCN's wrap-up.** The brand's progress is Brief approved, Creators picked, Videos approved. Its status ends at "All videos approved", and its *Finished* filter means every video approved. It no longer has *Campaign complete* or "Wrapping up · 2 of 4 complete".
 - **Undo "Mark creator completed"**: *undo* on the Completed step (`undoCreatorCompleted`) until they're paid. The creator isn't emailed again.
+
+## 2026-11-10
+
+- **Test data removed before launch.** All test and demo brands, briefs, creators, leads and their logins were deleted from the database; only the Creators Mastersheet import and the team's own accounts remain. The demo seed scripts (`seed-demo-applicants`, `seed-demo-leads`, `dry-run`) were deleted so they can't add demo data back.
+- **Security audit: every open finding fixed or explained** (see the 10 November status in SECURITY_AUDIT_REPORT.md):
+  - Migration 0052 does four things:
+    - limits what brands and creators can read from `brief_creators` to the progress columns
+    - turns the creators guard into an allow-list
+    - adds the admin sign-out cutoff table
+    - lets encrypted bank details through the format checks, and purges old logs daily
+  - Brand sign-ups now wait for BCN. A brand starts inactive, and setting it to Active in admin emails its set-up link. Deactivating a brand blocks its login.
+  - The Content Security Policy is enforced. It still allows inline scripts, because Next.js needs them.
+  - Email templates escape everything a person types. Uploads are checked by their bytes, not their name.
+  - Bank account and PAN numbers are encrypted when `PAYOUT_ENCRYPTION_KEY` is set.
+  - Email links use a fixed site address (`NEXT_PUBLIC_SITE_URL`).
+  - Signing out of admin ends that person's admin sessions on every browser.
+  - Follower counts are shown as given, with no "self-reported" label and no Instagram verification for now (decided 2026-11-10). Audit M-9 stays open.
+
+## 2026-11-11: Admin sign-in codes by email, not an authenticator app
+
+- **Why**: setting up authenticator apps (a secret per admin in Vercel and on each phone) kept going wrong, and staff accounts never had a second step at all.
+- **What**: once the password is right, `lib/admin/signIn.ts` emails a 6-digit code (`lib/admin/loginCode.ts`). It works for 10 minutes and 5 tries, and there's a "Send a new code" button (at most 5 codes per 15 minutes). Nothing is stored in the database: the code's HMAC (keyed with `ADMIN_SESSION_SECRET`) sits in a signed, httpOnly, SameSite=Strict cookie, `bcm_admin_code`. It covers the built-in owners and staff accounts. The limits went from 8 to 12 sign-in submits per IP per 15 min and from 10 to 15 per account per hour, because one sign-in is now two submits.
+- **Email is now needed to sign in to admin.** On the live site, a code that can't be sent stops the sign-in. In local dev without Resend, the code is printed in the terminal. `ADMIN_EMAIL_CODES=off` (Vercel env, then redeploy) is the way back in if email breaks; System health shows red while it's off.
+- The authenticator code (`lib/admin/totp.ts`, `npm run admin:totp`, `ADMIN_*_TOTP_SECRET`) is removed. Those env vars can be deleted from Vercel.
+

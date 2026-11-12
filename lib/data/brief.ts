@@ -25,6 +25,20 @@ const IN_REVIEW_STATUSES = new Set(['pending_admin', 'pending_brand']);
 const JOURNEY_COLUMNS =
   'creator_id, decision, decided_at, commercial_rate, commercial_notes, commercials_agreed_at, mou_link, mou_file_path, mou_sent_at, signed_mou_path, signed_mou_uploaded_at, signed_mou_feedback, mou_received_at, finalized_at, shipping_status, shipping_tracking, shipped_at, delivered_at, completed_at, payment_completed_at';
 
+/** The progress columns a user session may read (migration 0052). A
+ *  brand's read uses these; BCN's rate, notes and the agreement files are
+ *  left out and come back empty. */
+const BRAND_JOURNEY_COLUMNS =
+  'creator_id, decision, decided_at, commercials_agreed_at, mou_sent_at, signed_mou_uploaded_at, mou_received_at, finalized_at, shipping_status, shipping_tracking, shipped_at, delivered_at, completed_at, payment_completed_at';
+const PRIVATE_JOURNEY_NULLS = {
+  commercial_rate: null,
+  commercial_notes: null,
+  mou_link: null,
+  mou_file_path: null,
+  signed_mou_path: null,
+  signed_mou_feedback: null,
+} as const;
+
 type JourneyRow = Pick<
   Database['public']['Tables']['brief_creators']['Row'],
   | 'creator_id'
@@ -414,11 +428,16 @@ async function getShortlist(
   /** The brief's videos per creator: how many video slots each one has. */
   videosNeeded: number | null = null
 ): Promise<ShortlistEntry[]> {
-  const { data: links, error: linksError } = await authClient
+  // A plain string: the two column lists are checked by JourneyRow below.
+  const columns: string = includePricing ? JOURNEY_COLUMNS : BRAND_JOURNEY_COLUMNS;
+  const { data: rows, error: linksError } = await authClient
     .from('brief_creators')
-    .select(JOURNEY_COLUMNS)
+    .select(columns)
     .eq('brief_id', briefId);
   if (linksError) throw linksError;
+  const links = (rows as unknown as Partial<JourneyRow>[]).map(
+    (l) => ({ ...PRIVATE_JOURNEY_NULLS, ...l }) as JourneyRow
+  );
   if (links.length === 0) return [];
 
   const creatorIds = links.map((l) => l.creator_id);

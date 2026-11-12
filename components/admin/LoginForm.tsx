@@ -26,7 +26,7 @@ export default function LoginForm() {
   return (
     <form action={formAction} className={styles.authForm}>
       {/* Controlled, so they keep their values when the form asks for the
-          authenticator code on a second submit. */}
+          emailed code on a second submit. */}
       <FormField
         label="Email"
         name="email"
@@ -47,7 +47,7 @@ export default function LoginForm() {
 
       {state?.needsCode && (
         <FormField
-          label="Authenticator code"
+          label="Code from your email"
           name="code"
           inputMode="numeric"
           autoComplete="one-time-code"
@@ -58,9 +58,14 @@ export default function LoginForm() {
         />
       )}
 
-      {state && <p className={state.ok ? styles.authNoteOk : styles.authNoteError}>{state.message}</p>}
+      {state && <p className={state.ok || state.codeSent ? styles.authNoteOk : styles.authNoteError}>{state.message}</p>}
 
       <SubmitButton />
+      {state?.needsCode && (
+        <button type="submit" name="resend" value="1" formNoValidate className={styles.resendCode}>
+          Send a new code
+        </button>
+      )}
 
       <p className={styles.authHint}>
         <Lock size={14} aria-hidden="true" />

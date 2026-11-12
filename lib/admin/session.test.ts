@@ -13,7 +13,10 @@ beforeAll(() => {
 describe('admin tokens', () => {
   it('a session token works as a session', async () => {
     const token = await createAdminSessionToken('owner@blackcoffee.media');
-    expect(await verifyAdminSessionToken(token)).toEqual({ email: 'owner@blackcoffee.media' });
+    const session = await verifyAdminSessionToken(token);
+    expect(session?.email).toBe('owner@blackcoffee.media');
+    // Carries when it was issued, so signing out can end it (audit L-2).
+    expect(Math.abs((session?.issuedAt ?? 0) - Date.now() / 1000)).toBeLessThan(5);
   });
 
   it('an invite link never works as a session, and a session never works as an invite', async () => {

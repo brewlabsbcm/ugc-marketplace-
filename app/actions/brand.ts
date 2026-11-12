@@ -1,6 +1,8 @@
 'use server';
 
 import { z } from 'zod';
+import { setLoginBlocked } from '@/lib/loginBlock';
+import { sendBrandSetupLink } from '@/lib/brandSetup';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
@@ -64,6 +66,7 @@ export async function createBrand(
     await admin.auth.admin.deleteUser(created.user.id);
     return { ok: false, message: 'Could not save the brand.' };
   }
+  if (parsed.data.status === 'inactive') await setLoginBlocked(admin, created.user.id, true);
 
   revalidatePath(ROUTES.admin.brands);
   return { ok: true, message: 'Created.', brandId: brand.id };
@@ -83,7 +86,7 @@ export async function updateBrand(
 
   const { data: brand, error: fetchError } = await admin
     .from('brands')
-    .select('auth_user_id, contact_email')
+    .select('auth_user_id, contact_email, status, password_set_at')
     .eq('id', brandId)
     .maybeSingle();
   if (fetchError || !brand) return { ok: false, message: 'Brand not found.' };
@@ -106,10 +109,20 @@ export async function updateBrand(
     .eq('id', brandId);
 
   if (error) return { ok: false, message: 'Could not save those changes.' };
+  let message = 'Saved.';
+  if (parsed.data.status !== brand.status) {
+    await setLoginBlocked(admin, brand.auth_user_id, parsed.data.status === 'inactive');
+    // A brand that signed up on the site has no password until BCN
+    // activates it: this is when it gets its set-up link.
+    if (parsed.data.status === 'active' && brand.auth_user_id && !brand.password_set_at) {
+      const sent = await sendBrandSetupLink(admin, parsed.data.contactEmail, parsed.data.name);
+      message = sent ? 'Saved. We emailed them a link to set their password.' : 'Saved, but the set-up email could not be sent. Try again.';
+    }
+  }
 
   revalidatePath(ROUTES.admin.brands);
   revalidatePath(`${ROUTES.admin.brands}/${brandId}`);
-  return { ok: true, message: 'Saved.' };
+  return { ok: true, message };
 }
 
 export async function resetBrandPassword(brandId: string, newPassword: string): Promise<BrandActionResult> {

@@ -1,7 +1,7 @@
 'use server';
 
 import { z } from 'zod';
-import { headers } from 'next/headers';
+import { siteOrigin } from '@/lib/siteUrl';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
@@ -90,7 +90,7 @@ async function notifyStatusChange(
   }
 
   if (status === 'approved') {
-    const origin = (await headers()).get('origin') ?? '';
+    const origin = await siteOrigin();
     const { data: link } = await supabase.auth.admin.generateLink({
       type: 'recovery',
       email,

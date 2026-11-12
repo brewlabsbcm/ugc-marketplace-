@@ -2,6 +2,7 @@ import 'server-only';
 import { cookies } from 'next/headers';
 import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from '@/lib/admin/session';
 import { getStaffMember, type StaffMember } from '@/lib/admin/staff';
+import { signedOutSince } from '@/lib/admin/sessionCutoff';
 
 /** Server Components and Server Actions only — reads the session cookie via
  *  `next/headers`, which middleware (edge runtime) can't use. Also checks
@@ -12,6 +13,7 @@ export async function getAdminSession(): Promise<StaffMember | null> {
   if (!token) return null;
   const session = await verifyAdminSessionToken(token);
   if (!session) return null;
+  if (await signedOutSince(session.email, session.issuedAt)) return null;
   return getStaffMember(session.email);
 }
 

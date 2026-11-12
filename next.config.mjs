@@ -1,26 +1,33 @@
-// Report-only, not enforced: a wrong enforcing CSP can break hydration
-// outright (worse than having none), and there's no way to load this app
-// in a browser from this environment to confirm one is correct before
-// shipping it. Report-Only mode can't break anything — the browser only
-// logs violations to devtools — so it's a safe way to actually gather real
-// signal on what a future enforcing policy needs, rather than guessing.
-// `next/font/google` self-hosts every font at build time (confirmed: no
-// runtime request to fonts.googleapis.com/fonts.gstatic.com), so Supabase
-// is the only real external connect-src this app needs.
+// Enforced Content Security Policy (audit M-7; it was report-only before).
+// What it stops: scripts, frames and connections to any site not listed
+// here, plugins, <base> tricks, forms posting elsewhere, and the site being
+// framed by another (clickjacking, audit L-6). So even if a bad link or
+// script got onto a page, it couldn't load code from elsewhere or send
+// data anywhere but this site and Supabase.
+// 'unsafe-inline' scripts are allowed because Next.js writes its page data
+// as inline scripts; locking those down needs a nonce on every request,
+// which would make every page dynamic. 'unsafe-eval' is development only
+// (fast refresh). vercel.live is Vercel's toolbar on preview deployments.
+// `next/font/google` self-hosts fonts at build time, and the landing page
+// loads only its own files, so Supabase is the only outside connection.
+const isDev = process.env.NODE_ENV !== 'production';
 const supabaseOrigin = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
+const supabaseSocket = supabaseOrigin.replace(/^http/, 'ws');
 const csp = [
   "default-src 'self'",
-  "script-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''} https://vercel.live`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
+  "img-src 'self' data: blob: https://vercel.live https://vercel.com",
   // Admin's creator preview plays sample work in place (CreatorPreview.tsx):
   // video files from anywhere, and the hosts lib/sampleLinks.ts embeds.
-  "media-src 'self' https:",
+  "media-src 'self' blob: https:",
   // Plus agreement PDFs shown in place (FilePreview): our own route, which
-  // redirects to Supabase Storage, and a picked file before it's uploaded.
-  `frame-src 'self' blob:${supabaseOrigin ? ` ${supabaseOrigin}` : ''} https://www.youtube-nocookie.com https://www.instagram.com https://drive.google.com https://docs.google.com https://player.vimeo.com`,
-  "font-src 'self'",
-  `connect-src 'self'${supabaseOrigin ? ` ${supabaseOrigin}` : ''}`,
+  // redirects to Supabase Storage, and a picked file before it's uploaded;
+  // and scripts shown in place (DocPreview).
+  `frame-src 'self' blob:${supabaseOrigin ? ` ${supabaseOrigin}` : ''} https://www.youtube-nocookie.com https://www.instagram.com https://drive.google.com https://docs.google.com https://player.vimeo.com https://vercel.live`,
+  "font-src 'self' data:",
+  `connect-src 'self'${supabaseOrigin ? ` ${supabaseOrigin} ${supabaseSocket}` : ''} https://vercel.live${isDev ? ' ws:' : ''}`,
+  "object-src 'none'",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -29,6 +36,8 @@ const csp = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Don't announce the framework (audit L-6).
+  poweredByHeader: false,
   experimental: {
     // Campaign agreements are uploaded through server actions (up to 10 MB,
     // lib/agreements.ts); the default limit is 1 MB.
@@ -47,24 +56,15 @@ const nextConfig = {
   async headers() {
     return [
       {
-        // Baseline hardening on every response, plus the report-only CSP —
-        // deliberately not the enforcing `Content-Security-Policy` header,
-        // see the comment on `csp` above for why.
+        // Every response, the landing page included (audit L-6).
         source: '/:path*',
         headers: [
+          { key: 'Content-Security-Policy', value: csp },
+          { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-          { key: 'Content-Security-Policy-Report-Only', value: csp },
-        ],
-      },
-      {
-        // The three portals (admin/brand/creator) are the only pages with
-        // anything worth protecting from being framed — the marketing
-        // landing page has no reason to forbid embedding.
-        source: '/(admin|brand|creator)/:path*',
-        headers: [
-          { key: 'X-Frame-Options', value: 'DENY' },
-          { key: 'Content-Security-Policy', value: "frame-ancestors 'none';" },
+          // Nothing here uses the camera, microphone, location or payments.
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()' },
         ],
       },
     ];

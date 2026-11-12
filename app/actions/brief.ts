@@ -220,7 +220,7 @@ export async function uploadBriefReferenceAsAdmin(formData: FormData): Promise<B
   const session = await getAdminSession();
   if (!session) return { ok: false, message: 'Not permitted.' };
   const briefId = String(formData.get('briefId') ?? '');
-  const checked = checkReferenceFile(formData.get('file'));
+  const checked = await checkReferenceFile(formData.get('file'));
   if (!checked.ok) return checked;
 
   const admin = createAdminClient();

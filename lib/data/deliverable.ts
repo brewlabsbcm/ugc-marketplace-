@@ -60,14 +60,38 @@ export async function getMyBriefs(): Promise<MyBriefView[]> {
   // those in here as campaigns. RLS ("creator reads own accepted
   // brief_creators", migration 0009) scopes these rows to the caller; the
   // decision filter keeps it to briefs they were actually picked for.
-  const { data: links, error: linksError } = await supabase
+  // Only the progress columns: a user session can't read the agreement
+  // columns (migration 0052), so those are read below with the service
+  // role, scoped to this creator's own rows. BCN's rate and notes are
+  // never read for a creator.
+  const { data: progress, error: linksError } = await supabase
     .from('brief_creators')
     .select(
-      'brief_id, creator_id, decision, commercial_rate, commercial_notes, commercials_agreed_at, mou_link, mou_file_path, mou_sent_at, signed_mou_path, signed_mou_uploaded_at, signed_mou_feedback, mou_received_at, finalized_at, shipping_status, shipping_tracking, shipped_at, delivered_at, completed_at, payment_completed_at'
+      'brief_id, creator_id, decision, commercials_agreed_at, mou_sent_at, signed_mou_uploaded_at, mou_received_at, finalized_at, shipping_status, shipping_tracking, shipped_at, delivered_at, completed_at, payment_completed_at'
     )
     .eq('decision', 'accepted');
   if (linksError) throw linksError;
-  if (links.length === 0) return [];
+  if (progress.length === 0) return [];
+
+  const { data: agreementRows, error: agreementError } = await createAdminClient()
+    .from('brief_creators')
+    .select('brief_id, mou_link, mou_file_path, signed_mou_path, signed_mou_feedback')
+    .eq('creator_id', progress[0].creator_id)
+    .in(
+      'brief_id',
+      progress.map((l) => l.brief_id)
+    );
+  if (agreementError) throw agreementError;
+  const agreementByBrief = new Map(agreementRows.map((r) => [r.brief_id, r]));
+  const links = progress.map((l) => ({
+    ...l,
+    commercial_rate: null,
+    commercial_notes: null,
+    mou_link: agreementByBrief.get(l.brief_id)?.mou_link ?? null,
+    mou_file_path: agreementByBrief.get(l.brief_id)?.mou_file_path ?? null,
+    signed_mou_path: agreementByBrief.get(l.brief_id)?.signed_mou_path ?? null,
+    signed_mou_feedback: agreementByBrief.get(l.brief_id)?.signed_mou_feedback ?? null,
+  }));
 
   // Only the columns a creator may read (migration 0046): no brand price,
   // brand email or BCN owner.

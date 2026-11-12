@@ -894,7 +894,7 @@
 .applicantActions {
   display: flex;
   gap: 0.6rem;
-  align-self: center;
+  justify-self: center;
 }
 
 .tabBadge {
@@ -1989,4 +1989,19 @@ button.pickAdd:hover {
   border: 1px solid var(--bcm-line);
   border-radius: var(--radius-lg);
   font-size: var(--step--1);
+}
+
+.resendCode {
+  justify-self: center;
+  background: none;
+  border: none;
+  padding: var(--space-1) var(--space-2);
+  font: inherit;
+  font-size: var(--step--1);
+  color: var(--bcm-ash-dim);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.resendCode:hover {
+  color: inherit;
 }

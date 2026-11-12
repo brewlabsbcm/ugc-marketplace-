@@ -232,7 +232,7 @@ async function editableOwnBrief(briefId: string): Promise<boolean> {
 export async function uploadBriefReference(formData: FormData): Promise<BrandPortalResult> {
   const briefId = String(formData.get('briefId') ?? '');
   if (!(await editableOwnBrief(briefId))) return { ok: false, message: 'Not permitted.' };
-  const checked = checkReferenceFile(formData.get('file'));
+  const checked = await checkReferenceFile(formData.get('file'));
   if (!checked.ok) return checked;
 
   const admin = createAdminClient();

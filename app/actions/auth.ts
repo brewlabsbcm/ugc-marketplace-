@@ -2,6 +2,7 @@
 
 import { z } from 'zod';
 import { headers } from 'next/headers';
+import { siteOrigin } from '@/lib/siteUrl';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -13,9 +14,12 @@ const emailSchema = z.string().trim().toLowerCase().email("That email doesn't lo
 export interface ActionResult {
   ok: boolean;
   message: string;
-  /** Admin sign-in only: the password was right, now ask for the
-   *  authenticator code. */
+  /** Admin sign-in only: the password was right, now ask for the code
+   *  emailed to the admin. */
   needsCode?: boolean;
+  /** Admin sign-in only: a code was just emailed (shown as a notice, not
+   *  an error). */
+  codeSent?: boolean;
 }
 
 function tooManyAttempts(retryAfterSeconds: number): ActionResult {
@@ -79,7 +83,7 @@ export async function sendPasswordResetLink(_prev: ActionResult | null, formData
   const { data: creator } = await admin.from('creators').select('status').eq('email', parsed.data).maybeSingle();
   if (!creator || creator.status !== 'approved') return genericSuccess;
 
-  const origin = (await headers()).get('origin') ?? '';
+  const origin = await siteOrigin();
   const supabase = createClient();
 
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data, {

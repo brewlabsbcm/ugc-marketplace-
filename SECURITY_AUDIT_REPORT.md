@@ -382,14 +382,46 @@ All tables have RLS enabled (verified on the replica of all 43 migrations).
 
 ---
 
-## Remediation status (4 November 2026)
+## Remediation status (10 November 2026)
+
+Checked against the code, a local replica of all 52 migrations (exercised as an anonymous visitor, a brand, a creator and the service role), and read-only checks of the live site and database.
+
+**Status key:**
+- **Fixed** means done and verified.
+- **Code ready** means the fix is written but waits on a migration or a setting.
+- **Accepted** means kept as is on purpose, with the reason given.
 
 | ID | Status | What changed |
 |---|---|---|
-| C-1 | Fixed in code; needs migrations 0044–0046 applied and public sign-ups turned off in Supabase | Insert policy dropped; trigger refuses creator inserts from user sessions. Verified on a local replica: stranger and brand inserts blocked, server inserts allowed. Live data checked: no self-created creator rows found. |
-| H-1 | Fixed in code; needs migration 0046 | Find work limited to signed-in approved creators; brand price, brand email and owner columns unreadable by any user session. Verified on the replica: anonymous blocked, approved creator sees safe columns only, applying still works. |
-| H-2 | Fixed | http(s)-only validation, `safeHref` on every rendered user link, database checks on reference links and video links. |
-| H-3 | Fixed in code; MFA needs each admin's TOTP secret set in Vercel | TOTP codes, per-IP and per-account limits on a shared counter, sign-in alert emails. |
-| H-4 | Fixed | Next.js 15.5.29, React 19, zod 4.6.7; production `npm audit` clean. |
+| C-1 | Fixed | The insert policy is dropped, and a trigger refuses creator inserts from user sessions (0045). Live: public sign-ups are off, and health confirms the old policy is gone. |
+| H-1 | Fixed | Find work is limited to approved creators, and the brand price, brand email and owner columns can't be read by any user session (0046). Live: an anonymous read of `briefs` is refused. |
+| H-2 | Fixed | Only http(s) links are accepted, every rendered user link goes through `safeHref`, and the database checks reference and video links. The Content Security Policy is now enforced (M-7). |
+| H-3 | Fixed | Covered: a 6-digit code emailed at every admin sign-in (10 minutes, 5 tries per code), per-IP and per-account limits on a shared counter, and sign-in alerts. Needs email sending set up (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`) so codes arrive; `ADMIN_EMAIL_CODES=off` turns codes off if email breaks, and System health shows red while it's off. |
+| H-4 | Fixed | Next.js 15.5.29, React 19, zod 4.6.7. `npm audit --omit=dev` finds 0 vulnerabilities. |
+| M-1 | Code ready (0052) | The creators guard is now an allow-list. A creator's own session can change only `bio`, `category_id`, `content_styles`, `languages` and the password-set stamp (set once). Verified on the replica: changing the rate band, email or status is refused, and service-role changes still work. |
+| M-2 | Code ready (0052) | A user session reads only the progress columns of `brief_creators`. The rate, notes and agreement links are revoked, and the site reads them with the service role after an ownership check: brand dashboard in `lib/data/brief.ts`, creator portal in `lib/data/deliverable.ts`. Creators no longer receive the rate or notes at all. Verified on the replica: brand and creator reads of the rate are refused, while progress reads, video submission and BCN's reads still work. |
+| M-3 | Fixed | Deactivating a brand, from admin or from its own settings, now blocks (bans) its Supabase login. The open session can't refresh, so it ends within the hour, and signing in again is refused. Reactivating unblocks it (`lib/loginBlock.ts`). |
+| M-4 | Fixed | Rate limits use a shared database counter (0046). Upstash is optional. |
+| M-5 | Fixed | `safeNext` (`lib/safeRedirect.ts`, unit tested) rejects backslashes and control characters, and resolves the path, which must stay on the site's own origin. |
+| M-6 | Fixed | Every account is created without a password and becomes usable only through a set-up link sent to its email, so only the real owner can use it. A self-serve brand's link is sent only after BCN approves it (M-10). |
+| M-7 | Fixed | The Content Security Policy is **enforced** on every page. It allows no outside scripts, frames or connections except Supabase, the listed video and document embeds and Vercel's preview toolbar, and sets `object-src 'none'`, `base-uri`, `form-action` and `frame-ancestors 'none'`. Inline scripts are still allowed, because Next.js needs them without per-request nonces; tightening that is a later improvement. Checked in the browser: no violations on the landing page, the sign-in and sign-up pages, admin pages, or a campaign with a creator's panel open. |
+| M-8 | Fixed | Every value a person types (names, brief titles, messages, notes, links) is escaped in all email templates (`lib/emails/escape.ts`). |
+| M-9 | Accepted for now | BCN decided on 2026-11-10 to show follower counts as given, with no label and no verification for now. Options for later: a bio code checked by the team, or Instagram's own login (needs a Meta app and its review). |
+| M-10 | Fixed | A brand that signs up on the site starts **inactive**. BCN is emailed, and setting the brand to Active in admin sends its set-up link. |
+| L-1 | Fixed | Email links use `NEXT_PUBLIC_SITE_URL`, then Vercel's own address, never the request's Origin header (`lib/siteUrl.ts`). Set `NEXT_PUBLIC_SITE_URL` once the domain is live, and keep the Supabase redirect allowlist exact. |
+| L-2 | Code ready (0052) | Signing out of admin records the time, and every admin session issued before it is refused, including copies of the cookie (`lib/admin/sessionCutoff.ts`). Removing a team member already took effect on their next request. |
+| L-3 | Fixed | Brand sign-up gives the same reply whether or not the email already has an account. Creator applications already did. |
+| L-4 | Fixed | Uploaded agreements, signed copies and reference files must start with real PDF, JPEG, PNG, WebP or HEIC bytes (`lib/fileSniff.ts`, unit tested). |
+| L-5 | Code ready (0052) | Bank account and PAN numbers are encrypted with AES-256-GCM before saving (`lib/payoutCrypto.ts`, unit tested). **Needs** `PAYOUT_ENCRYPTION_KEY` in Vercel, then `scripts/encrypt-payouts.mjs` run once for the existing rows. |
+| L-6 | Fixed | Added `Permissions-Policy`, `X-Frame-Options: DENY` and `frame-ancestors 'none'` on every page, including the landing page, and `poweredByHeader: false`. **Accepted:** Vercel's `Access-Control-Allow-Origin: *` on public pages, which sends no cookies and exposes nothing that isn't already public. |
+| L-7 | Fixed | Live: an anonymous read of `brief_target_categories` returns nothing. |
+| L-8 | Code ready (0052) | `purge_old_logs()` deletes email log rows after 12 months and activity after 24 months, run daily by pg_cron where it's available. The privacy policy (section 8) says so. |
+| I-6 | Accepted | Supabase session cookies are readable by JavaScript (the library default). The enforced CSP limits what injected script could do. |
 
-Medium, Low and Informational findings are unchanged.
+**Left for the BCN team:**
+1. Run migration `0052_security_medium_fixes.sql` in the Supabase SQL Editor.
+2. In Vercel, set `RESEND_API_KEY` and `RESEND_FROM_EMAIL` (admin sign-in codes are emailed), `PAYOUT_ENCRYPTION_KEY` and, once the domain is live, `NEXT_PUBLIC_SITE_URL`.
+3. Run `scripts/encrypt-payouts.mjs` once.
+4. If 0052 reports that pg_cron isn't available, turn on Cron in Supabase (Integrations → Cron) and run the migration's `do $$ … $$` block again.
+
+Every item on System health should then show green.

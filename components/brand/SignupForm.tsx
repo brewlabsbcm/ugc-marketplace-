@@ -63,7 +63,7 @@ export default function SignupForm() {
 
       <p className={styles.authHint}>
         <Mail size={14} aria-hidden="true" />
-        We&rsquo;ll email you a link to set a password — BCN reviews each brief before it goes live.
+        BCN checks each new brand account, then emails you a link to set your password.
       </p>
     </form>
   );

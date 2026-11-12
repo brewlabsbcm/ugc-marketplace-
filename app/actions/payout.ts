@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getCurrentCreator } from '@/lib/data/creator';
 import { payoutDetailsSchema, type PayoutDetailsInput } from '@/lib/schemas/payout';
 import { ROUTES } from '@/lib/routes';
+import { encryptPayoutValue } from '@/lib/payoutCrypto';
 import type { ActionResult } from '@/app/actions/auth';
 
 /**
@@ -25,9 +26,9 @@ export async function upsertPayoutDetails(input: PayoutDetailsInput): Promise<Ac
       creator_id: creator.id,
       account_holder_name: parsed.data.accountHolderName,
       bank_name: parsed.data.bankName,
-      account_number: parsed.data.accountNumber,
+      account_number: encryptPayoutValue(parsed.data.accountNumber),
       ifsc: parsed.data.ifsc,
-      pan_number: parsed.data.panNumber,
+      pan_number: encryptPayoutValue(parsed.data.panNumber),
     },
     { onConflict: 'creator_id' }
   );

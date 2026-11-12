@@ -1,6 +1,7 @@
 'use server';
 
 import { z } from 'zod';
+import { setLoginBlocked } from '@/lib/loginBlock';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 
@@ -56,6 +57,7 @@ export async function deactivateBrandAccount(): Promise<BrandSettingsResult> {
   const admin = createAdminClient();
   const { error } = await admin.from('brands').update({ status: 'inactive' }).eq('id', brand.id);
   if (error) return { ok: false, message: 'Could not deactivate the account.' };
+  await setLoginBlocked(admin, user.id, true);
 
   await supabase.auth.signOut();
   return { ok: true, message: 'Account deactivated.' };

@@ -7,19 +7,17 @@ import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
  * generated with `npm run admin:hash-password`. Nothing here ever holds a
  * plaintext password.
  *
- * Each admin also has an authenticator-app secret (`npm run admin:totp`),
- * also in an env var. Once it's set, signing in needs the 6-digit code too.
+ * Signing in also needs a 6-digit code emailed to the address
+ * (lib/admin/loginCode.ts).
  */
 const ADMIN_ACCOUNTS = [
   {
     email: 'dhruv@blackcoffee.media',
     passwordHashEnvVar: 'ADMIN_DHRUV_PASSWORD_HASH',
-    totpSecretEnvVar: 'ADMIN_DHRUV_TOTP_SECRET',
   },
   {
     email: 'nupur@blackcoffee.media',
     passwordHashEnvVar: 'ADMIN_NUPUR_PASSWORD_HASH',
-    totpSecretEnvVar: 'ADMIN_NUPUR_TOTP_SECRET',
   },
 ] as const;
 
@@ -57,11 +55,4 @@ export function verifyPasswordHash(stored: string, password: string): boolean {
   const derived = scryptSync(password, salt, expected.length);
 
   return derived.length === expected.length && timingSafeEqual(derived, expected);
-}
-
-/** The admin's authenticator secret (base32), or null if not set up yet. */
-export function adminTotpSecret(email: string): string | null {
-  const normalized = email.trim().toLowerCase();
-  const account = ADMIN_ACCOUNTS.find((a) => a.email === normalized);
-  return (account && process.env[account.totpSecretEnvVar]?.trim()) || null;
 }

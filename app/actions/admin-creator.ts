@@ -1,6 +1,6 @@
 'use server';
 
-import { headers } from 'next/headers';
+import { siteOrigin } from '@/lib/siteUrl';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { approvedEmail } from '@/lib/emails/creator';
@@ -103,7 +103,7 @@ export async function inviteCreator(creatorId: string): Promise<AdminCreatorEdit
     return { ok: false, message: 'Could not link their login. Nothing was sent.' };
   }
 
-  const origin = (await headers()).get('origin') ?? '';
+  const origin = await siteOrigin();
   const { data: link } = await admin.auth.admin.generateLink({
     type: 'recovery',
     email: creator.email,

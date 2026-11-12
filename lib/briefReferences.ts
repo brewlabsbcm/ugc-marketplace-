@@ -1,5 +1,6 @@
 import 'server-only';
 import type { createAdminClient } from '@/lib/supabase/admin';
+import { looksLike } from '@/lib/fileSniff';
 
 /**
  * Files a brand attaches to its brief (migration 0043): product photos, a
@@ -21,13 +22,14 @@ const TYPES: Record<string, string> = {
 
 type Admin = ReturnType<typeof createAdminClient>;
 
-export function checkReferenceFile(
+export async function checkReferenceFile(
   file: FormDataEntryValue | null
-): { ok: true; file: File; ext: string } | { ok: false; message: string } {
+): Promise<{ ok: true; file: File; ext: string } | { ok: false; message: string }> {
   if (!(file instanceof File) || file.size === 0) return { ok: false, message: 'Choose a file to attach.' };
   if (file.size > MAX_REFERENCE_BYTES) return { ok: false, message: `${file.name} is over 10 MB.` };
   const ext = TYPES[file.type];
   if (!ext) return { ok: false, message: `${file.name}: attach a photo (JPG, PNG, WebP, HEIC) or a PDF.` };
+  if (!(await looksLike(file, ext))) return { ok: false, message: `${file.name} doesn't look like a real ${ext.toUpperCase()} file.` };
   return { ok: true, file, ext };
 }
 

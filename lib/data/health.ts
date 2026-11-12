@@ -1,6 +1,6 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { ADMIN_EMAILS, adminTotpSecret } from '@/lib/admin/credentials';
+import { emailCodesEnabled } from '@/lib/admin/loginCode';
 
 export type HealthStatus = 'ok' | 'warning' | 'error';
 
@@ -46,6 +46,7 @@ const MIGRATIONS: [string, string][] = [
   ['m0049', '0049 send a request back'],
   ['m0050', '0050 more than one video per creator'],
   ['m0051', '0051 product returns'],
+  ['m0052', '0052 security fixes (rates hidden, creator edits limited, log clean-up)'],
 ];
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -102,12 +103,13 @@ export async function getSystemHealth(): Promise<SystemHealth> {
       group: 'Database',
       label: 'Migrations',
       status: missing.length ? 'error' : 'ok',
-      detail: missing.length ? `Not applied: ${missing.join(', ')}` : 'All applied, up to 0047',
+      detail: missing.length ? `Not applied: ${missing.join(', ')}` : `All applied, up to ${MIGRATIONS[MIGRATIONS.length - 1][0].slice(1)}`,
     });
     const security: [string, string, string][] = [
       ['creator_self_insert_closed', 'Creators can’t approve themselves', 'The old “creator creates own row” policy is back'],
       ['briefs_hidden_from_anon', 'Briefs hidden from the public', 'Anyone can read briefs with the public key'],
       ['brand_price_hidden', 'Brand price hidden from creators', 'Signed-in users can read max_budget'],
+      ['creator_rates_hidden', 'Creator rates hidden from brands', 'Signed-in users can read brief_creators.commercial_rate'],
       ['buckets_private', 'File storage private', 'A file bucket is public'],
     ];
     for (const [k, label, bad] of security) {
@@ -136,15 +138,37 @@ export async function getSystemHealth(): Promise<SystemHealth> {
   }
 
   // Admin sign-in
-  const noCode = ADMIN_EMAILS.filter((e) => !adminTotpSecret(e));
+  const codesOn = emailCodesEnabled();
+  const realSender = Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL);
   add({
-    key: 'totp',
+    key: 'login_codes',
     group: 'Security',
-    label: 'Owner sign-in codes',
-    status: noCode.length ? 'warning' : 'ok',
-    detail: noCode.length
-      ? `No authenticator code set up for ${noCode.join(', ')} (npm run admin:totp, then set the env var in Vercel)`
-      : 'Set up for both built-in owners',
+    label: 'Admin sign-in codes by email',
+    // Required on the live site (audit H-3): without it, admin is password only.
+    status: !codesOn ? 'error' : realSender ? 'ok' : 'warning',
+    detail: !codesOn
+      ? 'Turned off (ADMIN_EMAIL_CODES=off): admin sign-in is password only. Remove that env var once email works.'
+      : realSender
+        ? 'On: every admin sign-in needs the 6-digit code emailed to them'
+        : 'On, but email isn’t fully set up (RESEND_API_KEY and RESEND_FROM_EMAIL), so codes may not arrive',
+  });
+  add({
+    key: 'payout_key',
+    group: 'Security',
+    label: 'Bank details encrypted',
+    status: process.env.PAYOUT_ENCRYPTION_KEY ? 'ok' : 'warning',
+    detail: process.env.PAYOUT_ENCRYPTION_KEY
+      ? 'New bank details are saved encrypted (run scripts/encrypt-payouts.mjs once for older ones)'
+      : 'PAYOUT_ENCRYPTION_KEY isn’t set, so bank account and PAN numbers are saved as plain text',
+  });
+  add({
+    key: 'site_url',
+    group: 'Platform',
+    label: 'Site address for email links',
+    status: process.env.NEXT_PUBLIC_SITE_URL ? 'ok' : 'warning',
+    detail: process.env.NEXT_PUBLIC_SITE_URL
+      ? process.env.NEXT_PUBLIC_SITE_URL
+      : 'NEXT_PUBLIC_SITE_URL isn’t set, so links use the Vercel address. Set it when the domain is live.',
   });
   add({
     key: 'ratelimit',

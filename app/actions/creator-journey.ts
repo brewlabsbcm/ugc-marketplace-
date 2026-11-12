@@ -32,7 +32,7 @@ export async function uploadSignedAgreement(formData: FormData): Promise<UploadS
   if (!creator) return { ok: false, message: 'Your session has expired. Log in again.' };
 
   const briefId = String(formData.get('briefId') ?? '');
-  const checked = checkAgreementFile(formData.get('file'), 'signed');
+  const checked = await checkAgreementFile(formData.get('file'), 'signed');
   if (!checked.ok) return checked;
 
   const admin = createAdminClient();

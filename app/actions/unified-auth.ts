@@ -20,7 +20,7 @@ const credentialsSchema = z.object({
  * One login, for every role. Admin has no Supabase session at all (see
  * lib/admin/session.ts) — checked first since it's a fixed two-address
  * allowlist, signed in by lib/admin/signIn.ts exactly as /admin/login is
- * (attempt limits, authenticator code, sign-in alert). Everyone else goes through Supabase Auth exactly like
+ * (attempt limits, emailed sign-in code, sign-in alert). Everyone else goes through Supabase Auth exactly like
  * /creator/login and /brand/login already do; which dashboard they land on
  * is decided by which table (creators or brands) actually has a row for
  * the account that just signed in, not by anything the person picked.
@@ -44,7 +44,7 @@ export async function unifiedSignIn(_prev: ActionResult | null, formData: FormDa
   const { email, password, code } = parsed.data;
 
   if (await isStaffEmail(email)) {
-    const result = await signInAdmin(email, password, code);
+    const result = await signInAdmin(email, password, code, { resend: formData.get('resend') === '1' });
     if (!result.ok) return result;
     redirect(ROUTES.admin.creators);
   }

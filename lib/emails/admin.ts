@@ -46,3 +46,16 @@ export function staffInviteEmail(details: { name: string; invitedBy: string; rol
     `),
   };
 }
+
+/** The 6-digit code for signing in to admin (lib/admin/signIn.ts). */
+export function adminLoginCodeEmail(details: { code: string; ip: string }) {
+  return {
+    subject: `${details.code} is your BCN admin sign-in code`,
+    html: wrap(`
+      <p style="margin:0 0 16px;">Your code for signing in to BCN admin:</p>
+      <p style="margin:0 0 16px;font-size:32px;letter-spacing:0.2em;font-weight:600;">${escapeHtml(details.code)}</p>
+      <p style="margin:0 0 16px;font-size:14px;">It works for 10 minutes. Requested from IP address ${escapeHtml(details.ip)}.</p>
+      <p style="margin:0;">If you didn&rsquo;t just try to sign in, someone has your password: change it now and tell the team.</p>
+    `),
+  };
+}

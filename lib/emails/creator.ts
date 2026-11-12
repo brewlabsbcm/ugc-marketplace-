@@ -1,8 +1,10 @@
+import { escapeHtml } from './escape';
+
 function wrap(name: string, bodyHtml: string, ctaHtml = ''): string {
   return `
     <div style="font-family:-apple-system,Helvetica,Arial,sans-serif;max-width:480px;margin:0 auto;padding:32px 20px;color:#1a1a1a;">
       <p style="font-size:13px;letter-spacing:0.04em;text-transform:uppercase;color:#8a8a8a;margin:0 0 24px;">blackcoffee. UGC</p>
-      <p style="margin:0 0 16px;">Hi ${name},</p>
+      <p style="margin:0 0 16px;">Hi ${escapeHtml(name)},</p>
       ${bodyHtml}
       ${ctaHtml}
       <p style="margin:32px 0 0;font-size:13px;color:#8a8a8a;">— BCN</p>
@@ -38,7 +40,7 @@ export function approvedEmail(fullName: string, setupLink: string) {
       fullName,
       `<p style="margin:0 0 16px;">🎉 You're approved as a creator!</p>
        <p style="margin:0 0 24px;">Your creator account is now ready. Set your password to access your dashboard.</p>`,
-      `<a href="${setupLink}" style="display:inline-block;background:#1a1a1a;color:#fff;text-decoration:none;padding:12px 24px;border-radius:6px;font-size:14px;">Set up my account</a>`
+      `<a href="${escapeHtml(setupLink)}" style="display:inline-block;background:#1a1a1a;color:#fff;text-decoration:none;padding:12px 24px;border-radius:6px;font-size:14px;">Set up my account</a>`
     ),
   };
 }
@@ -58,7 +60,7 @@ export function shortlistedEmail(fullName: string, briefTitle: string) {
     subject: "You've been shortlisted for a new campaign",
     html: wrap(
       fullName,
-      `<p style="margin:0;">You've been shortlisted for <strong>${briefTitle}</strong>. Log in to your dashboard to see the details.</p>`
+      `<p style="margin:0;">You've been shortlisted for <strong>${escapeHtml(briefTitle)}</strong>. Log in to your dashboard to see the details.</p>`
     ),
   };
 }
@@ -68,9 +70,9 @@ export function mouReadyEmail(fullName: string, briefTitle: string, mouLink: str
     subject: 'Your campaign agreement is ready to sign',
     html: wrap(
       fullName,
-      `<p style="margin:0;">Your campaign agreement for <strong>${briefTitle}</strong> is ready. Log in, open My campaigns, download it, sign it and upload the signed copy. Your script unlocks once BCN accepts it.</p>`,
+      `<p style="margin:0;">Your campaign agreement for <strong>${escapeHtml(briefTitle)}</strong> is ready. Log in, open My campaigns, download it, sign it and upload the signed copy. Your script unlocks once BCN accepts it.</p>`,
       mouLink
-        ? `<a href="${mouLink}" style="display:inline-block;background:#1a1a1a;color:#fff;text-decoration:none;padding:12px 24px;border-radius:6px;font-size:14px;">View the agreement</a>`
+        ? `<a href="${escapeHtml(mouLink)}" style="display:inline-block;background:#1a1a1a;color:#fff;text-decoration:none;padding:12px 24px;border-radius:6px;font-size:14px;">View the agreement</a>`
         : ''
     ),
   };
@@ -81,7 +83,7 @@ export function signedAgreementAgainEmail(fullName: string, briefTitle: string, 
     subject: 'Please upload your signed agreement again',
     html: wrap(
       fullName,
-      `<p style="margin:0;">BCN needs a new signed copy of your agreement for <strong>${briefTitle}</strong>: ${note}</p><p style="margin:12px 0 0;">Log in, open My campaigns and upload it again.</p>`
+      `<p style="margin:0;">BCN needs a new signed copy of your agreement for <strong>${escapeHtml(briefTitle)}</strong>: ${escapeHtml(note)}</p><p style="margin:12px 0 0;">Log in, open My campaigns and upload it again.</p>`
     ),
   };
 }
@@ -92,7 +94,7 @@ export function signedAgreementUploadedNotifyEmail(creatorName: string, briefTit
     subject: `Signed agreement to check — ${creatorName}`,
     html: wrap(
       'team',
-      `<p style="margin:0;"><strong>${creatorName}</strong> uploaded their signed agreement for <strong>${briefTitle}</strong>. Open the brief in admin to check it and accept it, or ask for a new copy.</p>`
+      `<p style="margin:0;"><strong>${escapeHtml(creatorName)}</strong> uploaded their signed agreement for <strong>${escapeHtml(briefTitle)}</strong>. Open the brief in admin to check it and accept it, or ask for a new copy.</p>`
     ),
   };
 }
@@ -102,7 +104,7 @@ export function productShippedEmail(fullName: string, briefTitle: string, tracki
     subject: 'Your product has shipped',
     html: wrap(
       fullName,
-      `<p style="margin:0;">Your product for <strong>${briefTitle}</strong> is on its way.${tracking ? ` Tracking: ${tracking}.` : ''}</p>`
+      `<p style="margin:0;">Your product for <strong>${escapeHtml(briefTitle)}</strong> is on its way.${tracking ? ` Tracking: ${escapeHtml(tracking)}.` : ''}</p>`
     ),
   };
 }
@@ -112,7 +114,7 @@ export function scriptSharedEmail(fullName: string, briefTitle: string) {
     subject: 'Your script is ready',
     html: wrap(
       fullName,
-      `<p style="margin:0;">Your script for <strong>${briefTitle}</strong> is ready — log in to read it.</p>`
+      `<p style="margin:0;">Your script for <strong>${escapeHtml(briefTitle)}</strong> is ready — log in to read it.</p>`
     ),
   };
 }
@@ -125,8 +127,8 @@ export function revisionRequestedEmail(fullName: string, briefTitle: string, fee
     subject: 'Revisions requested on your video',
     html: wrap(
       fullName,
-      `<p style="margin:0 0 16px;">Revisions have been requested on your video for <strong>${briefTitle}</strong>.</p>
-       ${feedback ? `<p style="margin:0;color:#555;">"${feedback}"</p>` : ''}`
+      `<p style="margin:0 0 16px;">Revisions have been requested on your video for <strong>${escapeHtml(briefTitle)}</strong>.</p>
+       ${feedback ? `<p style="margin:0;color:#555;">"${escapeHtml(feedback)}"</p>` : ''}`
     ),
   };
 }
@@ -136,7 +138,7 @@ export function videoApprovedEmail(fullName: string, briefTitle: string) {
     subject: 'Your video is approved',
     html: wrap(
       fullName,
-      `<p style="margin:0;">Your video for <strong>${briefTitle}</strong> is approved. Nice work.</p>`
+      `<p style="margin:0;">Your video for <strong>${escapeHtml(briefTitle)}</strong> is approved. Nice work.</p>`
     ),
   };
 }
@@ -146,7 +148,7 @@ export function campaignCompletedEmail(fullName: string, briefTitle: string) {
     subject: 'Campaign complete',
     html: wrap(
       fullName,
-      `<p style="margin:0;"><strong>${briefTitle}</strong> is complete. Thanks for the work on this one.</p>`
+      `<p style="margin:0;"><strong>${escapeHtml(briefTitle)}</strong> is complete. Thanks for the work on this one.</p>`
     ),
   };
 }
@@ -156,7 +158,7 @@ export function paymentCompletedEmail(fullName: string, briefTitle: string) {
     subject: 'Payment sent',
     html: wrap(
       fullName,
-      `<p style="margin:0;">Your payment for <strong>${briefTitle}</strong> has been sent. That wraps up this campaign — thanks again for the work.</p>`
+      `<p style="margin:0;">Your payment for <strong>${escapeHtml(briefTitle)}</strong> has been sent. That wraps up this campaign — thanks again for the work.</p>`
     ),
   };
 }

@@ -12,7 +12,6 @@
     "test:watch": "vitest",
     "types:db": "supabase gen types typescript --linked > lib/database.types.ts",
     "admin:hash-password": "node scripts/hash-admin-password.mjs",
-    "admin:totp": "node scripts/admin-totp-secret.mjs",
     "reels": "node scripts/compress-reels.mjs"
   },
   "dependencies": {

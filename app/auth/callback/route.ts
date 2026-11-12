@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { safeNext } from '@/lib/safeRedirect';
 import { ROUTES } from '@/lib/routes';
 
 /**
@@ -17,20 +18,6 @@ import { ROUTES } from '@/lib/routes';
  * reaches a server route at all) can't be handled here — that one genuinely
  * needs the template changed, since no server code can read a fragment.
  */
-/**
- * `next` must be a same-origin relative path, never used as-is. `new
- * URL(absoluteUrl, base)` ignores `base` when the first argument is
- * already absolute, so an unvalidated `next` is an open redirect: a
- * `?next=https://evil.example` (or the protocol-relative `//evil.example`,
- * which browsers also treat as absolute) rides on this app's own domain
- * trust straight off it. Anything that doesn't start with exactly one `/`
- * falls back to the same default the caller would've gotten anyway.
- */
-function safeNext(rawNext: string | null): string {
-  if (rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//')) return rawNext;
-  return ROUTES.creator.dashboard;
-}
-
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const next = safeNext(searchParams.get('next'));

@@ -2,6 +2,7 @@
 
 import { z } from 'zod';
 import { headers } from 'next/headers';
+import { siteOrigin } from '@/lib/siteUrl';
 import { revalidatePath } from 'next/cache';
 import { getOwnerSession } from '@/lib/admin/guard';
 import { hashPassword, isAllowedAdminEmail } from '@/lib/admin/credentials';
@@ -24,7 +25,7 @@ const roleSchema = z.enum(['owner', 'team']);
 
 async function sendInvite(email: string, name: string, role: 'owner' | 'team', version: string, invitedBy: string) {
   const token = await createStaffInviteToken(email, version);
-  const origin = (await headers()).get('origin') ?? '';
+  const origin = await siteOrigin();
   const link = `${origin}${ROUTES.admin.setPassword}?token=${encodeURIComponent(token)}`;
   const mail = staffInviteEmail({ name, invitedBy, roleLabel: ROLE_LABEL[role], link });
   return sendEmail(email, mail.subject, mail.html);

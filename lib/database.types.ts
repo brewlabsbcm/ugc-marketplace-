@@ -49,6 +49,12 @@ export interface Database {
         Update: { user_id?: string; email?: string; created_at?: string };
         Relationships: [];
       };
+      admin_session_cutoffs: {
+        Row: { email: string; signed_out_at: string };
+        Insert: { email: string; signed_out_at?: string };
+        Update: { email?: string; signed_out_at?: string };
+        Relationships: [];
+      };
       categories: {
         Row: { id: string; slug: string; label: string; sort_order: number; is_active: boolean };
         Insert: { id?: string; slug: string; label: string; sort_order?: number; is_active?: boolean };

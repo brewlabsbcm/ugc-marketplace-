@@ -135,7 +135,7 @@ export async function uploadAgreement(formData: FormData): Promise<JourneyAction
   const briefId = String(formData.get('briefId') ?? '');
   const creatorId = String(formData.get('creatorId') ?? '');
   const brandId = String(formData.get('brandId') ?? '');
-  const checked = checkAgreementFile(formData.get('file'), 'agreement');
+  const checked = await checkAgreementFile(formData.get('file'), 'agreement');
   if (!checked.ok) return checked;
 
   const admin = createAdminClient();
