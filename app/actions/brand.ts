@@ -7,6 +7,7 @@ import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
 import { ROUTES } from '@/lib/routes';
+import { emailTakenAdminMessage, findEmailUse } from '@/lib/emailUse';
 
 export interface BrandActionResult {
   ok: boolean;
@@ -34,6 +35,9 @@ export async function createBrand(
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
   const admin = createAdminClient();
+
+  const inUse = await findEmailUse(parsed.data.contactEmail);
+  if (inUse) return { ok: false, message: emailTakenAdminMessage(inUse) };
 
   const { data: created, error: createError } = await admin.auth.admin.createUser({
     email: parsed.data.contactEmail,
@@ -90,6 +94,11 @@ export async function updateBrand(
     .eq('id', brandId)
     .maybeSingle();
   if (fetchError || !brand) return { ok: false, message: 'Brand not found.' };
+
+  if (parsed.data.contactEmail !== brand.contact_email) {
+    const inUse = await findEmailUse(parsed.data.contactEmail, { brandId });
+    if (inUse) return { ok: false, message: emailTakenAdminMessage(inUse) };
+  }
 
   if (brand.auth_user_id && parsed.data.contactEmail !== brand.contact_email) {
     const { error: emailError } = await admin.auth.admin.updateUserById(brand.auth_user_id, {

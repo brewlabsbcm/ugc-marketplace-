@@ -9,6 +9,7 @@ import { brandSignedUpUpdate } from '@/lib/teamUpdates';
 import { adminLink, notifyTeam } from '@/lib/notifyTeam';
 import { ROUTES } from '@/lib/routes';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { EMAIL_TAKEN_PUBLIC, findEmailUse } from '@/lib/emailUse';
 
 export interface BrandAuthResult {
   ok: boolean;
@@ -112,6 +113,11 @@ export async function brandSignUp(_prev: BrandAuthResult | null, formData: FormD
 
   const admin = createAdminClient();
 
+  // One email, one role (lib/emailUse.ts): an admin's, a creator's or
+  // another brand's email can't sign up. This says so plainly, by request
+  // (DECISIONS.md 2026-11-13), instead of the same reply either way.
+  if (await findEmailUse(parsed.data.contactEmail)) return { ok: false, message: EMAIL_TAKEN_PUBLIC };
+
   // No password, and no working account yet (audit M-6, M-10): the brand
   // starts inactive, BCN is told, and the set-up link is only emailed when
   // BCN activates it (updateBrand in app/actions/brand.ts). Only the real
@@ -123,7 +129,7 @@ export async function brandSignUp(_prev: BrandAuthResult | null, formData: FormD
 
   if (createError || !created.user) {
     const exists = createError?.message?.toLowerCase().includes('already');
-    return exists ? done : { ok: false, message: 'Could not create your account. Try again.' };
+    return { ok: false, message: exists ? EMAIL_TAKEN_PUBLIC : 'Could not create your account. Try again.' };
   }
 
   const { error: brandError } = await admin.from('brands').insert({

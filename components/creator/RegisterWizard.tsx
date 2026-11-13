@@ -11,7 +11,7 @@ import SelectField from '@/components/shared/SelectField';
 import { OptionTileGroup, type Option } from '@/components/shared/OptionTile';
 import SocialProfilesField from './SocialProfilesField';
 import SampleLinksField from './SampleLinksField';
-import { submitApplication } from '@/app/actions/application';
+import { checkApplicationEmail, submitApplication } from '@/app/actions/application';
 import { useConfirm } from '@/components/shared/useConfirm';
 import {
   creatorApplicationSchema,
@@ -60,6 +60,7 @@ export default function RegisterWizard({
   const [step, setStep] = useState(0);
   const [submitError, setSubmitError] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [confirm, confirmDialog] = useConfirm();
 
@@ -69,6 +70,7 @@ export default function RegisterWizard({
     handleSubmit,
     trigger,
     getValues,
+    setError,
     formState: { errors },
   } = useForm<CreatorApplicationInput, unknown, CreatorApplication>({
     resolver: zodResolver(creatorApplicationSchema),
@@ -103,6 +105,16 @@ export default function RegisterWizard({
     setSubmitError('');
     const valid = await trigger(STEP_FIELDS[step]);
     if (!valid) return;
+    // One email, one role: say it's taken here, not after the last step.
+    if (step === 0) {
+      setChecking(true);
+      const email = await checkApplicationEmail(getValues('email')).catch(() => ({ ok: true, message: '' }));
+      setChecking(false);
+      if (!email.ok) {
+        setError('email', { message: email.message }, { shouldFocus: true });
+        return;
+      }
+    }
     setStep((s) => s + 1);
   };
 
@@ -386,8 +398,8 @@ export default function RegisterWizard({
               {isPending ? 'Submitting' : 'Submit'}
             </Button>
           ) : (
-            <Button variant="primary" arrow onClick={goNext}>
-              Next
+            <Button variant="primary" arrow onClick={goNext} disabled={checking}>
+              {checking ? 'Checking…' : 'Next'}
             </Button>
           )}
         </div>

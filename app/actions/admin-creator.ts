@@ -8,6 +8,7 @@ import { sendEmail } from '@/lib/email';
 import { getAdminSession } from '@/lib/admin/guard';
 import { adminCreatorEditSchema, type AdminCreatorEditInput } from '@/lib/schemas/creator';
 import { ROUTES } from '@/lib/routes';
+import { emailTakenAdminMessage, findEmailUse } from '@/lib/emailUse';
 
 export interface AdminCreatorEditResult {
   ok: boolean;
@@ -31,6 +32,11 @@ export async function updateCreatorProfile(
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
   const supabase = createAdminClient();
+
+  if (parsed.data.email) {
+    const inUse = await findEmailUse(parsed.data.email, { creatorId });
+    if (inUse) return { ok: false, message: emailTakenAdminMessage(inUse) };
+  }
 
   const { error } = await supabase
     .from('creators')
@@ -90,6 +96,8 @@ export async function inviteCreator(creatorId: string): Promise<AdminCreatorEdit
   if (creator.auth_user_id) return { ok: false, message: 'They already have a login.' };
   if (!creator.email) return { ok: false, message: 'Add their email first (Edit profile).' };
   if (creator.status !== 'approved') return { ok: false, message: 'Only approved creators can be invited.' };
+  const inUse = await findEmailUse(creator.email, { creatorId: creator.id });
+  if (inUse) return { ok: false, message: emailTakenAdminMessage(inUse) };
 
   const { data: created, error: createError } = await admin.auth.admin.createUser({ email: creator.email, email_confirm: true });
   if (createError || !created.user) {

@@ -9,6 +9,7 @@ import { applicationReceivedEmail } from '@/lib/emails/creator';
 import { newCreatorApplicationUpdate } from '@/lib/teamUpdates';
 import { adminLink, notifyTeam } from '@/lib/notifyTeam';
 import { ROUTES } from '@/lib/routes';
+import { EMAIL_TAKEN_PUBLIC, findEmailUse } from '@/lib/emailUse';
 
 export interface SubmitResult {
   ok: boolean;
@@ -48,6 +49,10 @@ export async function submitApplication(input: CreatorApplication): Promise<Subm
   const application = parsed.data;
   const admin = createAdminClient();
 
+  // One email, one role (lib/emailUse.ts): an admin's, a brand's or another
+  // creator's email can't apply.
+  if (await findEmailUse(application.email)) return { ok: false, message: EMAIL_TAKEN_PUBLIC };
+
   const { data: created, error: createError } = await admin.auth.admin.createUser({
     email: application.email,
     email_confirm: true,
@@ -61,10 +66,7 @@ export async function submitApplication(input: CreatorApplication): Promise<Subm
     // already applied). A genuine returning applicant is still pointed at
     // logging in, just without the app confirming their email specifically
     // is the reason.
-    return {
-      ok: false,
-      message: "Could not submit the application — if you've already applied, log in instead.",
-    };
+    return { ok: false, message: EMAIL_TAKEN_PUBLIC };
   }
 
   // Deletes the auth user, which cascades to the creators row and
@@ -143,4 +145,17 @@ export async function submitApplication(input: CreatorApplication): Promise<Subm
   await notifyTeam(newCreatorApplicationUpdate(application.fullName, await adminLink(`${ROUTES.admin.creators}/${creator.id}`)));
 
   return { ok: true, message: 'Application received.' };
+}
+
+/**
+ * Step 1 of the application checks the email straight away, so a creator
+ * isn't told it's taken only after filling in every step. Rate limited
+ * separately from submitting.
+ */
+export async function checkApplicationEmail(email: string): Promise<SubmitResult> {
+  const ip = getClientIp(await headers());
+  const rateLimit = await checkRateLimit(`apply-email:${ip}`, 20, 600);
+  if (!rateLimit.allowed) return { ok: true, message: '' };
+  if (typeof email !== 'string' || email.length > 320) return { ok: true, message: '' };
+  return (await findEmailUse(email)) ? { ok: false, message: EMAIL_TAKEN_PUBLIC } : { ok: true, message: '' };
 }

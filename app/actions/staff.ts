@@ -14,6 +14,7 @@ import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
 import { ROUTES } from '@/lib/routes';
+import { emailTakenAdminMessage, findEmailUse } from '@/lib/emailUse';
 
 export interface StaffActionResult {
   ok: boolean;
@@ -45,6 +46,13 @@ export async function addStaffMember(input: z.input<typeof addSchema>): Promise<
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const { name, email, role } = parsed.data;
   if (isAllowedAdminEmail(email)) return { ok: false, message: 'That person is already a built-in owner.' };
+  const inUse = await findEmailUse(email);
+  if (inUse) {
+    return {
+      ok: false,
+      message: inUse.role === 'admin' ? 'That email is already on the team.' : emailTakenAdminMessage(inUse),
+    };
+  }
 
   const { error } = await createAdminClient().from('staff_accounts').insert({ name, email, role, invited_by: session.email });
   if (error) {

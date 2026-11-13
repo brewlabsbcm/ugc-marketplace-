@@ -693,3 +693,11 @@ A creator's panel has no general "Products and notes" form any more. **Products*
 - `scripts/check-secrets.mjs` looks for keys (Supabase JWT and `sb_secret_`, Resend, Slack webhooks and tokens, GitHub, AWS, Google, Upstash, private keys, admin password hashes, `SECRET=`/`TOKEN=`/`_HASH=`-style lines with a real value) and refuses any `.env` file except `.env.example`. It prints where, never the value. `secret-scan:allow` on a line skips it (used for the two fake test secrets).
 - Runs by itself, with no setup: before every commit through `.githooks/pre-commit`, switched on by `npm install` (the `prepare` script sets `core.hooksPath`), and on GitHub for every push and pull request (`.github/workflows/secret-scan.yml`, Node built-ins only).
 - `npm run secrets:check` scans every tracked file by hand.
+
+## 2026-11-13: One email, one role
+
+- **Rule**: an email used by an admin (built-in or team member), a brand or a creator can't be used for another role. `lib/emailUse.ts` (`findEmailUse`) checks staff_accounts, the built-in admins, brands.contact_email and creators.email, case-insensitively.
+- **Where**: the creator application (checked when leaving step 1, and again on submit), brand sign-up, admin creating or editing a brand, admin editing or inviting a creator, and adding a team member. Editing a record doesn't count its own email as taken.
+- **Why**: Supabase Auth already kept brands and creators apart (one login per email), but admins aren't Supabase logins, so an admin's email could apply as a creator or sign up as a brand.
+- **Messages**: the public forms now say plainly "This email is already registered with BCN…", by request. This replaces the same-reply-either-way behaviour from audit L-3, so these forms do reveal whether an email is registered; the existing rate limits (5 sign-ups per hour, 5 applications and 20 email checks per 10 minutes, per IP) still apply. Admin screens name who has the email.
+- Emails already shared before this rule are left as they are.
