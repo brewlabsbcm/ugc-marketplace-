@@ -60,21 +60,26 @@
     transform 0.55s cubic-bezier(0.19, 1, 0.22, 1);
 }
 
-.row:hover {
+ /* Unclickable rows (Application to payout): no hover movement. */
+.plain {
+  cursor: default;
+}
+
+.row:not(.plain):hover {
   border-top-color: color-mix(in srgb, var(--lp-accent) 55%, transparent);
 }
 
-.row:hover .k {
+.row:not(.plain):hover .k {
   transform: translateX(5px);
   color: var(--lp-ink);
 }
 
-.row:hover .title {
+.row:not(.plain):hover .title {
   transform: translateX(16px);
   color: var(--lp-accent-text);
 }
 
-.row:hover .say {
+.row:not(.plain):hover .say {
   color: var(--lp-ink);
   transform: translateX(-6px);
 }

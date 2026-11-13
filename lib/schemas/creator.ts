@@ -31,7 +31,9 @@ export const SOCIAL_PLATFORMS = [
 export const socialProfileSchema = z
   .object({
     platform: z.enum(SOCIAL_PLATFORMS),
-    handle: z.string().trim().min(1, 'Handle is required.').max(200),
+    // Empty is allowed here: an added platform left blank is dropped below,
+    // and Instagram's own check says 'Handle is required.'
+    handle: z.string().trim().max(200),
     followerCount: z
       .number()
       .int()
@@ -45,6 +47,7 @@ export const socialProfileSchema = z
     handle: normaliseHandle(profile.platform, profile.handle),
   }))
   .superRefine((profile, ctx) => {
+    if (!profile.handle && profile.platform !== 'instagram') return;
     const problem = validateHandle(profile.platform, profile.handle);
     if (problem) {
       ctx.addIssue({ code: 'custom', message: problem, path: ['handle'] });
@@ -59,7 +62,10 @@ const socialProfilesSchema = z
   .refine(
     (rows) => new Set(rows.map((r) => r.platform)).size === rows.length,
     'Each platform only once.'
-  );
+  )
+  // A platform added with "Add another profile" and left blank is skipped,
+  // not an error: it was never filled in, so there's nothing to save.
+  .transform((rows) => rows.filter((r) => r.handle || r.platform === 'instagram'));
 
 /** Optional, and capped at three by the same rule the database enforces. */
 const sampleLinksSchema = z

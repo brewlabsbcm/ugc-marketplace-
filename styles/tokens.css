@@ -13,8 +13,8 @@
 
   /* ---- Color: text ----------------------------------------------------*/
   --bcm-crema: #ede6dc; /* primary text */
-  --bcm-ash: #978d83; /* secondary text */
-  --bcm-ash-dim: #6b625b; /* tertiary / disabled */
+  --bcm-ash: #c2b9ae; /* secondary text (raised for contrast 2026-11-13) */
+  --bcm-ash-dim: #a39a90; /* tertiary: still readable on black */
 
   /* ---- Color: accent ----------------------------------------------- */
   --bcm-accent: #c4a370;

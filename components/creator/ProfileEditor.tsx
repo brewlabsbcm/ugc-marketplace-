@@ -16,6 +16,7 @@ import {
   type CreatorProfileInput,
 } from '@/lib/schemas/creator';
 import { LANGUAGES } from '@/lib/languages';
+import { rowErrors } from '@/lib/rowErrors';
 import type { Category, ContentStyle, PayoutDetails, ShippingAddress } from '@/lib/types';
 import styles from './creator.module.css';
 
@@ -64,12 +65,8 @@ export default function ProfileEditor({
   const categoryOptions: Option[] = categories.map((c) => ({ value: c.id, label: c.label }));
   const styleOptions: Option[] = contentStyles.map((s) => ({ value: s.slug, label: s.label }));
 
-  const socialErrors = Array.isArray(errors.socialProfiles)
-    ? Object.fromEntries(errors.socialProfiles.map((e, i) => [i, e?.handle?.message]))
-    : undefined;
-  const sampleErrors = Array.isArray(errors.sampleLinks)
-    ? Object.fromEntries(errors.sampleLinks.map((e, i) => [i, e?.message]))
-    : undefined;
+  const socialErrors = rowErrors<{ handle?: { message?: string } }>(errors.socialProfiles, (e) => e.handle?.message);
+  const sampleErrors = rowErrors<{ message?: string }>(errors.sampleLinks, (e) => e.message);
 
   return (
     <>

@@ -13,7 +13,7 @@ import landing from './landing.module.css';
 import styles from './LandingHeader.module.css';
 
 /**
- * Wordmark and the Create / Connect / Login tabs
+ * Wordmark and the Creators / Brands / Login tabs
  * left; theme switch and the one action for the side being shown right. Creator and Brand switch the page's view (Creator is
  * the default); the active one carries the accent and underline. Clear
  * over the hero, frosted once the page moves.
@@ -65,7 +65,7 @@ export default function LandingHeader({
             className={cx(styles.tab, view === 'creator' && styles.tabActive)}
             aria-current={view === 'creator' ? 'location' : undefined}
           >
-            Create
+            Creators
           </ViewLink>
           <span className={styles.slash} aria-hidden="true">
             /
@@ -75,7 +75,7 @@ export default function LandingHeader({
             className={cx(styles.tab, view === 'brand' && styles.tabActive)}
             aria-current={view === 'brand' ? 'location' : undefined}
           >
-            Connect
+            Brands
           </ViewLink>
           <span className={styles.slash} aria-hidden="true">
             /

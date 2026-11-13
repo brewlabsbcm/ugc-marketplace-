@@ -1,12 +1,14 @@
 'use client';
 
 import { createContext, useContext, type MouseEvent, type ReactNode } from 'react';
+import { ROUTES } from '@/lib/routes';
 
 /**
  * The landing page is two views behind the header's tabs: Creator (the
  * default) and Brand. The hero is shared; everything below it belongs to
- * one view or the other. The view is kept in the URL as `?view=brand`, so
- * a brand link can be shared.
+ * one view or the other. Each has its own address: `/` for creators and
+ * `/brands` for brands (app/brands/page.tsx), so a brand link can be
+ * shared. Old `/?view=brand` and `/for-brands` links still open Brands.
  */
 export type LandingView = 'creator' | 'brand';
 
@@ -15,7 +17,7 @@ export type LandingView = 'creator' | 'brand';
 export const BRAND_SECTIONS = ['brands', 'services', 'process', 'contact'];
 
 export function viewHref(view: LandingView, anchor?: string) {
-  return `${view === 'brand' ? '/?view=brand' : '/'}${anchor ? `#${anchor}` : ''}`;
+  return `${view === 'brand' ? ROUTES.brands : ROUTES.home}${anchor ? `#${anchor}` : ''}`;
 }
 
 type Ctx = {

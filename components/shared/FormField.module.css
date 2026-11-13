@@ -76,3 +76,25 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* SelectField: the native arrow is replaced by an icon so it matches the
+   text inputs on every browser. */
+.select {
+  appearance: none;
+  padding-right: 2.6rem;
+  cursor: pointer;
+}
+
+.select option {
+  background: var(--bcm-roast);
+  color: var(--bcm-crema);
+}
+
+.selectIcon {
+  position: absolute;
+  top: 50%;
+  right: 0.9rem;
+  transform: translateY(-50%);
+  color: var(--bcm-ash);
+  pointer-events: none;
+}

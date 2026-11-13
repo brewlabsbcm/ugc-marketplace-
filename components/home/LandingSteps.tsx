@@ -1,31 +1,31 @@
 import Link from 'next/link';
-import { ROUTES } from '@/lib/routes';
 import styles from './LandingSteps.module.css';
 
-export type StepItem = { title: string; say: string };
+export type StepItem = { title: string; say?: string };
 
 const CREATOR_STEPS: StepItem[] = [
-  { title: 'You apply', say: 'Your handle, portfolio or links to your best work.' },
-  { title: 'You go on the roster', say: 'Open briefs land here first — you decide which to chase.' },
-  { title: 'A brief that fits lands', say: 'Only when the category, language and format are already yours' },
-  { title: 'You shoot, we hold the client', say: 'Scope, revisions and rights fixed before the camera comes out.' },
-  { title: "You're paid in fifteen days", say: 'You invoice us, not the brand.' },
+  { title: 'You apply' },
+  { title: 'You go on the roster' },
+  { title: 'A brief that fits lands' },
+  { title: 'You shoot, we hold the client' },
+  { title: "You're paid in fifteen days" },
 ];
 
 /**
- * A numbered list of big rows, each a link: title left, a short mono note
- * right. Restored from the previous landing page as the creator's
- * "Application to payout" (the default, every row a way into the
- * application); the Brand view's services use it too, linking to the
- * contact form. A `#` href stays a plain anchor so Lenis glides to it.
+ * A numbered list of big rows: title left, an optional short mono note
+ * right. The creator's "Application to payout" (the default) is titles
+ * only and not clickable. The Brand view's services pass notes and
+ * `href="#contact"`, so each row links to the contact form; a `#` href
+ * stays a plain anchor so Lenis glides to it.
  */
 export default function LandingSteps({
   eyebrow = 'Application to payout',
   items = CREATOR_STEPS,
-  href = ROUTES.becomeCreator,
+  href,
 }: {
   eyebrow?: string;
   items?: StepItem[];
+  /** Where every row links. Leave out for plain, unclickable rows. */
   href?: string;
 }) {
   return (
@@ -37,12 +37,14 @@ export default function LandingSteps({
             <>
               <span className={styles.k}>{String(i + 1).padStart(2, '0')}</span>
               <h3 className={styles.title}>{item.title}</h3>
-              <span className={styles.say}>{item.say}</span>
+              {item.say && <span className={styles.say}>{item.say}</span>}
             </>
           );
           return (
             <li key={item.title}>
-              {href.startsWith('#') ? (
+              {!href ? (
+                <div className={`${styles.row} ${styles.plain}`}>{content}</div>
+              ) : href.startsWith('#') ? (
                 <a href={href} className={styles.row}>
                   {content}
                 </a>

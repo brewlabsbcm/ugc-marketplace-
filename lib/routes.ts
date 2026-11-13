@@ -8,6 +8,8 @@ export const ROUTES = {
   becomeCreator: '/become-a-creator',
   becomeCreatorApply: '/become-a-creator/apply',
   forBrands: '/for-brands',
+  /** The landing page's Brands view, at its own address. */
+  brands: '/brands',
   privacy: '/privacy',
   terms: '/terms',
 

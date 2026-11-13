@@ -194,3 +194,16 @@
   padding: var(--space-8) 0;
   color: var(--bcm-ash);
 }
+
+/* Gender and age group side by side; stacked on phones. */
+.duo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+@media (max-width: 560px) {
+  .duo {
+    grid-template-columns: 1fr;
+  }
+}

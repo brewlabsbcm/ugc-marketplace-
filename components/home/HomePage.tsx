@@ -45,11 +45,11 @@ const SIDE_REEL_EXCLUDED = new Set(['ugc4', 'ugc5', 'ugc6']);
  *
  * LandingRoot carries the theme: tokens, data-theme and the switch.
  */
-export default function HomePage({ reels }: { reels: Reel[] }) {
+export default function HomePage({ reels, initialView = 'creator' }: { reels: Reel[]; initialView?: LandingView }) {
   const [loaderCleared, setLoaderCleared] = useState(false);
   const [chromeReady, setChromeReady] = useState(false);
 
-  const [view, setView] = useState<LandingView>('creator');
+  const [view, setView] = useState<LandingView>(initialView);
   /** Where to scroll once the next view has rendered: a section id, or
    *  null for the top. Undefined when nothing is waiting. */
   const pendingScroll = useRef<string | null | undefined>(undefined);
@@ -79,14 +79,18 @@ export default function HomePage({ reels }: { reels: Reel[] }) {
   const onLoaderCleared = useCallback(() => setLoaderCleared(true), []);
   const onChromeReady = useCallback(() => setChromeReady(true), []);
 
-  // Arrival: ?view=brand, or a hash for a brand section, opens the Brand
-  // view. Read after mount so the server render (always Creator) hydrates
-  // cleanly; the loader covers the swap.
+  // Arrival on `/` from an old brand link (?view=brand, or a hash for a
+  // brand section): open Brands and show its own address, /brands. Read
+  // after mount so the server render hydrates cleanly; the loader covers
+  // the swap.
   useEffect(() => {
+    if (initialView === 'brand') return;
     const hash = window.location.hash.slice(1);
     const brand = new URLSearchParams(window.location.search).get('view') === 'brand' || BRAND_SECTIONS.includes(hash);
-    if (brand) setView('brand');
-  }, []);
+    if (!brand) return;
+    window.history.replaceState(null, '', viewHref('brand', hash || undefined));
+    setView('brand');
+  }, [initialView]);
 
   // The section in the arrival hash did not exist when the browser looked
   // for it, and the loader holds the page still anyway: go there once the

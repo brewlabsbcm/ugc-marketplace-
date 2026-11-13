@@ -11,4 +11,4 @@ export const SERVICES = [
   'Something else',
 ] as const;
 
-export const BUDGETS = ['Under ₹50k', '₹50k to ₹2L', '₹2L to ₹5L', 'Above ₹5L', 'Not sure yet'] as const;
+export const BUDGETS = ['₹25k to ₹50k', '₹50k to ₹2L', '₹2L to ₹5L', 'Above ₹5L', 'Not sure yet'] as const;

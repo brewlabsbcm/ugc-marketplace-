@@ -7,6 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Check } from 'lucide-react';
 import Button from '@/components/shared/Button';
 import FormField from '@/components/shared/FormField';
+import SelectField from '@/components/shared/SelectField';
 import { OptionTileGroup, type Option } from '@/components/shared/OptionTile';
 import SocialProfilesField from './SocialProfilesField';
 import SampleLinksField from './SampleLinksField';
@@ -21,6 +22,7 @@ import { AGE_GROUP_OPTIONS, EQUIPMENT_OPTIONS, GENDER_OPTIONS, TURNAROUND_OPTION
 import { LANGUAGES } from '@/lib/languages';
 import { ROUTES } from '@/lib/routes';
 import { cx } from '@/lib/utils';
+import { rowErrors } from '@/lib/rowErrors';
 import type { Category, ContentStyle } from '@/lib/types';
 import styles from './RegisterWizard.module.css';
 
@@ -119,15 +121,12 @@ export default function RegisterWizard({
   const categoryOptions: Option[] = categories.map((c) => ({ value: c.id, label: c.label }));
   const styleOptions: Option[] = contentStyles.map((s) => ({ value: s.slug, label: s.label }));
 
-  const socialErrors = Array.isArray(errors.socialProfiles)
-    ? Object.fromEntries(
-        errors.socialProfiles.map((entry, i) => [i, entry?.handle?.message ?? entry?.followerCount?.message])
-      )
-    : undefined;
+  const socialErrors = rowErrors<{ handle?: { message?: string }; followerCount?: { message?: string } }>(
+    errors.socialProfiles,
+    (entry) => entry.handle?.message ?? entry.followerCount?.message
+  );
 
-  const sampleErrors = Array.isArray(errors.sampleLinks)
-    ? Object.fromEntries(errors.sampleLinks.map((entry, i) => [i, entry?.message]))
-    : undefined;
+  const sampleErrors = rowErrors<{ message?: string }>(errors.sampleLinks, (entry) => entry.message);
 
   if (submitted) {
     return (
@@ -184,41 +183,22 @@ export default function RegisterWizard({
               <FormField label="Phone / WhatsApp" type="tel" placeholder="+91" error={errors.phone?.message} {...register('phone')} />
               <FormField label="Email" type="email" placeholder="you@email.com" error={errors.email?.message} {...register('email')} />
 
-              <fieldset className={styles.group}>
-                <legend className={styles.groupLabel}>Gender</legend>
-                <Controller
-                  control={control}
-                  name="gender"
-                  render={({ field }) => (
-                    <OptionTileGroup
-                      label="Gender"
-                      options={GENDER_OPTIONS.map((o) => ({ ...o }))}
-                      value={field.value ?? ''}
-                      multiple={false}
-                      onChange={field.onChange}
-                    />
-                  )}
+              <div className={styles.duo}>
+                <SelectField
+                  label="Gender"
+                  placeholder="Choose your gender"
+                  options={GENDER_OPTIONS}
+                  error={errors.gender?.message}
+                  {...register('gender', { setValueAs: (v) => v || undefined })}
                 />
-                {errors.gender && <p className={styles.error}>{errors.gender.message}</p>}
-              </fieldset>
-
-              <fieldset className={styles.group}>
-                <legend className={styles.groupLabel}>Age group</legend>
-                <Controller
-                  control={control}
-                  name="ageGroup"
-                  render={({ field }) => (
-                    <OptionTileGroup
-                      label="Age group"
-                      options={AGE_GROUP_OPTIONS.map((o) => ({ ...o }))}
-                      value={field.value ?? ''}
-                      multiple={false}
-                      onChange={field.onChange}
-                    />
-                  )}
+                <SelectField
+                  label="Age group"
+                  placeholder="Choose your age group"
+                  options={AGE_GROUP_OPTIONS}
+                  error={errors.ageGroup?.message}
+                  {...register('ageGroup', { setValueAs: (v) => v || undefined })}
                 />
-                {errors.ageGroup && <p className={styles.error}>{errors.ageGroup.message}</p>}
-              </fieldset>
+              </div>
 
               <FormField
                 label="Who referred you to BlackCoffee Media?"
