@@ -1,7 +1,7 @@
 'use server';
 
 import { ADMIN_SESSION_ENDED } from '@/lib/auth/messages';
-import { siteOrigin } from '@/lib/siteUrl';
+import { passwordLink } from '@/lib/auth/passwordLink';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { approvedEmail } from '@/lib/emails/creator';
@@ -112,13 +112,7 @@ export async function inviteCreator(creatorId: string): Promise<AdminCreatorEdit
     return { ok: false, message: 'Could not link their login. Nothing was sent.' };
   }
 
-  const origin = await siteOrigin();
-  const { data: link } = await admin.auth.admin.generateLink({
-    type: 'recovery',
-    email: creator.email,
-    options: { redirectTo: `${origin}/auth/callback?next=${ROUTES.creator.createPassword}` },
-  });
-  const actionLink = link?.properties?.action_link;
+  const actionLink = await passwordLink(admin, creator.email, ROUTES.creator.createPassword);
   const mail = actionLink ? approvedEmail(creator.full_name, actionLink) : null;
   const sent = mail ? await sendEmail(creator.email, mail.subject, mail.html, { context: { creatorId: creator.id } }) : false;
 

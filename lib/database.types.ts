@@ -40,6 +40,15 @@ export type SocialPlatform =
   | 'snapchat'
   | 'website';
 
+/** Migration 0057. */
+export type CampaignStatus = 'draft' | 'requested' | 'live' | 'completed' | 'cancelled';
+export type OfferState = 'offered' | 'countered' | 'accepted' | 'declined' | 'withdrawn' | 'expired';
+export type OfferParty = 'bcn' | 'creator';
+export type OfferOutcome = 'accepted' | 'declined' | 'countered' | 'withdrawn' | 'expired' | 'superseded';
+export type InvoiceStatus = 'sent' | 'returned' | 'approved' | 'paid' | 'void';
+export type PaymentMethod = 'bank_transfer' | 'payout';
+export type PaymentStatus = 'initiated' | 'paid' | 'failed';
+
 export interface Database {
   public: {
     Tables: {
@@ -257,6 +266,8 @@ export interface Database {
           product_units: number | null;
           product_return: boolean;
           reference_links: string[];
+          campaign_id: string;
+          videos_wanted: number | null;
         };
         Insert: {
           id?: string;
@@ -285,6 +296,9 @@ export interface Database {
           product_units?: number | null;
           product_return?: boolean;
           reference_links?: string[];
+          /** Filled by the database (migration 0057) when left out: a campaign of its own. */
+          campaign_id?: string;
+          videos_wanted?: number | null;
         };
         Update: {
           id?: string;
@@ -313,6 +327,8 @@ export interface Database {
           product_units?: number | null;
           product_return?: boolean;
           reference_links?: string[];
+          campaign_id?: string;
+          videos_wanted?: number | null;
         };
         Relationships: [];
       };
@@ -325,6 +341,9 @@ export interface Database {
           status: BriefApplicationStatus;
           applied_at: string;
           decided_at: string | null;
+          /** Migration 0058: a different fee the creator suggested, and why. */
+          suggested_fee: number | null;
+          fee_reason: string | null;
         };
         Insert: {
           id?: string;
@@ -334,6 +353,8 @@ export interface Database {
           status?: BriefApplicationStatus;
           applied_at?: string;
           decided_at?: string | null;
+          suggested_fee?: number | null;
+          fee_reason?: string | null;
         };
         Update: {
           id?: string;
@@ -343,6 +364,8 @@ export interface Database {
           status?: BriefApplicationStatus;
           applied_at?: string;
           decided_at?: string | null;
+          suggested_fee?: number | null;
+          fee_reason?: string | null;
         };
         Relationships: [];
       };
@@ -501,6 +524,11 @@ export interface Database {
           note: string | null;
           updated_at: string;
           updated_by: string | null;
+          offer_state: OfferState;
+          offer_final: boolean;
+          offer_sent_at: string | null;
+          offer_expires_at: string | null;
+          accepted_at: string | null;
         };
         Insert: {
           brief_id: string;
@@ -515,6 +543,11 @@ export interface Database {
           note?: string | null;
           updated_at?: string;
           updated_by?: string | null;
+          offer_state?: OfferState;
+          offer_final?: boolean;
+          offer_sent_at?: string | null;
+          offer_expires_at?: string | null;
+          accepted_at?: string | null;
         };
         Update: {
           rate_per_video?: number | null;
@@ -527,6 +560,11 @@ export interface Database {
           note?: string | null;
           updated_at?: string;
           updated_by?: string | null;
+          offer_state?: OfferState;
+          offer_final?: boolean;
+          offer_sent_at?: string | null;
+          offer_expires_at?: string | null;
+          accepted_at?: string | null;
         };
         Relationships: [];
       };
@@ -728,9 +766,9 @@ export interface Database {
         Relationships: [];
       };
       brief_pricing: {
-        Row: { brief_id: string; creator_pay: number; updated_at: string };
-        Insert: { brief_id: string; creator_pay: number; updated_at?: string };
-        Update: { brief_id?: string; creator_pay?: number; updated_at?: string };
+        Row: { brief_id: string; creator_pay: number; updated_at: string; negotiable: boolean };
+        Insert: { brief_id: string; creator_pay: number; updated_at?: string; negotiable?: boolean };
+        Update: { brief_id?: string; creator_pay?: number; updated_at?: string; negotiable?: boolean };
         Relationships: [];
       };
       brief_target_categories: {
@@ -751,6 +789,15 @@ export interface Database {
           upi_id: string | null;
           created_at: string;
           updated_at: string;
+          legal_name: string | null;
+          gst_registered: boolean;
+          gstin: string | null;
+          billing_address_line1: string | null;
+          billing_address_line2: string | null;
+          billing_city: string | null;
+          billing_state: string | null;
+          billing_pincode: string | null;
+          bank_changed_at: string | null;
         };
         Insert: {
           id?: string;
@@ -763,6 +810,15 @@ export interface Database {
           upi_id?: string | null;
           created_at?: string;
           updated_at?: string;
+          legal_name?: string | null;
+          gst_registered?: boolean;
+          gstin?: string | null;
+          billing_address_line1?: string | null;
+          billing_address_line2?: string | null;
+          billing_city?: string | null;
+          billing_state?: string | null;
+          billing_pincode?: string | null;
+          bank_changed_at?: string | null;
         };
         Update: {
           id?: string;
@@ -775,6 +831,15 @@ export interface Database {
           upi_id?: string | null;
           created_at?: string;
           updated_at?: string;
+          legal_name?: string | null;
+          gst_registered?: boolean;
+          gstin?: string | null;
+          billing_address_line1?: string | null;
+          billing_address_line2?: string | null;
+          billing_city?: string | null;
+          billing_state?: string | null;
+          billing_pincode?: string | null;
+          bank_changed_at?: string | null;
         };
         Relationships: [];
       };
@@ -1045,8 +1110,229 @@ export interface Database {
         };
         Relationships: [];
       };
+      campaigns: {
+        Row: {
+          id: string;
+          brand_id: string;
+          name: string;
+          status: CampaignStatus;
+          owner_email: string | null;
+          starts_on: string | null;
+          due_on: string | null;
+          request_note: string | null;
+          requested_at: string | null;
+          completed_at: string | null;
+          cancelled_at: string | null;
+          created_by: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          brand_id: string;
+          name: string;
+          status?: CampaignStatus;
+          owner_email?: string | null;
+          starts_on?: string | null;
+          due_on?: string | null;
+          request_note?: string | null;
+          requested_at?: string | null;
+          completed_at?: string | null;
+          cancelled_at?: string | null;
+          created_by?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          brand_id?: string;
+          name?: string;
+          status?: CampaignStatus;
+          owner_email?: string | null;
+          starts_on?: string | null;
+          due_on?: string | null;
+          request_note?: string | null;
+          requested_at?: string | null;
+          completed_at?: string | null;
+          cancelled_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      campaign_finance: {
+        Row: { campaign_id: string; creator_budget: number | null; brand_fee: number | null; updated_at: string; updated_by: string | null };
+        Insert: { campaign_id: string; creator_budget?: number | null; brand_fee?: number | null; updated_at?: string; updated_by?: string | null };
+        Update: { creator_budget?: number | null; brand_fee?: number | null; updated_at?: string; updated_by?: string | null };
+        Relationships: [];
+      };
+      deal_offers: {
+        Row: {
+          id: string;
+          brief_id: string;
+          creator_id: string;
+          from_party: OfferParty;
+          videos: number;
+          fee_per_video: number;
+          reason: string | null;
+          is_final: boolean;
+          outcome: OfferOutcome | null;
+          created_by: string;
+          created_at: string;
+          decided_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          brief_id: string;
+          creator_id: string;
+          from_party: OfferParty;
+          videos: number;
+          fee_per_video: number;
+          reason?: string | null;
+          is_final?: boolean;
+          outcome?: OfferOutcome | null;
+          created_by: string;
+          created_at?: string;
+          decided_at?: string | null;
+        };
+        Update: { outcome?: OfferOutcome | null; decided_at?: string | null };
+        Relationships: [];
+      };
+      campaign_creators: {
+        Row: {
+          campaign_id: string;
+          creator_id: string;
+          agreement_file_path: string | null;
+          agreement_sent_at: string | null;
+          signed_file_path: string | null;
+          signed_at: string | null;
+          signed_feedback: string | null;
+          dropped_at: string | null;
+          settlement_amount: number | null;
+          created_at: string;
+        };
+        Insert: {
+          campaign_id: string;
+          creator_id: string;
+          agreement_file_path?: string | null;
+          agreement_sent_at?: string | null;
+          signed_file_path?: string | null;
+          signed_at?: string | null;
+          signed_feedback?: string | null;
+          dropped_at?: string | null;
+          settlement_amount?: number | null;
+          created_at?: string;
+        };
+        Update: {
+          agreement_file_path?: string | null;
+          agreement_sent_at?: string | null;
+          signed_file_path?: string | null;
+          signed_at?: string | null;
+          signed_feedback?: string | null;
+          dropped_at?: string | null;
+          settlement_amount?: number | null;
+        };
+        Relationships: [];
+      };
+      invoices: {
+        Row: {
+          id: string;
+          campaign_id: string;
+          creator_id: string;
+          number: string;
+          issued_on: string;
+          lines: Json;
+          subtotal: number;
+          gst_rate: number;
+          gst_amount: number;
+          total: number;
+          seller: Json;
+          status: InvoiceStatus;
+          return_reason: string | null;
+          legacy_file: string | null;
+          pdf_path: string | null;
+          sent_at: string;
+          decided_at: string | null;
+          decided_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          campaign_id: string;
+          creator_id: string;
+          number: string;
+          issued_on?: string;
+          lines?: Json;
+          subtotal: number;
+          gst_rate?: number;
+          gst_amount?: number;
+          total: number;
+          seller?: Json;
+          status?: InvoiceStatus;
+          return_reason?: string | null;
+          legacy_file?: string | null;
+          pdf_path?: string | null;
+          sent_at?: string;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          status?: InvoiceStatus;
+          return_reason?: string | null;
+          pdf_path?: string | null;
+          decided_at?: string | null;
+          decided_by?: string | null;
+        };
+        Relationships: [];
+      };
+      payments: {
+        Row: {
+          id: string;
+          invoice_id: string;
+          amount: number;
+          method: PaymentMethod;
+          reference: string | null;
+          provider: string | null;
+          provider_ref: string | null;
+          status: PaymentStatus;
+          paid_on: string;
+          recorded_by: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          invoice_id: string;
+          amount: number;
+          method?: PaymentMethod;
+          reference?: string | null;
+          provider?: string | null;
+          provider_ref?: string | null;
+          status?: PaymentStatus;
+          paid_on?: string;
+          recorded_by: string;
+          created_at?: string;
+        };
+        Update: { status?: PaymentStatus; reference?: string | null; provider_ref?: string | null };
+        Relationships: [];
+      };
     };
-    Views: { [_ in never]: never };
+    Views: {
+      campaign_stats: {
+        Row: {
+          campaign_id: string;
+          briefs: number;
+          videos_needed: number;
+          videos_placed: number;
+          videos_approved: number;
+          creators: number;
+          open_offers: number;
+          committed: number;
+          creators_paid: number;
+          paid_amount: number;
+        };
+        Relationships: [];
+      };
+    };
+
     Functions: {
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       record_system_event: {
@@ -1057,6 +1343,11 @@ export interface Database {
       rate_limit_hit: {
         Args: { p_key: string; p_limit: number; p_window_seconds: number };
         Returns: { allowed: boolean; retry_after_seconds: number }[];
+      };
+      creator_can_invoice: { Args: { p_campaign: string; p_creator: string }; Returns: boolean };
+      campaign_blockers: {
+        Args: { p_campaign: string };
+        Returns: { open_offers: number; unpaid_creators: number; unapproved_videos: number }[];
       };
     };
     Enums: {

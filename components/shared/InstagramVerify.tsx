@@ -1,5 +1,6 @@
 import { ShieldCheck } from 'lucide-react';
 import InstagramStats from './InstagramStats';
+import InstagramDisconnect from './InstagramDisconnect';
 import type { InstagramSummary } from '@/lib/data/instagram';
 import styles from './InstagramVerify.module.css';
 
@@ -46,11 +47,14 @@ export default function InstagramVerify({
       {verified ? (
         <>
           <InstagramStats data={verified} />
-          {enabled && (
-            <a href={`/api/instagram/connect?from=${from}`} className={styles.again}>
-              Verify a different account
-            </a>
-          )}
+          <div className={styles.links}>
+            {enabled && (
+              <a href={`/api/instagram/connect?from=${from}`} className={styles.again}>
+                Verify a different account
+              </a>
+            )}
+            {from === 'profile' && <InstagramDisconnect />}
+          </div>
         </>
       ) : (
         <div className={styles.cta}>

@@ -21,3 +21,28 @@ export const payoutDetailsSchema = z.object({
 });
 
 export type PayoutDetailsInput = z.infer<typeof payoutDetailsSchema>;
+
+/** What a creator's invoice needs beyond the bank account (migration 0057).
+ *  Mirrors the CHECK constraints on creator_payout_details. */
+export const invoiceDetailsSchema = z
+  .object({
+    legalName: z.string().trim().min(2, 'Enter your name as it is on your PAN card').max(120),
+    gstRegistered: z.boolean(),
+    gstin: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .optional()
+      .transform((v) => v || undefined),
+    line1: z.string().trim().min(3, 'Enter your address').max(200),
+    line2: z.string().trim().max(200).optional(),
+    city: z.string().trim().min(2, 'Enter your city').max(80),
+    state: z.string().trim().min(2, 'Enter your state').max(80),
+    pincode: z.string().trim().regex(/^[1-9][0-9]{5}$/, 'A PIN code is 6 digits'),
+  })
+  .refine((v) => !v.gstRegistered || (v.gstin && /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(v.gstin)), {
+    message: 'Enter a valid GSTIN, or switch GST off',
+    path: ['gstin'],
+  });
+
+export type InvoiceDetailsInput = z.input<typeof invoiceDetailsSchema>;

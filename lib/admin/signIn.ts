@@ -2,7 +2,7 @@ import 'server-only';
 import { cookies, headers } from 'next/headers';
 import { after } from 'next/server';
 import { INVALID_LOGIN_MESSAGE } from '@/lib/auth/messages';
-import { getOwnerEmails, recordStaffSignIn, verifyStaffPassword } from '@/lib/admin/staff';
+import { recordStaffSignIn, verifyStaffPassword } from '@/lib/admin/staff';
 import {
   ADMIN_CODE_COOKIE,
   ADMIN_SESSION_COOKIE,
@@ -13,7 +13,7 @@ import {
   verifyLoginCodeToken,
 } from '@/lib/admin/session';
 import { emailCodesEnabled, hashLoginCode, loginCodeMatches, newLoginCode } from '@/lib/admin/loginCode';
-import { adminLoginCodeEmail, adminSignInAlertEmail } from '@/lib/emails/admin';
+import { adminLoginCodeEmail } from '@/lib/emails/admin';
 import { sendEmail } from '@/lib/email';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
@@ -104,13 +104,6 @@ export async function signInAdmin(
   jar.set(ADMIN_SESSION_COOKIE, session, adminSessionCookieOptions());
 
   after(() => recordStaffSignIn(email).catch(() => undefined));
-
-  // Every sign-in is emailed to all owners (never Slack), so one nobody made is noticed.
-  const alert = adminSignInAlertEmail({ who: email, at: new Date(), ip, userAgent: headerList.get('user-agent') ?? 'Unknown' });
-  after(async () => {
-    const owners = await getOwnerEmails().catch(() => [email]);
-    await Promise.all(owners.map((to) => sendEmail(to, alert.subject, alert.html, { internal: true }).catch(() => false)));
-  });
 
   return { ok: true };
 }

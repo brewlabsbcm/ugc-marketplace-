@@ -32,10 +32,17 @@ export const ROUTES = {
     opportunities: '/creator/opportunities',
     settings: '/creator/settings',
     earnings: '/creator/earnings',
+    /** Migration 0057: an offer to answer, and a campaign's invoice. */
+    offers: '/creator/offers',
+    invoices: '/creator/invoices',
   },
 
   admin: {
     dashboard: '/admin/dashboard',
+    /** Migration 0057: brand -> campaign -> briefs -> deals. */
+    campaigns: '/admin/campaigns',
+    newCampaign: '/admin/campaigns/new',
+    payments: '/admin/payments',
     creators: '/admin/creators',
     brands: '/admin/brands',
     briefs: '/admin/briefs',
@@ -54,6 +61,7 @@ export const ROUTES = {
     createPassword: '/brand/create-password',
     home: '/brand/home',
     dashboard: '/brand/dashboard',
+    campaigns: '/brand/campaigns',
     createBrief: '/brand/briefs/new',
     approvals: '/brand/approvals',
     settings: '/brand/settings',
@@ -86,8 +94,14 @@ export function isPathForRole(path: string, role: AccountRole): boolean {
   return path.startsWith(prefix);
 }
 
+/** A brand's campaign page. */
+export const brandCampaignPath = (campaignId: string) => `/brand/campaigns/${campaignId}`;
+
 /** A brand's brief page. */
 export const brandBriefPath = (briefId: string) => `/brand/briefs/${briefId}`;
 
 /** A creator's campaign page. */
 export const creatorCampaignPath = (briefId: string) => `/creator/briefs/${briefId}`;
+
+/** Migration 0057: one page for a whole campaign (every brief the creator is on in it). */
+export const creatorCampaignOverviewPath = (campaignId: string) => `/creator/campaigns/${campaignId}`;

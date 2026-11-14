@@ -10,6 +10,7 @@ export const SUPPORT_EMAIL = 'brew@blackcoffee.media';
 
 /** Every email comes from a no-reply address (RESEND_FROM_EMAIL), so each
  *  one says where to write instead. */
+const NO_REPLY_LINE = `Replies to this email aren’t read. Questions? Write to <a href="mailto:${SUPPORT_EMAIL}" style="color:#8a7f74;">${SUPPORT_EMAIL}</a>, or log in and message BCN.`;
 const NO_REPLY_FOOTER = `
   <div style="font-family:-apple-system,Helvetica,Arial,sans-serif;max-width:480px;margin:0 auto;padding:0 20px 32px;font-size:12px;color:#8a8a8a;">
     This is an automated email, so replies to it aren’t read. Questions? Write to
@@ -45,7 +46,9 @@ export async function sendEmail(
   options: { replyTo?: string; context?: EmailContext; internal?: boolean } = {}
 ): Promise<boolean> {
   // Internal emails (to BCN owners) are meant to be replied to: no no-reply footer.
-  const failure = await deliver(to, subject, options.internal ? html : html + NO_REPLY_FOOTER, options.replyTo);
+  // The layout (lib/emails/layout.ts) has a slot for the no-reply line; older templates get it appended.
+  const withFooter = html.includes('<!--bcn-footer-->') ? html.replace('<!--bcn-footer-->', options.internal ? '' : `<br>${NO_REPLY_LINE}`) : html + NO_REPLY_FOOTER;
+  const failure = await deliver(to, subject, options.internal ? html.replace('<!--bcn-footer-->', '') : withFooter, options.replyTo);
   const delivered = failure === null;
   await logEmail({ to, subject, delivered, ...options.context });
   if (!delivered) {

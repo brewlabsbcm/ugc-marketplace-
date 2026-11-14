@@ -1,0 +1,108 @@
+import 'server-only';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { isMissingSchema } from '@/lib/data/schemaGuard';
+import type { BriefReviewStatus, CampaignStatus } from '@/lib/types';
+
+/**
+ * A brand's own campaigns (migration 0057), as the brand sees them: each
+ * campaign, its briefs and how far along they are. Never any money: no fees,
+ * no budget, no brand fee (those are BCN-only). Reads use the service role,
+ * always filtered to the brand id resolved from the brand's own session by
+ * the caller (requireBrand). Never pass an id that came from the browser.
+ */
+
+export interface BrandCampaignBrief {
+  id: string;
+  title: string;
+  reviewStatus: BriefReviewStatus;
+  deadline: string | null;
+  creators: number;
+  videosWanted: number;
+  videosApproved: number;
+}
+
+export interface BrandCampaign {
+  id: string;
+  name: string;
+  status: CampaignStatus;
+  dueOn: string | null;
+  createdAt: string;
+  briefs: BrandCampaignBrief[];
+  creators: number;
+  videosWanted: number;
+  videosApproved: number;
+}
+
+/** How a campaign's status reads to a brand. */
+export const BRAND_CAMPAIGN_LABEL: Record<CampaignStatus, string> = {
+  draft: 'Draft',
+  requested: 'With BCN',
+  live: 'In progress',
+  completed: 'Done',
+  cancelled: 'Cancelled',
+};
+
+export async function getBrandCampaigns(brandId: string): Promise<{ campaigns: BrandCampaign[]; missing: boolean }> {
+  const admin = createAdminClient();
+  const { data: campaigns, error } = await admin
+    .from('campaigns')
+    .select('id, name, status, due_on, created_at')
+    .eq('brand_id', brandId)
+    .order('created_at', { ascending: false });
+  if (error) return { campaigns: [], missing: isMissingSchema(error) };
+  if (!campaigns.length) return { campaigns: [], missing: false };
+
+  const { data: briefs } = await admin
+    .from('briefs')
+    .select('id, title, review_status, deadline, campaign_id, videos_wanted, videos_needed')
+    .eq('brand_id', brandId)
+    .in('campaign_id', campaigns.map((c) => c.id))
+    .order('created_at', { ascending: true });
+  const briefIds = (briefs ?? []).map((b) => b.id);
+  const none = ['00000000-0000-0000-0000-000000000000'];
+  const [{ data: deals }, { data: approved }] = await Promise.all([
+    admin.from('brief_creator_tracking').select('brief_id, creator_id, videos').in('brief_id', briefIds.length ? briefIds : none).eq('offer_state', 'accepted'),
+    admin.from('deliverables').select('brief_id').in('brief_id', briefIds.length ? briefIds : none).eq('type', 'video').eq('status', 'approved'),
+  ]);
+
+  const briefView = (b: NonNullable<typeof briefs>[number]): BrandCampaignBrief => {
+    const own = (deals ?? []).filter((d) => d.brief_id === b.id);
+    const placed = own.reduce((s, d) => s + (d.videos ?? 1), 0);
+    return {
+      id: b.id,
+      title: b.title,
+      reviewStatus: b.review_status,
+      deadline: b.deadline,
+      creators: new Set(own.map((d) => d.creator_id)).size,
+      videosWanted: b.videos_wanted ?? placed,
+      videosApproved: (approved ?? []).filter((a) => a.brief_id === b.id).length,
+    };
+  };
+
+  return {
+    missing: false,
+    campaigns: campaigns
+      // A campaign with no briefs yet has nothing for the brand to see.
+      .map((c) => {
+        const own = (briefs ?? []).filter((b) => b.campaign_id === c.id).map(briefView);
+        const creatorIds = new Set((deals ?? []).filter((d) => own.some((b) => b.id === d.brief_id)).map((d) => d.creator_id));
+        return {
+          id: c.id,
+          name: c.name,
+          status: c.status,
+          dueOn: c.due_on,
+          createdAt: c.created_at,
+          briefs: own,
+          creators: creatorIds.size,
+          videosWanted: own.reduce((s, b) => s + b.videosWanted, 0),
+          videosApproved: own.reduce((s, b) => s + Math.min(b.videosApproved, b.videosWanted || b.videosApproved), 0),
+        };
+      })
+      .filter((c) => c.briefs.length > 0),
+  };
+}
+
+export async function getBrandCampaign(brandId: string, campaignId: string): Promise<BrandCampaign | null> {
+  const { campaigns } = await getBrandCampaigns(brandId);
+  return campaigns.find((c) => c.id === campaignId) ?? null;
+}

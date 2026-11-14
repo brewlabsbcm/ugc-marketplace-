@@ -1,5 +1,6 @@
 'use server';
 
+import { notifyIfReadyToInvoice } from '@/lib/data/creatorMoney';
 import { getActiveBrand } from '@/lib/auth/current';
 import { SESSION_ENDED_MESSAGE } from '@/lib/auth/messages';
 import { ADMIN_SESSION_ENDED } from '@/lib/auth/messages';
@@ -171,6 +172,7 @@ async function approveVideoAfterBrand(briefId: string, creatorId: string, slot: 
     actor: 'Automatic',
     summary: `Approved ${contact?.fullName ?? 'the creator'}'s ${slot > 1 ? `Video ${slot}` : 'video'} because the brand approved it`,
   });
+  await notifyIfReadyToInvoice(briefId, creatorId);
   if (brief) revalidateBrief(brief.brand_id, briefId);
   revalidatePath(ROUTES.creator.briefs);
 }

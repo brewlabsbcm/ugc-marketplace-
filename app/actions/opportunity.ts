@@ -10,6 +10,7 @@ import { creatorAppliedUpdate } from '@/lib/teamUpdates';
 import { adminBriefLink, notifyTeam } from '@/lib/notifyTeam';
 import { ROUTES } from '@/lib/routes';
 import type { ActionResult } from '@/app/actions/auth';
+import type { Database } from '@/lib/database.types';
 
 /**
  * Creator applying to a brief admin has marked open (migration 0025). RLS
@@ -17,16 +18,30 @@ import type { ActionResult } from '@/app/actions/auth';
  * actually open and that this creator is approved — this app-level check is
  * just for a clean error message, not the real boundary.
  */
-export async function applyToOpportunity(briefId: string, message?: string): Promise<ActionResult> {
+export async function applyToOpportunity(briefId: string, message?: string, suggestion?: { fee: number | string; reason: string }): Promise<ActionResult> {
   const creator = await getApprovedCreator();
   if (!creator) return { ok: false, message: SESSION_ENDED_MESSAGE };
 
+  // A different fee, on a negotiable brief, always with a reason (migration 0058).
+  let fee: number | null = null;
+  let reason: string | null = null;
+  if (suggestion) {
+    fee = Number(String(suggestion.fee).replace(/[^0-9]/g, '')) || null;
+    reason = suggestion.reason.trim();
+    if (!fee) return { ok: false, message: 'Set your fee per video.' };
+    if (reason.length < 10) return { ok: false, message: 'Say why in a sentence or two.' };
+    const { data: pricing } = await createAdminClient().from('brief_pricing').select('negotiable').eq('brief_id', briefId).maybeSingle();
+    if (pricing && (pricing as { negotiable?: boolean }).negotiable === false) return { ok: false, message: 'This brief has a fixed fee. Apply at the fee shown.' };
+  }
+
   const supabase = createClient();
-  const { error } = await supabase.from('brief_applications').insert({
-    brief_id: briefId,
-    creator_id: creator.id,
-    message: message?.trim() || null,
-  });
+  const row = { brief_id: briefId, creator_id: creator.id, message: message?.trim() || null };
+  const withFee: Database['public']['Tables']['brief_applications']['Insert'] = fee ? { ...row, suggested_fee: fee, fee_reason: reason } : row;
+  let { error } = await supabase.from('brief_applications').insert(withFee);
+  // Before migration 0058 there are no fee columns: keep the suggestion in the message.
+  if (error && fee && ['PGRST204', '42703'].includes(error.code ?? '')) {
+    ({ error } = await supabase.from('brief_applications').insert({ ...row, message: [row.message, `Suggests ₹${fee.toLocaleString('en-IN')} a video: ${reason}`].filter(Boolean).join('\n\n') }));
+  }
 
   if (error) {
     if (error.code === '23505') return { ok: false, message: "You've already applied to this one." };

@@ -158,7 +158,7 @@ export default function BriefForm({
 
   /** Saving is an edit; the steps reach the brand or creators, so they ask. */
   const ask = (intent: Exclude<BriefSaveIntent, 'save'>) => {
-    const payLine = pay !== null ? ` Creators see ${formatINR(pay)} per creator.` : '';
+    const payLine = pay !== null ? ` Creators see ${formatINR(pay)} a video.` : '';
     const options = {
       accept: {
         title: 'Accept this request?',
@@ -288,7 +288,9 @@ export default function BriefForm({
 
   // "5 creators × ₹8,000 = ₹40,000 · leaves ₹1,10,000 of the ₹1,50,000 budget"
   const creatorsForTotal = brandAsk.creatorsNeeded ?? (acceptedCount > 0 ? acceptedCount : null);
-  const total = pay !== null && creatorsForTotal !== null ? pay * creatorsForTotal : null;
+  // The fee is per video (DECISIONS.md 2026-11-14), so the total counts every creator's videos.
+  const videosEach = parseWholeNumber(videosNeeded) ?? brandAsk.videosNeeded ?? 1;
+  const total = pay !== null && creatorsForTotal !== null ? pay * creatorsForTotal * videosEach : null;
   const margin = total !== null && brandAsk.maxBudget !== null ? brandAsk.maxBudget - total : null;
 
   const publishBlocked = pay === null;
@@ -439,7 +441,7 @@ export default function BriefForm({
 
           <div className={cx(styles.priceSide, styles.priceOurs)}>
             <FormField
-              label="Creator pay (₹ per creator)"
+              label="Fee per video (₹, creators see this)"
               inputMode="numeric"
               value={creatorPay}
               onChange={(e) => setCreatorPay(e.target.value)}
@@ -451,7 +453,7 @@ export default function BriefForm({
             </p>
             {total !== null && (
               <p className={styles.priceSummary}>
-                {creatorsForTotal} creator{creatorsForTotal === 1 ? '' : 's'} × {formatINR(pay!)} ={' '}
+                {creatorsForTotal} creator{creatorsForTotal === 1 ? '' : 's'} × {videosEach} video{videosEach === 1 ? '' : 's'} × {formatINR(pay!)} ={' '}
                 <strong>{formatINR(total)}</strong>
                 {margin !== null &&
                   (margin < 0 ? (

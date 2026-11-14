@@ -14,7 +14,7 @@ export default async function CreatorOpportunitiesPage({ searchParams: searchPar
   return (
     <CreatorShell
       pageTitle="Find work"
-      pageSub="Open briefs from brands. Apply to the ones that fit you, then follow them under Applied. If the brand picks you, the brief moves to My campaigns."
+      pageSub="Open briefs from brands. Apply to the ones that fit you, then follow them under Applied. If the brand picks you, the brief moves to My work."
     >
       <OpportunitiesList opportunities={opportunities} tab={searchParams.tab === 'applied' ? 'applied' : 'open'} />
     </CreatorShell>

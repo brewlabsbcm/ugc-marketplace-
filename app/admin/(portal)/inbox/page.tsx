@@ -3,7 +3,7 @@ import InboxList from '@/components/admin/InboxList';
 import { requireAdmin } from '@/lib/admin/guard';
 import { getInboxItems } from '@/lib/data/inbox';
 
-export const metadata = { title: 'Inbox · blackcoffee network' };
+export const metadata = { title: 'To do · blackcoffee network' };
 
 export default async function AdminInboxPage() {
   await requireAdmin();
@@ -12,8 +12,8 @@ export default async function AdminInboxPage() {
 
   return (
     <AdminShell
-      pageTitle="Inbox"
-      pageSub="Everything waiting on BCN, across every brand and brief. Overdue first."
+      pageTitle="To do"
+      pageSub="Everything waiting on BCN: applications, leads, brand sign-ups, offers, briefs, videos and invoices. Overdue first."
     >
       <InboxList items={items} />
     </AdminShell>

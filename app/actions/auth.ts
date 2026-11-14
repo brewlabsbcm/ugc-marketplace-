@@ -1,8 +1,12 @@
 'use server';
 
+import { setFlash } from '@/lib/flash';
 import { z } from 'zod';
 import { cookies, headers } from 'next/headers';
-import { siteOrigin } from '@/lib/siteUrl';
+import { passwordLink } from '@/lib/auth/passwordLink';
+import { sendEmail } from '@/lib/email';
+import { creatorResetEmail } from '@/lib/emails/creator';
+import { brandResetEmail } from '@/lib/emails/brand';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -56,26 +60,27 @@ export async function sendPasswordResetLink(_prev: ActionResult | null, formData
 
   const admin = createAdminClient();
   const [{ data: creator }, { data: brand }] = await Promise.all([
-    admin.from('creators').select('status').eq('email', parsed.data).maybeSingle(),
-    admin.from('brands').select('status, password_set_at').eq('contact_email', parsed.data).maybeSingle(),
+    admin.from('creators').select('status, full_name').eq('email', parsed.data).maybeSingle(),
+    admin.from('brands').select('status, password_set_at, name').eq('contact_email', parsed.data).maybeSingle(),
   ]);
   const creatorCanReset = creator?.status === 'approved';
   const brandCanReset = brand?.status === 'active' && Boolean(brand.password_set_at);
   if (!creatorCanReset && !brandCanReset) return genericSuccess;
 
-  const origin = await siteOrigin();
-  const supabase = createClient();
+  // Our own email with a link straight to /auth/callback (lib/auth/passwordLink),
+  // not Supabase's reset email: that one only works in the browser that
+  // asked for it, and goes out through Supabase's own mail, not ours.
+  const perEmail = await checkRateLimit(`reset:${parsed.data}`, 3, 3600);
+  if (!perEmail.allowed) return genericSuccess;
 
-  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data, {
-    redirectTo: `${origin}/auth/callback?next=${ROUTES.resetPassword}`,
-  });
+  const link = await passwordLink(admin, parsed.data, ROUTES.resetPassword);
+  if (!link) return { ok: false, message: 'We couldn’t send the link just now. Try again in a minute.' };
 
-  if (error) {
-    if (error.code === 'over_email_send_rate_limit' || error.code === 'over_request_rate_limit' || error.status === 429) {
-      return { ok: false, message: 'Too many attempts. Wait a few minutes and try again.' };
-    }
-    return { ok: false, message: 'We couldn’t send the link just now. Try again in a minute.' };
-  }
+  const mail = creatorCanReset
+    ? creatorResetEmail(creator?.full_name ?? '', link)
+    : brandResetEmail(brand?.name ?? '', link);
+  const sent = await sendEmail(parsed.data, mail.subject, mail.html).catch(() => false);
+  if (!sent) return { ok: false, message: 'We couldn’t send the link just now. Try again in a minute.' };
 
   return genericSuccess;
 }
@@ -84,5 +89,6 @@ export async function signOut() {
   const supabase = createClient();
   await supabase.auth.signOut();
   (await cookies()).delete(ROLE_HINT_COOKIE);
+  await setFlash('info', 'Logged out', 'See you soon.');
   redirect(loginUrl(undefined, 'signed_out'));
 }

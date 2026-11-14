@@ -178,6 +178,13 @@ html.lenis body {
   z-index: 1000;
 }
 
+/* Sileo capitalises every word of a title ("This Offer Is No Longer Open").
+   Our toasts are sentences, written in sentence case. */
+[data-sileo-viewport] [data-sileo-title],
+[data-sileo-title][data-sileo-title] {
+  text-transform: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

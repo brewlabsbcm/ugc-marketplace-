@@ -13,7 +13,7 @@ export default async function BrandPortalLayout({ children }: { children: ReactN
 
   const nav: NavItem[] = [
     { label: 'Home', href: ROUTES.brand.home, icon: 'home' },
-    { label: 'Briefs', href: ROUTES.brand.dashboard, icon: 'brief', under: ['/brand/briefs'] },
+    { label: 'Campaigns', href: ROUTES.brand.campaigns, icon: 'brief', under: ['/brand/campaigns', '/brand/briefs', '/brand/dashboard'] },
     { label: 'Approvals', href: ROUTES.brand.approvals, icon: 'approvals', badge: waiting },
     { label: 'Settings', href: ROUTES.brand.settings, icon: 'settings' },
   ];

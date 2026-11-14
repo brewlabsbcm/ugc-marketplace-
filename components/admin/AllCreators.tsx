@@ -13,6 +13,7 @@ import { languageLabel } from '@/lib/languages';
 import { formatDate } from '@/lib/utils';
 import { formatFollowers } from '@/lib/sampleLinks';
 import { ROUTES } from '@/lib/routes';
+import FollowersRange, { inFollowerBand, FOLLOWER_STEPS } from '@/components/shared/FollowersRange';
 import type { CreatorRow } from '@/lib/data/admin';
 import type { Category } from '@/lib/types';
 import styles from './admin.module.css';
@@ -44,29 +45,34 @@ const LOGIN_LABEL: Record<Exclude<LoginFilter, 'all'>, string> = {
 export default function AllCreators({ rows, categories }: { rows: CreatorRow[]; categories: Category[] }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
-  // Draw 50 at a time: the whole roster in one table is slow to scroll.
-  const [limit, setLimit] = useState(50);
-  // In the address, so Back from a creator's page lands on the same list.
-  const [filters, setFilters] = useUrlState({ status: 'approved', category: 'all', q: '', language: 'all', followers: '0', login: 'all' });
+  // In the address (filters and page), so Back from a creator's page lands
+  // on the same list, on the same page.
+  const DEFAULTS = { status: 'approved', category: 'all', q: '', language: 'all', fmin: '0', fmax: String(FOLLOWER_STEPS.length - 1), login: 'all', page: '1' };
+  const [filters, setFilters] = useUrlState(DEFAULTS);
+  const PER_PAGE = 10;
+  const page = Math.max(1, Number(filters.page) || 1);
   const loginFilter = filters.login as LoginFilter;
   const statusFilter = (['approved', 'rejected', 'all'].includes(filters.status) ? filters.status : 'approved') as StatusFilter;
   const categoryId = filters.category;
   const language = filters.language;
-  const minFollowers = Number(filters.followers) || 0;
+  const fmin = Number(filters.fmin) || 0;
+  const fmax = Number.isFinite(Number(filters.fmax)) ? Number(filters.fmax) : FOLLOWER_STEPS.length - 1;
+  const anyFollowers = fmin === 0 && fmax === FOLLOWER_STEPS.length - 1;
   // The search box updates as you type; the address catches up a moment later.
   const [query, setQueryText] = useState(filters.q);
   const searchTimer = useRef<number | undefined>(undefined);
   const setQuery = (value: string) => {
     setQueryText(value);
     window.clearTimeout(searchTimer.current);
-    searchTimer.current = window.setTimeout(() => setFilters({ q: value }), 300);
+    searchTimer.current = window.setTimeout(() => setFilters({ q: value, page: '1' }), 300);
   };
-  const setStatusFilter = (value: StatusFilter) => setFilters({ status: value });
-  const setCategoryId = (value: string) => setFilters({ category: value });
-  const setLanguage = (value: string) => setFilters({ language: value });
-  const setMinFollowers = (value: number) => setFilters({ followers: String(value) });
+  // Any filter change goes back to page 1.
+  const setStatusFilter = (value: StatusFilter) => setFilters({ status: value, page: '1' });
+  const setCategoryId = (value: string) => setFilters({ category: value, page: '1' });
+  const setLanguage = (value: string) => setFilters({ language: value, page: '1' });
+  const setBand = (min: number, max: number) => setFilters({ fmin: String(min), fmax: String(max), page: '1' });
   const filtered =
-    statusFilter !== 'approved' || categoryId !== 'all' || language !== 'all' || minFollowers > 0 || query.trim() !== '' || loginFilter !== 'all';
+    statusFilter !== 'approved' || categoryId !== 'all' || language !== 'all' || !anyFollowers || query.trim() !== '' || loginFilter !== 'all';
   const [inviting, startInviting] = useTransition();
 
   const decided = useMemo(() => rows.filter((c) => c.status === 'approved' || c.status === 'rejected'), [rows]);
@@ -80,7 +86,7 @@ export default function AllCreators({ rows, categories }: { rows: CreatorRow[]; 
     let filtered = statusFilter === 'all' ? decided : decided.filter((c) => c.status === statusFilter);
     if (categoryId !== 'all') filtered = filtered.filter((c) => c.categories.some((cat) => cat.id === categoryId));
     if (language !== 'all') filtered = filtered.filter((c) => c.languages.includes(language));
-    if (minFollowers > 0) filtered = filtered.filter((c) => followersOf(c) >= minFollowers);
+    if (!anyFollowers) filtered = filtered.filter((c) => inFollowerBand(followersOf(c), fmin, fmax));
     if (loginFilter !== 'all') filtered = filtered.filter((c) => loginState(c) === loginFilter);
     const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean).map((t) => t.replace(/^@/, ''));
     if (terms.length) {
@@ -93,7 +99,10 @@ export default function AllCreators({ rows, categories }: { rows: CreatorRow[]; 
     const indexOf = (c: CreatorRow) =>
       Math.min(categories.length, ...c.categories.map((cat) => sortIndex.get(cat.id) ?? categories.length));
     return [...filtered].sort((a, b) => indexOf(a) - indexOf(b) || a.full_name.localeCompare(b.full_name));
-  }, [decided, statusFilter, categoryId, language, minFollowers, query, loginFilter, sortIndex, categories.length]);
+  }, [decided, statusFilter, categoryId, language, fmin, fmax, anyFollowers, query, loginFilter, sortIndex, categories.length]);
+  const pages = Math.max(1, Math.ceil(visible.length / PER_PAGE));
+  const current = Math.min(page, pages);
+  const shown = visible.slice((current - 1) * PER_PAGE, current * PER_PAGE);
 
   // Approved, with an email, never invited: these can be invited in one go.
   const invitable = visible.filter((c) => c.status === 'approved' && loginState(c) === 'not_invited');
@@ -128,11 +137,10 @@ export default function AllCreators({ rows, categories }: { rows: CreatorRow[]; 
       cell: (c) => (
         <span>
           <span className={styles.name}>{c.full_name}</span>
-          <div className={styles.muted}>{c.city}</div>
+          <div className={styles.muted}>{[c.city, c.categories[0]?.label].filter(Boolean).join(' · ')}</div>
         </span>
       ),
     },
-    { header: 'Category', cell: (c) => c.categories.map((cat) => cat.label).join(', ') || 'None' },
     {
       header: 'Followers',
       cell: (c) => (followersOf(c) ? formatFollowers(followersOf(c)) : <span className={styles.muted}>Not given</span>),
@@ -206,23 +214,12 @@ export default function AllCreators({ rows, categories }: { rows: CreatorRow[]; 
           ))}
         </select>
 
-        <select
-          className={styles.filterSelect}
-          value={minFollowers}
-          onChange={(e) => setMinFollowers(Number(e.target.value))}
-          aria-label="Followers"
-        >
-          <option value={0}>Any followers</option>
-          <option value={5000}>5K+</option>
-          <option value={10000}>10K+</option>
-          <option value={50000}>50K+</option>
-          <option value={100000}>100K+</option>
-        </select>
+        <FollowersRange min={fmin} max={fmax} onChange={setBand} />
 
         <select
           className={styles.filterSelect}
           value={loginFilter}
-          onChange={(e) => setFilters({ login: e.target.value })}
+          onChange={(e) => setFilters({ login: e.target.value, page: '1' })}
           aria-label="Login"
         >
           <option value="all">Any login</option>
@@ -245,7 +242,7 @@ export default function AllCreators({ rows, categories }: { rows: CreatorRow[]; 
             className={styles.clearFilters}
             onClick={() => {
               setQueryText('');
-              setFilters({ status: 'approved', category: 'all', q: '', language: 'all', followers: '0', login: 'all' });
+              setFilters(DEFAULTS);
             }}
           >
             Clear filters
@@ -256,7 +253,7 @@ export default function AllCreators({ rows, categories }: { rows: CreatorRow[]; 
       {confirmDialog}
       <DataTable
         columns={columns}
-        rows={visible.slice(0, limit)}
+        rows={shown}
         expandedId={expandedId}
         onToggleExpand={(id) => setExpandedId(expandedId === id ? null : id)}
         emptyLabel={filtered ? 'No creators match these filters. Clear a filter to see more.' : 'No creators decided on yet. New applicants are under Applications.'}
@@ -267,6 +264,10 @@ export default function AllCreators({ rows, categories }: { rows: CreatorRow[]; 
               <p className={styles.detailValue}>
                 {[c.email, c.phone, c.city].filter(Boolean).join(' · ') || 'No contact details yet'}
               </p>
+            </div>
+            <div>
+              <p className={styles.detailLabel}>Categories</p>
+              <p className={styles.detailValue}>{c.categories.map((cat) => cat.label).join(', ') || 'None'}</p>
             </div>
             <div>
               <p className={styles.detailLabel}>Languages</p>
@@ -289,12 +290,23 @@ export default function AllCreators({ rows, categories }: { rows: CreatorRow[]; 
           </div>
         )}
       />
-      {visible.length > limit && (
-        <div className="u-mt-4">
-          <Button variant="secondary" size="small" onClick={() => setLimit((n) => n + 50)}>
-            Show {Math.min(50, visible.length - limit)} more of {visible.length - limit}
-          </Button>
-        </div>
+      {visible.length > PER_PAGE && (
+        <nav className={styles.pager} aria-label="Pages">
+          <span className={styles.muted}>
+            {(current - 1) * PER_PAGE + 1}–{Math.min(current * PER_PAGE, visible.length)} of {visible.length}
+          </span>
+          <span className={styles.pagerButtons}>
+            <Button variant="ghost" size="small" disabled={current <= 1} onClick={() => setFilters({ page: String(current - 1) })}>
+              Prev
+            </Button>
+            <span className={styles.muted}>
+              Page {current} of {pages}
+            </span>
+            <Button variant="ghost" size="small" disabled={current >= pages} onClick={() => setFilters({ page: String(current + 1) })}>
+              Next
+            </Button>
+          </span>
+        </nav>
       )}
     </div>
   );

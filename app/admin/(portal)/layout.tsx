@@ -14,13 +14,16 @@ import { ROUTES } from '@/lib/routes';
 export default async function AdminPortalLayout({ children }: { children: ReactNode }) {
   const session = await requireAdmin();
 
+  // Brand -> campaign -> briefs (DECISIONS.md 2026-11-14): briefs live inside
+  // campaigns, so a brief's page highlights Campaigns. "Inbox" is "To do":
+  // everything waiting on BCN.
   const nav: NavEntry[] = [
-    { label: 'Dashboard', href: ROUTES.admin.dashboard, icon: 'dashboard' },
-    { label: 'Inbox', href: ROUTES.admin.inbox, icon: 'inbox' },
+    { label: 'Home', href: ROUTES.admin.dashboard, icon: 'dashboard' },
+    { label: 'To do', href: ROUTES.admin.inbox, icon: 'inbox' },
+    { label: 'Campaigns', href: ROUTES.admin.campaigns, icon: 'brief', under: [ROUTES.admin.campaigns, ROUTES.admin.briefs], within: ['/briefs/'] },
     { label: 'Creators', href: ROUTES.admin.creators, icon: 'users', under: [ROUTES.admin.creators] },
     { label: 'Brands', href: ROUTES.admin.brands, icon: 'store', under: [ROUTES.admin.brands, ROUTES.admin.leads], except: ['/briefs/'] },
-    { label: 'Briefs', href: ROUTES.admin.briefs, icon: 'brief', under: [ROUTES.admin.briefs], within: ['/briefs/'] },
-    { label: 'Payments', href: ROUTES.admin.finance, icon: 'earnings' },
+    { label: 'Payments', href: ROUTES.admin.payments, icon: 'earnings', under: [ROUTES.admin.payments, ROUTES.admin.finance] },
     {
       label: 'Settings',
       href: ROUTES.admin.settings,

@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { Toaster } from 'sileo';
+import { toast } from '@/lib/toast';
 
 type Theme = 'light' | 'dark';
 
@@ -33,6 +35,22 @@ export function AppToaster() {
     observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-theme'] });
     return () => observer.disconnect();
   }, []);
+
+  // A toast left by the server before a redirect (logged in, logged out):
+  // show it once on the page that opens, then clear it (lib/flash.ts).
+  const pathname = usePathname();
+  useEffect(() => {
+    const raw = document.cookie.split('; ').find((c) => c.startsWith('bcn_flash='));
+    if (!raw) return;
+    document.cookie = 'bcn_flash=; Max-Age=0; path=/';
+    try {
+      const flash = JSON.parse(decodeURIComponent(raw.slice('bcn_flash='.length))) as { kind: 'success' | 'info'; title: string; description?: string };
+      // Next tick, so the toaster is mounted before the first toast.
+      window.setTimeout(() => (flash.kind === 'success' ? toast.success(flash.title, flash.description) : toast.info(flash.title, flash.description)), 50);
+    } catch {
+      /* a malformed note is just skipped */
+    }
+  }, [pathname]);
 
   // Sileo's "dark" theme means dark text, for a light fill, and the reverse.
   return <Toaster position="top-center" theme={theme === 'dark' ? 'dark' : 'light'} options={{ fill: FILL[theme], duration: 4000 }} />;

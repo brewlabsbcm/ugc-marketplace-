@@ -73,12 +73,16 @@ export default function CreateBriefForm({
   onCancel,
   onDone,
   admin,
+  campaignId,
 }: {
   existing?: BrandBriefDraft;
+  /** Brand side: add the new brief to this campaign of the brand's. */
+  campaignId?: string;
   onCancel: () => void;
   /** With the brief's id (and, in admin, the brand picked), once saved. */
   onDone: (briefId?: string, brandId?: string) => void;
-  admin?: { brands: { id: string; name: string }[]; initialBrandId?: string };
+  /** In admin: the brands to pick from; with campaignId, the brief goes into that campaign and its brand is fixed. */
+  admin?: { brands: { id: string; name: string }[]; initialBrandId?: string; campaignId?: string };
 }) {
   const [brandId, setBrandId] = useState(admin?.initialBrandId ?? '');
   const [title, setTitle] = useState(existing?.title ?? '');
@@ -171,10 +175,10 @@ export default function CreateBriefForm({
       let result;
       try {
         result = admin
-          ? await createBrief({ brandId, ...input() })
+          ? await createBrief({ brandId, campaignId: admin.campaignId, ...input() })
           : existing
             ? await saveBrandBrief(existing.id, input(), send)
-            : await submitBriefAsBrand(input(), send);
+            : await submitBriefAsBrand(input(), send, campaignId);
       } catch {
         setError('We couldn’t reach the server. Your brief is still here; check your connection and try again.');
         toast.failed();
@@ -274,7 +278,7 @@ export default function CreateBriefForm({
             className={styles.select}
             value={brandId}
             onChange={(e) => setBrandId(e.target.value)}
-            disabled={isPending}
+            disabled={isPending || Boolean(admin.campaignId)}
           >
             <option value="">Pick the brand</option>
             {admin.brands.map((b) => (

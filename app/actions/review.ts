@@ -1,7 +1,7 @@
 'use server';
 
 import { z } from 'zod';
-import { siteOrigin } from '@/lib/siteUrl';
+import { passwordLink } from '@/lib/auth/passwordLink';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
@@ -99,14 +99,7 @@ const STATUS_DONE: Record<'in_review' | 'approved' | 'rejected', string> = {
 };
 
 async function sendApprovedEmail(supabase: AdminClient, email: string, fullName: string): Promise<boolean> {
-  const origin = await siteOrigin();
-  const { data: link } = await supabase.auth.admin.generateLink({
-    type: 'recovery',
-    email,
-    options: { redirectTo: `${origin}/auth/callback?next=${ROUTES.creator.createPassword}` },
-  });
-
-  const actionLink = link?.properties?.action_link;
+  const actionLink = await passwordLink(supabase, email, ROUTES.creator.createPassword);
   if (!actionLink) return false;
 
   const { subject, html } = approvedEmail(fullName, actionLink);

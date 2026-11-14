@@ -35,6 +35,15 @@
   --status-info: #6f9bd1;
   --status-info-wash: rgba(111, 155, 209, 0.14);
 
+  /* ---- Color: paper (invoices: always a white document, in any theme) -- */
+  --paper: #fbf8f3;
+  --paper-ink: #1b1512;
+  --paper-muted: #7d7268;
+  --paper-line: #e3d9cc;
+  --paper-band: #efe9e1;
+  --paper-head: #3b3430;
+  --paper-on-head: #ffffff;
+
   /* ---- Color: lines ---------------------------------------------------*/
   --bcm-line: rgba(237, 230, 220, 0.11);
   --bcm-line-strong: rgba(237, 230, 220, 0.2);

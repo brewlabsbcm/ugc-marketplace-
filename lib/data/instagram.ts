@@ -78,6 +78,13 @@ export async function getInstagramByClaim(claimToken: string): Promise<Instagram
  * The handle the creator typed on their profile stays; it's theirs, not
  * Instagram's. Matches either ID Meta may send. Returns how many rows went.
  */
+/** A creator's own Disconnect: deletes their verified numbers and the token. */
+export async function forgetInstagramForCreator(creatorId: string): Promise<number> {
+  const { data, error } = await createAdminClient().from('creator_instagram').delete().eq('creator_id', creatorId).select('id');
+  if (error) throw error;
+  return data.length;
+}
+
 export async function forgetInstagramAccount(instagramId: string): Promise<number> {
   const admin = createAdminClient();
   const { data, error } = await admin

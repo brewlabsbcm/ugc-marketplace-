@@ -91,7 +91,7 @@ export default function CreatorPanel({
         title: `Remove ${e.fullName} from this campaign?`,
         message: hasStarted(e)
           ? "BCN has already started with them here. Their agreement, shipping, video and payment records for this campaign are deleted with them. This can't be undone. To keep the record, use Not going ahead instead."
-          : 'They come off the campaign and it leaves their My campaigns. They are not emailed.',
+          : 'They come off the campaign and it leaves their My work. They are not emailed.',
         confirmLabel: 'Remove from campaign',
         danger: true,
       },

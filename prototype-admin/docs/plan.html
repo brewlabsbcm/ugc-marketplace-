@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build plan · BCN admin rebuild</title>
+<link rel="stylesheet" href="docs.css">
+<style>code { font-size: 0.86em; background: var(--raised); padding: 1px 5px; border-radius: 4px; }</style>
+</head>
+<body class="doc">
+<div class="doc-wrap">
+
+  <header class="doc-head">
+    <p class="eyebrow">Build plan · admin, then creator, then brand</p>
+    <h1 class="display">Database first, shared parts second, then each portal.</h1>
+    <p class="lead">Offers, invoices and payments need new tables, and all three portals use the same buttons, tables and panels. So the order is: push today’s fixes, move the database, build the shared parts, rebuild admin, then creator, then brand. Every step is tested as a journey with the [TEST] accounts, including the emailed links.</p>
+    <nav class="doc-toc"><a href="#now">Now</a><a href="#db">1. Database</a><a href="#parts">2. Shared parts</a><a href="#admin">3. Admin</a><a href="#creator">4. Creator</a><a href="#comms">5. Emails, toasts</a><a href="#brand">6. Brand</a><a href="#test">How it’s tested</a><a href="#ig">Instagram</a></nav>
+  </header>
+
+  <section class="doc-sec" id="now">
+    <h2 class="h1">Now: push today’s fixes</h2>
+    <ul class="bul">
+      <li>Password links for approval, invite, brand set-up and forgot password; admin sign-in alert removed; weekly Instagram refresh scheduled.</li>
+      <li>Typecheck clean, 156 tests pass, the new link verified against the live login server.</li>
+      <li>After it deploys: approve a [TEST] creator, open the email on a phone, set the password, log in. Then Forgot password from a different device.</li>
+    </ul>
+  </section>
+
+  <section class="doc-sec" id="db">
+    <h2 class="h1">1. Database: migration 0057</h2>
+    <ol class="steps-list">
+      <li><div>New tables: <code>campaigns</code>, <code>offers</code>, <code>campaign_creators</code>, <code>invoices</code>, <code>payments</code>, <code>creator_tax_details</code>; new columns on <code>briefs</code> and <code>brief_creators</code>; the <code>campaign_stats</code> view.</div></li>
+      <li><div>Rules in the database: no completed campaign with open deals or unpaid creators; no invoice before every video is approved and tax and bank details exist; one invoice per creator per campaign; fees change only through offers.</div></li>
+      <li><div>Row security: creators see only their own offers, invoices and payments; brands never see creator fees; bank and tax details owners only.</div></li>
+      <li><div>Data move in the same migration: each brief becomes a campaign; each creator’s rate becomes a 1-video deal; agreements, invoices and payments move across.</div></li>
+      <li><div>Rehearsed on a copy first with row counts before and after. You run it in the SQL editor.</div></li>
+    </ol>
+  </section>
+
+  <section class="doc-sec" id="parts">
+    <h2 class="h1">2. Shared parts, used by every portal</h2>
+    <div class="tbl-scroll"><table class="tbl">
+      <thead><tr><th>Part</th><th>What</th><th></th></tr></thead>
+      <tbody>
+        <tr><td>Design tokens</td><td>One set, light and dark, as in both prototypes</td><td><span class="tag tag--custom">NEW CODE</span></td></tr>
+        <tr><td>Table</td><td>Rows share the header’s columns (the alignment fix), become cards on phones, paged by the database</td><td><span class="tag tag--custom">NEW CODE</span></td></tr>
+        <tr><td>Panel, menu, tabs, slider</td><td>Radix primitives, styled with our tokens</td><td><span class="tag tag--custom">NEW CODE</span></td></tr>
+        <tr><td>Back link</td><td>On every detail page and panel; returns to the list as you left it</td><td><span class="tag tag--custom">NEW CODE</span></td></tr>
+        <tr><td>Handle, contact, logos</td><td>Instagram and YouTube handles, WhatsApp, copy, Drive</td><td><span class="tag tag--custom">NEW CODE</span></td></tr>
+        <tr><td>Invoice document</td><td>One layout for the creator’s preview, BCN’s check and the PDF</td><td><span class="tag tag--custom">NEW CODE</span></td></tr>
+        <tr><td>Icons</td><td>lucide-react removed from the project</td><td><span class="tag tag--custom">NEW CODE</span></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="doc-sec" id="admin">
+    <h2 class="h1">3. Admin rebuild</h2>
+    <div class="tbl-scroll"><table class="tbl">
+      <thead><tr><th>Piece</th><th>What</th><th></th></tr></thead>
+      <tbody>
+        <tr><td>Frame</td><td>Six places; phone tab bar with Menu</td><td><span class="tag tag--custom">NEW CODE</span></td></tr>
+        <tr><td>Home, To do</td><td>Home as in the prototype; To do with every source, replacing Dashboard and Inbox</td><td><span class="tag tag--custom">NEW CODE</span></td></tr>
+        <tr><td>Campaigns, campaign, new campaign</td><td>On the new tables; deals per creator; completion rule</td><td><span class="tag tag--app">DATABASE</span></td></tr>
+        <tr><td>Brief</td><td>Deals, offers and counter-offers, roster picker, applicants with suggested fees</td><td><span class="tag tag--app">DATABASE</span></td></tr>
+        <tr><td>Creators</td><td>Applications with Prev and Next; roster paged with filters in the address; profile with deals</td><td><span class="tag tag--native">EXISTING</span></td></tr>
+        <tr><td>Brands and leads, brand</td><td>Two tabs, aligned table, Activate in the row</td><td><span class="tag tag--native">EXISTING</span></td></tr>
+        <tr><td>Payments</td><td>Filters and periods, Reports, check and pay with the invoice and checks, UTR</td><td><span class="tag tag--app">DATABASE</span></td></tr>
+      </tbody>
+    </table></div>
+    <p class="body" style="margin-top:20px">Old addresses (<code>/admin/inbox</code>, <code>/admin/briefs</code>, <code>/admin/leads</code>, <code>/admin/finance</code>) redirect to their new home.</p>
+  </section>
+
+  <section class="doc-sec" id="creator">
+    <h2 class="h1">4. Creator rebuild</h2>
+    <ul class="bul">
+      <li>Application in five steps, with Instagram connected at sign-up.</li>
+      <li>Set-up: agreement, details for invoices, bank account, Instagram. The agreement gate stays; the rest gate invoicing only.</li>
+      <li>Offers with accept, suggest a fee and decline; Find work with apply or suggest.</li>
+      <li>My work and the campaign page; the invoice made by the platform; earnings by financial year.</li>
+    </ul>
+  </section>
+
+  <section class="doc-sec" id="comms">
+    <h2 class="h1">5. Emails and toasts, everywhere</h2>
+    <ul class="bul">
+      <li>One template (<code>lib/emails/layout.ts</code>); every email rewritten on it, including the new offer, final-offer, script, ready-to-invoice and paid emails.</li>
+      <li>A 9:00 summary to the team in place of an email per event.</li>
+      <li>Toasts on log in, log out, copy, every save and every failure, on all three portals.</li>
+    </ul>
+  </section>
+
+  <section class="doc-sec" id="brand">
+    <h2 class="h1">6. Brand portal</h2>
+    <ul class="bul">
+      <li>Prototype first, like these two: campaigns, videos to approve, request a campaign.</li>
+      <li>Brand sign-up form rebuilt the way the creator form was.</li>
+    </ul>
+  </section>
+
+  <section class="doc-sec" id="test">
+    <h2 class="h1">How each step is tested</h2>
+    <p class="lead">As journeys, not pages. These ran green before anything is called done:</p>
+    <ol class="steps-list">
+      <li><div>A creator applies → it appears in To do and Applications → approve → the email link sets a password on a phone → set-up → logged in.</div></li>
+      <li><div>A lead from the website → appears in To do and Leads → becomes a brand → the brand’s set-up link works.</div></li>
+      <li><div>Campaign with two briefs → offers to three creators → one suggests a fee → BCN counters as final → accepted → agreement signed.</div></li>
+      <li><div>Video sent → changes asked → resent → approved by BCN and the brand → invoice unlocks → sent → checked → paid with a UTR → the email arrives → the campaign completes.</div></li>
+      <li><div>Forgot password from a second device; every email checked in Gmail on a phone.</div></li>
+    </ol>
+  </section>
+
+  <section class="doc-sec" id="ig">
+    <h2 class="h1">In parallel: Instagram</h2>
+    <p class="lead">Your Meta steps don’t depend on any of the above. The button appears once the keys are in Vercel.</p>
+  </section>
+
+</div>
+</body>
+</html>

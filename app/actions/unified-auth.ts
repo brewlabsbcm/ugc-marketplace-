@@ -1,5 +1,6 @@
 'use server';
 
+import { setFlash } from '@/lib/flash';
 import { z } from 'zod';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -54,6 +55,7 @@ export async function unifiedSignIn(_prev: ActionResult | null, formData: FormDa
   if (await isStaffEmail(email)) {
     const result = await signInAdmin(email, password, code, { resend: formData.get('resend') === '1' });
     if (!result.ok) return result;
+    await setFlash('success', 'Welcome back');
     redirect(landingFor('admin', formData.get('next')));
   }
 
@@ -74,6 +76,7 @@ export async function unifiedSignIn(_prev: ActionResult | null, formData: FormDa
       return { ok: false, message: 'This account is turned off. Write to brew@blackcoffee.media if you think that’s a mistake.' };
     }
     jar.set(ROLE_HINT_COOKIE, await createRoleHintToken(signedIn.user.id, 'brand'), roleHintCookieOptions());
+    await setFlash('success', 'Welcome back');
     redirect(landingFor('brand', formData.get('next')));
   }
 
@@ -84,6 +87,7 @@ export async function unifiedSignIn(_prev: ActionResult | null, formData: FormDa
       return { ok: false, message: 'This creator account is closed. Write to brew@blackcoffee.media to rejoin.' };
     }
     jar.set(ROLE_HINT_COOKIE, await createRoleHintToken(signedIn.user.id, 'creator'), roleHintCookieOptions());
+    await setFlash('success', 'Welcome back');
     redirect(landingFor('creator', formData.get('next')));
   }
 

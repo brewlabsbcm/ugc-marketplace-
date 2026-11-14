@@ -10,17 +10,21 @@ import { ROUTES } from '@/lib/routes';
 export default function AdminNewBrief({
   brands,
   initialBrandId,
+  campaignId,
 }: {
   brands: { id: string; name: string }[];
   initialBrandId?: string;
+  /** Added from a campaign: saved into it, and back to it afterwards. */
+  campaignId?: string;
 }) {
   const router = useRouter();
+  const campaignHref = campaignId ? `${ROUTES.admin.campaigns}/${campaignId}` : null;
   return (
     <CreateBriefForm
-      admin={{ brands, initialBrandId }}
-      onCancel={() => router.push(ROUTES.admin.briefs)}
+      admin={{ brands, initialBrandId, campaignId }}
+      onCancel={() => router.push(campaignHref ?? ROUTES.admin.briefs)}
       onDone={(briefId, brandId) =>
-        router.push(briefId && brandId ? `${ROUTES.admin.brands}/${brandId}/briefs/${briefId}` : ROUTES.admin.briefs)
+        router.push(campaignHref ? `${campaignHref}?tab=briefs` : briefId && brandId ? `${ROUTES.admin.brands}/${brandId}/briefs/${briefId}` : ROUTES.admin.briefs)
       }
     />
   );

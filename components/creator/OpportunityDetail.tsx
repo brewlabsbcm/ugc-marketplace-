@@ -19,11 +19,17 @@ export default function OpportunityDetail({ opportunity }: { opportunity: Opport
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
   const [confirm, confirmDialog] = useConfirm();
+  // On a negotiable brief: apply at the fee shown, or suggest another with a reason.
+  const [suggest, setSuggest] = useState(false);
+  const [fee, setFee] = useState('');
+  const [reason, setReason] = useState('');
+  const canSuggest = opportunity.negotiable !== false && opportunity.creatorPay !== null;
+  const suggestionReady = Number(fee.replace(/[^0-9]/g, '')) > 0 && reason.trim().length >= 10;
 
   const apply = () => {
     setError('');
     startTransition(async () => {
-      const result = await toast.action(() => applyToOpportunity(opportunity.briefId));
+      const result = await toast.action(() => applyToOpportunity(opportunity.briefId, undefined, suggest ? { fee, reason } : undefined));
       if (!result) return;
       if (!result.ok) setError(result.message);
       else setStatus('pending');
@@ -68,7 +74,10 @@ export default function OpportunityDetail({ opportunity }: { opportunity: Opport
         <div className={styles.pairGrid}>
           <div className={creatorStyles.section}>
             <p className={creatorStyles.sectionTitle}>Compensation</p>
-            <p className={styles.body}>{opportunity.creatorPay !== null ? `${formatINR(opportunity.creatorPay)} per creator` : 'Discussed after shortlisting.'}</p>
+            <p className={styles.body}>
+              {opportunity.creatorPay !== null ? `${formatINR(opportunity.creatorPay)} a video` : 'Discussed after shortlisting.'}
+              {opportunity.creatorPay !== null && (opportunity.negotiable === false ? ' · fixed fee' : ' · you can suggest a different fee')}
+            </p>
           </div>
 
           <div className={creatorStyles.section}>
@@ -93,30 +102,62 @@ export default function OpportunityDetail({ opportunity }: { opportunity: Opport
             }
           />
         ) : (
+          <>
+          {canSuggest && (
+            <div className={styles.feeChoice}>
+              <label className={styles.feeOption}>
+                <input type="radio" name="fee" checked={!suggest} onChange={() => setSuggest(false)} />
+                <span>
+                  <b>Apply at {formatINR(opportunity.creatorPay!)} a video</b>
+                  <span>If BCN picks you, the offer is ready to accept.</span>
+                </span>
+              </label>
+              <label className={styles.feeOption}>
+                <input type="radio" name="fee" checked={suggest} onChange={() => setSuggest(true)} />
+                <span>
+                  <b>Apply and suggest a different fee</b>
+                  <span>Say why. BCN sees it next to your work.</span>
+                </span>
+              </label>
+              {suggest && (
+                <div className={styles.feeFields}>
+                  <label>
+                    <span>Your fee per video</span>
+                    <input inputMode="numeric" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="₹" />
+                  </label>
+                  <label>
+                    <span>Why (BCN reads this)</span>
+                    <textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. I shoot in two locations and add subtitles." />
+                  </label>
+                </div>
+              )}
+            </div>
+          )}
           <Button
             variant="primary"
             onClick={() =>
               confirm(
                 {
-                  title: `Apply for ${opportunity.title}?`,
+                  title: suggest ? `Apply and suggest ${formatINR(Number(fee.replace(/[^0-9]/g, '')) || 0)} a video?` : `Apply for ${opportunity.title}?`,
                   message: `BCN sees your profile and sample work for ${opportunity.brandName}'s brief. You can't withdraw an application once it's sent.`,
                   confirmLabel: 'Apply',
                 },
                 apply
               )
             }
-            disabled={isPending}
+            disabled={isPending || (suggest && !suggestionReady)}
             block
           >
-            {isPending ? 'Applying…' : 'Apply for this brief'}
+            {isPending ? 'Applying…' : suggest ? 'Apply and suggest my fee' : 'Apply for this brief'}
           </Button>
+          </>
         )}
         <p className={styles.nextNote}>
           {status === 'shortlisted'
-            ? 'You are on this campaign. Open My campaigns to see what to do next.'
+            ? 'You are on this campaign. Open My work to see what to do next.'
             : status
-              ? 'BCN reviews every application. If the brand picks you, this brief moves to My campaigns and you will be asked to sign the agreement there.'
-              : 'Applying is free. BCN reviews every application; if the brand picks you, the campaign appears under My campaigns.'}
+              ? 'BCN reviews every application. If the brand picks you, this brief moves to My work and you will be asked to sign the agreement there.'
+              : 'Applying is free. BCN reviews every application; if the brand picks you, the campaign appears under My work.'}
         </p>
       </div>
       {confirmDialog}

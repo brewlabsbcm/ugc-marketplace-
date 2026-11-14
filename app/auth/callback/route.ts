@@ -2,6 +2,9 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { safeNext } from '@/lib/safeRedirect';
 import { loginUrl } from '@/lib/routes';
+import type { EmailOtpType } from '@supabase/supabase-js';
+
+const OTP_TYPES = new Set<string>(['recovery', 'invite', 'magiclink', 'signup', 'email', 'email_change']);
 
 /**
  * Where a magic link lands. Exchanges the one-time token for a session
@@ -25,7 +28,11 @@ export async function GET(request: NextRequest) {
 
   const tokenHash = searchParams.get('token_hash');
   if (tokenHash) {
-    const { error } = await supabase.auth.verifyOtp({ type: 'email', token_hash: tokenHash });
+    // Password links (lib/auth/passwordLink) say type=recovery; the type has
+    // to match the token or Supabase rejects it. Older links had none.
+    const requested = searchParams.get('type');
+    const type = requested && OTP_TYPES.has(requested) ? (requested as EmailOtpType) : 'email';
+    const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
     if (error) return NextResponse.redirect(new URL(loginUrl(undefined, 'link_expired'), origin));
     return NextResponse.redirect(new URL(next, origin));
   }

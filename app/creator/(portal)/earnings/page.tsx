@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import CreatorShell from '@/components/creator/CreatorShell';
+import Button from '@/components/shared/Button';
 import SummaryStrip from '@/components/shared/SummaryStrip';
 import StatusPill from '@/components/shared/StatusPill';
 import { requireCreator } from '@/lib/auth/current';
@@ -41,7 +42,15 @@ export default async function CreatorEarningsPage() {
   const needInvoice = briefs.filter((b) => stageOf(b) === 'invoice_needed').length;
 
   return (
-    <CreatorShell pageTitle="Earnings" pageSub="What each campaign pays, and where every payment is. BCN pays within 15 days of your invoice.">
+    <CreatorShell
+      pageTitle="Earnings"
+      pageSub="What each campaign pays, and where every payment is. BCN pays within 15 days of your invoice."
+      actions={
+        <Button href={ROUTES.creator.invoices} size="small" variant="secondary">
+          Invoices
+        </Button>
+      }
+    >
       <SummaryStrip
         items={[
           { label: 'Paid to you', value: rupees(paid) },

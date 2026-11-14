@@ -17,6 +17,13 @@ import type { Deliverable } from '@/lib/types';
  * payments due.
  */
 export async function getInboxItems(): Promise<RankedInboxItem[]> {
+  const [briefItems, extraItems] = await Promise.all([getBriefItems(), getNewcomerAndMoneyItems()]);
+  // A creator who has sent an invoice waits on Invoices, not on the old "Pay" step.
+  const invoiced = new Set(extraItems.filter((i) => i.kind === 'invoice').map((i) => i.creatorId));
+  return rankInbox([...briefItems.filter((i) => !(i.kind === 'pay' && invoiced.has(i.creatorId))), ...extraItems]);
+}
+
+async function getBriefItems(): Promise<InboxItem[]> {
   const admin = createAdminClient();
 
   const { data: briefs, error } = await admin
@@ -231,5 +238,87 @@ export async function getInboxItems(): Promise<RankedInboxItem[]> {
     });
   }
 
-  return rankInbox(items);
+  return items;
+}
+
+/**
+ * What arrives from outside a brief: creator applications, website leads,
+ * brands that signed up and wait to be switched on, creators who asked for
+ * a different fee, and invoices to check (migration 0057). None of these was
+ * in the old Inbox, which is why a test application and lead never showed.
+ */
+async function getNewcomerAndMoneyItems(): Promise<InboxItem[]> {
+  const admin = createAdminClient();
+  const items: InboxItem[] = [];
+  const [applicants, leads, signups, deals, invoices] = await Promise.all([
+    admin.from('creators').select('id, full_name, city, created_at').in('status', ['applied', 'in_review']).order('created_at'),
+    admin.from('leads').select('id, name, brand_name, budget, message, created_at').eq('status', 'new').order('created_at'),
+    admin.from('brands').select('id, name, contact_email, created_at').eq('status', 'inactive').is('password_set_at', null).not('auth_user_id', 'is', null),
+    admin.from('brief_creator_tracking').select('brief_id, creator_id, offer_expires_at, updated_at').eq('offer_state', 'countered'),
+    admin.from('invoices').select('id, campaign_id, creator_id, number, total, sent_at').in('status', ['sent', 'approved']),
+  ]);
+  const none = { briefTitle: '', briefId: '', brandId: '' };
+
+  for (const c of applicants.data ?? []) {
+    items.push({ key: `application:${c.id}`, kind: 'application', title: `${c.full_name} applied as a creator`, detail: c.city, brandName: 'Creator application', ...none, creatorId: c.id, href: `${ROUTES.admin.creators}/${c.id}`, since: c.created_at });
+  }
+  for (const l of leads.data ?? []) {
+    items.push({ key: `lead:${l.id}`, kind: 'lead', title: `${l.brand_name} wrote in`, detail: [l.name, l.budget, l.message?.slice(0, 120)].filter(Boolean).join(' · '), brandName: 'Website lead', ...none, href: ROUTES.admin.leads, since: l.created_at });
+  }
+  for (const b of signups.data ?? []) {
+    items.push({ key: `brand_signup:${b.id}`, kind: 'brand_signup', title: `${b.name} signed up and needs switching on`, detail: b.contact_email, brandName: 'Brand sign-up', ...none, brandId: b.id, href: `${ROUTES.admin.brands}/${b.id}`, since: b.created_at });
+  }
+
+  // Before migration 0057 these two tables don't exist: skip them quietly.
+  const dealRows = deals.error ? [] : (deals.data ?? []);
+  const invoiceRows = invoices.error ? [] : (invoices.data ?? []);
+  const briefIds = [...new Set(dealRows.map((d) => d.brief_id))];
+  const campaignIds = [...new Set(invoiceRows.map((i) => i.campaign_id))];
+  const creatorIds = [...new Set([...dealRows.map((d) => d.creator_id), ...invoiceRows.map((i) => i.creator_id)])];
+  const [{ data: briefs }, { data: campaigns }, { data: creators }] = await Promise.all([
+    briefIds.length ? admin.from('briefs').select('id, title, brand_id, campaign_id').in('id', briefIds) : Promise.resolve({ data: [] as { id: string; title: string; brand_id: string; campaign_id: string }[] }),
+    campaignIds.length ? admin.from('campaigns').select('id, name, brand_id').in('id', campaignIds) : Promise.resolve({ data: [] as { id: string; name: string; brand_id: string }[] }),
+    creatorIds.length ? admin.from('creators').select('id, full_name').in('id', creatorIds) : Promise.resolve({ data: [] as { id: string; full_name: string }[] }),
+  ]);
+  const brandIds = [...new Set([...(briefs ?? []).map((b) => b.brand_id), ...(campaigns ?? []).map((c) => c.brand_id)])];
+  const { data: brands } = brandIds.length ? await admin.from('brands').select('id, name').in('id', brandIds) : { data: [] as { id: string; name: string }[] };
+  const brandName = new Map((brands ?? []).map((b) => [b.id, b.name]));
+  const name = new Map((creators ?? []).map((c) => [c.id, c.full_name]));
+
+  for (const d of dealRows) {
+    const b = (briefs ?? []).find((x) => x.id === d.brief_id);
+    if (!b) continue;
+    items.push({
+      key: `counter_offer:${d.brief_id}:${d.creator_id}`,
+      kind: 'counter_offer',
+      title: `${name.get(d.creator_id) ?? 'A creator'} asked for a different fee`,
+      detail: 'Accept, counter, keep your offer as final, or withdraw.',
+      brandName: brandName.get(b.brand_id) ?? '',
+      briefTitle: b.title,
+      briefId: b.id,
+      brandId: b.brand_id,
+      creatorId: d.creator_id,
+      href: `${ROUTES.admin.campaigns}/${b.campaign_id}?tab=briefs#brief-${b.id}`,
+      since: d.updated_at,
+      dueAt: d.offer_expires_at ?? undefined,
+    });
+  }
+  for (const i of invoiceRows) {
+    const c = (campaigns ?? []).find((x) => x.id === i.campaign_id);
+    items.push({
+      key: `invoice:${i.id}`,
+      kind: 'invoice',
+      title: `${name.get(i.creator_id) ?? 'A creator'} sent invoice ${i.number}, ₹${i.total.toLocaleString('en-IN')}`,
+      detail: 'Check it and pay, or send it back.',
+      brandName: brandName.get(c?.brand_id ?? '') ?? '',
+      briefTitle: c?.name ?? '',
+      briefId: i.campaign_id,
+      campaignId: i.campaign_id,
+      brandId: c?.brand_id ?? '',
+      creatorId: i.creator_id,
+      href: ROUTES.admin.payments,
+      since: i.sent_at,
+    });
+  }
+  return items;
 }

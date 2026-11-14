@@ -122,7 +122,7 @@ export default function ShortlistPicker({
     confirm(
       {
         title: `Add ${selectedCreators.length} creator${selectedCreators.length === 1 ? '' : 's'} to this brief?`,
-        message: `${selectedCreators.map((c) => c.full_name).join(', ')}. Each is emailed that they've been shortlisted, and this brief appears in their My campaigns.`,
+        message: `${selectedCreators.map((c) => c.full_name).join(', ')}. Each is emailed that they've been shortlisted, and this brief appears in their My work.`,
         confirmLabel: `Add and email ${selectedCreators.length === 1 ? 'them' : `all ${selectedCreators.length}`}`,
       },
       () => {
@@ -172,7 +172,7 @@ export default function ShortlistPicker({
     confirm(
       {
         title: `Add ${creator.full_name} to this brief?`,
-        message: `${creator.full_name} is emailed that they've been shortlisted, and this brief appears in their My campaigns.`,
+        message: `${creator.full_name} is emailed that they've been shortlisted, and this brief appears in their My work.`,
         confirmLabel: 'Add and email them',
       },
       () => add(creator)
@@ -184,7 +184,7 @@ export default function ShortlistPicker({
         title: `Remove ${entry.fullName} from this brief?`,
         message: hasProgress(entry)
           ? 'BCN has already started with them here. Their rate, agreement, shipping and payment records for this brief are deleted with them. This can\'t be undone.'
-          : 'They come off the shortlist and the brief leaves their My campaigns. They are not emailed.',
+          : 'They come off the shortlist and the brief leaves their My work. They are not emailed.',
         confirmLabel: 'Remove from brief',
         danger: true,
       },
@@ -197,8 +197,8 @@ export default function ShortlistPicker({
         title: `Mark ${entry.fullName} as ${DECISION_LABEL[decision].toLowerCase()}?`,
         message:
           decision === 'accepted'
-            ? 'They see this brief in My campaigns and their journey carries on.'
-            : 'Only accepted creators see the brief in My campaigns, so it leaves theirs. Their records on it are kept.',
+            ? 'They see this brief in My work and their journey carries on.'
+            : 'Only accepted creators see the brief in My work, so it leaves theirs. Their records on it are kept.',
         confirmLabel: `Mark ${DECISION_LABEL[decision].toLowerCase()}`,
         danger: decision === 'rejected',
       },

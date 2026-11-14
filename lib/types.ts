@@ -20,6 +20,13 @@ export type {
   BriefReviewStatus,
   ContentFormat,
   BriefApprovalStatus,
+  CampaignStatus,
+  OfferState,
+  OfferParty,
+  OfferOutcome,
+  InvoiceStatus,
+  PaymentMethod,
+  PaymentStatus,
 } from './database.types';
 
 type Tables = Database['public']['Tables'];
@@ -49,3 +56,13 @@ export type PayoutDetails = Tables['creator_payout_details']['Row'];
 export type ShippingAddress = Tables['creator_shipping_addresses']['Row'];
 export type BriefApproval = Tables['brief_approvals']['Row'];
 export type BriefApplication = Tables['brief_applications']['Row'];
+
+/** Migration 0057: campaigns, deals, offers, invoices, payments. */
+export type Campaign = Tables['campaigns']['Row'];
+export type CampaignFinance = Tables['campaign_finance']['Row'];
+export type CampaignCreator = Tables['campaign_creators']['Row'];
+export type Deal = Tables['brief_creator_tracking']['Row'];
+export type DealOffer = Tables['deal_offers']['Row'];
+export type Invoice = Tables['invoices']['Row'];
+export type Payment = Tables['payments']['Row'];
+export type CampaignStats = Database['public']['Views']['campaign_stats']['Row'];

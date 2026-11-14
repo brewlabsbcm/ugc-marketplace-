@@ -31,6 +31,11 @@ next-env.d.ts
 
 # Overhaul prototype: logged-in screenshots stay local (prototype/README.md)
 /prototype/before/
+# Admin rebuild prototype: test-run screenshots show a personal email, keep them local
+/prototype-admin/before/*.png
+# Creator rebuild prototype: screenshots of the [TEST] creator account show a personal email, keep them local
+/prototype-creator/before/*.png
+/prototype-creator/before/*.jpg
 
 # Database move (scripts/db-move.mjs): passwords and a full copy of the data
 /scripts/db-move/db-move.env

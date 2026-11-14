@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import AdminShell from '@/components/admin/AdminShell';
+import { createAdminClient } from '@/lib/supabase/admin';
 import Button from '@/components/shared/Button';
 import StatusPill from '@/components/shared/StatusPill';
 import CreatorPreviewButton from '@/components/admin/CreatorPreviewButton';
@@ -36,13 +37,38 @@ export default async function CreatorHistoryPage({ params: paramsPromise }: { pa
   const followers = Math.max(0, ...creator.social_profiles.map((p) => p.follower_count ?? 0));
   const briefHref = (brandId: string, briefId: string) => `${ROUTES.admin.brands}/${brandId}/briefs/${briefId}?tab=actions`;
 
+  // An applicant: back to Applications, and Prev / Next through the queue
+  // (oldest first, as the list shows them), so six applications are six clicks.
+  const applying = creator.status === 'applied' || creator.status === 'in_review';
+  const { data: queue } = applying
+    ? await createAdminClient().from('creators').select('id').in('status', ['applied', 'in_review']).order('created_at')
+    : { data: null };
+  const at = queue ? queue.findIndex((q) => q.id === creator.id) : -1;
+  const prevId = queue && at > 0 ? queue[at - 1].id : null;
+  const nextId = queue && at >= 0 && at < queue.length - 1 ? queue[at + 1].id : null;
+
   return (
     <AdminShell
       pageTitle={creator.full_name}
       pageSub={[creator.city, creator.categories.map((c) => c.label).join(', '), followers ? `${formatFollowers(followers)} followers` : null]
         .filter(Boolean)
         .join(' · ')}
-      back={{ href: ROUTES.admin.creators, label: 'All creators' }}
+      back={applying ? { href: ROUTES.admin.creators, label: 'Applications' } : { href: `${ROUTES.admin.creators}?tab=all`, label: 'All creators' }}
+      actions={
+        applying && queue && queue.length > 1 ? (
+          <span className={styles.ctaGroup}>
+            <span className={styles.muted}>
+              {at + 1} of {queue.length}
+            </span>
+            <Button variant="ghost" size="small" href={prevId ? `${ROUTES.admin.creators}/${prevId}` : undefined} disabled={!prevId}>
+              Prev
+            </Button>
+            <Button variant="ghost" size="small" href={nextId ? `${ROUTES.admin.creators}/${nextId}` : undefined} disabled={!nextId}>
+              Next
+            </Button>
+          </span>
+        ) : undefined
+      }
     >
       <div className={styles.card}>
         <div className={styles.sectionHead}>

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { FLASH_COOKIE } from '@/lib/flash';
 import { createClient } from '@/lib/supabase/server';
 import { ROLE_HINT_COOKIE } from '@/lib/admin/session';
 import { loginUrl } from '@/lib/routes';
@@ -25,5 +26,13 @@ export async function GET(request: NextRequest) {
     .catch(() => undefined);
   const response = NextResponse.redirect(target);
   response.cookies.delete(ROLE_HINT_COOKIE);
+  if (reason === 'signed_out') {
+    response.cookies.set(FLASH_COOKIE, JSON.stringify({ kind: 'info', title: 'Logged out', description: 'See you soon.' }), {
+      path: '/',
+      maxAge: 30,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+    });
+  }
   return response;
 }

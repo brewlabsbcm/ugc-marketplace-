@@ -1,5 +1,6 @@
 'use server';
 
+import { setFlash } from '@/lib/flash';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from '@/lib/admin/session';
@@ -14,5 +15,6 @@ export async function adminSignOut(): Promise<void> {
   // Ends this person's admin sessions on every browser, not just this one.
   if (session) await recordAdminSignOut(session.email);
   jar.delete(ADMIN_SESSION_COOKIE);
+  await setFlash('info', 'Logged out', 'See you soon.');
   redirect(loginUrl(undefined, 'signed_out'));
 }

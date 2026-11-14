@@ -3,7 +3,7 @@ import type { createAdminClient } from '@/lib/supabase/admin';
 import { sendEmail } from '@/lib/email';
 import { brandResetEmail, brandWelcomeEmail } from '@/lib/emails/brand';
 import { ROUTES } from '@/lib/routes';
-import { siteOrigin } from '@/lib/siteUrl';
+import { passwordLink } from '@/lib/auth/passwordLink';
 
 /**
  * Emails a brand the link to set its password. Sent when BCN activates a
@@ -18,14 +18,8 @@ export async function sendBrandSetupLink(
   /** 'reset' for a brand that already has a password and lost it. */
   purpose: 'setup' | 'reset' = 'setup'
 ): Promise<boolean> {
-  const origin = await siteOrigin();
   const next = purpose === 'setup' ? ROUTES.brand.createPassword : ROUTES.resetPassword;
-  const { data: link } = await admin.auth.admin.generateLink({
-    type: 'recovery',
-    email,
-    options: { redirectTo: `${origin}/auth/callback?next=${next}` },
-  });
-  const actionLink = link?.properties?.action_link;
+  const actionLink = await passwordLink(admin, email, next);
   if (!actionLink) return false;
   const mail = purpose === 'setup' ? brandWelcomeEmail(brandName, actionLink) : brandResetEmail(brandName, actionLink);
   return sendEmail(email, mail.subject, mail.html);

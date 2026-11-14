@@ -1,5 +1,6 @@
 'use server';
 
+import { notifyIfReadyToInvoice } from '@/lib/data/creatorMoney';
 import { ADMIN_SESSION_ENDED } from '@/lib/auth/messages';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
@@ -176,7 +177,9 @@ async function replaceTargetCategories(briefId: string, categoryIds: string[]) {
   if (insertError) throw insertError;
 }
 
-const newBriefSchema = z.object({ brandId: z.string().uuid('Pick the brand this brief is for.') }).merge(briefRequestSchema);
+const newBriefSchema = z
+  .object({ brandId: z.string().uuid('Pick the brand this brief is for.'), campaignId: z.string().uuid().optional() })
+  .merge(briefRequestSchema);
 
 export type NewBriefInput = z.input<typeof newBriefSchema>;
 
@@ -195,12 +198,15 @@ export async function createBrief(input: NewBriefInput): Promise<BriefActionResu
   const parsed = newBriefSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
-  const { brandId, ...form } = parsed.data;
+  const { brandId, campaignId, ...form } = parsed.data;
   const admin = createAdminClient();
   const { data, error } = await admin
     .from('briefs')
     .insert({
       brand_id: brandId,
+      // Migration 0057: inside the campaign it was added from; left out, the
+      // database gives it a campaign of its own.
+      ...(campaignId ? { campaign_id: campaignId } : {}),
       created_by: session.email,
       shared_at: new Date().toISOString(),
       ...briefRequestColumns(form),
@@ -212,6 +218,7 @@ export async function createBrief(input: NewBriefInput): Promise<BriefActionResu
 
   revalidatePath(ROUTES.admin.briefs);
   revalidatePath(`${ROUTES.admin.brands}/${brandId}`);
+  if (campaignId) revalidatePath(`${ROUTES.admin.campaigns}/${campaignId}`);
   return { ok: true, message: 'Created.', briefId: data.id };
 }
 
@@ -822,6 +829,7 @@ export async function markVideoBrandApproved(
     actor: session.email,
     summary: `Recorded the brand's approval of ${contact?.fullName ?? 'the creator'}'s ${label === 'Video' ? 'video' : label}`,
   });
+  await notifyIfReadyToInvoice(briefId, updated.creator_id);
 
   revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
   revalidatePath(ROUTES.brand.approvals);

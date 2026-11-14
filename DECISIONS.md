@@ -779,3 +779,32 @@ Decided with Dhruv after the platform review.
 - Decided with Dhruv: the new platform goes live on the **current** Tokyo database, GitHub repo and Vercel project. The Mumbai move, the Instagram app and CRON_SECRET wait until the platform has been tested live (`docs/GO_LIVE.md`, marked on hold).
 - The live database gets one update, `supabase/updates/2026-11-14_go_live.sql` (0053 to 0056 in one transaction, safe to re-run). 0053 and 0055 were already on the live database when checked.
 - `vercel.json` keeps `hnd1` (Tokyo, next to the database). The weekly Instagram job is taken out of `vercel.json` until Instagram is set up, so Vercel doesn't call it every week for nothing. Without the Instagram keys, Verify with Instagram stays hidden.
+
+## 2026-11-14: Password links go straight to /auth/callback; no owner sign-in alerts
+
+- Test run: every approval email and every "Forgot password" link landed on "That link didn't work". Supabase's `action_link` goes through its own verify page, which for a link made on the server returns the session after a `#` (`#access_token=...`). A server route never sees a fragment, so `/auth/callback` found no code and gave up. Reproduced against the live auth server with the [TEST] creator.
+- Now `lib/auth/passwordLink.ts` builds the link from the token's hash, pointing at our own `/auth/callback?token_hash=...&type=recovery&next=...`, which calls `verifyOtp`. Used for creator approval, creator invite, brand set-up and reset, and forgot password. It needs no Supabase redirect allowlist and works in any browser or mail app.
+- Forgot password sends our own email (`creatorResetEmail` / `brandResetEmail`) instead of Supabase's, limited to 3 per address per hour as well as the existing 3 per IP per 10 minutes. Same generic reply whether or not the email has an account.
+- The email to every owner on every admin sign-in is removed (Dhruv: too noisy). Last sign-in per person still shows in Settings, Team.
+- The weekly Instagram job is back in `vercel.json`; it answers 404 and does nothing until `CRON_SECRET` is set.
+
+## 2026-11-14: Campaigns, a deal per creator, negotiation, invoices made by the platform
+
+Signed off by Dhruv from the admin and creator prototypes (`prototype-admin`, `prototype-creator`), after his team's review of how BCN works offline.
+
+- **Brand, campaign, briefs, deals.** A campaign is one brand's piece of work (name, dates, who runs it, budget for creators, what the brand pays). A brief is one kind of video. A deal is one creator's part in a brief: videos times fee per video. Different creators on one brief can have different counts and fees; a new brief is only for different creative. (Dhruv had suggested a brief per price; one brief with a deal per creator was agreed.)
+- **Negotiation.** Each brief is negotiable or fixed. BCN sends offers (videos and fee, with a deadline); on an open brief creators apply at the brief's fee or suggest their own with a required reason. BCN accepts, counters (optionally as final), keeps its first offer as final, or withdraws. A final offer leaves only accept or decline. Every step is kept in `deal_offers`. Nothing is committed until a creator accepts.
+- **One agreement, one invoice, one payment per creator per campaign.** The platform builds the invoice from the creator's saved legal name, PAN, GST, billing address and bank, and the accepted deals. It can only be created once every video is approved, the campaign agreement is signed and those details exist; the database enforces it. BCN checks it, pays by bank transfer and records the date and UTR. The payment record has a method and a provider reference, so payouts can replace the UTR later.
+- **A campaign completes only when no offer is open and every creator is paid** (or was dropped with a settlement). Enforced in the database.
+- **Migration 0057** adds all of this without removing anything. Each existing brief becomes its own campaign; accepted creators get a deal at BCN's price; agreements and invoices move to their new tables. Briefs created by the current code get a campaign of their own automatically, so the app keeps working until each screen moves over.
+- **No icon library.** Dhruv: lucide looks generic. Words for actions; real logos for Instagram, YouTube, Meta, WhatsApp and Drive. RULES.md changes when the last lucide import is removed.
+- **No shadcn or Tailwind.** Radix primitives (dialog, popover, menu, tabs, slider) styled with our own tokens, where behaviour is hard to get right by hand.
+- **The creator application keeps today's form and look** (Dhruv, 14 Nov). Only working changes go in.
+- **Instagram: option 1 only.** Creators connect with Instagram Login (built). A creator can now disconnect from their profile. Setup steps for Dhruv: `docs/INSTAGRAM_SETUP.md`.
+- Build order and status: `docs/REBUILD_STATUS.md`.
+
+## 2026-11-14: Brand campaigns, accepting an offer puts a creator on the brief
+- Brands get Campaigns in their menu (`/brand/campaigns`): each campaign with its briefs, creators confirmed and videos approved, never fees or budget. "Request a campaign" is the New brief form; "Add a brief" adds one to an open campaign (the database checks the brand matches). The old Briefs list stays one click away as "All briefs".
+- Accepting a deal (the creator accepting BCN's offer, or BCN accepting the creator's fee) now also marks them accepted on the brief (`placeOnBrief` in `lib/data/campaigns.ts`). The scripts, product and videos journey reads that; without it an accepted creator never got the brief.
+- Migration 0058 adds a suggested fee and reason to applications, for Find work. Until it runs, the fee is written into the application's message.
+- When a creator's last video in a campaign is approved, they get one email: invoice ready, or the details to add first.

@@ -5,6 +5,7 @@ import Button from '@/components/shared/Button';
 import BrandAvatar from '@/components/shared/BrandAvatar';
 import CreatorPreview from './CreatorPreview';
 import { useConfirm } from '@/components/shared/useConfirm';
+import { toast } from '@/lib/toast';
 import { addManyToShortlist, declineApplicant } from '@/app/actions/brief';
 import type { AdminApplicationRow } from '@/lib/data/brief';
 import type { CreatorRow } from '@/lib/data/admin';
@@ -89,13 +90,18 @@ export default function BriefApplicationsList({
           brandId,
           list.map((a) => a.creatorId)
         );
-        if (!result.ok) setError(result.message);
-        else setNotice(result.message);
+        if (toast.result(result)) setNotice(result.message);
+        else setError(result.message);
       } else {
         let failed = 0;
         for (const a of list) if (!(await declineApplicant(a.id, briefId, brandId)).ok) failed++;
-        if (failed) setError(`${failed} could not be declined. Try again.`);
-        else setNotice(`Declined ${list.length}. They see "Declined" in Find work.`);
+        if (failed) {
+          setError(`${failed} could not be declined. Try again.`);
+          toast.error('Some weren’t declined', `${failed} could not be declined. Try again.`);
+        } else {
+          setNotice(`Declined ${list.length}. They see "Declined" in Find work.`);
+          toast.success(`Declined ${list.length}`, 'They see "Declined" in Find work.');
+        }
       }
       setSelected(new Set());
       setPreviewing(null);
@@ -109,7 +115,7 @@ export default function BriefApplicationsList({
       decision === 'add'
         ? {
             title: one ? `Add ${names} to the shortlist?` : `Add ${list.length} applicants to the shortlist?`,
-            message: `${one ? `${names} is` : `${names}. Each is`} emailed that they've been shortlisted, and this brief moves to their My campaigns.`,
+            message: `${one ? `${names} is` : `${names}. Each is`} emailed that they've been shortlisted, and this brief moves to their My work.`,
             confirmLabel: one ? 'Add and email them' : `Add and email all ${list.length}`,
           }
         : {
@@ -221,7 +227,12 @@ export default function BriefApplicationsList({
                 <span className={styles.muted}>Applied {formatDate(a.appliedAt)}</span>
               </div>
               {facts.length > 0 && <p className={styles.muted}>{facts.join(' · ')}</p>}
-              <p className={styles.applicantMessage}>{a.message ? `“${a.message}”` : 'No message'}</p>
+              {a.suggestedFee != null && (
+                <p className={styles.applicantMessage}>
+                  <strong>Asks ₹{a.suggestedFee.toLocaleString('en-IN')} a video.</strong> {a.feeReason ? `“${a.feeReason}”` : ''}
+                </p>
+              )}
+              <p className={styles.applicantMessage}>{a.message ? `“${a.message}”` : a.suggestedFee != null ? null : 'No message'}</p>
               {creator && (
                 <button type="button" className={styles.applicantLink} onClick={() => setPreviewing(a)}>
                   Preview profile and work

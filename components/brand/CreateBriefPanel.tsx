@@ -2,14 +2,15 @@
 
 import { useRouter } from 'next/navigation';
 import CreateBriefForm, { type BrandBriefDraft } from './CreateBriefForm';
-import { ROUTES } from '@/lib/routes';
+import { brandCampaignPath, ROUTES } from '@/lib/routes';
 
 /** Thin page-level wrapper around CreateBriefForm for the New brief and
- *  Edit brief screens: cancel, save or send all go back to Briefs. */
-export default function CreateBriefPanel({ existing }: { existing?: BrandBriefDraft }) {
+ *  Edit brief screens: cancel, save or send all go back where the brand
+ *  came from (the campaign, when adding to one; otherwise Campaigns). */
+export default function CreateBriefPanel({ existing, campaignId }: { existing?: BrandBriefDraft; campaignId?: string }) {
   const router = useRouter();
   const back = () => {
-    router.push(ROUTES.brand.dashboard);
+    router.push(campaignId ? brandCampaignPath(campaignId) : ROUTES.brand.campaigns);
   };
-  return <CreateBriefForm existing={existing} onCancel={back} onDone={back} />;
+  return <CreateBriefForm existing={existing} campaignId={campaignId} onCancel={back} onDone={back} />;
 }

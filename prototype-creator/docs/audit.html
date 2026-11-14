@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit · BCN creator rebuild</title>
+<link rel="stylesheet" href="docs.css">
+<style>code { font-size: 0.86em; background: var(--raised); padding: 1px 5px; border-radius: 4px; }</style>
+</head>
+<body class="doc">
+<div class="doc-wrap">
+
+  <header class="doc-head">
+    <p class="eyebrow">Audit · the live creator portal, 14 November 2026</p>
+    <h1 class="display">Creators can’t see what they’ll earn until the work is done.</h1>
+    <p class="lead">Checked as a journey with the [TEST] creator account on ugc.blackcoffee.media, at phone and computer width, and in the code. The biggest problems are about money and order: no fee before the work, invoices of any shape at any time, and payment details asked for too late.</p>
+    <nav class="doc-toc"><a href="#found">What I found</a><a href="#pages">Page by page</a><a href="#method">How this was checked</a></nav>
+  </header>
+
+  <section class="doc-sec" id="found">
+    <h2 class="h1">What I found</h2>
+    <div class="tbl-scroll"><table class="tbl">
+      <thead><tr><th>Severity</th><th>Problem</th><th>Cause</th></tr></thead>
+      <tbody>
+        <tr><td><span class="sev sev--c">Critical</span></td><td>Approved creators can’t set a password.</td><td>The approval link returns the login after a <code>#</code>. Fixed in code today, not pushed.</td></tr>
+        <tr><td><span class="sev sev--h">High</span></td><td>The fee is “To be confirmed” until BCN types it in, after the creator is already on the brief.</td><td>No offers in the platform; rates are agreed offline and stored as one number.</td></tr>
+        <tr><td><span class="sev sev--h">High</span></td><td>Invoices can be any PDF, photo or link, per brief, with nothing checked.</td><td>The invoice is an upload. No legal name, PAN or address is collected for it.</td></tr>
+        <tr><td><span class="sev sev--h">High</span></td><td>Bank details and address are asked for in Profile, with no prompt until they’re needed.</td><td>Set-up is only the agreement gate.</td></tr>
+        <tr><td><span class="sev sev--h">High</span></td><td>“Campaigns” means one brief. A creator on two briefs of one brand campaign sees two campaigns, signs twice, invoices twice.</td><td>No campaign level in the database.</td></tr>
+        <tr><td><span class="sev sev--m">Medium</span></td><td>Earnings shows “Campaigns in progress: ₹0”, a count dressed as money.</td><td>A label and a value that don’t match.</td></tr>
+        <tr><td><span class="sev sev--m">Medium</span></td><td>The agreement gate is the full legal text with Agree and Disagree; no summary.</td><td>As built.</td></tr>
+        <tr><td><span class="sev sev--m">Medium</span></td><td>The campaign page shows its steps as a line of words, and messages folded away.</td><td>As built.</td></tr>
+        <tr><td><span class="sev sev--m">Medium</span></td><td>On a computer, pages use a third of the width; the rest is empty.</td><td>Narrow content column.</td></tr>
+        <tr><td><span class="sev sev--l">Low</span></td><td>Lucide icons on every menu item and button.</td><td>As built. You asked for them to go.</td></tr>
+        <tr><td><span class="sev sev--l">Low</span></td><td>Account is its own page in the menu, separate from Profile.</td><td>As built.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="doc-sec" id="pages">
+    <h2 class="h1">Page by page</h2>
+    <dl class="kv">
+      <div><dt>Apply</dt><dd>Works. Long, with dropdowns for multi-choice answers. Instagram handle is a link on this form only.</dd></div>
+      <div><dt>Agreement</dt><dd>Shown before anything else after the password. The test account hadn’t accepted the current version, so every page redirected here; I accepted it as the [TEST] creator to see the rest.</dd></div>
+      <div><dt>Home</dt><dd>“Your agreement is on its way”, then three counts (1, 0, 0) and the campaign again.</dd></div>
+      <div><dt>Find work</dt><dd>Empty for the test account: no open briefs. The empty message is clear.</dd></div>
+      <div><dt>Campaigns</dt><dd>One row per brief with a status pill.</dd></div>
+      <div><dt>Campaign</dt><dd>“Your pay: To be confirmed”, “Video due: Not set”, “Payment: After the video”. Steps as text. Loads fine on the live site; on a local development server it returned an error, which is a development-only issue.</dd></div>
+      <div><dt>Earnings</dt><dd>Four tiles, one of them mislabelled; a table with one row.</dd></div>
+      <div><dt>Profile</dt><dd>Tabs for profile, bank details and shipping address. Long dropdown pickers.</dd></div>
+      <div><dt>Account</dt><dd>Name, email, change password, deactivate.</dd></div>
+    </dl>
+  </section>
+
+  <section class="doc-sec" id="method">
+    <h2 class="h1">How this was checked</h2>
+    <ul class="bul">
+      <li>Logged in to the live site as the [TEST] creator; every page captured at 390 and 1440 wide. The only write was accepting the agreement on that test account.</li>
+      <li>Logged-out pages (apply, log in, forgot password) captured from the live site.</li>
+      <li>The code behind each page read for what it does: script sharing, video links, invoice upload, agreement, payout details.</li>
+      <li>The new prototype checked at both widths on every page and variant: no script errors, no sideways scrolling, each screenshot looked at.</li>
+    </ul>
+  </section>
+
+</div>
+</body>
+</html>

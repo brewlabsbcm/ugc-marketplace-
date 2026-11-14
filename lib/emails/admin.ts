@@ -29,20 +29,3 @@ export function adminLoginCodeEmail(details: { code: string; ip: string }) {
   };
 }
 
-/** To every owner each time anyone signs in to admin (lib/admin/signIn.ts),
- *  so a sign-in nobody made is noticed. Owners only: not on Slack, where
- *  the internal team would see IP addresses. */
-export function adminSignInAlertEmail(details: { who: string; at: Date; ip: string; userAgent: string }) {
-  const when = details.at.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
-  return {
-    subject: `Admin sign-in: ${details.who}`,
-    html: wrap(`
-      <p style="margin:0 0 16px;"><strong>${escapeHtml(details.who)}</strong> just signed in to BCN admin.</p>
-      <p style="margin:0 0 4px;font-size:14px;"><strong>When:</strong> ${escapeHtml(when)} IST</p>
-      <p style="margin:0 0 4px;font-size:14px;"><strong>IP address:</strong> ${escapeHtml(details.ip)}</p>
-      <p style="margin:0 0 24px;font-size:14px;"><strong>Browser:</strong> ${escapeHtml(details.userAgent.slice(0, 200))}</p>
-      <p style="margin:0;">If this wasn&rsquo;t them, change that password now (or remove them in Admin &rarr; Team) and tell the other owners.</p>
-    `),
-  };
-}
-

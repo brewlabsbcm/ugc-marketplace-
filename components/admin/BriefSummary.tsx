@@ -70,7 +70,7 @@ export default function BriefSummary({
             {productNeeded && ' · product shipped'}
             {' · '}
             {briefPay !== null ? (
-              `${formatINR(briefPay)} per creator`
+              `${formatINR(briefPay)} a video`
             ) : (
               <span className={styles.queueError}>creator pay not set (Brief tab)</span>
             )}

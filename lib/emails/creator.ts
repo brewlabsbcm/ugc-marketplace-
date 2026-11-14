@@ -36,6 +36,17 @@ export function approvedEmail(fullName: string, setupLink: string) {
   };
 }
 
+export function creatorResetEmail(fullName: string, resetLink: string) {
+  return {
+    subject: 'Set a new password for blackcoffee network',
+    html: wrap(
+      fullName,
+      `<p style="margin:0;">Use this link to set a new password. It works once, for one hour. If you didn't ask for it, you can ignore this email.</p>`,
+      emailButton('Set a new password', resetLink)
+    ),
+  };
+}
+
 const dashboardButton = () => emailButton('Open your portal', `${configuredSiteOrigin()}${ROUTES.login}`);
 
 /** One step in a campaign: what happened, and what to do on the dashboard. */
@@ -61,7 +72,7 @@ export const mouReadyEmail = (fullName: string, briefTitle: string) =>
     fullName,
     'Your campaign agreement is ready to sign',
     `Your agreement for ${campaign(briefTitle)} is ready.`,
-    'Log in, open My campaigns, download it, sign it and upload the signed copy.'
+    'Log in, open My work, download it, sign it and upload the signed copy.'
   );
 
 export const productShippedEmail = (fullName: string, briefTitle: string) =>
@@ -114,4 +125,85 @@ export const paymentCompletedEmail = (fullName: string, briefTitle: string) =>
   );
 
 export const messageFromBcnEmail = (fullName: string, briefTitle: string) =>
-  campaignStep(fullName, 'BCN sent you a message', `BCN wrote to you about ${campaign(briefTitle)}.`, 'Log in and open My campaigns to read it and reply.');
+  campaignStep(fullName, 'BCN sent you a message', `BCN wrote to you about ${campaign(briefTitle)}.`, 'Log in and open My work to read it and reply.');
+
+// ---------------------------------------------------------------------------
+// Offers, invoices and payments (migration 0057). Same rule as above: say
+// what happened, send them to the portal to act.
+// ---------------------------------------------------------------------------
+
+const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+const offerButton = () => emailButton('See the offer', `${configuredSiteOrigin()}${ROUTES.creator.offers}`);
+
+/** BCN offers a creator videos at a fee, with a deadline. */
+export function offerEmail(fullName: string, o: { brand: string; brief: string; videos: number; feePerVideo: number; answerBy: string; negotiable: boolean }) {
+  return {
+    subject: `An offer from ${o.brand}: ${inr(o.videos * o.feePerVideo)}`,
+    html: wrap(
+      fullName,
+      `<p style="margin:0 0 12px;">${escapeHtml(o.brand)} would like ${o.videos} video${o.videos === 1 ? '' : 's'} from you for ${campaign(o.brief)}: ${inr(o.feePerVideo)} each, ${inr(o.videos * o.feePerVideo)} in all.</p>
+       <p style="margin:0;">Answer by ${escapeHtml(o.answerBy)}. ${o.negotiable ? 'You can accept, decline, or suggest a different fee with a reason.' : 'The fee is fixed: accept or decline.'}</p>`,
+      offerButton()
+    ),
+  };
+}
+
+/** BCN's answer to a fee the creator suggested. */
+export function offerAnsweredEmail(fullName: string, o: { brief: string; outcome: 'accepted' | 'countered' | 'kept' | 'withdrawn'; videos: number; feePerVideo: number; final: boolean }) {
+  const total = inr(o.videos * o.feePerVideo);
+  const what = {
+    accepted: `BCN accepted your fee for ${campaign(o.brief)}: ${total}.`,
+    countered: `BCN answered your fee for ${campaign(o.brief)} with ${inr(o.feePerVideo)} a video, ${total} in all${o.final ? '. This is their final offer' : ''}.`,
+    kept: `BCN is keeping its offer for ${campaign(o.brief)} at ${total}, as its final offer.`,
+    withdrawn: `BCN has withdrawn its offer for ${campaign(o.brief)}. Thanks for your time.`,
+  }[o.outcome];
+  return {
+    subject: o.outcome === 'withdrawn' ? 'An offer was withdrawn' : `BCN answered your fee: ${total}`,
+    html: wrap(fullName, `<p style="margin:0;">${what}</p>`, o.outcome === 'withdrawn' ? '' : offerButton()),
+  };
+}
+
+/** Every video a creator owes in a campaign is approved. If their payment
+ *  and tax details are complete the invoice is ready; otherwise it says
+ *  what to add first. */
+export function readyToInvoiceEmail(fullName: string, campaignName: string, total: number, detailsComplete = true) {
+  const origin = configuredSiteOrigin();
+  return {
+    subject: detailsComplete ? `You can invoice for ${campaignName}` : `All your videos for ${campaignName} are approved`,
+    html: detailsComplete
+      ? wrap(
+          fullName,
+          `<p style="margin:0;">All your videos for ${campaign(campaignName)} are approved. Your invoice for ${inr(total)} is made and ready to check and send.</p>`,
+          emailButton('Check and send', `${origin}${ROUTES.creator.invoices}`)
+        )
+      : wrap(
+          fullName,
+          `<p style="margin:0 0 12px;">All your videos for ${campaign(campaignName)} are approved. Your invoice will be for ${inr(total)}.</p>
+           <p style="margin:0;">Before you can send it, add your bank account, legal name, PAN and billing address under Payment and tax.</p>`,
+          emailButton('Add your details', `${origin}${ROUTES.creator.profile}?tab=bank`)
+        ),
+  };
+}
+
+export function invoiceReturnedEmail(fullName: string, campaignName: string, reason: string) {
+  return {
+    subject: 'Your invoice was sent back',
+    html: wrap(
+      fullName,
+      `<p style="margin:0 0 12px;">BCN sent back your invoice for ${campaign(campaignName)}: ${escapeHtml(reason)}</p>
+       <p style="margin:0;">Fix it in your portal and send it again.</p>`,
+      emailButton('Fix and resend', `${configuredSiteOrigin()}${ROUTES.creator.invoices}`)
+    ),
+  };
+}
+
+export function invoicePaidEmail(fullName: string, o: { campaign: string; number: string; amount: number; paidOn: string; reference: string | null }) {
+  return {
+    subject: `Payment sent: ${inr(o.amount)}`,
+    html: wrap(
+      fullName,
+      `<p style="margin:0 0 12px;">We've paid invoice ${escapeHtml(o.number)} for ${campaign(o.campaign)}: ${inr(o.amount)} on ${escapeHtml(o.paidOn)}${o.reference ? `, UTR ${escapeHtml(o.reference)}` : ''}.</p>
+       <p style="margin:0;">Bank transfers can take up to a day to show.</p>`
+    ),
+  };
+}

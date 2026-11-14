@@ -6,6 +6,11 @@
  */
 
 export type InboxKind =
+  | 'application'
+  | 'lead'
+  | 'brand_signup'
+  | 'counter_offer'
+  | 'invoice'
   | 'request'
   | 'brand_message'
   | 'creator_message'
@@ -24,6 +29,13 @@ export type InboxKind =
 /** How long each kind can wait before it's overdue, in days after it
  *  started waiting. Kinds with a fixed due date (a chase) set their own. */
 export const INBOX_GRACE_DAYS: Record<InboxKind, number> = {
+  application: 3,
+  lead: 1,
+  brand_signup: 1,
+  // A counter-offer sets its own deadline (dueAt): the offer's.
+  counter_offer: 2,
+  // Paid within 15 days of the invoice; checking it shouldn't take more than 2.
+  invoice: 2,
   request: 2,
   brand_message: 1,
   creator_message: 1,
@@ -44,13 +56,14 @@ export const INBOX_GRACE_DAYS: Record<InboxKind, number> = {
 
 /** Grouping for the filter chips, in the order a brief moves. */
 export const INBOX_GROUPS: { key: string; label: string; kinds: InboxKind[] }[] = [
+  { key: 'new', label: 'Applications and leads', kinds: ['application', 'lead', 'brand_signup'] },
   { key: 'brands', label: 'Brands', kinds: ['request', 'brand_message', 'brand_changes'] },
   { key: 'creators', label: 'Creator messages', kinds: ['creator_message'] },
-  { key: 'casting', label: 'Casting', kinds: ['applicants', 'no_pay'] },
+  { key: 'casting', label: 'Casting and offers', kinds: ['applicants', 'no_pay', 'counter_offer'] },
   { key: 'agreements', label: 'Agreements', kinds: ['send_agreement', 'check_signed', 'chase_agreement'] },
   { key: 'production', label: 'Shipping & script', kinds: ['ship', 'script'] },
   { key: 'videos', label: 'Videos', kinds: ['video_review', 'chase_video'] },
-  { key: 'payments', label: 'Payments', kinds: ['pay'] },
+  { key: 'payments', label: 'Invoices', kinds: ['invoice', 'pay'] },
 ];
 
 export interface InboxItem {
@@ -65,6 +78,8 @@ export interface InboxItem {
   briefId: string;
   brandId: string;
   creatorId?: string;
+  /** For invoices: the campaign it covers. */
+  campaignId?: string;
   href: string;
   /** When it started waiting on BCN. */
   since: string;

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Questions · BCN admin rebuild</title>
+<link rel="stylesheet" href="docs.css">
+<style>code { font-size: 0.86em; background: var(--raised); padding: 1px 5px; border-radius: 4px; }</style>
+</head>
+<body class="doc">
+<div class="doc-wrap">
+
+  <header class="doc-head">
+    <p class="eyebrow">Questions · in the order they block the work</p>
+    <h1 class="display">What I need from you, each with my suggestion.</h1>
+    <p class="lead">The prototypes follow the suggestion each time. Say where you want it different. The creator prototype has its own short list.</p>
+  </header>
+
+  <section class="doc-sec">
+    <h2 class="h1">Now</h2>
+    <dl class="kv">
+      <div><dt>1. Push the password fixes</dt><dd>Yes, today. Approved creators can’t log in until it’s live. Say “push” and it goes to <code>main</code>.</dd></div>
+      <div><dt>2. Test admin logins</dt><dd>The two [TEST] admin accounts are deactivated in the live database. Turn them back on (Settings, Team) so each change can be tested as an admin, end to end.</dd></div>
+    </dl>
+  </section>
+
+  <section class="doc-sec">
+    <h2 class="h1">Before the database change</h2>
+    <dl class="kv">
+      <div><dt>3. Today’s 4 briefs</dt><dd>Each becomes its own campaign, named after the brief, with each creator’s current rate as their deal (1 video × rate). Tell me if any belong together.</dd></div>
+      <div><dt>4. One brief, a deal per creator</dt><dd>As in the prototype, instead of a brief per price. Agree?</dd></div>
+      <div><dt>5. Offer deadline</dt><dd>48 hours by default, changeable per offer. After it passes, the offer closes and the creator is told.</dd></div>
+      <div><dt>6. How many rounds</dt><dd>No fixed limit; BCN ends it with a final offer. Alternative: at most two suggestions per creator per deal.</dd></div>
+      <div><dt>7. Agreements</dt><dd>One per creator per campaign, listing each deal. Added to another brief later: a short addendum to accept.</dd></div>
+      <div><dt>8. A creator dropped mid-campaign</dt><dd>BCN sets what they’re owed (nothing, or part), so the campaign can still complete.</dd></div>
+      <div><dt>9. What brands see of money</dt><dd>Their own campaign total and what is committed, never what each creator is paid. Brand fee and margin are BCN only.</dd></div>
+    </dl>
+  </section>
+
+  <section class="doc-sec">
+    <h2 class="h1">Invoices and payments</h2>
+    <dl class="kv">
+      <div><dt>10. TDS</dt><dd>Does BCN deduct TDS on creator payments? If yes, the invoice and the payment need a TDS line and the creator’s earnings should show the amount after TDS. The prototype shows none.</dd></div>
+      <div><dt>11. Invoice numbers</dt><dd>The creator’s own series, suggested from their last one (MA-014 → MA-015), and unique per creator.</dd></div>
+      <div><dt>12. GST</dt><dd>Only for creators with a GSTIN, at 18%. BCN’s billing details as on your sample: Blackcoffee Media LLP, Worli, Mumbai, GSTIN and PAN.</dd></div>
+      <div><dt>13. Payment terms</dt><dd>“Within 15 days of the invoice”, as the creator portal says today. Confirm it’s still right; it now appears on the invoice and in the emails.</dd></div>
+      <div><dt>14. Changed bank details</dt><dd>A warning on the next payment if the account changed in the last 30 days, so someone confirms by phone. Owners only can see bank details.</dd></div>
+      <div><dt>15. Payouts provider</dt><dd>Later. When you choose one (RazorpayX, Cashfree and others do bank payouts), it plugs into the payment record already in the design.</dd></div>
+    </dl>
+  </section>
+
+  <section class="doc-sec">
+    <h2 class="h1">Before the admin build</h2>
+    <dl class="kv">
+      <div><dt>16. Components</dt><dd>Radix primitives for panels, menus, tabs and the slider, styled with our own CSS, plus our own small component set. No shadcn, no Tailwind, no icon library.</dd></div>
+      <div><dt>17. Team emails</dt><dd>One summary at 9:00 every morning, instead of an email per event. Urgent things (a brand message, a counter-offer about to expire) still email at once.</dd></div>
+      <div><dt>18. Who sees what on To do</dt><dd>Everyone sees everything, with a filter for their own. Each item is assigned to whoever runs the campaign.</dd></div>
+    </dl>
+  </section>
+
+</div>
+</body>
+</html>

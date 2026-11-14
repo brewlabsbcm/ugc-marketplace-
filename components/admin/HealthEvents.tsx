@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import Button from '@/components/shared/Button';
 import StatusPill from '@/components/shared/StatusPill';
 import { useConfirm } from '@/components/shared/useConfirm';
+import { toast } from '@/lib/toast';
 import { resolveSystemEvent } from '@/app/actions/health';
 import type { SystemEventRow } from '@/lib/data/health';
 import { formatDateTime } from '@/lib/utils';
@@ -70,7 +71,7 @@ export default function HealthEvents({ events, labels }: { events: SystemEventRo
                           },
                           () =>
                             startTransition(async () => {
-                              await resolveSystemEvent(e.id);
+                              toast.result(await resolveSystemEvent(e.id), 'Marked resolved');
                             })
                         )
                       }

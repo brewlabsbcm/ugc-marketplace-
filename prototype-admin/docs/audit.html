@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit · BCN admin rebuild</title>
+<link rel="stylesheet" href="docs.css">
+<style>code { font-size: 0.86em; background: var(--raised); padding: 1px 5px; border-radius: 4px; }</style>
+</head>
+<body class="doc">
+<div class="doc-wrap">
+
+  <header class="doc-head">
+    <p class="eyebrow">Audit · 14 November 2026, after the test run</p>
+    <h1 class="display">The pieces work. How they fit together doesn’t.</h1>
+    <p class="lead">Most features exist and most pages load. What fails is the journey between them: the same thing has two names, one task lives on two pages, and some things never reach the person who has to act. The last audit checked pages one at a time and called the foundations sound. It never followed a real email link or a real application through to the admin, which is exactly where the test run broke.</p>
+    <nav class="doc-toc"><a href="#round3">Round 3</a><a href="#run">Test run</a><a href="#structure">Structure</a><a href="#database">Database</a><a href="#admin">Admin, page by page</a><a href="#hygiene">Hygiene</a><a href="#method">How this was checked</a></nav>
+  </header>
+
+  <section class="doc-sec" id="round3">
+    <h2 class="h1">Round 3: what your review of the prototype found</h2>
+    <p class="lead">Your review of round 2, and what I found checking it again, with the cause of each.</p>
+    <div class="tbl-scroll"><table class="tbl">
+      <thead><tr><th>Problem</th><th>Cause</th><th>Now</th></tr></thead>
+      <tbody>
+        <tr><td>Columns misaligned on Brands, Payments and elsewhere</td><td>Each row was its own grid. Columns sized “auto” or “1fr” sized themselves to that row’s content, so a row with a wider pill or an extra button shifted.</td><td>Every row shares the header’s grid (CSS subgrid). Checked on all 28 page states at 390 and 1440 wide: no overflow, no shifted rows.</td></tr>
+        <tr><td>New campaign asked for “Creators” and “Fee per creator” next to a budget</td><td>The form assumed one fee per brief, which isn’t how BCN works.</td><td>Budget on the campaign, a deal per creator on the brief.</td></tr>
+        <tr><td>Round 2 showed creators sending scripts for review</td><td>My mistake: in the platform, BCN writes and shares the script; creators only read it (migration 0016).</td><td>Corrected: “Script to share” is a BCN task, and creators see “Script from BCN”.</td></tr>
+        <tr><td>No way back from details</td><td>Breadcrumbs on some pages only; panels had only Close.</td><td>Back on every page and panel; the roster keeps its filters.</td></tr>
+        <tr><td>Fees agreed on WhatsApp</td><td>The platform has one rate per creator per brief, typed by BCN, with no history. Creators see “To be confirmed”.</td><td>Offers and counter-offers in the platform, recorded.</td></tr>
+        <tr><td>Invoices unchecked</td><td>Creators upload any file or link, per brief, as soon as the brief is marked complete. No PAN, address or bank check.</td><td>Platform-made invoice, per campaign, unlocked by rules, checked before paying.</td></tr>
+        <tr><td>“Can invoice now” shown while bank details were missing (round 2 and a first draft of this round)</td><td>The state ignored the profile checks.</td><td>Shown as “Can’t invoice yet: bank details missing”.</td></tr>
+        <tr><td>Payments couldn’t be analysed</td><td>Fixed lists, no periods.</td><td>Period and filters on every tab, Reports, CSV.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="doc-sec" id="run">
+    <h2 class="h1">What the test run found</h2>
+    <div class="tbl-scroll"><table class="tbl">
+      <thead><tr><th>Severity</th><th>Problem</th><th>Cause</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td><span class="sev sev--c">Critical</span></td><td>Approved creators can’t set a password: the email link lands on “That link didn’t work”.</td><td>The link went through Supabase’s page, which returns the login after a <code>#</code>; the server never sees it. Confirmed against the live login server.</td><td><span class="tag tag--custom">FIXED</span> not pushed</td></tr>
+        <tr><td><span class="sev sev--c">Critical</span></td><td>Forgot password doesn’t work.</td><td>Same cause, and Supabase’s reset only works in the browser that asked for it.</td><td><span class="tag tag--custom">FIXED</span> not pushed</td></tr>
+        <tr><td><span class="sev sev--h">High</span></td><td>A new creator application and a website lead never appeared in the Inbox.</td><td>The Inbox only has kinds for brief work. Applications, leads and brand sign-ups are not in its list at all.</td><td>Rebuilt as Today</td></tr>
+        <tr><td><span class="sev sev--h">High</span></td><td>“Brief” and “campaign” mean different things on different pages.</td><td>No campaign exists in the database. The creator portal calls one creator’s part in one brief a “campaign”; admin calls the brief tracker a “campaign”.</td><td>New structure</td></tr>
+        <tr><td><span class="sev sev--h">High</span></td><td>“Clear payment” shows in the Inbox and in Payments, worded differently.</td><td>Two pages read the same rows separately.</td><td>One home: Payments</td></tr>
+        <tr><td><span class="sev sev--m">Medium</span></td><td>Creators list has no pagination, and the rows are cluttered.</td><td>Every list loads every row, then filters in the browser. No list in the code is paged.</td><td>Redesigned</td></tr>
+        <tr><td><span class="sev sev--m">Medium</span></td><td>Every owner is emailed on every admin sign-in.</td><td>A security alert added in the overhaul.</td><td><span class="tag tag--custom">REMOVED</span></td></tr>
+        <tr><td><span class="sev sev--m">Medium</span></td><td>The brand sign-up form is the old form.</td><td>The overhaul redesigned the creator form only.</td><td>Brand round</td></tr>
+        <tr><td><span class="sev sev--m">Medium</span></td><td>Toasts are rare: none on log in, log out or copy.</td><td>Toasts only come from server actions that return a message (57 places); log in and log out have none.</td><td>Designed, page “Toasts and emails”</td></tr>
+        <tr><td><span class="sev sev--l">Low</span></td><td>Emails are plain.</td><td>One basic layout; wording varies by email.</td><td>New template</td></tr>
+        <tr><td><span class="sev sev--l">Low</span></td><td>Instagram handle is a link in some places, plain text in others.</td><td>Five components link to Instagram, others print the handle; one strips the @ and the next one doesn’t.</td><td>One handle component</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="doc-sec" id="structure">
+    <h2 class="h1">Structure</h2>
+    <ul class="bul">
+      <li><b>Everything hangs off a brief.</b> Agreement, shipping, payment, invoice and messages are all per brief per creator. A creator in two briefs for the same brand signs two agreements and sends two invoices.</li>
+      <li><b>Brand requests are briefs</b> with extra review columns, on their own page. They are really requests for a campaign.</li>
+      <li><b>Nine places in the admin menu</b> for five jobs: Dashboard and Inbox overlap; Briefs and Brief requests overlap; Leads is separate from Brands.</li>
+      <li><b>Nothing marks a piece of work as finished.</b> A brief can be closed with creators unpaid, so there is no reliable “completed” to count in analytics.</li>
+    </ul>
+  </section>
+
+  <section class="doc-sec" id="database">
+    <h2 class="h1">Database</h2>
+    <p class="lead">22 tables. Security holds (every private table refuses strangers). The shape is the problem.</p>
+    <div class="tbl-scroll"><table class="tbl">
+      <thead><tr><th>Finding</th><th>Where</th><th>In the rebuild</th></tr></thead>
+      <tbody>
+        <tr><td>No campaign table.</td><td><code>briefs</code> is the top level</td><td>New <code>campaigns</code></td></tr>
+        <tr><td>One row does six jobs: shortlist, commercials, agreement, shipping, completion, payment (23 columns).</td><td><code>brief_creators</code></td><td>Split into <code>brief_creators</code> (work) and <code>campaign_creators</code> (paperwork, money)</td></tr>
+        <tr><td>Money in three places, one of them as text: the agreed rate is free text, parsed back into a number for totals.</td><td><code>brief_creators.commercial_rate</code> (text), <code>brief_creator_tracking.rate_per_video</code>, <code>briefs.estimated_pay</code></td><td>Fee per creator on the brief (whole rupees); amount owed worked out per campaign</td></tr>
+        <tr><td>Invoice tracked per brief, in a side table.</td><td><code>brief_creator_tracking</code></td><td>One invoice per creator per campaign</td></tr>
+        <tr><td>Two ways to get a brand’s sign-off: deliverables carry a brand decision, and a separate approvals table does the same job for links shared with the brand.</td><td><code>deliverables</code>, <code>brief_approvals</code></td><td>One review record with two decisions (BCN, then brand)</td></tr>
+        <tr><td>Two lead tables; one is unused.</td><td><code>leads</code> (in use), <code>brand_inquiries</code> (0 rows, no code)</td><td>Drop <code>brand_inquiries</code></td></tr>
+        <tr><td>Follower count in two places.</td><td><code>creator_social_profiles.follower_count</code> (typed), <code>creator_instagram.followers_count</code> (verified)</td><td>Show verified when there is one, say “typed in” when not</td></tr>
+        <tr><td>Category in two places.</td><td><code>creators.category_id</code> and <code>creator_categories</code></td><td>Keep <code>creator_categories</code> only</td></tr>
+        <tr><td>No list is paged.</td><td>No <code>.range()</code> call anywhere in <code>lib/data</code></td><td>Paged and filtered in the database</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="doc-sec" id="admin">
+    <h2 class="h1">Admin, page by page</h2>
+    <dl class="kv">
+      <div><dt>Dashboard</dt><dd>Counts that repeat the Inbox and Payments. Merged into Today.</dd></div>
+      <div><dt>Inbox</dt><dd>Brief work only; misses applications, leads and brand sign-ups. Groups are fixed sections. “Platform inbox” isn’t a meaningful name. Rebuilt as Today: one queue, filter by kind.</dd></div>
+      <div><dt>Creators, applications</dt><dd>Seven columns plus four buttons per row; category and sample links take two columns; Details is a plain list; no pages. Rebuilt: four columns, everything else in a details panel.</dd></div>
+      <div><dt>Creators, all</dt><dd>All statuses mixed; filters spread out; followers as a four-option dropdown; no pages. Rebuilt as Roster: approved only, filters in one row, followers slider, 10 per page.</dd></div>
+      <div><dt>Brands, Leads</dt><dd>Separate pages; sign-ups waiting for activation mixed in. Now two tabs, with Activate in the row.</dd></div>
+      <div><dt>Briefs, Brief requests</dt><dd>Two pages for one idea; the brief page carries the whole project. Replaced by Campaigns, with briefs inside each campaign.</dd></div>
+      <div><dt>Payments</dt><dd>Per brief; duplicated in Inbox; no checks before paying. Now per campaign, three states, check-and-pay with the reference sent to the creator.</dd></div>
+      <div><dt>Settings, System health</dt><dd>Fine as they are. Unchanged in this round.</dd></div>
+    </dl>
+  </section>
+
+  <section class="doc-sec" id="hygiene">
+    <h2 class="h1">Hygiene: the same thing, shown the same way</h2>
+    <ul class="bul">
+      <li><b>Instagram:</b> logo, @handle (never @@), followers, “Verified” only when read from Instagram, always opens Instagram in a new tab.</li>
+      <li><b>Phone:</b> the number, and a WhatsApp link next to it. <b>Email:</b> a link and a Copy button with a toast.</li>
+      <li><b>Platforms:</b> real logos (Instagram, YouTube, Meta, WhatsApp, Google Drive). No icon library: lucide is imported in 52 files today and is removed.</li>
+      <li><b>Money:</b> ₹ with Indian grouping (₹1,38,000), whole rupees, never typed as free text.</li>
+      <li><b>Dates:</b> “14 Nov”, with the year only when it isn’t this year. Waiting times as “2 days”, red once overdue.</li>
+      <li><b>Lists:</b> 10 per page, “1–10 of 94”, empty states that say what to change.</li>
+      <li><b>Buttons:</b> one main button per page, verbs that say what happens (“Approve”, “Mark as paid”), Undo instead of “Are you sure?” where the action can be reversed.</li>
+      <li><b>Wording:</b> no claims, no filler. “Videos due this week: 7”, not “Your campaigns are thriving”.</li>
+    </ul>
+  </section>
+
+  <section class="doc-sec" id="method">
+    <h2 class="h1">How this was checked</h2>
+    <ul class="bul">
+      <li>Your test-run notes and screenshots.</li>
+      <li>The password links, reproduced against the live login server with the [TEST] creator: the old link redirects with the login after a <code>#</code>; the new one signs in.</li>
+      <li>The code for every admin page, the Inbox rules (<code>lib/inbox.ts</code>), every list query, and every table in <code>lib/database.types.ts</code>.</li>
+      <li>Row counts in the live database (read only): 94 creators, 5 brands, 4 briefs, 51 creator-brief rows, 1 lead, 0 brand enquiries.</li>
+      <li>Not done: screenshots of today’s admin. Both [TEST] admin logins are deactivated in the live database and I didn’t turn them back on.</li>
+    </ul>
+  </section>
+
+</div>
+</body>
+</html>

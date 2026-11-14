@@ -1,6 +1,7 @@
 import CreatorShell from '@/components/creator/CreatorShell';
 import ProfileEditor from '@/components/creator/ProfileEditor';
 import PayoutDetailsForm from '@/components/creator/PayoutDetailsForm';
+import InvoiceDetailsForm from '@/components/creator/InvoiceDetailsForm';
 import AddressForm from '@/components/creator/AddressForm';
 import Tabs from '@/components/shared/Tabs';
 import { getSampleLinks, getSocialProfiles } from '@/lib/data/creator';
@@ -14,12 +15,13 @@ import InstagramVerify from '@/components/shared/InstagramVerify';
 import { getInstagramByCreator } from '@/lib/data/instagram';
 import { instagramEnabled } from '@/lib/instagram';
 import type { CreatorProfileInput } from '@/lib/schemas/creator';
+import styles from '@/components/creator/creator.module.css';
 
 export const metadata = { title: 'Profile · blackcoffee network' };
 
 const TABS = [
   { key: 'profile', label: 'Profile' },
-  { key: 'bank', label: 'Bank details' },
+  { key: 'bank', label: 'Payment and tax' },
   { key: 'address', label: 'Shipping address' },
 ] as const;
 type TabKey = (typeof TABS)[number]['key'];
@@ -47,7 +49,10 @@ export default async function CreatorProfilePage({ searchParams }: { searchParam
     return (
       <CreatorShell pageTitle="Profile" pageSub="What BCN sees when matching you to work.">
         {tabs}
+        <h2 className={styles.sectionTitle}>Bank account</h2>
         <PayoutDetailsForm existing={payoutDetails} />
+        <h2 className={styles.sectionTitle}>Details for your invoices</h2>
+        <InvoiceDetailsForm existing={payoutDetails} />
       </CreatorShell>
     );
   }

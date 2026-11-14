@@ -40,6 +40,10 @@ export interface OpportunityView {
   deadline: string | null;
   requiredPlatform: SocialPlatform[] | null;
   applicationStatus: BriefApplicationStatus | null;
+  /** Migration 0057: may the creator suggest a different fee? */
+  negotiable?: boolean;
+  /** Migration 0058: the fee they suggested when applying, if any. */
+  suggestedFee?: number | null;
 }
 
 function brandNamesFor(briefs: OpportunityRow[]) {
@@ -122,10 +126,12 @@ export async function getOpportunityDetail(briefId: string): Promise<Opportunity
   if (error) throw error;
   if (!brief) return null;
 
-  const [{ data: application }, brandNameById, payByBrief] = await Promise.all([
+  const [{ data: application }, brandNameById, payByBrief, { data: pricing }] = await Promise.all([
     supabase.from('brief_applications').select('status').eq('brief_id', briefId).maybeSingle(),
     brandNamesFor([brief as OpportunityRow]),
     getCreatorPayByBrief(supabase, [briefId]),
+    // Read with the service role: it's BCN's own flag, and before migration 0057 the column isn't there.
+    createAdminClient().from('brief_pricing').select('negotiable').eq('brief_id', briefId).maybeSingle(),
   ]);
 
   const b = brief as OpportunityRow;
@@ -140,5 +146,6 @@ export async function getOpportunityDetail(briefId: string): Promise<Opportunity
     deadline: b.deadline,
     requiredPlatform: b.required_platform,
     applicationStatus: application?.status ?? null,
+    negotiable: (pricing as { negotiable?: boolean } | null)?.negotiable ?? true,
   };
 }

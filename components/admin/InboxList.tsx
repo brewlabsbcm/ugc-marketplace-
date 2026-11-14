@@ -19,7 +19,7 @@ export default function InboxList({ items }: { items: RankedInboxItem[] }) {
 
   const brands = useMemo(() => {
     const seen = new Map<string, string>();
-    for (const item of items) seen.set(item.brandId, item.brandName);
+    for (const item of items) if (item.brandId && item.briefTitle) seen.set(item.brandId, item.brandName);
     return Array.from(seen.entries()).sort((a, b) => a[1].localeCompare(b[1]));
   }, [items]);
 
@@ -35,7 +35,7 @@ export default function InboxList({ items }: { items: RankedInboxItem[] }) {
     return (
       <div className={styles.queueEmpty}>
         <p className={styles.name}>Nothing needs you right now.</p>
-        <p className={styles.muted}>Requests, applicants, agreements, scripts, videos and payments are all caught up.</p>
+        <p className={styles.muted}>Applications, leads, requests, offers, agreements, scripts, videos and invoices are all caught up.</p>
       </div>
     );
   }
@@ -86,9 +86,7 @@ export default function InboxList({ items }: { items: RankedInboxItem[] }) {
           <Link key={item.key} href={item.href} className={styles.inboxRow} data-overdue={item.overdueDays > 0}>
             <div className={styles.inboxMain}>
               <span className={styles.name}>{item.title}</span>
-              <span className={styles.muted}>
-                {item.brandName} · {item.briefTitle}
-              </span>
+              <span className={styles.muted}>{[item.brandName, item.briefTitle].filter(Boolean).join(' · ')}</span>
               {item.detail && <span className={styles.inboxDetail}>{item.detail}</span>}
             </div>
             <div className={styles.inboxAge}>

@@ -42,7 +42,7 @@ export function creatorNextStep({ journey, deliverables }: CreatorCampaign): Nex
     if (!journey.mouSentAt) {
       return {
         title: 'Your agreement is on its way',
-        detail: 'BCN is setting the rate and deliverables. Your campaign agreement will appear here to sign.',
+        detail: 'BCN is preparing your campaign agreement. It will appear here to sign.',
         needsYou: false,
       };
     }

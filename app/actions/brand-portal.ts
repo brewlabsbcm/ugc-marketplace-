@@ -120,13 +120,24 @@ async function announceSent(
  * submits own brief for review", migrations 0026/0043) only lets a brand
  * insert its own brief as a draft or pending, never approved or open.
  */
-export async function submitBriefAsBrand(input: BrandBriefCreateInput, send = true): Promise<BrandBriefResult> {
+export async function submitBriefAsBrand(input: BrandBriefCreateInput, send = true, campaignId?: string): Promise<BrandBriefResult> {
   const parsed = brandBriefCreateSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
   const supabase = createClient();
   const brand = await currentBrand(supabase);
   if (!brand) return { ok: false, message: SESSION_ENDED_MESSAGE };
+
+  // Adding to one of the brand's own campaigns (read under its session, so
+  // RLS only finds its own). The database checks the brand again on insert.
+  let campaign: string | null = null;
+  if (campaignId) {
+    if (!z.string().uuid().safeParse(campaignId).success) return { ok: false, message: 'That campaign no longer exists. Go back to Campaigns.' };
+    const { data: own } = await supabase.from('campaigns').select('id, status').eq('id', campaignId).eq('brand_id', brand.id).maybeSingle();
+    if (!own) return { ok: false, message: 'That campaign no longer exists. Go back to Campaigns.' };
+    if (own.status === 'completed' || own.status === 'cancelled') return { ok: false, message: 'That campaign is closed. Start a new one instead.' };
+    campaign = own.id;
+  }
 
   const { data: created, error } = await supabase
     .from('briefs')
@@ -135,6 +146,7 @@ export async function submitBriefAsBrand(input: BrandBriefCreateInput, send = tr
       created_by: brand.contact_email ?? 'brand',
       origin: 'brand',
       review_status: send ? 'pending' : 'draft',
+      ...(campaign ? { campaign_id: campaign } : {}),
       ...brandBriefColumns(parsed.data),
     })
     .select('id')
@@ -145,6 +157,7 @@ export async function submitBriefAsBrand(input: BrandBriefCreateInput, send = tr
   if (send) await announceSent(brand, created.id, parsed.data);
 
   revalidatePath(ROUTES.brand.dashboard);
+  revalidatePath(ROUTES.brand.campaigns);
   revalidatePath(ROUTES.brand.home);
   return {
     ok: true,

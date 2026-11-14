@@ -10,7 +10,7 @@ import { getBrandApprovals } from '@/lib/data/approvals';
 import { getBriefMessages, getReferenceFiles } from '@/lib/data/operations';
 import { brandBriefProgress } from '@/lib/nextStep';
 import { createClient } from '@/lib/supabase/server';
-import { brandBriefPath, ROUTES } from '@/lib/routes';
+import { brandBriefPath, brandCampaignPath, ROUTES } from '@/lib/routes';
 import { formatDate } from '@/lib/utils';
 
 export const metadata = { title: 'Brief · blackcoffee network' };
@@ -42,10 +42,12 @@ export default async function BrandBriefPage({
   // A draft is edited, not viewed.
   if (entry.brief.review_status === 'draft') redirect(`${brandBriefPath(id)}/edit`);
 
-  const [allApprovals, messages, filesByBrief] = await Promise.all([
+  const campaignId = (entry.brief as { campaign_id?: string | null }).campaign_id ?? null;
+  const [allApprovals, messages, filesByBrief, { data: campaign }] = await Promise.all([
     getBrandApprovals(),
     getBriefMessages(createClient(), id),
     getReferenceFiles([id]),
+    campaignId ? createClient().from('campaigns').select('id, name').eq('id', campaignId).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const approvals = allApprovals.filter((a) => a.briefId === id);
   const progress = brandBriefProgress(entry.brief, entry.shortlist);
@@ -60,7 +62,7 @@ export default async function BrandBriefPage({
     <BrandShell
       pageTitle={entry.brief.title}
       pageSub={progress.status}
-      back={{ href: ROUTES.brand.dashboard, label: 'All briefs' }}
+      back={campaign ? { href: brandCampaignPath(campaign.id), label: campaign.name } : { href: ROUTES.brand.campaigns, label: 'Campaigns' }}
       actions={
         waiting > 0 ? (
           <Button href={ROUTES.brand.approvals}>Review {waiting} waiting</Button>
