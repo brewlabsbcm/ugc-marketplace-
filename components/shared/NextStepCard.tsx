@@ -21,7 +21,7 @@ export default function NextStepCard({
 }) {
   return (
     <section className={cx(styles.card, step.needsYou && styles.needsYou)} aria-labelledby="next-step-title">
-      <p className={styles.eyebrow}>{step.needsYou ? 'Your next step' : 'Where things stand'}</p>
+      {step.needsYou && <p className={styles.eyebrow}>Your next step</p>}
       {context && <p className={styles.context}>{context}</p>}
       <h2 id="next-step-title" className={styles.title}>
         {step.title}

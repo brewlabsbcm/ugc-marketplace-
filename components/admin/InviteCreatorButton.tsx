@@ -1,15 +1,14 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import Button from '@/components/shared/Button';
 import { useConfirm } from '@/components/shared/useConfirm';
 import { inviteCreator } from '@/app/actions/admin-creator';
 import styles from './admin.module.css';
+import { toast } from '@/lib/toast';
 
 /** For creators BCN added from its own records, who have no login yet. */
 export default function InviteCreatorButton({ creatorId, name, email }: { creatorId: string; name: string; email: string | null }) {
-  const router = useRouter();
   const [confirm, confirmDialog] = useConfirm();
   const [isPending, startTransition] = useTransition();
   const [note, setNote] = useState<{ ok: boolean; message: string } | null>(null);
@@ -32,9 +31,9 @@ export default function InviteCreatorButton({ creatorId, name, email }: { creato
             },
             () =>
               startTransition(async () => {
-                const result = await inviteCreator(creatorId);
+                const result = await toast.action(() => inviteCreator(creatorId));
+                if (!result) return;
                 setNote(result);
-                if (result.ok) router.refresh();
               })
           )
         }

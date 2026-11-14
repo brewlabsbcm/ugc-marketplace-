@@ -1,60 +1,85 @@
 # Sitemap
 
-Every route in the app. Nothing under `/admin` is linked from anywhere except the home menu.
+Every route in the app, as it is on 14 November 2026. Route constants live in [`lib/routes.ts`](./lib/routes.ts); keep this file in step with it.
 
 ```
-/                                Home, coming soon                   public
+/                                Landing, creator view              public
+/brands                          Landing, brand view + contact form public
+/for-brands                      Old address, goes to /brands#contact
+/become-a-creator                Goes to the application
+/become-a-creator/apply          Creator application, five steps    signed out only
+/privacy, /terms                 Legal pages                        public
 
-/become-a-creator                Pre-application narrative           public
-/become-a-creator/apply          Application, five steps             public
+/login                           The one login, every role          signed out only
+/forgot-password                 Reset link, creators and brands    signed out only
+/reset-password                  Set a new password (from the link) session from the link
+/auth/callback                   Email links land here              public
+/auth/signout                    Ends a session, back to /login     public
+/api/instagram/connect, /callback  Verify with Instagram           apply form or creator
+/api/cron/instagram              Weekly refresh of verified numbers Vercel cron (CRON_SECRET)
+/api/instagram/deauthorize       Meta: someone removed the app      Meta (signed)
+/api/instagram/data-deletion     Meta: delete someone's data        Meta (signed)
+/instagram-data-deletion         Status page for those deletions    public
 
 /creator
-├── /login                       Creator login, magic link           public
-├── /dashboard                   Status, or the waiting stage        creator
-├── /profile                     Profile editor                      creator, approved only
-└── /payouts                     Bank or UPI, and PAN                creator, approved only
+├── /create-password             First password, from approval      approved creator
+├── /agreement                   Creator agreement                  approved creator
+├── /waiting                     Application in review              applicant
+└── (portal)                     Sidebar or tab bar
+    ├── /dashboard               Home: what to do next
+    ├── /opportunities           Find work (open briefs, applied)
+    ├── /opportunities/[id]      One brief
+    ├── /briefs                  Campaigns, one row each
+    ├── /briefs/[id]             One campaign: steps, agreement, video, payment, messages
+    ├── /earnings                Pay per campaign, invoices to send
+    ├── /profile                 Profile (with Verify with Instagram), ?tab=bank, ?tab=address
+    └── /settings                Password, close account
+
+/brand
+├── /signup                      Brand sign-up                      signed out only
+├── /create-password             First password                     brand
+└── (portal)
+    ├── /home                    What needs you
+    ├── /dashboard               Briefs, one row each, ?show=
+    ├── /briefs/[id]             One brief: summary, ?tab=creators|videos|messages
+    ├── /briefs/new              New brief
+    ├── /briefs/[id]/edit        Edit a draft or pending brief
+    ├── /approvals               Scripts and videos to sign off
+    └── /settings                Password, turn off account
 
 /admin
-├── /login                       Admin login, magic link             public
-└── /creators                    Creator approvals                   admin
-
-/auth/callback                   Magic link lands here               public
+├── /set-password                Staff invite link                  from the link
+└── (portal)                     Admin sidebar, or menu on phones
+    ├── /dashboard
+    ├── /inbox                   Everything waiting on BCN
+    ├── /creators                Applications, ?tab=all for everyone (filters in the address)
+    ├── /creators/[id]           One creator's history
+    ├── /creators/[id]/edit
+    ├── /brands, /brands/new, /brands/[id]
+    ├── /brands/[id]/briefs/[briefId]   A brief: ?tab=creators|timeline|messages|brief
+    ├── /briefs                  Active briefs, ?tab=
+    ├── /briefs/requests         Brand requests
+    ├── /briefs/new
+    ├── /leads                   Enquiries from /brands
+    ├── /finance                 Payments: to pay, paid, by campaign
+    ├── /settings                Account and team (team: owners)
+    ├── /settings/lists          Categories, styles, languages, equipment
+    └── /settings/health         System health (owners)
 ```
 
-Ten routes. Brands do not hold accounts and have no surface in this product: BCM owns the creator roster and brings creators work outside the app.
+## Who goes where
 
-## Structure diagram
+`middleware.ts` routes by who is signed in. Convenience, not the security boundary.
 
-```mermaid
-flowchart TD
-    Home["/  Home"]
+| You are | On a login, sign-up or apply page | On another portal's page | On your own portal |
+|---|---|---|---|
+| Signed out | The page | `/login?next=` | `/login?next=` |
+| Creator | Your home | Your home | Allowed; the page sends you to the step you owe (password, agreement, waiting) |
+| Brand | Your home | Your home | Allowed if the account is active |
+| Admin | Admin dashboard | `/login`, then admin | Allowed; owner-only pages 404 for the team role |
 
-    Home --> Roast["/become-a-creator<br/>(narrative)"]
-    Roast --> Apply["/become-a-creator/apply"]
-    Home --> ALogin["/admin/login"]
+## How access is enforced
 
-    Apply --> Dash["/creator/dashboard"]
-    CLogin["/creator/login"] --> Callback["/auth/callback"]
-    ALogin --> Callback
-    Callback --> Dash
-    Callback --> AC["/admin/creators"]
-
-    Dash --> Prof["/creator/profile"]
-    Dash --> Pay["/creator/payouts"]
-```
-
-## Who can reach what
-
-- **Home header**: logo left, hamburger right at every breakpoint. Two items: Become a creator, Admin login.
-- **Creator sidebar** (`CreatorShell`): Overview, Profile, Payout details.
-- **Admin sidebar** (`AdminShell`): Creator approvals. Admin does one thing here, approve and reject, and is not expanded further in this repo.
-
-## How access is actually enforced
-
-Three layers, only one of which is the security boundary:
-
-1. **Row Level Security in Postgres.** The real boundary. A creator's query returns only their own row because the database refuses the rest. See `supabase/migrations/0001_init.sql`.
-2. **Server Component redirects.** `/creator/profile` and `/creator/payouts` send anyone not yet approved back to the dashboard; `/admin/creators` sends a non-admin home.
-3. **Middleware.** Refreshes the session and bounces anonymous traffic to the right login. Convenience, not protection.
-
-Route constants live in [`lib/routes.ts`](./lib/routes.ts), which this file is kept in sync with by hand.
+1. **Row Level Security in Postgres** is the boundary for creators and brands. System health reads every private table as a visitor to prove it's closed.
+2. **Server checks**: `requireCreator()`, `requireBrand()` and `requireAdmin()` on every page; every action checks again (`getApprovedCreator()`, `getActiveBrand()`, `getAdminSession()`).
+3. **Middleware** sends people to the right place.

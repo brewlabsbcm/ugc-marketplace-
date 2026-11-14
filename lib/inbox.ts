@@ -8,6 +8,7 @@
 export type InboxKind =
   | 'request'
   | 'brand_message'
+  | 'creator_message'
   | 'applicants'
   | 'no_pay'
   | 'send_agreement'
@@ -25,6 +26,7 @@ export type InboxKind =
 export const INBOX_GRACE_DAYS: Record<InboxKind, number> = {
   request: 2,
   brand_message: 1,
+  creator_message: 1,
   applicants: 3,
   no_pay: 0,
   send_agreement: 3,
@@ -43,6 +45,7 @@ export const INBOX_GRACE_DAYS: Record<InboxKind, number> = {
 /** Grouping for the filter chips, in the order a brief moves. */
 export const INBOX_GROUPS: { key: string; label: string; kinds: InboxKind[] }[] = [
   { key: 'brands', label: 'Brands', kinds: ['request', 'brand_message', 'brand_changes'] },
+  { key: 'creators', label: 'Creator messages', kinds: ['creator_message'] },
   { key: 'casting', label: 'Casting', kinds: ['applicants', 'no_pay'] },
   { key: 'agreements', label: 'Agreements', kinds: ['send_agreement', 'check_signed', 'chase_agreement'] },
   { key: 'production', label: 'Shipping & script', kinds: ['ship', 'script'] },

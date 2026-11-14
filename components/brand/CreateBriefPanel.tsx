@@ -10,7 +10,6 @@ export default function CreateBriefPanel({ existing }: { existing?: BrandBriefDr
   const router = useRouter();
   const back = () => {
     router.push(ROUTES.brand.dashboard);
-    router.refresh();
   };
   return <CreateBriefForm existing={existing} onCancel={back} onDone={back} />;
 }

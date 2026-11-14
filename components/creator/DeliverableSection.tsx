@@ -11,6 +11,7 @@ import type { VideoVersion } from '@/lib/data/deliverable';
 import { formatDate } from '@/lib/utils';
 import styles from './creator.module.css';
 import { safeHref } from '@/lib/safeUrl';
+import { toast } from '@/lib/toast';
 
 const STATUS_LABEL: Record<Deliverable['status'], string> = {
   pending_admin: 'Waiting on BCN review',
@@ -58,7 +59,8 @@ export default function DeliverableSection({
   const submit = () => {
     setError('');
     startTransition(async () => {
-      const result = await submitDeliverable(briefId, content, slot);
+      const result = await toast.action(() => submitDeliverable(briefId, content, slot));
+      if (!result) return;
       if (!result.ok) setError(result.message);
       else if (deliverable?.status !== 'rejected') setContent('');
     });
@@ -107,7 +109,7 @@ export default function DeliverableSection({
             rows={2}
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder="Paste your video link (Drive, YouTube unlisted, wherever it lives) — link only, not the video file."
+            placeholder="Paste your video link (Drive, unlisted YouTube or similar). A link only, not the file."
             disabled={isPending}
           />
           {error && <span className={styles.fieldError}>{error}</span>}

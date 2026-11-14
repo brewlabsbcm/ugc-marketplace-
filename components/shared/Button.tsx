@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
 import { cx } from '@/lib/utils';
 import styles from './Button.module.css';
 
@@ -44,9 +45,7 @@ export default function Button(props: ButtonProps) {
       <Link href={props.href} className={classes} onClick={props.onClick}>
         {children}
         {arrow && (
-          <span className={styles.arrow} aria-hidden="true">
-            →
-          </span>
+          <ArrowRight size={16} className={styles.arrow} aria-hidden="true" />
         )}
       </Link>
     );
@@ -62,9 +61,7 @@ export default function Button(props: ButtonProps) {
     >
       {children}
       {arrow && (
-        <span className={styles.arrow} aria-hidden="true">
-          →
-        </span>
+        <ArrowRight size={16} className={styles.arrow} aria-hidden="true" />
       )}
     </button>
   );

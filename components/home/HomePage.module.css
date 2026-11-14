@@ -116,6 +116,16 @@
   --lp-loader-muted: #92928b;
   --lp-loader-line: rgba(244, 244, 240, 0.26);
 
+  /* Status colours dark enough to read on white (4.5:1 or better). */
+  --status-success: #2f7d32;
+  --status-success-wash: rgba(47, 125, 50, 0.1);
+  --status-warning: #8a5a00;
+  --status-warning-wash: rgba(176, 116, 0, 0.12);
+  --status-danger: #b3261e;
+  --status-danger-wash: rgba(179, 38, 30, 0.09);
+  --status-info: #1f5fa8;
+  --status-info-wash: rgba(31, 95, 168, 0.1);
+
   color-scheme: light;
 }
 

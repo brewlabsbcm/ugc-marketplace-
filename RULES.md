@@ -2,7 +2,7 @@
 
 The standing rules for this codebase. They apply to every change, by anyone, including anything an AI agent writes. A change that breaks one of these is wrong even if it works and even if it looks fine.
 
-This file used to be the Phase 1 rebuild brief. The tasks in it shipped; what is left is the part that does not expire. What was built and why is in [PROJECT_REPORT.md](./PROJECT_REPORT.md), and why each choice was made is in [DECISIONS.md](./DECISIONS.md).
+This file used to be the Phase 1 rebuild brief. The tasks in it shipped; what is left is the part that does not expire. What was built and why is in [PROJECT_REPORT.md (archived)](./docs/archive/PROJECT_REPORT.md), and why each choice was made is in [DECISIONS.md](./DECISIONS.md).
 
 ---
 
@@ -10,7 +10,7 @@ This file used to be the Phase 1 rebuild brief. The tasks in it shipped; what is
 
 A Black Coffee Media managed UGC network. BCM owns and manages the creator roster, vets every applicant, and brings creators paid work directly. Admin is BCM, and admin is the operator, not an approval button.
 
-**Brands do not hold accounts and do not interact with creators through this product.** Anything that treats this as a marketplace, public brief boards, creator-to-brand pitching, auto matching, brand self checkout, is out of scope permanently unless PROJECT_REPORT says otherwise.
+**BCN sits between brands and creators.** Brands have accounts: they send briefs, follow their campaigns and sign off scripts and videos. Creators have accounts: they apply, find work and deliver it. They never deal with each other directly; every brief, shortlist, agreement and payment goes through BCN. Anything that bypasses BCN (creator-to-brand messaging, brands picking creators without BCN, brand self checkout) is out of scope unless DECISIONS.md says otherwise.
 
 If a feature only makes sense in a marketplace, it does not belong here. That model was deleted deliberately; see the 2026-08-19 entry in DECISIONS.md.
 

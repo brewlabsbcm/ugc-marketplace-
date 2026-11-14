@@ -1,17 +1,61 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import {
+  Activity,
+  BadgeCheck,
+  Briefcase,
+  CircleUser,
+  ClipboardList,
+  FileText,
+  Home,
+  Inbox,
+  LayoutDashboard,
+  LogOut,
+  Megaphone,
+  Menu,
+  Search,
+  Settings,
+  Store,
+  Users,
+  Wallet,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import LandingRoot from '@/components/home/LandingRoot';
 import ThemeToggle from '@/components/home/ThemeToggle';
 import Wordmark from '@/components/home/Wordmark';
 import { cx } from '@/lib/utils';
 import styles from './DashboardShell.module.css';
 
+/** Icons by name: the shell is rendered from Server Components, which can
+ *  only pass plain data, so items name their icon instead of passing it. */
+const ICONS = {
+  home: Home,
+  dashboard: LayoutDashboard,
+  search: Search,
+  briefcase: Briefcase,
+  campaigns: ClipboardList,
+  profile: CircleUser,
+  settings: Settings,
+  users: Users,
+  store: Store,
+  brief: FileText,
+  inbox: Inbox,
+  approvals: BadgeCheck,
+  leads: Megaphone,
+  health: Activity,
+  earnings: Wallet,
+} satisfies Record<string, LucideIcon>;
+
+export type NavIcon = keyof typeof ICONS;
+
 export interface NavItem {
   label: string;
   href: string;
+  icon?: NavIcon;
   /** A count shown beside the label (e.g. approvals waiting), hidden at 0. */
   badge?: number;
   /** Also highlighted on pages under these paths, or whose path contains
@@ -20,6 +64,18 @@ export interface NavItem {
   under?: string[];
   within?: string[];
   except?: string[];
+}
+
+/** A labeled section of nav items. */
+export interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+export type NavEntry = NavItem | NavGroup;
+
+function isGroup(entry: NavEntry): entry is NavGroup {
+  return 'items' in entry;
 }
 
 function isActive(item: NavItem, pathname: string): boolean {
@@ -31,73 +87,143 @@ function isActive(item: NavItem, pathname: string): boolean {
   );
 }
 
-/** A labeled section of nav items — e.g. admin's "Creators" vs "Campaigns". */
-export interface NavGroup {
-  label: string;
-  items: NavItem[];
-}
-
-/** Nav entries can mix standalone links (e.g. admin's Dashboard, sitting
- *  above any group) with labeled groups — a portal with nothing to group
- *  just passes an all-NavItem array, unchanged from before. */
-export type NavEntry = NavItem | NavGroup;
-
-function isGroup(entry: NavEntry): entry is NavGroup {
-  return 'items' in entry;
-}
-
+/**
+ * The frame of every portal: creator, brand and admin. Rendered once by
+ * each portal's layout, so moving between pages doesn't redraw it.
+ *
+ * - From 961px: a full-height sidebar with the nav, who is signed in, the
+ *   theme switch and Log out.
+ * - Below: a top bar with the wordmark and a menu button that slides the
+ *   same sidebar in. `tabs` (creator, brand) also adds a bottom tab bar for
+ *   the main pages, the way phone apps work.
+ */
 export default function DashboardShell({
   portalLabel,
   navItems,
+  tabs,
   sessionName,
   sessionEmail,
+  sessionRole,
   onLogout,
-  pageTitle,
-  pageSub,
   glass,
   navExtra,
   children,
 }: {
   portalLabel: string;
   navItems: NavEntry[];
+  /** Up to five items for the phone tab bar. */
+  tabs?: NavItem[];
   sessionName: string;
-  sessionEmail: string;
-  /** A server action. Rendered inside a form so the shell stays a Server Component. */
+  sessionEmail?: string;
+  /** Shown under the name, e.g. "Owner" in admin. */
+  sessionRole?: string;
+  /** A server action, rendered as a form so it works before hydration. */
   onLogout: () => Promise<void>;
-  pageTitle: string;
-  pageSub?: string;
-  /** Creator/brand portals opt into the glass treatment (see app/globals.css's
-   *  `.glass`) — admin keeps the original flat look, so this is off by default. */
   glass?: boolean;
   /** Something above the nav links, e.g. admin's search. */
   navExtra?: ReactNode;
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
 
-  const renderLink = (item: NavItem) => (
-    <Link key={item.href} href={item.href} className={cx(styles.link, isActive(item, pathname) && styles.linkActive)}>
-      {item.label}
-      {Boolean(item.badge) && (
-        <span className={styles.badge} aria-label={`${item.badge} waiting`}>
-          {item.badge}
-        </span>
-      )}
-    </Link>
-  );
+  // A link in the menu was followed: close it.
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
 
-  // The landing theme root: the portals share the landing page's palette,
-  // type, wordmark and light/dark switch.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    sidebarRef.current?.querySelector<HTMLElement>('a, button')?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
+
+  const renderLink = (item: NavItem) => {
+    const Icon = item.icon ? ICONS[item.icon] : null;
+    const active = isActive(item, pathname);
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        className={cx(styles.link, active && styles.linkActive)}
+        aria-current={active ? 'page' : undefined}
+      >
+        {Icon && <Icon size={17} strokeWidth={1.8} aria-hidden="true" className={styles.linkIcon} />}
+        <span className={styles.linkLabel}>{item.label}</span>
+        {Boolean(item.badge) && (
+          <span className={styles.badge} aria-label={`${item.badge} waiting`}>
+            {item.badge}
+          </span>
+        )}
+      </Link>
+    );
+  };
+
+  const initials = sessionName
+    .replace(/[^\p{L}\s]/gu, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join('');
+
   return (
     <LandingRoot>
-      <div className={cx(styles.shell, glass && styles.shellGlass)}>
-        <aside className={cx(styles.sidebar, glass && 'glass')}>
+      <div className={cx(styles.shell, glass && styles.shellGlass, tabs && styles.withTabs)}>
+        <a href="#portal-main" className={styles.skip}>
+          Skip to content
+        </a>
+
+        <header className={styles.topbar}>
+          <Link href={(tabs?.[0] ?? (navItems.find((e) => !isGroup(e)) as NavItem | undefined))?.href ?? '/'} className={styles.topbarBrand} aria-label={`${portalLabel} home`}>
+            <Wordmark />
+          </Link>
+          <span className={styles.topbarLabel}>{portalLabel}</span>
+          <button
+            ref={menuButtonRef}
+            type="button"
+            className={styles.menuButton}
+            onClick={() => setMenuOpen(true)}
+            aria-expanded={menuOpen}
+            aria-controls="portal-sidebar"
+            aria-label="Open menu"
+          >
+            <Menu size={20} aria-hidden="true" />
+          </button>
+        </header>
+
+        {menuOpen && <div className={styles.scrim} onClick={() => setMenuOpen(false)} aria-hidden="true" />}
+
+        <aside
+          ref={sidebarRef}
+          id="portal-sidebar"
+          className={cx(styles.sidebar, glass && 'glass', menuOpen && styles.sidebarOpen)}
+          aria-label={`${portalLabel} menu`}
+        >
           <div className={styles.brand}>
             <Wordmark />
             <span className={styles.portalLabel}>{portalLabel}</span>
+            <button type="button" className={styles.closeButton} onClick={() => setMenuOpen(false)} aria-label="Close menu">
+              <X size={20} aria-hidden="true" />
+            </button>
           </div>
 
           {navExtra}
+
           <nav className={styles.nav} aria-label={`${portalLabel} navigation`}>
             {navItems.map((entry) =>
               isGroup(entry) ? (
@@ -112,11 +238,19 @@ export default function DashboardShell({
           </nav>
 
           <div className={styles.footer}>
-            <p className={styles.session}>{sessionName}</p>
-            <p className={styles.sessionEmail}>{sessionEmail}</p>
+            <div className={styles.who}>
+              <span className={styles.avatar} aria-hidden="true">
+                {initials || '?'}
+              </span>
+              <div className={styles.whoText}>
+                <p className={styles.session}>{sessionName}</p>
+                {(sessionRole || sessionEmail) && <p className={styles.sessionEmail}>{sessionRole ?? sessionEmail}</p>}
+              </div>
+            </div>
             <div className={styles.footerRow}>
               <form action={onLogout}>
-                <button type="submit" className={styles.link}>
+                <button type="submit" className={styles.logout}>
+                  <LogOut size={16} aria-hidden="true" />
                   Log out
                 </button>
               </form>
@@ -125,15 +259,32 @@ export default function DashboardShell({
           </div>
         </aside>
 
-        <main className={styles.main}>
-          <div className={styles.pageHead}>
-            <div>
-              <h1 className={styles.pageTitle}>{pageTitle}</h1>
-              {pageSub && <p className={styles.pageSub}>{pageSub}</p>}
-            </div>
-          </div>
+        <main id="portal-main" className={styles.main} tabIndex={-1}>
           {children}
         </main>
+
+        {tabs && (
+          <nav className={styles.tabbar} aria-label={`${portalLabel} sections`}>
+            {tabs.slice(0, 5).map((item) => {
+              const Icon = item.icon ? ICONS[item.icon] : null;
+              const active = isActive(item, pathname);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={cx(styles.tab, active && styles.tabActive)}
+                  aria-current={active ? 'page' : undefined}
+                >
+                  <span className={styles.tabIconWrap}>
+                    {Icon && <Icon size={20} strokeWidth={1.8} aria-hidden="true" />}
+                    {Boolean(item.badge) && <span className={styles.tabDot} aria-label={`${item.badge} waiting`} />}
+                  </span>
+                  <span className={styles.tabLabel}>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        )}
       </div>
     </LandingRoot>
   );

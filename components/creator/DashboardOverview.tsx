@@ -6,7 +6,7 @@ import HowItWorks from '@/components/shared/HowItWorks';
 import { deriveJourneyStage, stageTone } from '@/lib/journeyStage';
 import { creatorNextStep, mostUrgent } from '@/lib/nextStep';
 import { cx } from '@/lib/utils';
-import { ROUTES } from '@/lib/routes';
+import { creatorCampaignPath, ROUTES } from '@/lib/routes';
 import type { MyBriefView } from '@/lib/data/deliverable';
 import styles from './creator.module.css';
 
@@ -19,7 +19,7 @@ const HOW_IT_WORKS = [
 
 /** Where a campaign card lives on My campaigns, so a row here opens it. */
 export function campaignHref(briefId: string) {
-  return `${ROUTES.creator.briefs}#campaign-${briefId}`;
+  return creatorCampaignPath(briefId);
 }
 
 /**

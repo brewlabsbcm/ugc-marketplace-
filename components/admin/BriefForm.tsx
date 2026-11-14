@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check } from 'lucide-react';
 import FormField from '@/components/shared/FormField';
+import MultiSelect from '@/components/shared/MultiSelect';
 import Button from '@/components/shared/Button';
 import ConfirmDialog from '@/components/shared/ConfirmDialog';
 import { useConfirm } from '@/components/shared/useConfirm';
@@ -24,6 +25,7 @@ import { adminBriefStatus } from '@/lib/nextStep';
 import { cx, formatDate, formatINR } from '@/lib/utils';
 import styles from './admin.module.css';
 import { safeHref } from '@/lib/safeUrl';
+import { toast } from '@/lib/toast';
 
 /** What the brand asked for when it sent the brief. Shown to admin as
  *  read-only facts, never as inputs: these are the brand's answers. */
@@ -152,24 +154,6 @@ export default function BriefForm({
   const pay = parseWholeNumber(creatorPay);
   const savedPay = initialValues.creatorPay;
 
-  const toggleTargetCategory = (id: string) => {
-    setTargetCategoryIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const toggleRequiredPlatform = (platform: SocialPlatform) => {
-    setRequiredPlatforms((prev) => {
-      const next = new Set(prev);
-      if (next.has(platform)) next.delete(platform);
-      else next.add(platform);
-      return next;
-    });
-  };
-
   const [confirm, confirmDialog] = useConfirm();
 
   /** Saving is an edit; the steps reach the brand or creators, so they ask. */
@@ -221,12 +205,12 @@ export default function BriefForm({
 
     setBusy(intent);
     startSaving(async () => {
-      const result = await updateBrief(briefId, brandId, input, intent);
+      const result = await toast.action(() => updateBrief(briefId, brandId, input, intent));
+      if (!result) return;
       setBusy(null);
       if (!result.ok) setError(result.message);
       else {
         setNotice(result.message);
-        router.refresh();
       }
     });
   };
@@ -236,7 +220,8 @@ export default function BriefForm({
     setNotice('');
     setBusy('return');
     startSaving(async () => {
-      const result = await returnBriefToBrand(briefId, brandId, returnNote);
+      const result = await toast.action(() => returnBriefToBrand(briefId, brandId, returnNote));
+      if (!result) return;
       setBusy(null);
       if (!result.ok) {
         setError(result.message);
@@ -245,13 +230,13 @@ export default function BriefForm({
       setReturnOpen(false);
       setReturnNote('');
       router.push(ROUTES.admin.briefRequests);
-      router.refresh();
     });
   };
 
   const remove = () => {
     startDeleting(async () => {
-      const result = await deleteBrief(briefId, brandId);
+      const result = await toast.action(() => deleteBrief(briefId, brandId));
+      if (!result) return;
       if (!result.ok) {
         setDeleteConfirmOpen(false);
         setError(result.message);
@@ -315,7 +300,7 @@ export default function BriefForm({
 
       <div className={styles.card}>
         <div className={styles.sectionHead}>
-          <p className={styles.cardTitle} style={{ marginBottom: 0 }}>
+          <p className={`${styles.cardTitle} u-mb-0`}>
             {origin === 'brand' ? `Request from the brand · ${formatDate(createdAt)}` : `Created by BCN · ${formatDate(createdAt)}`}
           </p>
           <BriefStatusPill
@@ -325,12 +310,12 @@ export default function BriefForm({
         </div>
 
         {returned ? (
-          <div className={styles.warningBox} style={{ marginTop: '0.8rem', display: 'block' }}>
+          <div className={`${styles.warningBox} u-mt-3 u-block`}>
             <strong>With the brand since {formatDate(returned.at)}.</strong> You sent it back with: &ldquo;{returned.note}&rdquo;.
-            When they update it and send it again, it comes back to Briefs → Requests.
+            When they update it and send it again, it comes back to Briefs, Requests.
           </div>
         ) : isDeclined ? (
-          <p className={styles.muted} style={{ marginTop: '0.8rem' }}>
+          <p className={`${styles.muted} u-mt-3`}>
             You declined this request and the brand was told. It stays here for the record.
           </p>
         ) : (
@@ -346,12 +331,12 @@ export default function BriefForm({
                 <span className={styles.muted}>References:</span>
                 {brandAsk.referenceLinks.map((link) => (
                   <a key={link} href={safeHref(link)} target="_blank" rel="noopener noreferrer" className={styles.applicantLink}>
-                    {link.replace(/^https?:\/\//, '')} ↗
+                    {link.replace(/^https?:\/\//, '')}
                   </a>
                 ))}
                 {brandAsk.referenceFiles.map((f) => (
                   <a key={f.id} href={`/api/brief-references/${f.id}`} target="_blank" rel="noreferrer" className={styles.applicantLink}>
-                    {f.name} ↗
+                    {f.name}
                   </a>
                 ))}
               </div>
@@ -366,7 +351,7 @@ export default function BriefForm({
           Creators read this in Find work. Tidy the brand&rsquo;s wording here before publishing.
         </p>
 
-        <div style={{ marginBottom: '1.4rem' }}>
+        <div className="u-mb-5">
           <FormField label="Brief title" value={title} onChange={(e) => setTitle(e.target.value)} disabled={isPending} />
         </div>
 
@@ -383,7 +368,7 @@ export default function BriefForm({
           placeholder="What the brand needs, in a few lines a creator can act on."
         />
 
-        <label className={styles.filterLabel} htmlFor="brief-deliverables" style={{ marginTop: '1.2rem', display: 'block' }}>
+        <label className={`${styles.filterLabel} u-mt-4 u-block`} htmlFor="brief-deliverables">
           Deliverables
         </label>
         <textarea
@@ -405,7 +390,7 @@ export default function BriefForm({
               onChange={(e) => setDeadline(e.target.value)}
               disabled={isPending}
             />
-            <div style={{ marginTop: '1rem' }}>
+            <div className="u-mt-4">
               <FormField
                 label="Videos per creator"
                 type="number"
@@ -416,27 +401,21 @@ export default function BriefForm({
                 onChange={(e) => setVideosNeeded(e.target.value)}
                 disabled={isPending}
               />
-              <p className={styles.muted} style={{ marginTop: '0.4rem', fontSize: '12px' }}>
+              <p className={`${styles.muted} u-mt-2 u-text-sm`}>
                 Every creator on the brief gets this many video boxes (Video 1, Video 2…). Changing it updates them all;
                 videos already sent are kept.
               </p>
             </div>
           </div>
-          <div style={{ flex: '1 1 200px' }}>
-            <span className={styles.filterLabel}>Required platform</span>
-            <div className={styles.pickerList} style={{ marginTop: '0.4rem' }}>
-              {SOCIAL_PLATFORMS.map((p) => (
-                <label key={p} className={styles.pickerRow}>
-                  <input
-                    type="checkbox"
-                    checked={requiredPlatforms.has(p)}
-                    onChange={() => toggleRequiredPlatform(p)}
-                    disabled={isPending}
-                  />
-                  <span className={styles.name}>{PLATFORM_LABELS[p]}</span>
-                </label>
-              ))}
-            </div>
+          <div className={styles.growField}>
+            <MultiSelect
+              label="Platforms it’s for"
+              placeholder="Any platform"
+              options={SOCIAL_PLATFORMS.map((p) => ({ value: p, label: PLATFORM_LABELS[p] }))}
+              value={Array.from(requiredPlatforms)}
+              onChange={(next) => setRequiredPlatforms(new Set(next as SocialPlatform[]))}
+              disabled={isPending}
+            />
           </div>
         </div>
       </div>
@@ -449,11 +428,11 @@ export default function BriefForm({
             {brandPriceFacts.length > 0 ? (
               <Facts facts={brandPriceFacts} />
             ) : (
-              <p className={styles.muted} style={{ marginTop: '0.5rem' }}>
+              <p className={`${styles.muted} u-mt-2`}>
                 {origin === 'brand' ? 'The brand did not give a price.' : 'BCN created this brief, so there is no brand price.'}
               </p>
             )}
-            <p className={styles.muted} style={{ marginTop: '0.8rem' }}>
+            <p className={`${styles.muted} u-mt-3`}>
               What the brand offered. Creators never see it.
             </p>
           </div>
@@ -467,7 +446,7 @@ export default function BriefForm({
               disabled={isPending}
               placeholder="e.g. 8,000"
             />
-            <p className={styles.muted} style={{ marginTop: '0.6rem' }}>
+            <p className={`${styles.muted} u-mt-3`}>
               BCN&rsquo;s price. The only one creators see, in Find work. The brand never sees it.
             </p>
             {total !== null && (
@@ -507,24 +486,16 @@ export default function BriefForm({
         </label>
 
         {!openToAllCategories && (
-          <div className={styles.pickerList} style={{ marginTop: '0.6rem' }}>
-            {categories.length === 0 && <p className={styles.muted}>No categories configured.</p>}
-            {categories.map((c) => (
-              <label key={c.id} className={styles.pickerRow}>
-                <input
-                  type="checkbox"
-                  checked={targetCategoryIds.has(c.id)}
-                  onChange={() => toggleTargetCategory(c.id)}
-                  disabled={isPending}
-                />
-                <span className={styles.name}>{c.label}</span>
-              </label>
-            ))}
-            {targetCategoryIds.size === 0 && (
-              <p className={styles.muted} style={{ marginTop: '0.4rem' }}>
-                No categories selected — pick at least one, or tick &ldquo;Every approved creator&rdquo;.
-              </p>
-            )}
+          <div className={styles.pickerBlock}>
+            <MultiSelect
+              label="Only creators in these categories"
+              placeholder="Choose categories"
+              options={categories.map((c) => ({ value: c.id, label: c.label }))}
+              value={Array.from(targetCategoryIds)}
+              onChange={(next) => setTargetCategoryIds(new Set(next))}
+              disabled={isPending}
+              error={targetCategoryIds.size === 0 ? 'Pick at least one category, or tick “Every approved creator”.' : undefined}
+            />
           </div>
         )}
       </div>
@@ -587,13 +558,12 @@ export default function BriefForm({
         onCancel={() => setReturnOpen(false)}
       >
         <textarea
-          className={styles.textarea}
+          className={`${styles.textarea} u-mb-4`}
           rows={4}
           value={returnNote}
           onChange={(e) => setReturnNote(e.target.value)}
           placeholder="What the brand needs to clear up, e.g. Which sizes can you send? Is ₹40,000 the budget for all 10 videos?"
           aria-label="Your questions for the brand"
-          style={{ marginBottom: '1rem' }}
         />
       </ConfirmDialog>
 

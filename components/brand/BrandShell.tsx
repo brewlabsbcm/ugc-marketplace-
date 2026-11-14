@@ -1,45 +1,28 @@
 import type { ReactNode } from 'react';
-import DashboardShell, { type NavItem } from '@/components/shared/DashboardShell';
-import { signOut } from '@/app/actions/auth';
-import { getBrandApprovals } from '@/lib/data/approvals';
-import { ROUTES } from '@/lib/routes';
+import PageHeader from '@/components/shared/PageHeader';
 
-/** Server-rendered on every brand page so the Approvals item can show how
- *  many are waiting: the one thing a brand must act on, visible from
- *  anywhere in the portal. */
-export default async function BrandShell({
+/**
+ * A brand portal page's header and content. The portal's frame (menu,
+ * tab bar, who is signed in) is app/brand/(portal)/layout.tsx, drawn once
+ * and kept between pages.
+ */
+export default function BrandShell({
   pageTitle,
   pageSub,
-  sessionName,
-  sessionEmail,
+  back,
+  actions,
   children,
 }: {
   pageTitle: string;
-  pageSub?: string;
-  sessionName?: string;
-  sessionEmail?: string;
+  pageSub?: ReactNode;
+  back?: { href: string; label: string };
+  actions?: ReactNode;
   children: ReactNode;
 }) {
-  const waiting = (await getBrandApprovals()).filter((a) => a.status === 'pending').length;
-  const nav: NavItem[] = [
-    { label: 'Home', href: ROUTES.brand.home },
-    { label: 'Briefs', href: ROUTES.brand.dashboard },
-    { label: 'Approvals', href: ROUTES.brand.approvals, badge: waiting },
-    { label: 'Settings', href: ROUTES.brand.settings },
-  ];
-
   return (
-    <DashboardShell
-      portalLabel="Brand"
-      navItems={nav}
-      sessionName={sessionName ?? ''}
-      sessionEmail={sessionEmail ?? ''}
-      onLogout={signOut}
-      pageTitle={pageTitle}
-      pageSub={pageSub}
-      glass
-    >
+    <>
+      <PageHeader title={pageTitle} sub={pageSub} back={back} actions={actions} />
       {children}
-    </DashboardShell>
+    </>
   );
 }

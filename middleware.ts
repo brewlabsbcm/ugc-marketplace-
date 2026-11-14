@@ -1,53 +1,106 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import type { Database } from '@/lib/database.types';
-import { ADMIN_SESSION_COOKIE, verifyAdminSessionToken } from '@/lib/admin/session';
-import { ROUTES } from '@/lib/routes';
+import {
+  ADMIN_SESSION_COOKIE,
+  ROLE_HINT_COOKIE,
+  createRoleHintToken,
+  roleHintCookieOptions,
+  verifyAdminSessionToken,
+  verifyRoleHintToken,
+  type PortalRole,
+} from '@/lib/admin/session';
+import { HOME_FOR_ROLE, ROUTES, isPathForRole, loginUrl, type AccountRole } from '@/lib/routes';
 
 /**
- * Refreshes the Supabase session on every request and keeps unauthenticated
- * traffic out of the portals. For creator routes this is a convenience
- * redirect, not the security boundary — RLS in Postgres is that. For
- * /admin/*, this IS the boundary: admins have no Supabase session, so
- * there's no RLS check backing them up, only the signed session cookie
- * checked below.
+ * Routing by who is signed in. Convenience, not the security boundary:
+ * RLS decides what a creator or brand can read, and every admin page and
+ * action checks getAdminSession() again in Node.
+ *
+ * - Signed in: any login, sign-up or apply page sends you to your own home,
+ *   and the other portals' pages send you back to yours.
+ * - Signed out: a portal page sends you to /login, remembering the page.
+ * - The old per-role login addresses all lead to /login.
+ *
+ * Public pages skip the Supabase session entirely, and a visitor with no
+ * session cookie never costs a network call. The session is verified
+ * locally (getClaims with the project's ES256 key) and refreshed here only.
  */
+
+/** Pages only for people who aren't signed in. */
+const SIGNED_OUT_ONLY = new Set<string>([
+  ROUTES.login,
+  ROUTES.brand.signup,
+  ROUTES.forgotPassword,
+  ROUTES.becomeCreatorApply,
+]);
+
+/** Old login addresses, kept so bookmarks and emailed links still work. */
+const OLD_LOGINS = new Set<string>(['/creator/login', '/brand/login', '/admin/login']);
+/** Pages that moved, kept so old links still work. */
+const MOVED: Record<string, string> = {
+  '/creator/forgot-password': ROUTES.forgotPassword,
+  '/creator/reset-password': ROUTES.resetPassword,
+};
+
+/** What an old ?error= from the auth callback means on /login. */
+const OLD_ERROR_REASON: Record<string, string> = { expired: 'link_expired', missing_token: 'link_broken' };
+
+/** Reached from an emailed link, with or without a session yet. */
+const OPEN_PORTAL_PAGES = new Set<string>([ROUTES.admin.setPassword]);
+
+function hasSupabaseCookie(request: NextRequest): boolean {
+  return request.cookies.getAll().some((c) => c.name.startsWith('sb-') && c.name.includes('-auth-token'));
+}
+
+function portalOf(pathname: string): AccountRole | null {
+  if (pathname.startsWith('/admin/') || pathname === '/admin') return 'admin';
+  if (pathname.startsWith('/brand/') || pathname === '/brand') return 'brand';
+  if (pathname.startsWith('/creator/') || pathname === '/creator') return 'creator';
+  return null;
+}
+
+function redirectTo(request: NextRequest, path: string, base?: NextResponse): NextResponse {
+  const response = NextResponse.redirect(new URL(path, request.url));
+  // Carry refreshed session cookies across the redirect.
+  base?.cookies.getAll().forEach((cookie) => response.cookies.set(cookie));
+  return response;
+}
+
 export async function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
 
-  if (pathname.startsWith('/admin')) {
-    const token = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
-    const session = token ? await verifyAdminSessionToken(token) : null;
+  if (OLD_LOGINS.has(pathname)) {
+    const error = request.nextUrl.searchParams.get('error');
+    return redirectTo(request, loginUrl(undefined, error ? OLD_ERROR_REASON[error] ?? 'link_broken' : undefined));
+  }
+  if (MOVED[pathname]) return redirectTo(request, MOVED[pathname]);
+  if (pathname === '/admin' || pathname === '/creator' || pathname === '/brand') {
+    return redirectTo(request, loginUrl());
+  }
+  if (OPEN_PORTAL_PAGES.has(pathname)) return NextResponse.next();
 
-    // Reached from an emailed link by someone with no session yet; the
-    // signed link itself is checked by setStaffPassword.
-    if (pathname === ROUTES.admin.setPassword) return NextResponse.next();
+  const portal = portalOf(pathname);
+  const signedOutOnly = SIGNED_OUT_ONLY.has(pathname);
+  if (!portal && !signedOutOnly) return NextResponse.next();
 
-    if (pathname === ROUTES.admin.login) {
-      return session ? NextResponse.redirect(new URL(ROUTES.admin.creators, request.url)) : NextResponse.next();
-    }
+  const adminToken = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
+  const adminSession = adminToken ? await verifyAdminSessionToken(adminToken).catch(() => null) : null;
 
-    if (!session) {
-      return NextResponse.redirect(new URL(ROUTES.admin.login, request.url));
-    }
-
-    return NextResponse.next();
+  if (portal === 'admin') {
+    if (adminSession) return NextResponse.next();
+    return redirectTo(request, loginUrl(`${pathname}${search}`));
   }
 
-  // No Supabase keys (a fresh local checkout): let public pages like the
-  // landing page render instead of every request throwing. There is no
-  // session to refresh without them, and the portals' own pages need the
-  // keys to load anything anyway. Deployments with keys never take this.
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-    return NextResponse.next();
-  }
-
+  // From here: a brand or creator page, or a signed-out-only page.
   let response = NextResponse.next({ request });
+  let role: AccountRole | null = null;
+  let userId: string | null = null;
 
-  const supabase = createServerClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (url && anonKey && hasSupabaseCookie(request)) {
+    const supabase = createServerClient<Database>(url, anonKey, {
       cookies: {
         getAll() {
           return request.cookies.getAll();
@@ -58,42 +111,52 @@ export async function middleware(request: NextRequest) {
           cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
         },
       },
+    });
+
+    const { data, error } = await supabase.auth.getClaims().catch((e: unknown) => ({ data: null, error: e }));
+    userId = typeof data?.claims?.sub === 'string' ? data.claims.sub : null;
+    // The session couldn't be checked (not "isn't there"): let the page
+    // decide, so a slow key fetch never sends a signed-in person to /login.
+    if (!userId && error) return response;
+
+    if (userId) {
+      const hint = request.cookies.get(ROLE_HINT_COOKIE)?.value;
+      let portalRole: PortalRole | null = hint ? await verifyRoleHintToken(hint, userId) : null;
+      if (!portalRole) {
+        const [brand, creator] = await Promise.all([
+          supabase.from('brands').select('id').eq('auth_user_id', userId).maybeSingle(),
+          supabase.from('creators').select('id').eq('auth_user_id', userId).maybeSingle(),
+        ]);
+        // The lookup itself failed: let the page decide rather than treat a
+        // database hiccup as "no account" and sign the person out.
+        if (brand.error || creator.error) return response;
+        portalRole = brand.data ? 'brand' : creator.data ? 'creator' : null;
+        if (portalRole) {
+          response.cookies.set(ROLE_HINT_COOKIE, await createRoleHintToken(userId, portalRole), roleHintCookieOptions());
+        }
+      }
+      role = portalRole;
     }
-  );
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  const creatorOnly = [
-    ROUTES.creator.dashboard,
-    ROUTES.creator.profile,
-    ROUTES.creator.briefs,
-    ROUTES.creator.opportunities,
-    ROUTES.creator.settings,
-    ROUTES.creator.createPassword,
-    ROUTES.creator.resetPassword,
-    ROUTES.creator.agreement,
-  ];
-  if (!user && creatorOnly.some((route) => pathname.startsWith(route))) {
-    return NextResponse.redirect(new URL(ROUTES.creator.login, request.url));
   }
 
-  const brandOnly = [
-    ROUTES.brand.home,
-    ROUTES.brand.dashboard,
-    ROUTES.brand.createBrief,
-    ROUTES.brand.createPassword,
-    ROUTES.brand.approvals,
-    ROUTES.brand.settings,
-  ];
-  if (!user && brandOnly.some((route) => pathname.startsWith(route))) {
-    return NextResponse.redirect(new URL(ROUTES.brand.login, request.url));
+  if (!role && adminSession) role = 'admin';
+
+  if (signedOutOnly) {
+    return role ? redirectTo(request, HOME_FOR_ROLE[role], response) : response;
   }
+
+  // A brand or creator page.
+  if (!role) {
+    // Signed in to Supabase but no account behind it: clear it rather than
+    // bounce between pages.
+    if (userId) return redirectTo(request, `${ROUTES.signOut}?reason=no_account`, response);
+    return redirectTo(request, loginUrl(`${pathname}${search}`), response);
+  }
+  if (!isPathForRole(pathname, role)) return redirectTo(request, HOME_FOR_ROLE[role], response);
 
   return response;
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|media|.*\\.(?:svg|png|jpg|jpeg|gif|webp|mp4)$).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|media|.*\\.(?:svg|png|jpg|jpeg|gif|webp|mp4|woff2?|ico|txt|xml)$).*)'],
 };

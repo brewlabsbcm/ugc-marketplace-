@@ -4,7 +4,7 @@ The single source of truth for color, type, spacing, motion, and shared componen
 
 **The rule for every stakeholder touching this project**: no component hardcodes a hex value, a px spacing number, or a `font-family`. Everything routes through a token. If you are about to type a colour or a font, stop and reach for the variable instead. §7 has the full list of rules that cannot bend.
 
-Companion docs: [RULES.md](./RULES.md) (what cannot change), [PROJECT_REPORT.md](./PROJECT_REPORT.md) (what is built), [PAGE_CONTENT_MAP.md](./PAGE_CONTENT_MAP.md) (copy and features per screen), [SITEMAP.md](./SITEMAP.md) (routes), [DECISIONS.md](./DECISIONS.md) (why).
+Companion docs: [RULES.md](./RULES.md) (what cannot change), [PROJECT_REPORT.md (archived)](./docs/archive/PROJECT_REPORT.md) (what is built), [PAGE_CONTENT_MAP.md (archived)](./docs/archive/PAGE_CONTENT_MAP.md) (copy per screen, as of 13 November), [SITEMAP.md](./SITEMAP.md) (routes), [DECISIONS.md](./DECISIONS.md) (why).
 
 ---
 

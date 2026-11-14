@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apply · blackcoffee network</title>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/proto.css">
+<style>
+  .apply { max-width: 640px; margin: 0 auto; padding: var(--s6) var(--s4) var(--s8); }
+  .progress { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: var(--s4) 0 var(--s2); }
+  .progress span { height: 4px; border-radius: 2px; background: var(--line); }
+  .progress span.on { background: var(--orange); }
+</style>
+</head>
+<body data-page="apply">
+  <header class="site-head" data-note-key="header">
+    <a class="logo" href="login.html">blackcoffee <b>network</b></a>
+    <nav><a href="login.html">Log in</a></nav>
+  </header>
+
+  <main class="apply">
+    <h1 class="title">Lights, camera, apply.</h1>
+    <div data-note="2" data-build="custom" data-build-label="StepTracker: 'Step 2 of 5' and a bar, same on phone and desktop">
+      <div class="progress" aria-hidden="true"><span class="on"></span><span class="on"></span><span></span><span></span><span></span></div>
+      <div class="spread small"><b>Step 2 of 5 · What you make</b><span class="saved" data-note="3">Progress saved on this device</span></div>
+    </div>
+
+    <form class="form" style="margin-top: var(--s6)" onsubmit="return false">
+      <div class="field" data-note="4" data-build="custom" data-build-label="MultiSelect: options from the categories table, managed in Admin › Settings › Lists">
+        <span class="label">Categories you create for <span class="opt">· up to 3</span></span>
+        <div class="ms" data-ms data-max="3" data-placeholder="Pick up to three">
+          <ul hidden>
+            <li data-v="beauty" data-sel>Beauty and skincare</li><li data-v="food">Food and beverage</li><li data-v="fashion" data-sel>Fashion and apparel</li><li data-v="tech">Tech and gadgets</li><li data-v="fitness">Fitness and wellness</li><li data-v="home">Home and kitchen</li><li data-v="baby">Baby and parenting</li><li data-v="travel">Travel and hospitality</li><li data-v="pet">Pet care</li><li data-v="finance">Finance and apps</li><li data-v="jewellery">Jewellery</li><li data-v="auto">Automotive</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="field" data-build="custom" data-build-label="MultiSelect: content_styles table">
+        <span class="label">Styles you shoot</span>
+        <div class="ms" data-ms data-placeholder="GRWM, unboxing, reviews...">
+          <ul hidden><li data-v="grwm" data-sel>GRWM</li><li data-v="unbox">Unboxing</li><li data-v="demo">Demo</li><li data-v="testi" data-sel>Testimonial</li><li data-v="recipe">Recipe</li><li data-v="ditl">Day in the life</li><li data-v="tryon">Try-on haul</li><li data-v="ps">Problem, solution</li><li data-v="explain">Explainer</li></ul>
+        </div>
+      </div>
+
+      <div class="field" data-note="5" data-build="custom" data-build-label="MultiSelect: languages in their own script (RULES.md)">
+        <span class="label">Languages you shoot in</span>
+        <div class="ms" data-ms data-placeholder="Pick your languages">
+          <ul hidden><li data-v="en" data-sel>English</li><li data-v="hi" class="script" data-sel>हिंदी</li><li data-v="mr" class="script">मराठी</li><li data-v="ta" class="script">தமிழ்</li><li data-v="te" class="script">తెలుగు</li><li data-v="bn" class="script">বাংলা</li><li data-v="gu" class="script">ગુજરાતી</li><li data-v="kn" class="script">ಕನ್ನಡ</li><li data-v="ml" class="script">മലയാളം</li><li data-v="pa" class="script">ਪੰਜਾਬੀ</li></ul>
+        </div>
+        <p class="hint">Not listed? Type it in the search box and add it.</p>
+      </div>
+    </form>
+
+    <div class="formbar" data-build="native" data-build-label="Button: existing component">
+      <button class="btn btn--quiet">Back</button>
+      <button class="btn btn--primary" data-toast="Step 2 saved" data-toast-desc="Next: your setup and turnaround.">Next</button>
+    </div>
+
+    <p class="small muted" style="margin-top: var(--s5)" data-note="6">Your email is checked once, when you submit. If it's already registered, we email that address with a way to log in, and this page says the same thing either way.</p>
+  </main>
+
+<script>window.PROTO_NOTES = { header: 1 };</script>
+<script src="assets/site.js"></script>
+<script src="assets/proto.js"></script>
+</body>
+</html>

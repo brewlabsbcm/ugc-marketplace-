@@ -155,7 +155,7 @@ export default function LandingReelWall({ reels }: { reels: Reel[] }) {
                     <Link key={row} href={ROUTES.becomeCreator} className={cx(styles.card, styles.open)}>
                       <span className={styles.openTitle}>Your reel, next.</span>
                       <span className={styles.openCta}>
-                        Apply to the roster <span aria-hidden="true">→</span>
+                        Apply to the roster
                       </span>
                     </Link>
                   ) : (

@@ -1,11 +1,12 @@
 'use server';
 
+import { ADMIN_SESSION_ENDED } from '@/lib/auth/messages';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
 import { getCreatorContact } from '@/lib/data/admin';
-import { sendEmail } from '@/lib/email';
+import { queueEmail } from '@/lib/email';
 import { shortlistedEmail, scriptSharedEmail, revisionRequestedEmail, videoApprovedEmail } from '@/lib/emails/creator';
 import { brandBriefReviewedEmail, briefMessageToBrandEmail, briefReturnedEmail } from '@/lib/emails/brief';
 import { logBriefEvent } from '@/lib/activity';
@@ -144,7 +145,7 @@ async function addCreatorsToBrief(
     if (!contact) continue;
     if (contact.email) {
       const { subject, html } = shortlistedEmail(contact.fullName, briefTitle);
-      await sendEmail(contact.email, subject, html, { context: { briefId, creatorId } });
+      queueEmail(contact.email, subject, html, { context: { briefId, creatorId } });
     }
     await logBriefEvent({ briefId, creatorId, actor, summary: `Added ${contact.fullName} to the shortlist` });
   }
@@ -189,7 +190,7 @@ export type NewBriefInput = z.input<typeof newBriefSchema>;
  */
 export async function createBrief(input: NewBriefInput): Promise<BriefActionResult & { briefId?: string }> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const parsed = newBriefSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
@@ -218,7 +219,7 @@ export async function createBrief(input: NewBriefInput): Promise<BriefActionResu
  *  side of the brand's own upload (app/actions/brand-portal.ts). */
 export async function uploadBriefReferenceAsAdmin(formData: FormData): Promise<BriefActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
   const briefId = String(formData.get('briefId') ?? '');
   const checked = await checkReferenceFile(formData.get('file'));
   if (!checked.ok) return checked;
@@ -253,7 +254,7 @@ export async function uploadBriefReferenceAsAdmin(formData: FormData): Promise<B
  */
 export async function returnBriefToBrand(briefId: string, brandId: string, note: string): Promise<BriefActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
   const text = note.trim();
   if (text.length < 5) return { ok: false, message: 'Write what the brand needs to clear up.' };
   if (text.length > 2000) return { ok: false, message: 'Keep the note under 2,000 characters.' };
@@ -278,7 +279,7 @@ export async function returnBriefToBrand(briefId: string, brandId: string, note:
   const { data: brand } = await admin.from('brands').select('name, contact_email').eq('id', brandId).maybeSingle();
   if (brand?.contact_email) {
     const { subject, html } = briefReturnedEmail(brand.name, updated.title, text);
-    await sendEmail(brand.contact_email, subject, html, { context: { briefId, brandId } });
+    queueEmail(brand.contact_email, subject, html, { context: { briefId, brandId } });
   }
   await logBriefEvent({ briefId, actor: session.email, summary: `Sent the request back to the brand: "${text}"` });
 
@@ -317,7 +318,7 @@ export async function updateBrief(
   intent: BriefSaveIntent = 'save'
 ): Promise<BriefActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const parsed = briefInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
@@ -370,7 +371,7 @@ export async function updateBrief(
     // Brands imported without an email have no one to send to.
     if (brand?.contact_email) {
       const { subject, html } = brandBriefReviewedEmail(brand.name, parsed.data.title, 'approved');
-      await sendEmail(brand.contact_email, subject, html, { context: { briefId, brandId } });
+      queueEmail(brand.contact_email, subject, html, { context: { briefId, brandId } });
     }
   }
 
@@ -398,7 +399,7 @@ export async function updateBrief(
  *  Takes effect at once: the creator is emailed and their journey starts. */
 export async function addToShortlist(briefId: string, brandId: string, creatorId: string): Promise<BriefActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const admin = createAdminClient();
   const [{ data: brief }, { data: creator }] = await Promise.all([
@@ -431,7 +432,7 @@ export async function addManyToShortlist(
   creatorIds: string[]
 ): Promise<BriefActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
   if (creatorIds.length === 0) return { ok: false, message: 'Pick at least one creator.' };
 
   const admin = createAdminClient();
@@ -467,7 +468,7 @@ export async function removeFromShortlist(
   creatorId: string
 ): Promise<BriefActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const admin = createAdminClient();
   const names = await creatorNames(admin, [creatorId]);
@@ -482,7 +483,7 @@ export async function removeFromShortlist(
 
 export async function deleteBrief(briefId: string, brandId: string): Promise<BriefActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const admin = createAdminClient();
   const { error } = await admin.from('briefs').delete().eq('id', briefId);
@@ -502,7 +503,7 @@ export async function adminSetDecision(
   brandId: string
 ): Promise<BriefActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const admin = createAdminClient();
   const { error } = await admin
@@ -534,7 +535,7 @@ export async function addApplicantToShortlist(
   brandId: string
 ): Promise<BriefActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const admin = createAdminClient();
   const { data: brief } = await admin.from('briefs').select('title').eq('id', briefId).maybeSingle();
@@ -558,7 +559,7 @@ export async function addApplicantToShortlist(
 
 export async function declineApplicant(applicationId: string, briefId: string, brandId: string): Promise<BriefActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const admin = createAdminClient();
   const { error } = await admin
@@ -588,7 +589,7 @@ export async function declineApplicant(applicationId: string, briefId: string, b
  *  "Declined" in Find work; nobody is emailed. */
 export async function closeAndDeclineRest(briefId: string, brandId: string): Promise<BriefActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const admin = createAdminClient();
   const { error: closeError } = await admin.from('briefs').update({ open_for_applications: false }).eq('id', briefId);
@@ -618,7 +619,7 @@ export async function closeAndDeclineRest(briefId: string, brandId: string): Pro
 /** Which admin runs this brief (migration 0042). Empty clears it. */
 export async function setBriefOwner(briefId: string, brandId: string, ownerEmail: string): Promise<BriefActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
   const owner = ownerEmail.trim().toLowerCase();
   if (owner && !ADMIN_EMAILS.includes(owner)) return { ok: false, message: 'Pick one of the BCN admins.' };
 
@@ -635,7 +636,7 @@ export async function setBriefOwner(briefId: string, brandId: string, ownerEmail
 /** An internal note on the brief's timeline. Only admins see it. */
 export async function addBriefNote(briefId: string, brandId: string, note: string): Promise<BriefActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
   const text = note.trim();
   if (!text) return { ok: false, message: 'Write a note first.' };
 
@@ -653,7 +654,7 @@ export async function addBriefNote(briefId: string, brandId: string, note: strin
  *  and replies from the brief in their portal. */
 export async function sendBriefMessage(briefId: string, brandId: string, body: string): Promise<BriefActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
   const text = body.trim();
   if (!text) return { ok: false, message: 'Write a message first.' };
   if (text.length > 4000) return { ok: false, message: 'Keep it under 4,000 characters.' };
@@ -671,7 +672,7 @@ export async function sendBriefMessage(briefId: string, brandId: string, body: s
   ]);
   if (brief && brand?.contact_email) {
     const { subject, html } = briefMessageToBrandEmail(brand.name, brief.title, text);
-    await sendEmail(brand.contact_email, subject, html, { context: { briefId, brandId } });
+    queueEmail(brand.contact_email, subject, html, { context: { briefId, brandId } });
   }
   await logBriefEvent({ briefId, actor: session.email, summary: 'Messaged the brand' });
 
@@ -697,7 +698,7 @@ export async function adminReviewDeliverable(
   briefId: string
 ): Promise<BriefActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const admin = createAdminClient();
   const trimmedFeedback = decision === 'rejected' ? feedback?.trim() || null : null;
@@ -754,7 +755,7 @@ export async function adminReviewDeliverable(
   } else {
     if (contact?.email) {
       const { subject, html } = revisionRequestedEmail(contact.fullName, briefTitle);
-      await sendEmail(contact.email, subject, html, { context: { briefId, creatorId: updated.creator_id } });
+      queueEmail(contact.email, subject, html, { context: { briefId, creatorId: updated.creator_id } });
     }
     await logBriefEvent({
       briefId,
@@ -787,7 +788,7 @@ export async function markVideoBrandApproved(
   briefId: string
 ): Promise<BriefActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const admin = createAdminClient();
   const { data: updated, error } = await admin
@@ -813,7 +814,7 @@ export async function markVideoBrandApproved(
   const contact = await getCreatorContact(admin, updated.creator_id);
   if (contact?.email) {
     const { subject, html } = videoApprovedEmail(contact.fullName, brief?.title ?? 'your campaign');
-    await sendEmail(contact.email, subject, html, { context: { briefId, creatorId: updated.creator_id } });
+    queueEmail(contact.email, subject, html, { context: { briefId, creatorId: updated.creator_id } });
   }
   await logBriefEvent({
     briefId,
@@ -847,7 +848,7 @@ export async function shareScript(
   slot = 1
 ): Promise<BriefActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
   if (!Number.isInteger(slot) || slot < 1 || slot > 20) return { ok: false, message: 'Pick which video it is for.' };
 
   const parsed = scriptContentSchema.safeParse(content);
@@ -870,7 +871,7 @@ export async function shareScriptToMany(
   brandId: string
 ): Promise<BriefActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
   if (creatorIds.length === 0) return { ok: false, message: 'Pick at least one creator.' };
 
   const parsed = scriptContentSchema.safeParse(content);
@@ -939,7 +940,7 @@ async function shareScriptFor(
     ]);
     if (contact?.email) {
       const { subject, html } = scriptSharedEmail(contact.fullName, brief.data?.title ?? 'your campaign');
-      await sendEmail(contact.email, subject, html, { context: { briefId, creatorId } });
+      queueEmail(contact.email, subject, html, { context: { briefId, creatorId } });
     }
 
     // No product to wait for: the clock starts with the script, unless BCN

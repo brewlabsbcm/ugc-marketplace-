@@ -2,6 +2,9 @@
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
+  /* Inputs have a built-in minimum width; without this a narrow grid
+     cell lets them spill out of their card on phones. */
+  min-width: 0;
 }
 
 .label {
@@ -12,6 +15,7 @@
 
 .input {
   width: 100%;
+  min-width: 0;
   background: var(--bcm-roast);
   border: 1px solid var(--bcm-line-strong);
   border-radius: var(--radius);

@@ -20,7 +20,6 @@ import {
 } from '@/app/actions/journey';
 import { sendBriefApprovalRequest } from '@/app/actions/approvals';
 import { saveInvoiceLink } from '@/app/actions/tracker';
-import { useRouter } from 'next/navigation';
 import { useConfirm } from '@/components/shared/useConfirm';
 import StatusPill from '@/components/shared/StatusPill';
 import FilePreview from '@/components/shared/FilePreview';
@@ -29,9 +28,10 @@ import { slotOf, videoFor, videoSummary, type ShortlistEntry, type CreatorJourne
 import { brandVerdictFor } from '@/lib/tracker';
 import type { BriefApproval, Deliverable, ShippingStatus } from '@/lib/types';
 import { formatDate, formatINR } from '@/lib/utils';
-import { agreementHref } from '@/lib/agreementLinks';
+import { agreementHref, linkedCopy } from '@/lib/agreementLinks';
 import styles from './admin.module.css';
 import { safeHref } from '@/lib/safeUrl';
+import { toast } from '@/lib/toast';
 
 const SEQUENCE = ['Submitted', 'BCN review', 'Brand approval', 'Approved'];
 const SHIPPING_LABEL: Record<ShippingStatus, string> = {
@@ -79,7 +79,7 @@ function stepsForDeliverable(d: Deliverable): Step[] {
 function statusText(d: Deliverable): string {
   switch (d.status) {
     case 'pending_admin':
-      return 'Submitted — awaiting review';
+      return 'Submitted, waiting for review';
     case 'pending_brand':
       return 'With the brand for final approval';
     case 'approved':
@@ -214,7 +214,8 @@ function SendApprovalControl({
   const send = () => {
     setError('');
     startTransition(async () => {
-      const result = await sendBriefApprovalRequest(briefId, creatorId, brandId, stageLabel, link, details);
+      const result = await toast.action(() => sendBriefApprovalRequest(briefId, creatorId, brandId, stageLabel, link, details));
+      if (!result) return;
       if (!result.ok) setError(result.message);
       else {
         setOpen(false);
@@ -227,10 +228,10 @@ function SendApprovalControl({
   return (
     <div style={{ marginTop: '0.8rem', borderTop: '1px solid var(--bcm-line)', paddingTop: '0.6rem' }}>
       {latest?.status === 'pending' && (
-        <StatusPill status="pending" tone="warning" label="Sent to brand — awaiting response" />
+        <StatusPill status="pending" tone="warning" label="With the brand for sign-off" />
       )}
       {latest?.status === 'approved' && (
-        <p className={styles.journeyStatusText} style={{ marginTop: 0 }}>
+        <p className={`${styles.journeyStatusText} u-mt-0`}>
           Brand approved {formatDate(latest.responded_at!)}
         </p>
       )}
@@ -249,18 +250,16 @@ function SendApprovalControl({
           <>
             <div className={styles.actions}>
               <input
-                className={styles.filterSelect}
-                style={{ flex: 1 }}
+                className={`${styles.filterSelect} u-flex-1`}
                 placeholder="Link for the brand (optional)"
                 value={link}
                 onChange={(e) => setLink(e.target.value)}
                 disabled={isPending}
               />
             </div>
-            <div className={styles.actions} style={{ marginTop: '0.5rem' }}>
+            <div className={`${styles.actions} u-mt-2`}>
               <input
-                className={styles.filterSelect}
-                style={{ flex: 1 }}
+                className={`${styles.filterSelect} u-flex-1`}
                 placeholder="Details for the brand (optional)"
                 value={details}
                 onChange={(e) => setDetails(e.target.value)}
@@ -330,7 +329,8 @@ function MouFields({ briefId, creatorId, brandId, journey }: StageProps) {
   const run = (action: () => Promise<{ ok: boolean; message: string }>, after?: () => void) => {
     setError('');
     startTransition(async () => {
-      const result = await action();
+      const result = await toast.action(() => action());
+      if (!result) return;
       if (!result.ok) setError(result.message);
       else after?.();
     });
@@ -402,8 +402,7 @@ function MouFields({ briefId, creatorId, brandId, journey }: StageProps) {
       {uploadControls}
       <div className={styles.actions}>
         <input
-          className={styles.filterSelect}
-          style={{ flex: 1 }}
+          className={`${styles.filterSelect} u-flex-1`}
           placeholder="Or paste a link to the agreement"
           value={link}
           onChange={(e) => setLink(e.target.value)}
@@ -455,7 +454,7 @@ function MouFields({ briefId, creatorId, brandId, journey }: StageProps) {
 
       {journey.mouSentAt && !journey.mouReceivedAt && (
         <div className={styles.mouState}>
-          <p className={styles.journeyStatusText} style={{ margin: 0 }}>
+          <p className={`${styles.journeyStatusText} u-m-0`}>
             Sent {formatDate(journey.mouSentAt)}
             {agreementFile ? (
               <>
@@ -488,7 +487,7 @@ function MouFields({ briefId, creatorId, brandId, journey }: StageProps) {
 
           {journey.signedMouUploadedAt && signedLink ? (
             <div className={styles.mouSigned}>
-              <p className={styles.journeyStatusText} style={{ margin: 0 }}>
+              <p className={`${styles.journeyStatusText} u-m-0`}>
                 <strong>
                   Signed copy {journey.signedMouLink ? 'sent as a link' : 'uploaded'} {formatDate(journey.signedMouUploadedAt)}.
                 </strong>{' '}
@@ -507,8 +506,7 @@ function MouFields({ briefId, creatorId, brandId, journey }: StageProps) {
               {askingAgain ? (
                 <div className={styles.actions}>
                   <input
-                    className={styles.filterSelect}
-                    style={{ flex: 1 }}
+                    className={`${styles.filterSelect} u-flex-1`}
                     placeholder="What needs fixing? The creator sees this."
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
@@ -570,7 +568,7 @@ function MouFields({ briefId, creatorId, brandId, journey }: StageProps) {
             </div>
           ) : (
             <div className={styles.actions}>
-              <p className={styles.journeyStatusText} style={{ margin: 0, flex: 1 }}>
+              <p className={`${styles.journeyStatusText} u-m-0 u-flex-1`}>
                 {journey.signedMouFeedback
                   ? `You asked for a new copy: “${journey.signedMouFeedback}”. Waiting for the creator.`
                   : 'Waiting for the creator to send their signed copy.'}
@@ -598,7 +596,7 @@ function MouFields({ briefId, creatorId, brandId, journey }: StageProps) {
       )}
 
       {journey.mouReceivedAt && (
-        <p className={styles.journeyStatusText} style={{ marginTop: 0 }}>
+        <p className={`${styles.journeyStatusText} u-mt-0`}>
           {journey.mouSentAt ? `Sent ${formatDate(journey.mouSentAt)}, signed` : 'Signed'} and accepted{' '}
           {formatDate(journey.mouReceivedAt)}
           {signedLink && (
@@ -638,7 +636,7 @@ function AgreementFields({ briefId, creatorId, brandId, journey }: StageProps) {
     <>
       <MouFields briefId={briefId} creatorId={creatorId} brandId={brandId} journey={journey} />
       {journey.finalizedAt && (
-        <p className={styles.muted} style={{ marginTop: '0.6rem' }}>
+        <p className={`${styles.muted} u-mt-3`}>
           Locked in for the campaign {formatDate(journey.finalizedAt)}.
         </p>
       )}
@@ -662,7 +660,8 @@ function ShippingFields({
   const save = () => {
     setError('');
     startTransition(async () => {
-      const result = await updateShipping(briefId, creatorId, brandId, status, tracking);
+      const result = await toast.action(() => updateShipping(briefId, creatorId, brandId, status, tracking));
+      if (!result) return;
       if (!result.ok) setError(result.message);
     });
   };
@@ -670,13 +669,13 @@ function ShippingFields({
   return (
     <>
       {shippingAddress ? (
-        <p className={styles.journeyStatusText} style={{ marginTop: 0 }}>
+        <p className={`${styles.journeyStatusText} u-mt-0`}>
           Ship to: {shippingAddress.recipient_name}, {shippingAddress.address_line1}
           {shippingAddress.address_line2 ? `, ${shippingAddress.address_line2}` : ''}, {shippingAddress.city},{' '}
           {shippingAddress.state} {shippingAddress.pincode} · {shippingAddress.phone}
         </p>
       ) : (
-        <p className={styles.muted} style={{ marginTop: 0 }}>
+        <p className={`${styles.muted} u-mt-0`}>
           Creator hasn&rsquo;t added a shipping address yet.
         </p>
       )}
@@ -694,8 +693,7 @@ function ShippingFields({
           ))}
         </select>
         <input
-          className={styles.filterSelect}
-          style={{ flex: 1 }}
+          className={`${styles.filterSelect} u-flex-1`}
           placeholder="Tracking link (optional)"
           value={tracking}
           onChange={(e) => setTracking(e.target.value)}
@@ -746,14 +744,15 @@ function VideoDueDate({ briefId, creatorId, brandId, journey }: StageProps) {
   const save = () => {
     setError('');
     startTransition(async () => {
-      const result = await setVideoDueDate(briefId, creatorId, brandId, date);
+      const result = await toast.action(() => setVideoDueDate(briefId, creatorId, brandId, date));
+      if (!result) return;
       if (!result.ok) setError(result.message);
     });
   };
 
   return (
     <>
-      <div className={styles.actions} style={{ marginBottom: '0.6rem' }}>
+      <div className={`${styles.actions} u-mb-3`}>
         <span className={overdue ? styles.overdueBadge : styles.muted}>
           {journey.videoDueDate ? `Due ${formatDate(journey.videoDueDate)}${overdue ? ' · overdue' : ''}` : 'No due date'}
         </span>
@@ -802,7 +801,7 @@ function VideoFields({
   brandNote: string | null;
 }) {
   if (!deliverable) {
-    return <p className={styles.muted}>Not submitted — awaiting creator.</p>;
+    return <p className={styles.muted}>Not sent yet. Waiting on the creator.</p>;
   }
 
   return (
@@ -825,7 +824,8 @@ function CompleteFields({ briefId, creatorId, brandId, journey }: StageProps) {
   const complete = () => {
     setError('');
     startTransition(async () => {
-      const result = await markCreatorCompleted(briefId, creatorId, brandId);
+      const result = await toast.action(() => markCreatorCompleted(briefId, creatorId, brandId));
+      if (!result) return;
       if (!result.ok) setError(result.message);
     });
   };
@@ -833,7 +833,7 @@ function CompleteFields({ briefId, creatorId, brandId, journey }: StageProps) {
   return (
     <>
       {journey.completedAt ? (
-        <p className={styles.journeyStatusText} style={{ marginTop: 0 }}>
+        <p className={`${styles.journeyStatusText} u-mt-0`}>
           Completed {formatDate(journey.completedAt)}
           {!journey.paymentCompletedAt && (
             <>
@@ -852,7 +852,8 @@ function CompleteFields({ briefId, creatorId, brandId, journey }: StageProps) {
                     () =>
                       startTransition(async () => {
                         setError('');
-                        const result = await undoCreatorCompleted(briefId, creatorId, brandId);
+                        const result = await toast.action(() => undoCreatorCompleted(briefId, creatorId, brandId));
+                        if (!result) return;
                         if (!result.ok) setError(result.message);
                       })
                   )
@@ -902,7 +903,6 @@ function PaymentFields({
   tracking,
   canSeePayments,
 }: StageProps & { pay: number | null; tracking: ShortlistEntry['tracking']; canSeePayments: boolean }) {
-  const router = useRouter();
   const [invoice, setInvoice] = useState(tracking?.invoiceLink ?? '');
   const [editing, setEditing] = useState(!tracking?.invoiceLink);
   const [error, setError] = useState('');
@@ -914,7 +914,8 @@ function PaymentFields({
   const markPaid = () => {
     setError('');
     startTransition(async () => {
-      const result = await markPaymentComplete(briefId, creatorId, brandId);
+      const result = await toast.action(() => markPaymentComplete(briefId, creatorId, brandId));
+      if (!result) return;
       if (!result.ok) setError(result.message);
     });
   };
@@ -923,31 +924,36 @@ function PaymentFields({
     setError('');
     setNotice('');
     startTransition(async () => {
-      const result = await saveInvoiceLink(briefId, creatorId, brandId, invoice);
+      const result = await toast.action(() => saveInvoiceLink(briefId, creatorId, brandId, invoice));
+      if (!result) return;
       if (!result.ok) setError(result.message);
       else {
         setNotice(result.message);
         setEditing(!invoice.trim());
-        router.refresh();
       }
     });
   };
 
   return (
     <>
-      <p className={styles.journeyStatusText} style={{ marginTop: 0 }}>
+      <p className={`${styles.journeyStatusText} u-mt-0`}>
         Pay: {pay !== null ? <strong>{formatINR(pay)}</strong> : 'not set (add the creator pay on the Brief tab)'}
       </p>
 
-      <p className={styles.groupLabel} style={{ marginTop: '0.8rem' }}>
+      <p className={`${styles.groupLabel} u-mt-3`}>
         Invoice
       </p>
       {canSeePayments ? (
         <>
           {tracking?.invoiceLink && !editing ? (
-            <p className={styles.journeyStatusText} style={{ marginTop: 0 }}>
+            <p className={`${styles.journeyStatusText} u-mt-0`}>
               Received {formatDate(tracking.invoiceReceivedAt!)} ·{' '}
-              <a href={safeHref(tracking.invoiceLink)} target="_blank" rel="noopener noreferrer" className={styles.socialLink}>
+              <a
+                href={linkedCopy(tracking.invoiceLink) ? safeHref(tracking.invoiceLink) : agreementHref(briefId, creatorId, 'invoice')}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.socialLink}
+              >
                 open invoice
               </a>{' '}
               ·{' '}
@@ -958,8 +964,7 @@ function PaymentFields({
           ) : (
             <div className={styles.actions}>
               <input
-                className={styles.filterSelect}
-                style={{ flex: 1 }}
+                className={`${styles.filterSelect} u-flex-1`}
                 placeholder="Paste the link to their invoice (Drive, PDF)"
                 value={invoice}
                 onChange={(e) => setInvoice(e.target.value)}
@@ -987,14 +992,14 @@ function PaymentFields({
           )}
         </>
       ) : (
-        <p className={styles.journeyStatusText} style={{ marginTop: 0 }}>
+        <p className={`${styles.journeyStatusText} u-mt-0`}>
           {invoiceIn ? `Received ${formatDate(tracking!.invoiceReceivedAt!)}` : 'Not in yet'}
         </p>
       )}
 
-      <div style={{ marginTop: '0.9rem' }}>
+      <div className="u-mt-3">
         {journey.paymentCompletedAt ? (
-          <p className={styles.journeyStatusText} style={{ marginTop: 0 }}>
+          <p className={`${styles.journeyStatusText} u-mt-0`}>
             Paid {formatDate(journey.paymentCompletedAt)}
           </p>
         ) : (
@@ -1126,9 +1131,9 @@ export default function CreatorJourneyDetail({
     : journey.mouReceivedAt
       ? `MOU signed ${formatDate(journey.mouReceivedAt)}`
       : journey.signedMouUploadedAt
-        ? `Signed copy uploaded ${formatDate(journey.signedMouUploadedAt)} — check it`
+        ? `Signed copy uploaded ${formatDate(journey.signedMouUploadedAt)} · check it`
         : journey.mouSentAt
-          ? `Agreement sent ${formatDate(journey.mouSentAt)} — awaiting signed copy`
+          ? `Agreement sent ${formatDate(journey.mouSentAt)} · waiting for the signed copy`
           : undefined;
 
   return (
@@ -1167,7 +1172,7 @@ export default function CreatorJourneyDetail({
         }
       >
         {many && (
-          <p className={styles.muted} style={{ marginTop: 0 }}>
+          <p className={`${styles.muted} u-mt-0`}>
             One script for each video, or just Video 1&rsquo;s: it&rsquo;s used for every video without its own.
           </p>
         )}
@@ -1220,7 +1225,7 @@ export default function CreatorJourneyDetail({
               : undefined
         }
       >
-        <p className={styles.muted} style={{ marginTop: 0 }}>
+        <p className={`${styles.muted} u-mt-0`}>
           The brand has the final say on every video. Approving one in Videos sends it to their Approvals.
         </p>
         {slots.map((slot) => {

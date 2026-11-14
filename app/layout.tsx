@@ -16,6 +16,7 @@ import {
   Noto_Sans_Kannada,
   Noto_Sans_Arabic,
 } from 'next/font/google';
+import { AppToaster } from '@/components/shared/AppToaster';
 import './globals.css';
 
 const body = Hanken_Grotesk({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-body-loaded', display: 'swap' });
@@ -62,8 +63,9 @@ const fontVariables = [
 ].map((f) => f.variable).join(' ');
 
 export const metadata: Metadata = {
-  title: 'blackcoffee. UGC',
-  description: 'A managed UGC creator network by Black Coffee Media.',
+  title: 'blackcoffee network',
+  description: 'A managed network of UGC creators, run by Blackcoffee Media.',
+  robots: { index: true, follow: true },
 };
 
 export const viewport: Viewport = {
@@ -73,7 +75,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={fontVariables}>
-      <body>{children}</body>
+      <body>
+        {children}
+        <AppToaster />
+      </body>
     </html>
   );
 }

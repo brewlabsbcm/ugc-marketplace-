@@ -55,17 +55,17 @@ export async function getBrands(): Promise<BrandRow[]> {
     awaitingReviewByBrand.set(brandId, (awaitingReviewByBrand.get(brandId) ?? 0) + 1);
   }
 
-  // One admin API call per brand with a login — small N (brands, not
-  // creators), and there's no bulk "get these specific users" endpoint.
-  const lastSignInByBrand = new Map<string, string | null>();
-  await Promise.all(
-    brands
-      .filter((b) => b.auth_user_id)
-      .map(async (b) => {
-        const { data } = await supabase.auth.admin.getUserById(b.auth_user_id!);
-        lastSignInByBrand.set(b.id, data.user?.last_sign_in_at ?? null);
-      })
-  );
+  // Last sign-in comes from Supabase Auth: one listing, not a call per brand.
+  const lastSignInByUser = new Map<string, string | null>();
+  if (brands.some((b) => b.auth_user_id)) {
+    for (let page = 1; page <= 20; page++) {
+      const { data, error: listError } = await supabase.auth.admin.listUsers({ page, perPage: 1000 });
+      if (listError || !data) break;
+      for (const u of data.users) lastSignInByUser.set(u.id, u.last_sign_in_at ?? null);
+      if (data.users.length < 1000) break;
+    }
+  }
+  const lastSignInByBrand = new Map(brands.map((b) => [b.id, b.auth_user_id ? lastSignInByUser.get(b.auth_user_id) ?? null : null]));
 
   return brands.map((brand) => ({
     ...brand,

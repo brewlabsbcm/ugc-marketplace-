@@ -126,7 +126,7 @@ export default function BriefRequests({
           <p className={styles.sectionTitle} style={{ margin: '2.4rem 0 0.4rem' }}>
             With the brand ({returned.length})
           </p>
-          <p className={styles.muted} style={{ marginBottom: '1rem' }}>
+          <p className={`${styles.muted} u-mb-4`}>
             Sent back with your questions. They come back to New requests when the brand sends them again.
           </p>
           <div className={styles.tableScroll}>

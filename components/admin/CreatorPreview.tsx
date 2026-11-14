@@ -178,7 +178,7 @@ export default function CreatorPreview({
               className={styles.applicantLink}
               style={{ display: 'inline-block', marginTop: '0.8rem' }}
             >
-              Full history and profile ↗
+              Full history and profile
             </a>
           </section>
         </div>

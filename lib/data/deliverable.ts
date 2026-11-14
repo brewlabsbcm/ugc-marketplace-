@@ -1,3 +1,4 @@
+import { getAuthUserId } from '@/lib/auth/current';
 import { linkedCopy } from '@/lib/agreementLinks';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -35,6 +36,9 @@ export interface MyBriefView {
   /** What BCN pays them for this campaign, in rupees, when known: the
    *  recorded rate when it's a number, else the brief's creator pay. */
   pay: number | null;
+  /** When their invoice for this campaign came in (migration 0048), and
+   *  whether it's a link (else a stored file). */
+  invoice: { receivedAt: string | null; isLink: boolean };
 }
 
 export interface VideoVersion {
@@ -49,10 +53,8 @@ export interface VideoVersion {
 export async function getMyBriefs(): Promise<MyBriefView[]> {
   const supabase = createClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return [];
+  const userId = await getAuthUserId();
+  if (!userId) return [];
 
   // Start from the creator's own accepted brief_creators rows, not from
   // `briefs`: since Find work (migrations 0025/0032) a creator can also
@@ -110,7 +112,7 @@ export async function getMyBriefs(): Promise<MyBriefView[]> {
   const brandIds = Array.from(new Set(briefs.map((b) => b.brand_id)));
   const admin = createAdminClient();
 
-  const [{ data: brands, error: brandsError }, { data: deliverableRows, error: deliverablesError }, dueDates, payByBrief] =
+  const [{ data: brands, error: brandsError }, { data: deliverableRows, error: deliverablesError }, dueDates, payByBrief, invoices] =
     await Promise.all([
       admin.from('brands').select('id, name').in('id', brandIds),
       supabase.from('deliverables').select('*').in('brief_id', briefIds),
@@ -118,8 +120,17 @@ export async function getMyBriefs(): Promise<MyBriefView[]> {
       // Service role: a creator can only read pricing on briefs open in Find
       // work, and these are briefs they're already accepted on (RLS above).
       getCreatorPayByBrief(admin, briefIds),
+      // Service role, scoped to this creator's own rows: the tracker has no
+      // creator policy (migration 0048).
+      admin
+        .from('brief_creator_tracking')
+        .select('brief_id, invoice_link, invoice_received_at')
+        .eq('creator_id', progress[0].creator_id)
+        .in('brief_id', briefIds),
     ]);
   if (brandsError) throw brandsError;
+  if (invoices.error && !isMissingSchema(invoices.error)) throw invoices.error;
+  const invoiceByBrief = new Map((invoices.data ?? []).map((r) => [r.brief_id, r]));
   if (deliverablesError) throw deliverablesError;
 
   const brandNameById = new Map((brands as { id: string; name: string }[]).map((b) => [b.id, b.name]));
@@ -165,6 +176,10 @@ export async function getMyBriefs(): Promise<MyBriefView[]> {
       product: { needed: b.product_needed ?? false, details: b.product_details ?? null, returnAfter: b.product_return ?? false },
       videoHistory: Object.fromEntries(deliverables.videos.map((v) => [v.id, historyByDeliverable.get(v.id) ?? []])),
       pay: recordedPay ?? payByBrief.get(b.id) ?? null,
+      invoice: {
+        receivedAt: invoiceByBrief.get(b.id)?.invoice_received_at ?? null,
+        isLink: Boolean(linkedCopy(invoiceByBrief.get(b.id)?.invoice_link)),
+      },
       journey: {
         commercialRate: link?.commercial_rate ?? null,
         commercialNotes: link?.commercial_notes ?? null,

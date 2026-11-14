@@ -89,7 +89,7 @@
   justify-content: flex-end;
   gap: var(--space-3);
   padding: clamp(14px, 1.6vw, 24px);
-  border: 1.5px dashed color-mix(in srgb, var(--lp-accent) 75%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--lp-accent) 75%, transparent);
   background:
     radial-gradient(120% 70% at 50% 110%, color-mix(in srgb, var(--lp-accent) 38%, transparent), transparent 70%),
     color-mix(in srgb, var(--lp-canvas) 70%, transparent);

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Profile · blackcoffee network</title>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/proto.css">
+</head>
+<body data-page="creator-profile">
+<div class="portal">
+  <aside class="side">
+    <div><a class="logo" href="#">blackcoffee <b>network</b></a><span class="side__role">Creator</span></div>
+    <nav>
+      <a class="navlink" href="creator-home.html"><i data-i="home"></i>Home</a>
+      <a class="navlink" href="#"><i data-i="compass"></i>Find work<span class="count">2</span></a>
+      <a class="navlink" href="#"><i data-i="folder"></i>My campaigns</a>
+      <a class="navlink" href="creator-profile.html" aria-current="page"><i data-i="user"></i>Profile</a>
+    </nav>
+    <div class="side__foot"><b>Riya Sharma</b><span class="faint">riya@studio.in</span></div>
+  </aside>
+  <header class="topbar"><a class="logo" href="#">blackcoffee <b>network</b></a><a class="iconbtn" href="#" aria-label="Account"><i data-i="user"></i></a></header>
+
+  <main class="main" style="max-width: 860px">
+    <div class="pagehead"><div><h1 class="title">Profile</h1><p>What BCN sees when matching you to briefs. Brands never see your bank or address.</p></div></div>
+
+    <div class="tabs" role="tablist" data-note="1" data-build="custom" data-build-label="Tabs: ?tab=profile|payout|address|account, so a link or Back lands on the same tab">
+      <a role="tab" aria-selected="true" href="#">Profile</a><a role="tab" href="#">Payout details</a><a role="tab" href="#">Shipping address</a><a role="tab" href="#" id="account">Account</a>
+    </div>
+
+    <form class="form" onsubmit="return false">
+      <div class="field">
+        <label for="bio">Short bio <span class="opt">· optional</span></label>
+        <textarea class="textarea" id="bio">Mumbai based skincare and fashion creator. Honest reviews, 3 years of brand work.</textarea>
+        <p class="hint">2 or 3 lines. BCN uses it when pitching you to a brand.</p>
+      </div>
+
+      <div class="grid2" data-note="2">
+        <div class="field" data-build="custom" data-build-label="MultiSelect: categories, writes creator_categories only (one source of truth)">
+          <span class="label">Categories <span class="opt">· up to 3</span></span>
+          <div class="ms" data-ms data-max="3" data-placeholder="Pick up to three">
+            <ul hidden><li data-v="beauty" data-sel>Beauty and skincare</li><li data-v="fashion" data-sel>Fashion and apparel</li><li data-v="food">Food and beverage</li><li data-v="tech">Tech and gadgets</li><li data-v="fitness">Fitness and wellness</li><li data-v="home">Home and kitchen</li></ul>
+          </div>
+        </div>
+        <div class="field" data-build="custom" data-build-label="MultiSelect: content_styles">
+          <span class="label">Styles you shoot</span>
+          <div class="ms" data-ms data-placeholder="Choose styles">
+            <ul hidden><li data-v="grwm" data-sel>GRWM</li><li data-v="testi" data-sel>Testimonial</li><li data-v="tryon" data-sel>Try-on haul</li><li data-v="unbox">Unboxing</li><li data-v="demo">Demo</li></ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="field" data-build="custom" data-build-label="MultiSelect: languages, own script">
+        <span class="label">Languages</span>
+        <div class="ms" data-ms data-placeholder="Choose languages">
+          <ul hidden><li data-v="en" data-sel>English</li><li data-v="hi" class="script" data-sel>हिंदी</li><li data-v="mr" class="script" data-sel>मराठी</li><li data-v="gu" class="script">ગુજરાતી</li></ul>
+        </div>
+      </div>
+
+      <div class="section-title" data-note="3" data-build="custom" data-build-label="SocialProfilesField: labelled rows, saved in one transaction (RPC), never delete-then-insert">
+        <p class="h3">Where brands can find you</p>
+        <div class="grid2" style="margin-top: var(--s4)">
+          <div class="field"><label for="ig">Instagram handle</label><input class="input" id="ig" value="@riya.creates"></div>
+          <div class="field"><label for="igf">Instagram followers</label><input class="input" id="igf" inputmode="numeric" value="48,200"></div>
+        </div>
+        <button class="btn btn--ghost btn--sm" style="margin-top: var(--s3)"><i data-i="plus"></i>Add another platform</button>
+      </div>
+
+      <div class="field section-title">
+        <span class="label">Sample links <span class="opt">· up to 3</span></span>
+        <input class="input" value="https://instagram.com/reel/Cx12">
+        <button class="btn btn--ghost btn--sm" style="justify-self: start"><i data-i="plus"></i>Add a link</button>
+      </div>
+    </form>
+
+    <div class="formbar" data-note="4" data-build="custom" data-build-label="Sticky save bar: one Save per tab, toast on result, 'Unsaved changes' guard on leave">
+      <span class="small muted">Unsaved changes</span>
+      <div class="row"><button class="btn btn--quiet">Discard</button><button class="btn btn--primary" data-toast="Profile saved" data-toast-desc="BCN sees the update right away.">Save changes</button></div>
+    </div>
+  </main>
+  <nav class="tabbar" aria-label="Main">
+    <a href="creator-home.html"><i data-i="home"></i>Home</a><a href="#"><i data-i="compass"></i>Find work</a><a href="#"><i data-i="folder"></i>Campaigns</a><a href="creator-profile.html" aria-current="page"><i data-i="user"></i>Profile</a>
+  </nav>
+</div>
+<script src="assets/site.js"></script>
+<script src="assets/proto.js"></script>
+</body>
+</html>

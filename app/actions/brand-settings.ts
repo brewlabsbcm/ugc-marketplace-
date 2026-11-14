@@ -1,5 +1,9 @@
 'use server';
 
+import { cookies } from 'next/headers';
+import { getActiveBrand } from '@/lib/auth/current';
+import { SESSION_ENDED_MESSAGE } from '@/lib/auth/messages';
+import { ROLE_HINT_COOKIE } from '@/lib/admin/session';
 import { z } from 'zod';
 import { setLoginBlocked } from '@/lib/loginBlock';
 import { createClient } from '@/lib/supabase/server';
@@ -22,13 +26,14 @@ export async function setBrandPassword(newPassword: string): Promise<BrandSettin
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { ok: false, message: 'Not permitted.' };
+  if (!(await getActiveBrand())) return { ok: false, message: SESSION_ENDED_MESSAGE };
 
   const { error } = await supabase.auth.updateUser({ password: parsed.data });
-  if (error) return { ok: false, message: 'Could not set that password.' };
+  if (error) {
+    const reason = error.message.toLowerCase();
+    if (reason.includes('same') || reason.includes('different')) return { ok: false, message: 'Choose a password you haven’t used here before.' };
+    return { ok: false, message: 'We couldn’t change your password. Try again.' };
+  }
 
   return { ok: true, message: 'Password changed.' };
 }
@@ -46,19 +51,15 @@ export async function setBrandPassword(newPassword: string): Promise<BrandSettin
  */
 export async function deactivateBrandAccount(): Promise<BrandSettingsResult> {
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { ok: false, message: 'Not permitted.' };
-
-  const { data: brand } = await supabase.from('brands').select('id').eq('auth_user_id', user.id).maybeSingle();
-  if (!brand) return { ok: false, message: 'Not permitted.' };
+  const brand = await getActiveBrand();
+  if (!brand) return { ok: false, message: SESSION_ENDED_MESSAGE };
 
   const admin = createAdminClient();
   const { error } = await admin.from('brands').update({ status: 'inactive' }).eq('id', brand.id);
-  if (error) return { ok: false, message: 'Could not deactivate the account.' };
-  await setLoginBlocked(admin, user.id, true);
+  if (error) return { ok: false, message: 'We couldn’t turn off the account. Nothing changed; try again.' };
+  await setLoginBlocked(admin, brand.auth_user_id, true);
 
   await supabase.auth.signOut();
+  (await cookies()).delete(ROLE_HINT_COOKIE);
   return { ok: true, message: 'Account deactivated.' };
 }

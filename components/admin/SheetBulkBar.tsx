@@ -8,6 +8,7 @@ import { adminSetDecision, shareScriptToMany } from '@/app/actions/brief';
 import { markCreatorCompleted, markPaymentComplete, sendMou, setVideoDueDate, updateShipping } from '@/app/actions/journey';
 import type { SheetRow } from './CampaignSheet';
 import styles from './admin.module.css';
+import { toast } from '@/lib/toast';
 
 type Step = 'confirm' | 'script' | 'agreement' | 'shipped' | 'delivered' | 'due' | 'complete' | 'paid';
 
@@ -58,7 +59,8 @@ export default function SheetBulkBar({
   const run = () =>
     startTransition(async () => {
       if (step === 'script') {
-        const result = await shareScriptToMany(briefId, people.map((e) => e.creatorId), link, brandId);
+        const result = await toast.action(() => shareScriptToMany(briefId, people.map((e) => e.creatorId), link, brandId));
+        if (!result) return;
         onDone(result);
         return;
       }
@@ -117,7 +119,7 @@ export default function SheetBulkBar({
           clear
         </button>
       </span>
-      <span className={styles.bulkForm} style={{ margin: 0 }}>
+      <span className={`${styles.bulkForm} u-m-0`}>
         <select className={styles.filterSelect} value={step} onChange={(e) => setStep(e.target.value as Step)} aria-label="Step for the selected creators">
           {STEPS.map((s) => (
             <option key={s.key} value={s.key}>

@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { BriefApprovalStatus } from '@/lib/types';
@@ -26,7 +27,7 @@ export interface BrandApprovalView {
  * exactly those creator_ids via the service role is safe — it's not how
  * the brand got access, just how their names get filled in.
  */
-export async function getBrandApprovals(): Promise<BrandApprovalView[]> {
+export const getBrandApprovals = cache(async (): Promise<BrandApprovalView[]> => {
   const supabase = createClient();
   const { data: rows, error } = await supabase
     .from('brief_approvals')
@@ -62,4 +63,4 @@ export async function getBrandApprovals(): Promise<BrandApprovalView[]> {
     createdAt: r.created_at,
     respondedAt: r.responded_at,
   }));
-}
+});

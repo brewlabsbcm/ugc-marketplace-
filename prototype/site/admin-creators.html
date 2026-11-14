@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creators · blackcoffee network</title>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/proto.css">
+</head>
+<body data-page="admin-creators">
+<div class="portal portal--admin">
+  <aside class="side" data-note-key="side" data-build="custom" data-build-label="AdminShell on DashboardShell: counts on nav, real name of who is signed in">
+    <div><a class="logo" href="#">blackcoffee <b>network</b></a><span class="side__role">Admin · Owner</span></div>
+    <button class="searchbox"><i data-i="search"></i>Search<kbd>Ctrl K</kbd></button>
+    <nav>
+      <a class="navlink" href="#"><i data-i="home"></i>Dashboard</a>
+      <a class="navlink" href="admin-creators.html" aria-current="page"><i data-i="users"></i>Creators<span class="count">4</span></a>
+      <a class="navlink" href="#"><i data-i="store"></i>Brands</a>
+      <a class="navlink" href="#"><i data-i="file"></i>Briefs<span class="count">1</span></a>
+      <a class="navlink" href="#"><i data-i="inbox"></i>Inbox<span class="count">6</span></a>
+      <a class="navlink" href="admin-lists.html"><i data-i="settings"></i>Settings</a>
+      <a class="navlink" href="admin-health.html"><i data-i="pulse"></i>System health</a>
+    </nav>
+    <div class="side__foot"><b>Dhruv</b><span class="faint">Owner</span></div>
+  </aside>
+
+  <header class="topbar" data-note-key="top">
+    <button class="iconbtn" data-drawer-open="nav" aria-label="Menu"><i data-i="menu"></i></button>
+    <a class="logo" href="#">blackcoffee <b>network</b></a>
+    <button class="iconbtn" aria-label="Search"><i data-i="search"></i></button>
+  </header>
+  <div class="drawer" id="nav"><div class="drawer__scrim" data-drawer-close></div><div class="drawer__panel">
+    <div class="spread"><span class="logo">blackcoffee <b>network</b></span><button class="iconbtn" data-drawer-close aria-label="Close"><i data-i="x"></i></button></div>
+    <nav>
+      <a class="navlink" href="#"><i data-i="home"></i>Dashboard</a><a class="navlink" href="admin-creators.html" aria-current="page"><i data-i="users"></i>Creators<span class="count">4</span></a><a class="navlink" href="#"><i data-i="store"></i>Brands</a><a class="navlink" href="#"><i data-i="file"></i>Briefs</a><a class="navlink" href="#"><i data-i="inbox"></i>Inbox<span class="count">6</span></a><a class="navlink" href="admin-lists.html"><i data-i="settings"></i>Settings</a><a class="navlink" href="admin-health.html"><i data-i="pulse"></i>System health</a>
+    </nav>
+  </div></div>
+
+  <main class="main">
+    <div class="pagehead"><div><h1 class="title">Creators</h1><p>93 on the roster · 4 applications waiting</p></div>
+      <div class="row"><button class="btn btn--ghost btn--sm"><i data-i="upload"></i>Export</button><button class="btn btn--primary btn--sm" data-toast="Invite sent" data-toast-desc="They get a link to set a password."><i data-i="plus"></i>Invite creator</button></div></div>
+
+    <div class="tabs" role="tablist" data-note="3" data-build="custom" data-build-label="Tabs: sentence case, counts, ?tab= in the URL">
+      <a role="tab" href="#">Applications<span class="n">4</span></a>
+      <a role="tab" aria-selected="true" href="#">Roster<span class="n">93</span></a>
+      <a role="tab" href="#">Not on the platform yet<span class="n">90</span></a>
+    </div>
+
+    <form id="flt" class="filters" onsubmit="return false" data-note="4" data-build="custom" data-build-label="useUrlFilters(): every filter in ?query, router.replace, debounced search">
+      <input class="input" data-param="q" placeholder="Search name, email, city or @handle" value="mumbai">
+      <select class="select" data-param="category"><option value="all">All categories</option><option value="beauty" selected>Beauty and skincare</option><option value="fashion">Fashion and apparel</option></select>
+      <select class="select" data-param="lang"><option value="all">Any language</option><option value="hi">Hindi</option><option value="en">English</option></select>
+      <select class="select" data-param="followers"><option value="all">Any following</option><option value="10k">10k+</option><option value="50k">50k+</option></select>
+    </form>
+    <div class="urlbar" data-urlbar="#flt" data-base="/admin/creators?tab=roster"><i data-i="compass"></i><span></span></div>
+    <div class="active-filters" data-active></div>
+
+    <table class="table" data-note="5" data-build="custom" data-build-label="DataTable: becomes cards under 760px, no clipped columns">
+      <thead><tr><th>Creator</th><th>Categories</th><th>Followers</th><th>Status</th><th>Login</th><th></th></tr></thead>
+      <tbody>
+        <tr><td class="who"><b>Riya Sharma</b><span>Mumbai · @riya.creates</span></td><td data-label="Categories">Beauty, Fashion</td><td data-label="Followers">48.2k</td><td data-label="Status"><span class="pill pill--ok">Approved</span></td><td data-label="Login"><span class="pill pill--ok">Active</span></td><td data-label=""><a class="link small" href="#">Open</a></td></tr>
+        <tr><td class="who"><b>Kabir Mehta</b><span>Mumbai · @kabirshoots</span></td><td data-label="Categories">Beauty</td><td data-label="Followers">12.9k</td><td data-label="Status"><span class="pill pill--ok">Approved</span></td><td data-label="Login"><span class="pill pill--warn">Invite sent</span></td><td data-label=""><a class="link small" href="#">Open</a></td></tr>
+        <tr data-note="6"><td class="who"><b>Ananya Iyer</b><span>Mumbai · @ananya.daily</span></td><td data-label="Categories">Beauty, Food</td><td data-label="Followers">7.4k</td><td data-label="Status"><span class="pill pill--ok">Approved</span></td><td data-label="Login"><span class="pill pill--neutral">No email on file</span></td><td data-label=""><a class="link small" href="#">Add email</a></td></tr>
+        <tr><td class="who"><b>Dev Kapoor</b><span>Mumbai · @devmakes</span></td><td data-label="Categories">Beauty</td><td data-label="Followers">31k</td><td data-label="Status"><span class="pill pill--neutral">Left BCN</span></td><td data-label="Login"><span class="pill pill--bad">Blocked</span></td><td data-label=""><a class="link small" href="#">Open</a></td></tr>
+      </tbody>
+    </table>
+    <div class="spread small muted" style="margin-top: var(--s4)"><span>Showing 4 of 4 matching</span><span>Opening a creator and pressing Back returns here, filters intact.</span></div>
+  </main>
+</div>
+<script>window.PROTO_NOTES = { side: 1, top: 2 };</script>
+<script src="assets/site.js"></script>
+<script src="assets/proto.js"></script>
+</body>
+</html>

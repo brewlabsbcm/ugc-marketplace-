@@ -42,6 +42,14 @@ In the Supabase dashboard, open **SQL Editor** and run these in order:
 13. `migrations/0013_rate_band_optional.sql`, drops the `not null` constraint on `creators.rate_band` — "Rate per video" was removed from the creator application form, so new applications insert `null` there.
 14. `migrations/0014_brief_sharing_and_creator_journey.sql` — the admin flow redesign: adds `briefs.shared_at` (the "Share with Brand" gate — every brand-facing SELECT policy on `briefs`/`brief_creators`/`deliverables` now also requires it) and the rest of the campaign lifecycle as flat nullable columns on `brief_creators` (commercials, MOU, finalized, shipping, completed). Also extends the existing `guard_brief_creator_reassignment` trigger so a brand's own session still can't write to any of the new journey columns — only `decision` is theirs. See the 2026-09-09 entry in `DECISIONS.md`.
 
+Migrations `0015` to `0052` follow the same pattern: run each file in order. System health (Admin, Settings, System health) lists any that aren't applied.
+
+**`migrations/0053_platform_overhaul.sql`** (2026-11-13) is additive and safe to run more than once: the `option_items` table (languages and equipment, editable in Admin, Settings, Lists), `creator_messages` (a thread between BCN and each creator on a campaign; the brand never sees it), and `creators.left_at`. The site works before it runs: the lists fall back to the built-in ones, creator messages say they aren't on yet, and System health shows it as not applied.
+
+**`0054_indexes.sql`**: indexes for the lookups every page makes. **`0055_creator_instagram.sql`**: verified Instagram accounts (server-only table). **`0056_rls_auth_uid_once.sql`**: rewrites every live policy to check `auth.uid()` once per query instead of per row; same rules, faster. All three are additive and safe to run more than once.
+
+**`updates/2026-11-14_go_live.sql`** is 0053 to 0056 in one file, in one transaction, for pasting into the SQL Editor in one go.
+
 Re-running `0002` is safe. So is re-running `0012` (idempotent by design). `0001`, `0003`–`0011`, `0013`–`0014` are not: they create, alter, drop, or replace real objects without `IF EXISTS`/`OR REPLACE` guards.
 
 ## 6. Brands are real Supabase Auth accounts, not env-var credentials

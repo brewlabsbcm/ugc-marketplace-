@@ -1,9 +1,9 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import { setBriefOwner } from '@/app/actions/brief';
 import styles from './admin.module.css';
+import { toast } from '@/lib/toast';
 
 /** Who at BCN runs this brief. Internal only, so it saves on change; the
  *  timeline records who changed it. */
@@ -18,7 +18,6 @@ export default function BriefOwnerSelect({
   owner: string | null;
   admins: readonly string[];
 }) {
-  const router = useRouter();
   const [value, setValue] = useState(owner ?? '');
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
@@ -28,11 +27,12 @@ export default function BriefOwnerSelect({
     setValue(next);
     setError('');
     startTransition(async () => {
-      const result = await setBriefOwner(briefId, brandId, next);
+      const result = await toast.action(() => setBriefOwner(briefId, brandId, next));
+      if (!result) return;
       if (!result.ok) {
         setValue(previous);
         setError(result.message);
-      } else router.refresh();
+      }
     });
   };
 

@@ -92,6 +92,8 @@ export interface Database {
           reviewed_by: string | null;
           password_set_at: string | null;
           source: string | null;
+          /** Migration 0053: when the creator closed their own account. */
+          left_at?: string | null;
         };
         Insert: {
           id?: string;
@@ -142,6 +144,7 @@ export interface Database {
           reviewed_by?: string | null;
           password_set_at?: string | null;
           source?: string | null;
+          left_at?: string | null;
         };
         Relationships: [];
       };
@@ -341,6 +344,141 @@ export interface Database {
           applied_at?: string;
           decided_at?: string | null;
         };
+        Relationships: [];
+      };
+      creator_instagram: {
+        Row: {
+          id: string;
+          creator_id: string | null;
+          claim_token: string | null;
+          ig_user_id: string;
+          ig_app_user_id: string | null;
+          username: string;
+          account_type: string | null;
+          name: string | null;
+          profile_picture_url: string | null;
+          biography: string | null;
+          followers_count: number | null;
+          follows_count: number | null;
+          media_count: number | null;
+          reach_28d: number | null;
+          views_28d: number | null;
+          accounts_engaged_28d: number | null;
+          interactions_28d: number | null;
+          avg_likes: number | null;
+          avg_comments: number | null;
+          engagement_rate: number | null;
+          demographics: Json;
+          access_token_enc: string | null;
+          token_expires_at: string | null;
+          connected_at: string;
+          refreshed_at: string;
+          refresh_error: string | null;
+        };
+        Insert: {
+          id?: string;
+          creator_id?: string | null;
+          claim_token?: string | null;
+          ig_user_id: string;
+          ig_app_user_id?: string | null;
+          username: string;
+          account_type?: string | null;
+          name?: string | null;
+          profile_picture_url?: string | null;
+          biography?: string | null;
+          followers_count?: number | null;
+          follows_count?: number | null;
+          media_count?: number | null;
+          reach_28d?: number | null;
+          views_28d?: number | null;
+          accounts_engaged_28d?: number | null;
+          interactions_28d?: number | null;
+          avg_likes?: number | null;
+          avg_comments?: number | null;
+          engagement_rate?: number | null;
+          demographics?: Json;
+          access_token_enc?: string | null;
+          token_expires_at?: string | null;
+          connected_at?: string;
+          refreshed_at?: string;
+          refresh_error?: string | null;
+        };
+        Update: {
+          id?: string;
+          creator_id?: string | null;
+          claim_token?: string | null;
+          ig_user_id?: string;
+          ig_app_user_id?: string | null;
+          username?: string;
+          account_type?: string | null;
+          name?: string | null;
+          profile_picture_url?: string | null;
+          biography?: string | null;
+          followers_count?: number | null;
+          follows_count?: number | null;
+          media_count?: number | null;
+          reach_28d?: number | null;
+          views_28d?: number | null;
+          accounts_engaged_28d?: number | null;
+          interactions_28d?: number | null;
+          avg_likes?: number | null;
+          avg_comments?: number | null;
+          engagement_rate?: number | null;
+          demographics?: Json;
+          access_token_enc?: string | null;
+          token_expires_at?: string | null;
+          connected_at?: string;
+          refreshed_at?: string;
+          refresh_error?: string | null;
+        };
+        Relationships: [];
+      };
+      option_items: {
+        Row: {
+          id: string;
+          list: 'language' | 'equipment';
+          value: string;
+          label: string;
+          rtl: boolean;
+          sort_order: number;
+          is_active: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          list: 'language' | 'equipment';
+          value: string;
+          label: string;
+          rtl?: boolean;
+          sort_order?: number;
+          is_active?: boolean;
+          created_at?: string;
+        };
+        Update: { label?: string; rtl?: boolean; sort_order?: number; is_active?: boolean };
+        Relationships: [];
+      };
+      creator_messages: {
+        Row: {
+          id: string;
+          brief_id: string;
+          creator_id: string;
+          author: 'bcn' | 'creator';
+          author_email: string | null;
+          body: string;
+          created_at: string;
+          read_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          brief_id: string;
+          creator_id: string;
+          author: 'bcn' | 'creator';
+          author_email?: string | null;
+          body: string;
+          created_at?: string;
+          read_at?: string | null;
+        };
+        Update: { read_at?: string | null };
         Relationships: [];
       };
       brief_messages: {

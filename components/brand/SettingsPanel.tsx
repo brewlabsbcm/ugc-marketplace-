@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import FormField from '@/components/shared/FormField';
 import Button from '@/components/shared/Button';
+import { toast } from '@/lib/toast';
 import ConfirmDialog from '@/components/shared/ConfirmDialog';
 import { setBrandPassword, deactivateBrandAccount } from '@/app/actions/brand-settings';
 import { ROUTES } from '@/lib/routes';
@@ -19,6 +20,7 @@ function PasswordSection() {
     startTransition(async () => {
       const result = await setBrandPassword(password);
       setMessage({ ok: result.ok, text: result.message });
+      toast.result(result);
       if (result.ok) setPassword('');
     });
   };
@@ -26,10 +28,10 @@ function PasswordSection() {
   return (
     <div className={styles.section}>
       <p className={styles.sectionTitle}>Password</p>
-      <p className={styles.groupHint} style={{ marginBottom: '0.8rem' }}>
+      <p className={`${styles.groupHint} u-mb-3`}>
         Change the password you log in with.
       </p>
-      <div style={{ maxWidth: '360px' }}>
+      <div className="u-maxw-sm">
         <FormField
           label="New password"
           type="password"
@@ -40,7 +42,7 @@ function PasswordSection() {
         />
       </div>
       {message && <p className={message.ok ? styles.authNoteOk : styles.authNoteError}>{message.text}</p>}
-      <div style={{ marginTop: '0.8rem' }}>
+      <div className="u-mt-3">
         <Button variant="secondary" size="small" disabled={isPending || password.length < 8} onClick={submit}>
           {isPending ? 'Saving' : 'Change password'}
         </Button>
@@ -63,7 +65,7 @@ function DeactivateSection() {
         setConfirmOpen(false);
         setError(result.message);
       } else {
-        router.push(ROUTES.home);
+        router.push(`${ROUTES.login}?reason=inactive`);
       }
     });
   };
@@ -71,7 +73,7 @@ function DeactivateSection() {
   return (
     <div className={styles.section}>
       <p className={styles.sectionTitle}>Deactivate account</p>
-      <p className={styles.groupHint} style={{ marginBottom: '0.8rem' }}>
+      <p className={`${styles.groupHint} u-mb-3`}>
         Signs you out and ends access to every brief. Contact BCN if you want back in later.
       </p>
       {error && <p className={styles.authNoteError}>{error}</p>}
@@ -82,7 +84,7 @@ function DeactivateSection() {
       <ConfirmDialog
         open={confirmOpen}
         title="Deactivate your account?"
-        message="You'll be signed out immediately and lose access to every brief and shortlist here. Someone at BCN will need to reactivate you later — this can't be undone from your side."
+        message="You'll be logged out straight away and lose access to every brief here. You can't turn it back on yourself: write to brew@blackcoffee.media if you change your mind."
         confirmLabel="Deactivate"
         danger
         isPending={isPending}

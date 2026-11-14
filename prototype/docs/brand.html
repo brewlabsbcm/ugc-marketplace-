@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design system · blackcoffee network</title>
+<link rel="stylesheet" href="docs.css">
+</head>
+<body class="doc">
+<div class="doc-wrap">
+
+  <header class="doc-head">
+    <p class="eyebrow">Design system · start here</p>
+    <h1 class="display">Not a new look. The one you have, used everywhere.</h1>
+    <p class="lead">The landing page already has a clear identity: white and near-black, one orange, a serif for headlines and a clean grotesk for everything else. The portals mostly follow it. The legal pages, the 404 and a few admin details don’t. This overhaul keeps every colour and typeface and adds only the parts the portals were missing.</p>
+    <nav class="doc-toc"><a href="#colour">Colour</a><a href="#type">Type</a><a href="#parts">The parts</a><a href="#rules">Rules</a><a href="#where">Where it lives</a></nav>
+  </header>
+
+  <section class="doc-sec" id="colour">
+    <h2 class="h1">One orange, used sparingly.</h2>
+    <p class="lead">From components/home/HomePage.module.css, light theme. The dark theme keeps the same roles.</p>
+    <div class="swatches">
+      <div><div class="sw__chip" style="background:#ffffff; border:1px solid rgba(11,11,11,.1)"></div><div class="sw__meta"><b>Canvas</b> #FFFFFF</div></div>
+      <div><div class="sw__chip" style="background:#f4f4f1"></div><div class="sw__meta"><b>Raised</b> #F4F4F1 · sidebars, quiet cards</div></div>
+      <div><div class="sw__chip" style="background:#0b0b0b"></div><div class="sw__meta"><b>Ink</b> #0B0B0B · text</div></div>
+      <div><div class="sw__chip" style="background:#f2802e"></div><div class="sw__meta"><b>Orange</b> #F2802E · primary buttons, the active marker, counts</div></div>
+      <div><div class="sw__chip" style="background:#b4500a"></div><div class="sw__meta"><b>Deep orange</b> #B4500A · orange text on white (passes contrast)</div></div>
+      <div><div class="sw__chip" style="background:#44443f"></div><div class="sw__meta"><b>Muted</b> #44443F · secondary text</div></div>
+      <div><div class="sw__chip" style="background:#2f7d32"></div><div class="sw__meta"><b>Status</b> green, amber, red, blue: state only, never decoration</div></div>
+      <div><div class="sw__chip" style="background:#ede6dc"></div><div class="sw__meta"><b>Toast</b> #EDE6DC · Sileo toasts, from --bcm-crema</div></div>
+    </div>
+    <p class="body" style="margin-top: 20px">Retired: the dark-and-gold palette in styles/tokens.css (#C4A370), which only the legal pages still show.</p>
+  </section>
+
+  <section class="doc-sec" id="type">
+    <h2 class="h1">A serif for what matters, a grotesk for the rest.</h2>
+    <div class="doc-grid doc-grid--2">
+      <div class="principle"><h3 style="font-family: var(--serif); font-size: 2rem">Newsreader</h3><p>Page titles and big numbers only. Never bold, never in capitals.</p></div>
+      <div class="principle"><h3 style="font-family: var(--sans); font-weight: 600">Schibsted Grotesk</h3><p>Everything else: labels, body, buttons, tables. 400 for text, 600 for labels and buttons.</p></div>
+    </div>
+    <p class="body" style="margin-top: 20px">Sentence case everywhere, including tabs and table headers. The monospace capitals in admin tabs and stat labels go.</p>
+  </section>
+
+  <section class="doc-sec" id="parts">
+    <h2 class="h1">The parts, and what each is for.</h2>
+    <div class="tbl-scroll"><table class="tbl">
+      <thead><tr><th>Part</th><th>Use it for</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>DashboardShell</td><td>Every portal page. Sidebar on desktop; top bar plus bottom tabs (creator, brand) or a slide-in menu (admin) on phones.</td><td><span class="tag tag--custom">REBUILT</span></td></tr>
+        <tr><td>MultiSelect</td><td>Every pick from a list: categories, styles, languages, formats, platforms. Search above 7 options, chips for what is chosen, an optional maximum. Single-choice mode for one answer.</td><td><span class="tag tag--custom">NEW</span></td></tr>
+        <tr><td>DataTable</td><td>Lists in admin. Cards with labels under 760px.</td><td><span class="tag tag--custom">REBUILT</span></td></tr>
+        <tr><td>Toast (Sileo)</td><td>The outcome of any action: saved, sent, failed. Through lib/toast.ts only.</td><td><span class="tag tag--native">INSTALLED</span></td></tr>
+        <tr><td>FormField, SelectField, Button, StatusPill, NextStepCard</td><td>As today.</td><td><span class="tag tag--native">EXISTING</span></td></tr>
+        <tr><td>Save bar</td><td>Any form longer than a screen: appears when something changed.</td><td><span class="tag tag--custom">NEW</span></td></tr>
+        <tr><td>Empty state, skeleton, error panel, 404</td><td>Every list, every loading page, every failure.</td><td><span class="tag tag--custom">NEW</span></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="doc-sec" id="rules">
+    <h2 class="h1">The rules that keep it tidy.</h2>
+    <div class="doc-grid doc-grid--3">
+      <div class="principle"><h3>Tokens only</h3><p>No raw colours, sizes or inline styles in components. Spacing from the --space ladder.</p></div>
+      <div class="principle"><h3>Pointer means action</h3><p>The hand cursor only on links, buttons and things that respond to a click.</p></div>
+      <div class="principle"><h3>Every action answers</h3><p>A busy state on the button, then a toast. Errors next to the field they are about.</p></div>
+      <div class="principle"><h3>Phone first</h3><p>Every page checked at 390px: nothing clipped, nothing behind a horizontal scroll, targets at least 44px.</p></div>
+      <div class="principle"><h3>Back always works</h3><p>Filters, tabs and pages live in the URL. Inner pages have a back link.</p></div>
+      <div class="principle"><h3>One name</h3><p>blackcoffee network, short form BCN. Page titles: “Page · blackcoffee network”.</p></div>
+    </div>
+  </section>
+
+  <section class="doc-sec" id="where">
+    <h2 class="h1">Where each choice lives in the code.</h2>
+    <div class="tbl-scroll"><table class="tbl">
+      <thead><tr><th>Choice</th><th>File</th></tr></thead>
+      <tbody>
+        <tr><td>Colours, radii, theme switch</td><td>components/home/HomePage.module.css (moves to styles/tokens.css so the legal pages and portals share it)</td></tr>
+        <tr><td>Typefaces</td><td>app/layout.tsx (next/font), styles/typography.css</td></tr>
+        <tr><td>Toast colours</td><td>app/globals.css, components/shared/AppToaster.tsx</td></tr>
+        <tr><td>Portal shell</td><td>components/shared/DashboardShell.tsx</td></tr>
+        <tr><td>Lists (categories and the rest)</td><td>Database tables, edited in Admin › Settings › Lists</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+</div>
+</body>
+</html>

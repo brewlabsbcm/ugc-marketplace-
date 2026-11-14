@@ -25,7 +25,7 @@ export default function SampleLinksField({
   return (
     <div className={styles.wrap}>
       {value.map((link, index) => (
-        // eslint-disable-next-line react/no-array-index-key -- rows are positional and reorderable only by removal
+        // Rows are positional and only change by being removed.
         <div className={styles.row} key={index}>
           <div className={styles.rowHead}>
             <span className={styles.platform}>Sample {index + 1}</span>
@@ -42,7 +42,9 @@ export default function SampleLinksField({
           <input
             className={styles.input}
             value={link}
-            placeholder="https://instagram.com/reel/..."
+            type="url"
+            inputMode="url"
+            autoCapitalize="none"
             aria-label={`Sample link ${index + 1}`}
             onChange={(e) => setLink(index, e.target.value)}
           />

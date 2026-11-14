@@ -6,7 +6,7 @@ export type HealthStatus = 'ok' | 'warning' | 'error';
 
 export interface HealthCheck {
   key: string;
-  group: 'Platform' | 'Database' | 'Security' | 'Email' | 'Problems';
+  group: 'Platform' | 'Database' | 'Security' | 'Email' | 'Problems' | 'Services' | 'Access';
   label: string;
   status: HealthStatus;
   detail: string;
@@ -47,6 +47,8 @@ const MIGRATIONS: [string, string][] = [
   ['m0050', '0050 more than one video per creator'],
   ['m0051', '0051 product returns'],
   ['m0052', '0052 security fixes (rates hidden, creator edits limited, log clean-up)'],
+  ['m0053', '0053 editable lists, creator messages, creators who left'],
+  ['m0055', '0055 verified Instagram'],
 ];
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -57,6 +59,7 @@ const SOURCE_LABEL: Record<string, string> = {
   'server:action': 'Action (button or form)',
   'server:middleware': 'Sign-in gate',
   slack: 'Slack',
+  instagram: 'Instagram',
 };
 export const sourceLabel = (source: string) => SOURCE_LABEL[source] ?? source;
 
@@ -98,6 +101,11 @@ export async function getSystemHealth(): Promise<SystemHealth> {
       detail: 'Migration 0047 is not applied, so these checks can’t run. Apply 0044 to 0047 in the Supabase SQL Editor.',
     });
   } else {
+    // 0053 isn't in system_health_checks (added after it): look for its table.
+    const m0053 = await admin.from('option_items').select('id', { count: 'exact', head: true });
+    flags.m0053 = !m0053.error;
+    const m0055 = await admin.from('creator_instagram').select('id, ig_app_user_id', { count: 'exact', head: true });
+    flags.m0055 = !m0055.error;
     const missing = MIGRATIONS.filter(([k]) => !flags[k]).map(([, label]) => label);
     add({
       key: 'migrations',
@@ -161,6 +169,18 @@ export async function getSystemHealth(): Promise<SystemHealth> {
     detail: process.env.SLACK_UPDATES_WEBHOOK_URL
       ? 'Connected: creator and brand updates post to the team channel'
       : 'SLACK_UPDATES_WEBHOOK_URL isn’t set, so the team gets no updates (Admin → Inbox still lists what’s waiting)',
+  });
+  const igOn = Boolean(process.env.INSTAGRAM_APP_ID && process.env.INSTAGRAM_APP_SECRET);
+  add({
+    key: 'instagram',
+    group: 'Platform',
+    label: 'Verify with Instagram',
+    status: igOn && process.env.CRON_SECRET ? 'ok' : 'warning',
+    detail: !igOn
+      ? 'INSTAGRAM_APP_ID and INSTAGRAM_APP_SECRET aren’t set, so creators can’t verify their Instagram yet'
+      : process.env.CRON_SECRET
+        ? 'On: creators can verify, and the numbers refresh every Monday'
+        : 'On, but CRON_SECRET isn’t set, so verified numbers won’t refresh weekly',
   });
   add({
     key: 'payout_key',

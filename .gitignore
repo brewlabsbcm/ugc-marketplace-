@@ -28,3 +28,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Overhaul prototype: logged-in screenshots stay local (prototype/README.md)
+/prototype/before/
+
+# Database move (scripts/db-move.mjs): passwords and a full copy of the data
+/scripts/db-move/db-move.env
+/scripts/db-move/out/

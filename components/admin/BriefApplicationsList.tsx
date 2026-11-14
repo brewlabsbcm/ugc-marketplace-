@@ -1,7 +1,6 @@
 'use client';
 
 import { useMemo, useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import Button from '@/components/shared/Button';
 import BrandAvatar from '@/components/shared/BrandAvatar';
 import CreatorPreview from './CreatorPreview';
@@ -36,7 +35,6 @@ export default function BriefApplicationsList({
   applications: AdminApplicationRow[];
   approvedCreators: CreatorRow[];
 }) {
-  const router = useRouter();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [isPending, startTransition] = useTransition();
@@ -101,7 +99,6 @@ export default function BriefApplicationsList({
       }
       setSelected(new Set());
       setPreviewing(null);
-      router.refresh();
     });
   };
 
@@ -132,10 +129,10 @@ export default function BriefApplicationsList({
   return (
     <div className={styles.card}>
       <div className={styles.sectionHead}>
-        <p className={styles.cardTitle} style={{ marginBottom: 0 }}>
+        <p className={`${styles.cardTitle} u-mb-0`}>
           Applied through Find work ({applications.length})
         </p>
-        <div className={styles.filterBar} style={{ marginBottom: 0 }}>
+        <div className={`${styles.filterBar} u-mb-0`}>
           <select className={styles.filterSelect} value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort">
             <option value="newest">Newest first</option>
             <option value="followers">Most followers</option>
@@ -170,7 +167,7 @@ export default function BriefApplicationsList({
           </select>
         </div>
       </div>
-      <p className={styles.muted} style={{ marginTop: '0.4rem' }}>
+      <p className={`${styles.muted} u-mt-2`}>
         Tick several to add or decline them together.
       </p>
       {error && <p className={styles.queueError}>{error}</p>}
@@ -211,12 +208,11 @@ export default function BriefApplicationsList({
         ].filter(Boolean);
         return (
           <div key={a.id} className={styles.applicantRow}>
-            <input
+            <input className="u-mt-3"
               type="checkbox"
               checked={selected.has(a.id)}
               onChange={() => toggle(a.id)}
               aria-label={`Select ${a.creatorName}`}
-              style={{ marginTop: '0.7rem' }}
             />
             <BrandAvatar name={a.creatorName} size={36} />
             <div className={styles.applicantMain}>
@@ -228,7 +224,7 @@ export default function BriefApplicationsList({
               <p className={styles.applicantMessage}>{a.message ? `“${a.message}”` : 'No message'}</p>
               {creator && (
                 <button type="button" className={styles.applicantLink} onClick={() => setPreviewing(a)}>
-                  Preview profile and work →
+                  Preview profile and work
                 </button>
               )}
             </div>

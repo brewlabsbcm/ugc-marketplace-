@@ -1,13 +1,13 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import Button from '@/components/shared/Button';
 import { useConfirm } from '@/components/shared/useConfirm';
 import { sendBriefMessage } from '@/app/actions/brief';
 import type { BriefMessage } from '@/lib/data/operations';
 import { cx, formatDate } from '@/lib/utils';
 import styles from './admin.module.css';
+import { toast } from '@/lib/toast';
 
 /**
  * BCN and the brand talking about one brief: a question before accepting
@@ -26,7 +26,6 @@ export default function BriefThread({
   brandName: string;
   messages: BriefMessage[];
 }) {
-  const router = useRouter();
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -37,12 +36,12 @@ export default function BriefThread({
     setError('');
     setNotice('');
     startTransition(async () => {
-      const result = await sendBriefMessage(briefId, brandId, draft);
+      const result = await toast.action(() => sendBriefMessage(briefId, brandId, draft));
+      if (!result) return;
       if (!result.ok) setError(result.message);
       else {
         setDraft('');
         setNotice(result.message);
-        router.refresh();
       }
     });
   };
@@ -69,17 +68,16 @@ export default function BriefThread({
       )}
 
       <textarea
-        className={styles.textarea}
+        className={`${styles.textarea} u-mt-4`}
         rows={3}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         placeholder={`Write to ${brandName}. They're emailed and can reply from their portal.`}
         disabled={isPending}
-        style={{ marginTop: '1rem' }}
       />
       {error && <p className={styles.queueError}>{error}</p>}
       {notice && !error && <p className={styles.authNoteOk}>{notice}</p>}
-      <div className={styles.actions} style={{ marginTop: '0.6rem' }}>
+      <div className={`${styles.actions} u-mt-3`}>
         <Button
           variant="primary"
           size="small"

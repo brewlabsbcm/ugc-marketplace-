@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log in · blackcoffee network</title>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/proto.css">
+</head>
+<body data-page="login">
+  <header class="site-head" data-note-key="header" data-build="native" data-build-label="LandingHeader: the one public header, also on legal pages and the 404">
+    <a class="logo" href="login.html">blackcoffee <b>network</b></a>
+    <nav><a href="#">For creators</a><a href="#">For brands</a><a href="legal.html">Privacy</a></nav>
+  </header>
+
+  <main class="center">
+    <div class="auth">
+      <h1 class="title" data-note="2">Log in</h1>
+      <p class="muted" style="margin-bottom: var(--s5)">One login for creators, brands and the BCN team. We take you to the right place.</p>
+
+      <form class="form" onsubmit="return false" data-build="custom" data-build-label="UnifiedLoginForm: keeps what was typed after an error (controlled fields)">
+        <div class="field">
+          <label for="em">Email</label>
+          <input class="input" id="em" type="email" autocomplete="email" value="riya@studio.in">
+        </div>
+        <div class="field" data-note="3">
+          <div class="spread"><label for="pw">Password</label><a class="link xs" href="#" data-toast="If an account exists for that email, we sent a reset link" data-toast-desc="Works for creators and brands.">Forgot password?</a></div>
+          <input class="input" id="pw" type="password" autocomplete="current-password" aria-invalid="true" value="wrongpass1">
+          <p class="error" role="alert">That email and password don't match. Try again or reset your password.</p>
+        </div>
+        <button class="btn btn--primary btn--block" data-toast="Welcome back, Riya" data-toast-desc="Taking you to your campaigns.">Log in</button>
+      </form>
+
+      <div class="card card--raised" style="margin-top: var(--s6)" data-note="4" data-build="custom" data-build-label="middleware.ts: signed-in visitors never see this page">
+        <p class="h3">Already logged in?</p>
+        <p class="small muted" style="margin-top: var(--s2)">You'd never see this page. Opening /login, /creator/login, /brand/login or the apply form while signed in takes you straight to your own home.</p>
+      </div>
+
+      <p class="small muted" style="margin-top: var(--s5); text-align: center" data-note="5">New here? <a class="link" href="apply.html">Apply as a creator</a> or <a class="link" href="#">request a brand account</a>.</p>
+    </div>
+  </main>
+
+<script>window.PROTO_NOTES = { header: 1 };</script>
+<script src="assets/site.js"></script>
+<script src="assets/proto.js"></script>
+</body>
+</html>

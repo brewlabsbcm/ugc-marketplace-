@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import FormField from '@/components/shared/FormField';
 import Button from '@/components/shared/Button';
@@ -16,14 +16,29 @@ function SubmitButton() {
   );
 }
 
+/** For creators and brands. The email is controlled, so it stays in the
+ *  field after a failed send. */
 export default function ForgotPasswordForm() {
   const [state, formAction] = useActionState<ActionResult | null, FormData>(sendPasswordResetLink, null);
+  const [email, setEmail] = useState('');
 
   return (
     <form action={formAction} className={styles.authForm}>
-      <FormField label="Email" name="email" type="email" placeholder="you@email.com" required />
+      <FormField
+        label="Email"
+        name="email"
+        type="email"
+        autoComplete="email"
+        required
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+      />
 
-      {state && <p className={state.ok ? styles.authNoteOk : styles.authNoteError}>{state.message}</p>}
+      {state && (
+        <p role={state.ok ? 'status' : 'alert'} className={state.ok ? styles.authNoteOk : styles.authNoteError}>
+          {state.message}
+        </p>
+      )}
 
       <SubmitButton />
     </form>

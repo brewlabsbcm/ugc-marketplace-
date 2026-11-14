@@ -4,6 +4,7 @@ import { useActionState, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Mail } from 'lucide-react';
 import FormField from '@/components/shared/FormField';
+import PhoneField from '@/components/shared/PhoneField';
 import Button from '@/components/shared/Button';
 import { brandSignUp } from '@/app/actions/brand-auth';
 import type { BrandAuthResult } from '@/app/actions/brand-auth';
@@ -13,7 +14,7 @@ function SubmitButton() {
   const { pending } = useFormStatus();
   return (
     <Button type="submit" variant="primary" block arrow disabled={pending}>
-      {pending ? 'Signing up' : 'Sign up'}
+      {pending ? 'Sending' : 'Create account'}
     </Button>
   );
 }
@@ -30,41 +31,48 @@ export default function SignupForm() {
   const [contactEmail, setContactEmail] = useState('');
   const [contactPhone, setContactPhone] = useState('');
 
+  if (state?.ok) {
+    return (
+      <div className={styles.authDone} role="status">
+        <span className={styles.authDoneIcon} aria-hidden="true">
+          <Mail size={20} />
+        </span>
+        <p className={styles.authDoneTitle}>Thanks, {companyName.trim() || 'we have it'}.</p>
+        <p>{state.message}</p>
+        <p className={styles.authHint}>Check {contactEmail || 'your inbox'}, including spam, over the next day or two.</p>
+      </div>
+    );
+  }
+
   return (
     <form action={formAction} className={styles.authForm}>
       <FormField
         label="Company name"
         name="name"
-        placeholder="Your company"
+        autoComplete="organization"
         required
         value={companyName}
         onChange={(e) => setCompanyName(e.target.value)}
       />
       <FormField
-        label="Contact email"
+        label="Work email"
         name="contactEmail"
         type="email"
-        placeholder="you@brand.com"
+        autoComplete="email"
         required
         value={contactEmail}
         onChange={(e) => setContactEmail(e.target.value)}
       />
-      <FormField
-        label="Contact phone (optional)"
-        name="contactPhone"
-        type="tel"
-        value={contactPhone}
-        onChange={(e) => setContactPhone(e.target.value)}
-      />
+      <PhoneField label="Phone (optional)" value={contactPhone} onChange={setContactPhone} />
+      <input type="hidden" name="contactPhone" value={contactPhone} />
 
-      {state && <p className={state.ok ? styles.authNoteOk : styles.authNoteError}>{state.message}</p>}
+      {state && !state.ok && (
+        <p className={styles.authNoteError} role="alert">
+          {state.message}
+        </p>
+      )}
 
       <SubmitButton />
-
-      <p className={styles.authHint}>
-        <Mail size={14} aria-hidden="true" />
-        BCN checks each new brand account, then emails you a link to set your password.
-      </p>
     </form>
   );
 }

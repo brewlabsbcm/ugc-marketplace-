@@ -1,9 +1,14 @@
 'use server';
 
 import { z } from 'zod';
+import { cookies } from 'next/headers';
+import { ROLE_HINT_COOKIE } from '@/lib/admin/session';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getCurrentCreator } from '@/lib/data/creator';
+import { getApprovedCreator } from '@/lib/auth/current';
+import { SESSION_ENDED_MESSAGE } from '@/lib/auth/messages';
+import { setLoginBlocked } from '@/lib/loginBlock';
+import { isMissingSchema } from '@/lib/data/schemaGuard';
 
 export interface SettingsActionResult {
   ok: boolean;
@@ -27,42 +32,45 @@ export async function setCreatorPassword(newPassword: string): Promise<SettingsA
   const parsed = passwordSchema.safeParse(newPassword);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { ok: false, message: 'Not permitted.' };
+  const creator = await getApprovedCreator();
+  if (!creator) return { ok: false, message: SESSION_ENDED_MESSAGE };
 
+  const supabase = createClient();
   const { error } = await supabase.auth.updateUser({ password: parsed.data });
-  if (error) return { ok: false, message: 'Could not set that password.' };
+  if (error) {
+    const reason = error.message.toLowerCase();
+    if (reason.includes('same') || reason.includes('different')) return { ok: false, message: 'Choose a password you haven’t used here before.' };
+    return { ok: false, message: 'We couldn’t set that password. Try again.' };
+  }
 
   const { error: stampError } = await supabase
     .from('creators')
     .update({ password_set_at: new Date().toISOString() })
-    .eq('auth_user_id', user.id);
-  if (stampError) return { ok: false, message: 'Password set, but something went wrong saving that — try again.' };
+    .eq('id', creator.id);
+  if (stampError) return { ok: false, message: 'Your password is set, but we couldn’t finish setting up. Press the button again.' };
 
-  return { ok: true, message: 'Password set.' };
+  return { ok: true, message: 'Password saved.' };
 }
 
 /**
- * A creator turning off their own account — distinct from admin rejecting
- * an application, but deliberately reuses the same `rejected` status rather
- * than adding a second one nothing else needs to know about (RejectedStage's
- * copy stays neutral for exactly this reason). `creators.status` is locked
- * to admin/service-role by `guard_creator_review_fields` (migration 0004),
- * so this can't just run a plain update under the creator's own session —
- * it verifies the caller's own identity first, then writes via the service
- * role scoped to that one row, the same "verify normally, write privileged"
- * shape journey.ts and admin-creator.ts already use.
+ * A creator closing their own account. Uses the same `rejected` status as
+ * a turned-down application (no portal access, no writes) and stamps
+ * left_at (migration 0053) so admin can tell the two apart. Their login is
+ * blocked; BCN approving them again gives it back. `creators.status` is
+ * locked to the service role (migration 0004), so the write goes through
+ * it, scoped to the caller's own row.
  */
 export async function deactivateAccount(): Promise<SettingsActionResult> {
-  const creator = await getCurrentCreator();
-  if (!creator) return { ok: false, message: 'Not permitted.' };
+  const creator = await getApprovedCreator();
+  if (!creator) return { ok: false, message: SESSION_ENDED_MESSAGE };
 
   const admin = createAdminClient();
-  const { error } = await admin.from('creators').update({ status: 'rejected' }).eq('id', creator.id);
-  if (error) return { ok: false, message: 'Could not deactivate the account.' };
+  let { error } = await admin.from('creators').update({ status: 'rejected', left_at: new Date().toISOString() }).eq('id', creator.id);
+  if (error && isMissingSchema(error)) {
+    ({ error } = await admin.from('creators').update({ status: 'rejected' }).eq('id', creator.id));
+  }
+  if (error) return { ok: false, message: 'We couldn’t close your account. Nothing changed; try again.' };
+  await setLoginBlocked(admin, creator.auth_user_id, true);
 
   // Signs the session out server-side; the caller does the actual
   // navigation client-side — an action ending in redirect() breaks when
@@ -70,5 +78,6 @@ export async function deactivateAccount(): Promise<SettingsActionResult> {
   // needs a confirm() dialog first, so it can't be a plain form action.
   const supabase = createClient();
   await supabase.auth.signOut();
-  return { ok: true, message: 'Account deactivated.' };
+  (await cookies()).delete(ROLE_HINT_COOKIE);
+  return { ok: true, message: 'Your account is closed.' };
 }

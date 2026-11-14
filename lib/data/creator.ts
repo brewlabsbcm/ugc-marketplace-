@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
-import type { Creator, SampleLink, SocialProfile } from '@/lib/types';
+import type { SampleLink, SocialProfile } from '@/lib/types';
 
 /**
  * Server-side reads for the signed-in creator. Every query here runs under
@@ -8,18 +8,8 @@ import type { Creator, SampleLink, SocialProfile } from '@/lib/types';
  * refuses to return anyone else's.
  */
 
-export async function getCurrentCreator(): Promise<Creator | null> {
-  const supabase = createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
-
-  const { data, error } = await supabase.from('creators').select('*').maybeSingle();
-  if (error) throw error;
-  return data;
-}
+/** Read once per request; see lib/auth/current.ts. */
+export { getCurrentCreator } from '@/lib/auth/current';
 
 export async function getSocialProfiles(creatorId: string): Promise<SocialProfile[]> {
   const supabase = createClient();

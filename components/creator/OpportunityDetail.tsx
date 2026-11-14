@@ -12,6 +12,7 @@ import { formatDate, formatINR } from '@/lib/utils';
 import type { OpportunityView } from '@/lib/data/opportunities';
 import styles from './OpportunityDetail.module.css';
 import creatorStyles from './creator.module.css';
+import { toast } from '@/lib/toast';
 
 export default function OpportunityDetail({ opportunity }: { opportunity: OpportunityView }) {
   const [status, setStatus] = useState(opportunity.applicationStatus);
@@ -22,7 +23,8 @@ export default function OpportunityDetail({ opportunity }: { opportunity: Opport
   const apply = () => {
     setError('');
     startTransition(async () => {
-      const result = await applyToOpportunity(opportunity.briefId);
+      const result = await toast.action(() => applyToOpportunity(opportunity.briefId));
+      if (!result) return;
       if (!result.ok) setError(result.message);
       else setStatus('pending');
     });
@@ -60,7 +62,7 @@ export default function OpportunityDetail({ opportunity }: { opportunity: Opport
 
         <div className={creatorStyles.section}>
           <p className={creatorStyles.sectionTitle}>Deliverables</p>
-          <p className={styles.body}>{opportunity.deliverables || 'Not specified yet — BCN will confirm after you apply.'}</p>
+          <p className={styles.body}>{opportunity.deliverables || 'Not set yet. BCN confirms it after you apply.'}</p>
         </div>
 
         <div className={styles.pairGrid}>

@@ -1,29 +1,48 @@
 import Link from 'next/link';
-import Logo from '@/components/shared/Logo';
+import LegalFrame from '@/components/shared/LegalFrame';
 import { ROUTES } from '@/lib/routes';
 import styles from '@/components/shared/LegalPage.module.css';
 
-export const metadata = { title: 'Terms of Use · Blackcoffee Creator Network' };
+export const metadata = { title: 'Terms of use · blackcoffee network' };
 
 const EMAIL = 'sid@blackcoffee.media';
 const LLPIN = 'AAT-1710';
 const ADDRESS =
   'Blackcoffee Media LLP, 2nd Floor, Plot 264-265, WeWork Vaswani Chambers, Dr Annie Besant Road, Shivaji Nagar, Worli, Mumbai, Maharashtra 400030, India';
 
+const CONTENTS = [
+  '1. Agreement',
+  '2. Definitions',
+  '3. Eligibility',
+  '4. Accounts and approval',
+  '5. BCM’s role',
+  '6. Mandates and workflow',
+  '7. Payments and taxes',
+  '8. Intellectual property',
+  '9. Your obligations',
+  '10. Prohibited conduct',
+  '11. Third-party platforms',
+  '12. Confidentiality',
+  '13. Disclaimers',
+  '14. Limitation of liability',
+  '15. Indemnity',
+  '16. Disputes between Users',
+  '17. Suspension and termination',
+  '18. Changes',
+  '19. Governing law and jurisdiction',
+  '20. Grievance Officer and notices',
+  '21. General',
+];
+
 export default function TermsPage() {
   return (
-    <div className={styles.page}>
-      <div className={styles.top}>
-        <Link href={ROUTES.home} className={styles.brand}>
-          <Logo height={18} />
-        </Link>
-      </div>
+    <LegalFrame
+      title="Terms of use"
+      updated="Effective date: 1 October 2026 · Last updated: 1 October 2026"
+      contents={CONTENTS}
+    >
 
-      <div className={styles.body}>
-        <h1 className={styles.title}>Terms of Use</h1>
-        <p className={styles.updated}>Effective date: 1 October 2026 &middot; Last updated: 1 October 2026</p>
-
-        <h2>1. Agreement</h2>
+        <h2 id="s1">1. Agreement</h2>
         <p>
           These Terms of Use (&ldquo;Terms&rdquo;) form a binding agreement between you and Blackcoffee Media LLP,
           a limited liability partnership registered in India (LLPIN: {LLPIN}) with its office at {ADDRESS}{' '}
@@ -42,7 +61,7 @@ export default function TermsPage() {
           physical or digital signature.
         </p>
 
-        <h2>2. Definitions</h2>
+        <h2 id="s2">2. Definitions</h2>
         <ul>
           <li>
             <strong>&ldquo;Brand&rdquo;</strong> means a business or individual approved by BCM to post Mandates
@@ -69,7 +88,7 @@ export default function TermsPage() {
           </li>
         </ul>
 
-        <h2>3. Eligibility</h2>
+        <h2 id="s3">3. Eligibility</h2>
         <p>
           You may use the Platform only if you are at least 18 years old and legally capable of entering into a
           binding contract under the Indian Contract Act, 1872 and the laws of your country of residence. Brands
@@ -78,7 +97,7 @@ export default function TermsPage() {
           account.
         </p>
 
-        <h2>4. Accounts and approval</h2>
+        <h2 id="s4">4. Accounts and approval</h2>
         <ul>
           <li>
             All Creator and Brand applications are reviewed by BCM. We may approve, reject, suspend or remove any
@@ -99,7 +118,7 @@ export default function TermsPage() {
           </li>
         </ul>
 
-        <h2>5. BCM&rsquo;s role</h2>
+        <h2 id="s5">5. BCM&rsquo;s role</h2>
         <p>
           BCM provides the Platform as a technology service that helps Brands and Creators discover each other and
           manage Mandates. BCM is an intermediary within the meaning of Section 79 of the Information Technology
@@ -124,7 +143,7 @@ export default function TermsPage() {
           in the Mandate or in a separate written agreement.
         </p>
 
-        <h2>6. Mandates and workflow</h2>
+        <h2 id="s6">6. Mandates and workflow</h2>
         <ul>
           <li>
             Brands must describe each Mandate accurately, including deliverables, format, timelines, compensation,
@@ -148,7 +167,7 @@ export default function TermsPage() {
           </li>
         </ul>
 
-        <h2>7. Payments and taxes</h2>
+        <h2 id="s7">7. Payments and taxes</h2>
         <p>
           The Platform does not currently process payments. Compensation for Mandates is agreed on the Platform
           and paid directly by the Brand to the Creator outside the Platform, unless Section 5.1 applies.
@@ -165,7 +184,7 @@ export default function TermsPage() {
           </li>
         </ul>
 
-        <h2>8. Intellectual property</h2>
+        <h2 id="s8">8. Intellectual property</h2>
         <h3>8.1 The Platform</h3>
         <p>
           The Platform, including its software, design, text, graphics, logos and the &ldquo;Blackcoffee&rdquo;
@@ -218,7 +237,7 @@ export default function TermsPage() {
         <h3>8.5 Feedback</h3>
         <p>If you give us suggestions or feedback about the Platform, we may use them freely without any obligation to you.</p>
 
-        <h2>9. Your obligations</h2>
+        <h2 id="s9">9. Your obligations</h2>
         <p>
           <strong>Creators warrant that:</strong>
         </p>
@@ -256,7 +275,7 @@ export default function TermsPage() {
           </li>
         </ul>
 
-        <h2>10. Prohibited conduct</h2>
+        <h2 id="s10">10. Prohibited conduct</h2>
         <p>You must not, and must not allow anyone else to:</p>
         <ul>
           <li>provide false information, impersonate any person or entity, or misrepresent your affiliation;</li>
@@ -281,7 +300,7 @@ export default function TermsPage() {
           required by law.
         </p>
 
-        <h2>11. Third-party platforms</h2>
+        <h2 id="s11">11. Third-party platforms</h2>
         <p>
           The Platform integrates with third-party services such as Instagram and YouTube. Your use of those
           services is governed by their own terms, including the{' '}
@@ -292,14 +311,14 @@ export default function TermsPage() {
           affect the Platform.
         </p>
 
-        <h2>12. Confidentiality</h2>
+        <h2 id="s12">12. Confidentiality</h2>
         <p>
           Mandate briefs, unreleased products, campaign plans, pricing and other non-public information shared on
           the Platform are confidential. You must use them only for the relevant Mandate and must not disclose
           them to anyone else without the owner&rsquo;s written consent, except as required by law.
         </p>
 
-        <h2>13. Disclaimers</h2>
+        <h2 id="s13">13. Disclaimers</h2>
         <p>
           The Platform is provided on an &ldquo;as is&rdquo; and &ldquo;as available&rdquo; basis. To the maximum
           extent permitted by law, BCM disclaims all warranties, express or implied, including warranties of
@@ -308,7 +327,7 @@ export default function TermsPage() {
           profiles, social media metrics, Mandates or Content.
         </p>
 
-        <h2>14. Limitation of liability</h2>
+        <h2 id="s14">14. Limitation of liability</h2>
         <p>To the maximum extent permitted by law:</p>
         <ul>
           <li>
@@ -324,7 +343,7 @@ export default function TermsPage() {
           </li>
         </ul>
 
-        <h2>15. Indemnity</h2>
+        <h2 id="s15">15. Indemnity</h2>
         <p>
           You will indemnify and hold harmless BCM and its partners, employees and agents from any claims, losses,
           liabilities, damages, costs and expenses (including reasonable legal fees) arising from your use of the
@@ -332,7 +351,7 @@ export default function TermsPage() {
           of any law or third-party right.
         </p>
 
-        <h2>16. Disputes between Users</h2>
+        <h2 id="s16">16. Disputes between Users</h2>
         <p>
           Disputes relating to a Brand Agreement, including disputes over quality, payment, deadlines or usage,
           must be resolved directly between the Brand and the Creator. BCM may, at its discretion, help facilitate
@@ -340,7 +359,7 @@ export default function TermsPage() {
           claims arising from disputes with other Users.
         </p>
 
-        <h2>17. Suspension and termination</h2>
+        <h2 id="s17">17. Suspension and termination</h2>
         <p>
           You may close your account at any time by writing to <a href={`mailto:${EMAIL}`}>{EMAIL}</a>. BCM may
           suspend or terminate your account or access to the Platform at any time, including if you breach these
@@ -348,21 +367,21 @@ export default function TermsPage() {
           under Brand Agreements already formed. Sections 8, 12 to 16, 19 and 21 survive termination.
         </p>
 
-        <h2>18. Changes</h2>
+        <h2 id="s18">18. Changes</h2>
         <p>
           We may change the Platform or these Terms at any time. We will post updated Terms on the Platform with
           a revised &ldquo;Last updated&rdquo; date and notify you of material changes by email or through the
           Platform. Your continued use after changes take effect means you accept them.
         </p>
 
-        <h2>19. Governing law and jurisdiction</h2>
+        <h2 id="s19">19. Governing law and jurisdiction</h2>
         <p>
           These Terms are governed by the laws of India. Subject to any mandatory law that applies to you, the
           courts at Mumbai, Maharashtra have exclusive jurisdiction over any dispute arising from or relating to
           these Terms or the Platform.
         </p>
 
-        <h2>20. Grievance Officer and notices</h2>
+        <h2 id="s20">20. Grievance Officer and notices</h2>
         <p>
           In accordance with the Information Technology Act, 2000 and the rules made under it, complaints about
           content or use of the Platform may be sent to our Grievance Officer:
@@ -379,7 +398,7 @@ export default function TermsPage() {
           send notices to you at the email address linked to your account.
         </p>
 
-        <h2>21. General</h2>
+        <h2 id="s21">21. General</h2>
         <ul>
           <li>
             <strong>Entire agreement:</strong> these Terms, the Privacy Policy and any Mandate-specific terms form
@@ -404,7 +423,6 @@ export default function TermsPage() {
             only.
           </li>
         </ul>
-      </div>
-    </div>
+    </LegalFrame>
   );
 }

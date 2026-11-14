@@ -1,18 +1,17 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import Button from '@/components/shared/Button';
 import { sendBriefMessageAsBrand } from '@/app/actions/brand-portal';
 import type { BriefMessage } from '@/lib/data/operations';
 import { cx, formatDate } from '@/lib/utils';
 import styles from './brand.module.css';
+import { toast } from '@/lib/toast';
 
 /** The brand's side of the brief's thread with BCN: questions BCN asked
  *  before taking the brief on, a decline reason, anything after. Replies
  *  go to the BCN team by email and to their Inbox. */
 export default function BrandBriefThread({ briefId, messages }: { briefId: string; messages: BriefMessage[] }) {
-  const router = useRouter();
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
@@ -20,11 +19,11 @@ export default function BrandBriefThread({ briefId, messages }: { briefId: strin
   const send = () => {
     setError('');
     startTransition(async () => {
-      const result = await sendBriefMessageAsBrand(briefId, draft);
+      const result = await toast.action(() => sendBriefMessageAsBrand(briefId, draft));
+      if (!result) return;
       if (!result.ok) setError(result.message);
       else {
         setDraft('');
-        router.refresh();
       }
     });
   };
@@ -46,17 +45,16 @@ export default function BrandBriefThread({ briefId, messages }: { briefId: strin
         </ol>
       )}
       <textarea
-        className={styles.textarea}
+        className={`${styles.textarea} u-mt-3`}
         rows={2}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         placeholder="Write to BCN"
         disabled={isPending}
-        style={{ marginTop: '0.8rem' }}
         aria-label="Message to BCN"
       />
       {error && <p className={styles.authNoteError}>{error}</p>}
-      <div className={styles.actions} style={{ marginTop: '0.5rem' }}>
+      <div className={`${styles.actions} u-mt-2`}>
         <Button variant="primary" size="small" disabled={isPending || !draft.trim()} onClick={send}>
           {isPending ? 'Sending' : 'Send to BCN'}
         </Button>

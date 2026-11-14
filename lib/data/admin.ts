@@ -72,11 +72,15 @@ export async function getCategoryTagsByCreator(
   return byCreator;
 }
 
-export async function getCreatorQueue(): Promise<CreatorRow[]> {
+/** Every creator, or only those with `status` (the shortlist picker needs
+ *  approved creators only, so it doesn't load the whole roster). */
+export async function getCreatorQueue(options: { status?: Creator['status'] } = {}): Promise<CreatorRow[]> {
   const supabase = createAdminClient();
+  let query = supabase.from('creators').select(CREATOR_SELECT).order('created_at', { ascending: false });
+  if (options.status) query = query.eq('status', options.status);
 
   const [{ data, error }, categoriesByCreator] = await Promise.all([
-    supabase.from('creators').select(CREATOR_SELECT).order('created_at', { ascending: false }),
+    query,
     getCategoryTagsByCreator(supabase),
   ]);
 

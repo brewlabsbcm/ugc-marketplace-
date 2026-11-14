@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
-import { getCurrentCreator } from '@/lib/data/creator';
+import { getCurrentCreator } from '@/lib/auth/current';
 import { agreementDownloadUrl } from '@/lib/agreements';
 import { linkedCopy } from '@/lib/agreementLinks';
 import { isHttpUrl } from '@/lib/safeUrl';
@@ -19,7 +19,7 @@ export async function GET(
 ) {
   const params = await paramsPromise;
   const { briefId, kind } = params;
-  if (kind !== 'agreement' && kind !== 'signed') return new NextResponse(null, { status: 404 });
+  if (kind !== 'agreement' && kind !== 'signed' && kind !== 'invoice') return new NextResponse(null, { status: 404 });
 
   // `me` is the logged-in creator, so the creator portal can link without
   // knowing its own id. Any other id needs an admin session or to be the
@@ -33,14 +33,24 @@ export async function GET(
   }
 
   const admin = createAdminClient();
-  const { data: row } = await admin
-    .from('brief_creators')
-    .select('mou_file_path, signed_mou_path')
-    .eq('brief_id', briefId)
-    .eq('creator_id', creatorId)
-    .maybeSingle();
-
-  const path = kind === 'agreement' ? row?.mou_file_path : row?.signed_mou_path;
+  let path: string | null | undefined;
+  if (kind === 'invoice') {
+    const { data } = await admin
+      .from('brief_creator_tracking')
+      .select('invoice_link')
+      .eq('brief_id', briefId)
+      .eq('creator_id', creatorId)
+      .maybeSingle();
+    path = data?.invoice_link;
+  } else {
+    const { data: row } = await admin
+      .from('brief_creators')
+      .select('mou_file_path, signed_mou_path')
+      .eq('brief_id', briefId)
+      .eq('creator_id', creatorId)
+      .maybeSingle();
+    path = kind === 'agreement' ? row?.mou_file_path : row?.signed_mou_path;
+  }
   if (!path) return new NextResponse(null, { status: 404 });
 
   // A signed copy the creator sent as a link (lib/agreementLinks.ts):

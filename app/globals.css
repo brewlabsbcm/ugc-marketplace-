@@ -161,6 +161,23 @@ html.lenis body {
     0 20px 40px -20px rgba(0, 0, 0, 0.35);
 }
 
+/* ---- Toasts (sileo, components/shared/AppToaster.tsx) --------------------
+   Status colours come from our tokens, and a toast never runs wider than
+   the screen on a phone. */
+:root {
+  --sileo-width: min(360px, calc(100vw - 2 * var(--space-4)));
+  --sileo-state-success: var(--status-success);
+  --sileo-state-error: var(--status-danger);
+  --sileo-state-warning: var(--status-warning);
+  --sileo-state-info: var(--status-info);
+  --sileo-state-action: var(--bcm-accent-dim);
+}
+
+[data-sileo-viewport] {
+  font-family: var(--font-body);
+  z-index: 1000;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -177,3 +194,28 @@ html.lenis body {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ---- Spacing helpers (2026-11-13) ----------------------------------------
+   For one-off nudges that used to be inline style={{}} props. On the
+   --space ladder only; anything bigger belongs in the component's module. !important because
+   they replace inline styles, which beat any class. */
+.u-m-0 { margin: 0 !important; }
+.u-mt-0 { margin-top: 0 !important; }
+.u-mb-0 { margin-bottom: 0 !important; }
+.u-mt-2 { margin-top: var(--space-2) !important; }
+.u-mt-3 { margin-top: var(--space-3) !important; }
+.u-mt-4 { margin-top: var(--space-4) !important; }
+.u-mt-5 { margin-top: var(--space-5) !important; }
+.u-mt-6 { margin-top: var(--space-6) !important; }
+.u-mb-3 { margin-bottom: var(--space-3) !important; }
+.u-mb-4 { margin-bottom: var(--space-4) !important; }
+.u-mb-5 { margin-bottom: var(--space-5) !important; }
+.u-p-0 { padding: 0 !important; }
+.u-p-2 { padding: var(--space-2) !important; }
+.u-p-3 { padding: var(--space-3) !important; }
+.u-flex-1 { flex: 1 !important; min-width: 0 !important; }
+.u-block { display: block !important; }
+.u-maxw-sm { max-width: 360px !important; }
+.u-maxw-xs { max-width: 240px !important; }
+.u-text-0 { font-size: var(--step-0) !important; }
+.u-text-sm { font-size: 0.75rem !important; }

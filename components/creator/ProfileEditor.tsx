@@ -1,148 +1,136 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useTransition } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import Button from '@/components/shared/Button';
-import { OptionTileGroup, type Option } from '@/components/shared/OptionTile';
+import MultiSelect from '@/components/shared/MultiSelect';
+import SaveBar from '@/components/shared/SaveBar';
+import type { Option } from '@/components/shared/OptionTile';
 import SocialProfilesField from './SocialProfilesField';
 import SampleLinksField from './SampleLinksField';
-import PayoutDetailsForm from './PayoutDetailsForm';
-import AddressForm from './AddressForm';
 import { saveProfile } from '@/app/actions/profile';
-import {
-  creatorProfileSchema,
-  type CreatorProfile,
-  type CreatorProfileInput,
-} from '@/lib/schemas/creator';
-import { LANGUAGES } from '@/lib/languages';
+import { creatorProfileSchema, type CreatorProfile, type CreatorProfileInput } from '@/lib/schemas/creator';
+import { toast } from '@/lib/toast';
+import { useUnsavedChanges } from '@/lib/useUnsavedChanges';
 import { rowErrors } from '@/lib/rowErrors';
-import type { Category, ContentStyle, PayoutDetails, ShippingAddress } from '@/lib/types';
 import styles from './creator.module.css';
 
-const LANGUAGE_OPTIONS: Option[] = LANGUAGES.map((l) => ({
-  value: l.value,
-  label: l.label,
-  script: l.value !== 'english',
-  rtl: l.rtl,
-}));
+const FORM_ID = 'creator-profile';
 
+/**
+ * What BCN sees when matching a creator to work. Lists come from the
+ * database (Admin, Settings, Lists), not from code. The save bar appears
+ * once something changes; a failed save keeps everything typed.
+ */
 export default function ProfileEditor({
   profile,
-  categories,
-  contentStyles,
-  payoutDetails,
-  address,
+  categoryOptions,
+  styleOptions,
+  languageOptions,
 }: {
   profile: CreatorProfileInput;
-  categories: Category[];
-  contentStyles: ContentStyle[];
-  payoutDetails: PayoutDetails | null;
-  address: ShippingAddress | null;
+  categoryOptions: Option[];
+  styleOptions: Option[];
+  languageOptions: Option[];
 }) {
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const {
     register,
     control,
     handleSubmit,
-    formState: { errors },
+    reset,
+    formState: { errors, isDirty },
   } = useForm<CreatorProfileInput, unknown, CreatorProfile>({
     resolver: zodResolver(creatorProfileSchema),
     mode: 'onTouched',
     defaultValues: profile,
   });
+  useUnsavedChanges(isDirty);
 
   const onSubmit = (values: CreatorProfile) => {
-    setMessage(null);
     startTransition(async () => {
-      const result = await saveProfile(values);
-      setMessage({ ok: result.ok, text: result.message });
+      const result = await toast.action(() => saveProfile(values));
+      if (result?.ok) reset(values);
     });
   };
-
-  const categoryOptions: Option[] = categories.map((c) => ({ value: c.id, label: c.label }));
-  const styleOptions: Option[] = contentStyles.map((s) => ({ value: s.slug, label: s.label }));
 
   const socialErrors = rowErrors<{ handle?: { message?: string } }>(errors.socialProfiles, (e) => e.handle?.message);
   const sampleErrors = rowErrors<{ message?: string }>(errors.sampleLinks, (e) => e.message);
 
   return (
-    <>
-    <form onSubmit={handleSubmit(onSubmit)} className={styles.profileForm} noValidate>
+    <form
+      id={FORM_ID}
+      onSubmit={handleSubmit(onSubmit, () => toast.error('Some fields need a look', 'They’re marked in red below.'))}
+      className={styles.formStack}
+      noValidate
+    >
       <label className={styles.textareaField}>
         <span className={styles.textareaLabel}>Bio</span>
-        <textarea rows={3} className={styles.textarea} {...register('bio')} />
+        <textarea
+          rows={3}
+          className={styles.textarea}
+          placeholder="Two or three lines about you and the content you make."
+          {...register('bio')}
+        />
         {errors.bio && <span className={styles.fieldError}>{errors.bio.message}</span>}
       </label>
 
-      <fieldset className={styles.group}>
-        <legend className={styles.groupLabel}>Your main category</legend>
-        <Controller
-          control={control}
-          name="categoryId"
-          render={({ field }) => (
-            <OptionTileGroup
-              label="Your main category"
-              options={categoryOptions}
-              value={field.value}
-              multiple={false}
-              onChange={field.onChange}
-            />
-          )}
-        />
-        {errors.categoryId && <p className={styles.fieldError}>{errors.categoryId.message}</p>}
-      </fieldset>
+      <Controller
+        control={control}
+        name="categoryIds"
+        render={({ field }) => (
+          <MultiSelect
+            label="Categories"
+            placeholder="Choose your categories"
+            hint="The first one you pick is your main category."
+            options={categoryOptions}
+            value={field.value}
+            onChange={field.onChange}
+            error={errors.categoryIds?.message}
+          />
+        )}
+      />
 
-      <fieldset className={styles.group}>
-        <legend className={styles.groupLabel}>Content styles you shoot</legend>
-        <Controller
-          control={control}
-          name="contentStyles"
-          render={({ field }) => (
-            <OptionTileGroup
-              label="Content styles you shoot"
-              options={styleOptions}
-              value={field.value}
-              multiple
-              onChange={field.onChange}
-            />
-          )}
-        />
-        {errors.contentStyles && <p className={styles.fieldError}>{errors.contentStyles.message}</p>}
-      </fieldset>
+      <Controller
+        control={control}
+        name="contentStyles"
+        render={({ field }) => (
+          <MultiSelect
+            label="Content styles you shoot"
+            placeholder="Choose styles"
+            options={styleOptions}
+            value={field.value}
+            onChange={field.onChange}
+            error={errors.contentStyles?.message}
+          />
+        )}
+      />
 
-      <fieldset className={styles.group}>
-        <legend className={styles.groupLabel}>Languages you shoot in</legend>
-        <Controller
-          control={control}
-          name="languages"
-          render={({ field }) => (
-            <OptionTileGroup
-              label="Languages you shoot in"
-              options={LANGUAGE_OPTIONS}
-              value={field.value}
-              multiple
-              onChange={field.onChange}
-            />
-          )}
-        />
-        {errors.languages && <p className={styles.fieldError}>{errors.languages.message}</p>}
-      </fieldset>
+      <Controller
+        control={control}
+        name="languages"
+        render={({ field }) => (
+          <MultiSelect
+            label="Languages you shoot in"
+            placeholder="Choose languages"
+            options={languageOptions}
+            value={field.value}
+            onChange={field.onChange}
+            allowOther="Add language"
+            error={errors.languages?.message}
+          />
+        )}
+      />
 
       <fieldset className={styles.group}>
         <legend className={styles.groupLabel}>Where people can find you</legend>
         <Controller
           control={control}
           name="socialProfiles"
-          render={({ field }) => (
-            <SocialProfilesField value={field.value} onChange={field.onChange} errors={socialErrors} />
-          )}
+          render={({ field }) => <SocialProfilesField value={field.value} onChange={field.onChange} errors={socialErrors} />}
         />
-        {typeof errors.socialProfiles?.message === 'string' && (
-          <p className={styles.fieldError}>{errors.socialProfiles.message}</p>
-        )}
+        {typeof errors.socialProfiles?.message === 'string' && <p className={styles.fieldError}>{errors.socialProfiles.message}</p>}
       </fieldset>
 
       <fieldset className={styles.group}>
@@ -151,30 +139,11 @@ export default function ProfileEditor({
         <Controller
           control={control}
           name="sampleLinks"
-          render={({ field }) => (
-            <SampleLinksField value={field.value ?? []} onChange={field.onChange} errors={sampleErrors} />
-          )}
+          render={({ field }) => <SampleLinksField value={field.value ?? []} onChange={field.onChange} errors={sampleErrors} />}
         />
       </fieldset>
 
-      {message && <p className={message.ok ? styles.authNoteOk : styles.authNoteError}>{message.text}</p>}
-
-      <div>
-        <Button type="submit" variant="primary" disabled={isPending}>
-          {isPending ? 'Saving' : 'Save changes'}
-        </Button>
-      </div>
+      <SaveBar dirty={isDirty} pending={isPending} onReset={() => reset()} form={FORM_ID} />
     </form>
-
-    <div className={styles.section}>
-      <p className={styles.sectionTitle}>Bank details</p>
-      <PayoutDetailsForm existing={payoutDetails} />
-    </div>
-
-    <div className={styles.section} id="address">
-      <p className={styles.sectionTitle}>Shipping address</p>
-      <AddressForm existing={address} />
-    </div>
-    </>
   );
 }

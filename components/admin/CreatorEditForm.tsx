@@ -7,7 +7,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import FormField from '@/components/shared/FormField';
 import Button from '@/components/shared/Button';
 import ConfirmDialog from '@/components/shared/ConfirmDialog';
-import { OptionTileGroup, type Option } from '@/components/shared/OptionTile';
+import type { Option } from '@/components/shared/OptionTile';
+import MultiSelect from '@/components/shared/MultiSelect';
+import SelectField from '@/components/shared/SelectField';
 import { updateCreatorProfile } from '@/app/actions/admin-creator';
 import { reviewCreator } from '@/app/actions/review';
 import {
@@ -15,18 +17,11 @@ import {
   type AdminCreatorEdit,
   type AdminCreatorEditInput,
 } from '@/lib/schemas/creator';
-import { AGE_GROUP_OPTIONS, EQUIPMENT_OPTIONS, GENDER_OPTIONS, RATE_BAND_OPTIONS, TURNAROUND_OPTIONS } from '@/lib/options';
-import { LANGUAGES } from '@/lib/languages';
+import { AGE_GROUP_OPTIONS, GENDER_OPTIONS, RATE_BAND_OPTIONS, TURNAROUND_OPTIONS } from '@/lib/options';
 import { ROUTES } from '@/lib/routes';
 import type { Category, ContentStyle, CreatorStatus } from '@/lib/types';
 import styles from './admin.module.css';
-
-const LANGUAGE_OPTIONS: Option[] = LANGUAGES.map((l) => ({
-  value: l.value,
-  label: l.label,
-  script: l.value !== 'english',
-  rtl: l.rtl,
-}));
+import { toast } from '@/lib/toast';
 
 /**
  * Archive (approved -> rejected) and restore (rejected -> approved) used to
@@ -55,7 +50,8 @@ function StatusActionSection({ creatorId, status }: { creatorId: string; status:
   const change = () => {
     setError('');
     startTransition(async () => {
-      const result = await reviewCreator(creatorId, target);
+      const result = await toast.action(() => reviewCreator(creatorId, target));
+      if (!result) return;
       if (!result.ok) {
         setConfirmOpen(false);
         setError(result.message);
@@ -66,18 +62,18 @@ function StatusActionSection({ creatorId, status }: { creatorId: string; status:
   };
 
   return (
-    <div className={styles.section} style={{ marginBottom: '1.6rem' }}>
+    <div className={`${styles.section} u-mb-5`}>
       {status === 'approved' ? (
         <>
           <p className={styles.sectionTitle}>Archive</p>
-          <p className={styles.groupHint} style={{ marginBottom: '0.8rem' }}>
+          <p className={`${styles.groupHint} u-mb-3`}>
             Moves this creator out of the approved roster. They can be restored from Archived later.
           </p>
         </>
       ) : (
         <>
           <p className={styles.sectionTitle}>Restore</p>
-          <p className={styles.groupHint} style={{ marginBottom: '0.8rem' }}>
+          <p className={`${styles.groupHint} u-mb-3`}>
             Moves this creator back onto the approved roster.
           </p>
         </>
@@ -118,12 +114,16 @@ export default function CreatorEditForm({
   defaultValues,
   categories,
   contentStyles,
+  languageOptions,
+  equipmentOptions,
 }: {
   creatorId: string;
   status: CreatorStatus;
   defaultValues: AdminCreatorEditInput;
   categories: Category[];
   contentStyles: ContentStyle[];
+  languageOptions: Option[];
+  equipmentOptions: Option[];
 }) {
   const router = useRouter();
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -144,9 +144,9 @@ export default function CreatorEditForm({
   const onSubmit = (values: AdminCreatorEdit) => {
     setMessage(null);
     startTransition(async () => {
-      const result = await updateCreatorProfile(creatorId, values);
+      const result = await toast.action(() => updateCreatorProfile(creatorId, values));
+      if (!result) return;
       setMessage({ ok: result.ok, text: result.message });
-      if (result.ok) router.refresh();
     });
   };
 
@@ -162,7 +162,7 @@ export default function CreatorEditForm({
         <p className={message.ok ? styles.authNoteOk : styles.queueError}>{message.text}</p>
       )}
 
-      <div className={styles.expandBody} style={{ marginBottom: '1.4rem' }}>
+      <div className={`${styles.expandBody} u-mb-5`}>
         <FormField label="Full name" error={errors.fullName?.message} {...register('fullName')} />
         <FormField label="City" error={errors.city?.message} {...register('city')} />
         <FormField label="Phone / WhatsApp" type="tel" error={errors.phone?.message} {...register('phone')} />
@@ -170,156 +170,128 @@ export default function CreatorEditForm({
         <FormField label="Referred by" error={errors.referredBy?.message} {...register('referredBy')} />
       </div>
 
-      <fieldset className={styles.group}>
-        <legend className={styles.groupLabel}>Gender</legend>
+      <div className={styles.formGrid}>
         <Controller
           control={control}
           name="gender"
           render={({ field }) => (
-            <OptionTileGroup
+            <SelectField
               label="Gender"
-              options={GENDER_OPTIONS.map((o) => ({ ...o }))}
+              placeholder="Not given"
+              options={GENDER_OPTIONS}
               value={field.value ?? ''}
-              multiple={false}
-              onChange={field.onChange}
+              onChange={(e) => field.onChange(e.target.value || null)}
+              error={errors.gender?.message}
             />
           )}
         />
-        {errors.gender && <p className={styles.queueError}>{errors.gender.message}</p>}
-      </fieldset>
-
-      <fieldset className={styles.group}>
-        <legend className={styles.groupLabel}>Age group</legend>
         <Controller
           control={control}
           name="ageGroup"
           render={({ field }) => (
-            <OptionTileGroup
+            <SelectField
               label="Age group"
-              options={AGE_GROUP_OPTIONS.map((o) => ({ ...o }))}
+              placeholder="Not given"
+              options={AGE_GROUP_OPTIONS}
               value={field.value ?? ''}
-              multiple={false}
-              onChange={field.onChange}
+              onChange={(e) => field.onChange(e.target.value || null)}
+              error={errors.ageGroup?.message}
             />
           )}
         />
-        {errors.ageGroup && <p className={styles.queueError}>{errors.ageGroup.message}</p>}
-      </fieldset>
-
-      <fieldset className={styles.group}>
-        <legend className={styles.groupLabel}>Categories</legend>
         <Controller
           control={control}
           name="categoryIds"
           render={({ field }) => (
-            <OptionTileGroup
+            <MultiSelect
               label="Categories"
+              placeholder="None chosen"
               options={categoryOptions}
-              value={field.value}
-              multiple
+              value={field.value ?? []}
               onChange={field.onChange}
+              error={errors.categoryIds?.message}
             />
           )}
         />
-        {errors.categoryIds && <p className={styles.queueError}>{errors.categoryIds.message}</p>}
-      </fieldset>
-
-      <fieldset className={styles.group}>
-        <legend className={styles.groupLabel}>Content styles</legend>
         <Controller
           control={control}
           name="contentStyles"
           render={({ field }) => (
-            <OptionTileGroup
+            <MultiSelect
               label="Content styles"
+              placeholder="None chosen"
               options={styleOptions}
-              value={field.value}
-              multiple
+              value={field.value ?? []}
               onChange={field.onChange}
+              error={errors.contentStyles?.message}
             />
           )}
         />
-        {errors.contentStyles && <p className={styles.queueError}>{errors.contentStyles.message}</p>}
-      </fieldset>
-
-      <fieldset className={styles.group}>
-        <legend className={styles.groupLabel}>Languages</legend>
         <Controller
           control={control}
           name="languages"
           render={({ field }) => (
-            <OptionTileGroup
+            <MultiSelect
               label="Languages"
-              options={LANGUAGE_OPTIONS}
-              value={field.value}
-              multiple
+              placeholder="None chosen"
+              options={languageOptions}
+              value={field.value ?? []}
               onChange={field.onChange}
+              error={errors.languages?.message}
+              allowOther="Add language"
             />
           )}
         />
-        {errors.languages && <p className={styles.queueError}>{errors.languages.message}</p>}
-      </fieldset>
-
-      <fieldset className={styles.group}>
-        <legend className={styles.groupLabel}>Equipment available</legend>
         <Controller
           control={control}
           name="equipment"
           render={({ field }) => (
-            <OptionTileGroup
-              label="Equipment available"
-              options={EQUIPMENT_OPTIONS.map((o) => ({ ...o }))}
-              value={field.value}
-              multiple
+            <MultiSelect
+              label="Equipment"
+              placeholder="None chosen"
+              options={equipmentOptions}
+              value={field.value ?? []}
               onChange={field.onChange}
+              error={errors.equipment?.message}
             />
           )}
         />
-        {errors.equipment && <p className={styles.queueError}>{errors.equipment.message}</p>}
-      </fieldset>
-
-      <fieldset className={styles.group}>
-        <legend className={styles.groupLabel}>Turnaround</legend>
         <Controller
           control={control}
           name="turnaround"
           render={({ field }) => (
-            <OptionTileGroup
-              label="Turnaround"
-              options={TURNAROUND_OPTIONS.map((o) => ({ ...o }))}
+            <SelectField
+              label="Usual turnaround"
+              placeholder="Not given"
+              options={TURNAROUND_OPTIONS}
               value={field.value ?? ''}
-              multiple={false}
-              onChange={field.onChange}
+              onChange={(e) => field.onChange(e.target.value || null)}
+              error={errors.turnaround?.message}
             />
           )}
         />
-        {errors.turnaround && <p className={styles.queueError}>{errors.turnaround.message}</p>}
-      </fieldset>
-
-      <fieldset className={styles.group}>
-        <legend className={styles.groupLabel}>Rate band</legend>
         <Controller
           control={control}
           name="rateBand"
           render={({ field }) => (
-            <OptionTileGroup
+            <SelectField
               label="Rate band"
-              options={RATE_BAND_OPTIONS.map((o) => ({ ...o }))}
+              placeholder="Not given"
+              options={RATE_BAND_OPTIONS}
               value={field.value ?? ''}
-              multiple={false}
-              onChange={field.onChange}
+              onChange={(e) => field.onChange(e.target.value || null)}
+              error={errors.rateBand?.message}
             />
           )}
         />
-        {errors.rateBand && <p className={styles.queueError}>{errors.rateBand.message}</p>}
-      </fieldset>
+      </div>
 
       <label className={styles.filterLabel} htmlFor="admin-bio">
         Bio
       </label>
       <textarea id="admin-bio" className={styles.textarea} rows={3} {...register('bio')} />
 
-      <div className={styles.actions} style={{ marginTop: '1.6rem' }}>
+      <div className={`${styles.actions} u-mt-5`}>
         <Button type="submit" variant="primary" disabled={isPending}>
           {isPending ? 'Saving' : 'Save changes'}
         </Button>

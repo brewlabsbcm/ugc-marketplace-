@@ -7,6 +7,7 @@ import DocPreview from '@/components/shared/DocPreview';
 import { shareScript } from '@/app/actions/brief';
 import type { Deliverable } from '@/lib/types';
 import styles from './admin.module.css';
+import { toast } from '@/lib/toast';
 
 /** Admin writes/updates the script a creator will shoot against — the
  *  creator only ever reads this (see ScriptView and migration 0016). The
@@ -33,7 +34,8 @@ export default function ScriptShare({
   const submit = () => {
     setError('');
     startTransition(async () => {
-      const result = await shareScript(briefId, creatorId, content, brandId, slot);
+      const result = await toast.action(() => shareScript(briefId, creatorId, content, brandId, slot));
+      if (!result) return;
       if (!result.ok) setError(result.message);
     });
   };
@@ -45,7 +47,7 @@ export default function ScriptShare({
         rows={2}
         value={content}
         onChange={(e) => setContent(e.target.value)}
-        placeholder="Paste a link to the script (Google Doc, Notion, Drive — link only, not the script text itself)."
+        placeholder="Paste a link to the script (Google Doc, Notion or Drive). A link only, not the script text.."
         disabled={isPending}
       />
       {content.trim() && (

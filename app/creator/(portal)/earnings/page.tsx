@@ -1,0 +1,115 @@
+import Link from 'next/link';
+import CreatorShell from '@/components/creator/CreatorShell';
+import SummaryStrip from '@/components/shared/SummaryStrip';
+import StatusPill from '@/components/shared/StatusPill';
+import { requireCreator } from '@/lib/auth/current';
+import { getMyBriefs, type MyBriefView } from '@/lib/data/deliverable';
+import { creatorCampaignPath, ROUTES } from '@/lib/routes';
+import { formatDate } from '@/lib/utils';
+import styles from '@/components/creator/Earnings.module.css';
+
+export const metadata = { title: 'Earnings · blackcoffee network' };
+
+const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+
+type Stage = 'paid' | 'invoice_sent' | 'invoice_needed' | 'in_progress';
+
+function stageOf(b: MyBriefView): Stage {
+  if (b.journey.paymentCompletedAt) return 'paid';
+  if (b.invoice.receivedAt) return 'invoice_sent';
+  if (b.journey.completedAt) return 'invoice_needed';
+  return 'in_progress';
+}
+
+const STAGE: Record<Stage, { label: string; tone: 'success' | 'info' | 'warning' | 'neutral' }> = {
+  paid: { label: 'Paid', tone: 'success' },
+  invoice_sent: { label: 'Invoice sent', tone: 'info' },
+  invoice_needed: { label: 'Send invoice', tone: 'warning' },
+  in_progress: { label: 'In progress', tone: 'neutral' },
+};
+
+/** What each campaign pays, what's been paid and what's still due, and
+ *  which campaigns need an invoice from them. */
+export default async function CreatorEarningsPage() {
+  await requireCreator();
+  const briefs = (await getMyBriefs()).filter((b) => b.decision === 'accepted');
+
+  const total = (filter: (b: MyBriefView) => boolean) => briefs.filter(filter).reduce((sum, b) => sum + (b.pay ?? 0), 0);
+  const paid = total((b) => Boolean(b.journey.paymentCompletedAt));
+  const due = total((b) => Boolean(b.journey.completedAt) && !b.journey.paymentCompletedAt);
+  const upcoming = total((b) => !b.journey.completedAt);
+  const needInvoice = briefs.filter((b) => stageOf(b) === 'invoice_needed').length;
+
+  return (
+    <CreatorShell pageTitle="Earnings" pageSub="What each campaign pays, and where every payment is. BCN pays within 15 days of your invoice.">
+      <SummaryStrip
+        items={[
+          { label: 'Paid to you', value: rupees(paid) },
+          { label: 'Due to you', value: rupees(due), hot: due > 0 },
+          { label: 'Campaigns in progress', value: rupees(upcoming) },
+          { label: 'Invoices to send', value: String(needInvoice), hot: needInvoice > 0 },
+        ]}
+      />
+
+      {briefs.length === 0 ? (
+        <div className={styles.empty}>
+          <p>No earnings yet. When a brand picks you for a campaign, it shows here with what it pays.</p>
+          <Link href={ROUTES.creator.opportunities}>Find work</Link>
+        </div>
+      ) : (
+        <div className={styles.tableWrap}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th scope="col">Campaign</th>
+                <th scope="col">Pay</th>
+                <th scope="col">Status</th>
+                <th scope="col">Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {briefs.map((b) => {
+                const stage = stageOf(b);
+                const date =
+                  stage === 'paid'
+                    ? `Paid ${formatDate(b.journey.paymentCompletedAt!)}`
+                    : stage === 'invoice_sent'
+                      ? `Invoice ${formatDate(b.invoice.receivedAt!)}`
+                      : stage === 'invoice_needed'
+                        ? `Done ${formatDate(b.journey.completedAt!)}`
+                        : b.journey.videoDueDate
+                          ? `Video due ${formatDate(b.journey.videoDueDate)}`
+                          : '';
+                return (
+                  <tr key={b.briefId}>
+                    <td data-label="Campaign">
+                      <Link href={creatorCampaignPath(b.briefId)} className={styles.campaign}>
+                        <span className={styles.title}>{b.title}</span>
+                        <span className={styles.brand}>{b.brandName}</span>
+                      </Link>
+                    </td>
+                    <td data-label="Pay" className={styles.amount}>
+                      {b.pay !== null ? rupees(b.pay) : 'To be confirmed'}
+                    </td>
+                    <td data-label="Status">
+                      {stage === 'invoice_needed' ? (
+                        <Link href={creatorCampaignPath(b.briefId)} className={styles.action}>
+                          Send invoice
+                        </Link>
+                      ) : (
+                        <StatusPill status={stage} tone={STAGE[stage].tone} label={STAGE[stage].label} />
+                      )}
+                    </td>
+                    <td data-label="Date" className={styles.date}>
+                      {date}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </CreatorShell>
+  );
+}

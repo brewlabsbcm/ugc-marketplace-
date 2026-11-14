@@ -2,6 +2,7 @@
 
 import { z } from 'zod';
 import { headers } from 'next/headers';
+import { after } from 'next/server';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -9,17 +10,15 @@ import { brandSignedUpUpdate } from '@/lib/teamUpdates';
 import { adminLink, notifyTeam } from '@/lib/notifyTeam';
 import { ROUTES } from '@/lib/routes';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
-import { EMAIL_TAKEN_PUBLIC, findEmailUse } from '@/lib/emailUse';
+import { findEmailUse } from '@/lib/emailUse';
+import { sendEmail } from '@/lib/email';
+import { emailAlreadyRegisteredEmail } from '@/lib/emails/account';
+import { getAuthUserId } from '@/lib/auth/current';
 
 export interface BrandAuthResult {
   ok: boolean;
   message: string;
 }
-
-const credentialsSchema = z.object({
-  email: z.string().trim().toLowerCase().email(),
-  password: z.string().min(1),
-});
 
 const signUpSchema = z.object({
   name: z.string().trim().min(2, 'Company name is required.').max(120),
@@ -28,53 +27,6 @@ const signUpSchema = z.object({
 });
 
 const passwordSchema = z.string().min(8, 'At least 8 characters.');
-
-/**
- * Password sign-in against Supabase Auth — same infrastructure as creator
- * magic links, different grant. Two ways a brand ends up with a password
- * to sign in with: self-serve signup below (they set it themselves, via an
- * emailed link, same shape as a creator's approval email), or admin
- * creating the account directly (app/actions/brand.ts) and handing over
- * credentials.
- */
-export async function brandSignIn(_prev: BrandAuthResult | null, formData: FormData): Promise<BrandAuthResult> {
-  const ip = getClientIp(await headers());
-  const rateLimit = await checkRateLimit(`login:brand:${ip}`, 10, 600);
-  if (!rateLimit.allowed) {
-    const minutes = Math.ceil(rateLimit.retryAfterSeconds / 60);
-    return { ok: false, message: `Too many attempts. Try again in about ${minutes} minute${minutes === 1 ? '' : 's'}.` };
-  }
-
-  const parsed = credentialsSchema.safeParse({
-    email: formData.get('email'),
-    password: formData.get('password'),
-  });
-
-  const invalid: BrandAuthResult = { ok: false, message: 'Invalid email or password.' };
-  if (!parsed.success) return invalid;
-
-  const supabase = createClient();
-  const { data: signedIn, error } = await supabase.auth.signInWithPassword(parsed.data);
-  if (error || !signedIn.user) return invalid;
-
-  const { data: brand } = await supabase
-    .from('brands')
-    .select('status')
-    .eq('auth_user_id', signedIn.user.id)
-    .maybeSingle();
-
-  if (!brand) {
-    await supabase.auth.signOut();
-    return invalid;
-  }
-
-  if (brand.status !== 'active') {
-    await supabase.auth.signOut();
-    return { ok: false, message: 'This account is inactive. Contact BCN.' };
-  }
-
-  redirect(ROUTES.brand.home);
-}
 
 /**
  * Self-serve signup — no admin account-creation step at all, replacing the
@@ -108,15 +60,23 @@ export async function brandSignUp(_prev: BrandAuthResult | null, formData: FormD
   // the form can't be used to find out who's registered (audit L-3).
   const done: BrandAuthResult = {
     ok: true,
-    message: 'Thanks — BCN checks each new brand account. Once it’s approved you’ll get an email with a link to set your password.',
+    message: 'Thanks. BCN checks every new brand account. Once yours is approved, we’ll email you a link to set your password.',
   };
 
   const admin = createAdminClient();
 
-  // One email, one role (lib/emailUse.ts): an admin's, a creator's or
-  // another brand's email can't sign up. This says so plainly, by request
-  // (DECISIONS.md 2026-11-13), instead of the same reply either way.
-  if (await findEmailUse(parsed.data.contactEmail)) return { ok: false, message: EMAIL_TAKEN_PUBLIC };
+  // One email, one role (lib/emailUse.ts). A taken email gets the same
+  // reply as a new one, so the form can't be used to find out who is
+  // registered; the owner of the inbox is told instead.
+  const notifyRegistered = () =>
+    after(async () => {
+      const { subject, html } = emailAlreadyRegisteredEmail('brand sign-up');
+      await sendEmail(parsed.data.contactEmail, subject, html);
+    });
+  if (await findEmailUse(parsed.data.contactEmail)) {
+    notifyRegistered();
+    return done;
+  }
 
   // No password, and no working account yet (audit M-6, M-10): the brand
   // starts inactive, BCN is told, and the set-up link is only emailed when
@@ -128,8 +88,11 @@ export async function brandSignUp(_prev: BrandAuthResult | null, formData: FormD
   });
 
   if (createError || !created.user) {
-    const exists = createError?.message?.toLowerCase().includes('already');
-    return { ok: false, message: exists ? EMAIL_TAKEN_PUBLIC : 'Could not create your account. Try again.' };
+    if (createError?.message?.toLowerCase().includes('already')) {
+      notifyRegistered();
+      return done;
+    }
+    return { ok: false, message: 'We couldn’t create your account. Nothing was saved; try again in a minute.' };
   }
 
   const { error: brandError } = await admin.from('brands').insert({
@@ -142,12 +105,11 @@ export async function brandSignUp(_prev: BrandAuthResult | null, formData: FormD
 
   if (brandError) {
     await admin.auth.admin.deleteUser(created.user.id);
-    return { ok: false, message: 'Could not create your account. Try again.' };
+    return { ok: false, message: 'We couldn’t create your account. Nothing was saved; try again in a minute.' };
   }
 
-  await notifyTeam(
-    brandSignedUpUpdate(parsed.data.name, parsed.data.contactEmail, parsed.data.contactPhone, await adminLink(ROUTES.admin.brands))
-  );
+  const link = await adminLink(ROUTES.admin.brands);
+  after(() => notifyTeam(brandSignedUpUpdate(parsed.data.name, parsed.data.contactEmail, parsed.data.contactPhone, link)));
 
   return done;
 }
@@ -164,19 +126,25 @@ export async function setBrandPassword(newPassword: string): Promise<BrandAuthRe
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { ok: false, message: 'Not permitted.' };
+  const userId = await getAuthUserId();
+  if (!userId) return { ok: false, message: 'Your session has ended. Open the link in your email again.' };
 
   const { error } = await supabase.auth.updateUser({ password: parsed.data });
-  if (error) return { ok: false, message: 'Could not set that password.' };
+  if (error) return { ok: false, message: passwordErrorMessage(error.message) };
 
   const { error: stampError } = await supabase
     .from('brands')
     .update({ password_set_at: new Date().toISOString() })
-    .eq('auth_user_id', user.id);
-  if (stampError) return { ok: false, message: 'Password set, but something went wrong saving that — try again.' };
+    .eq('auth_user_id', userId);
+  if (stampError) return { ok: false, message: 'Your password is set, but we couldn’t finish setting up. Press the button again.' };
 
   redirect(ROUTES.brand.home);
+}
+
+/** Supabase's reasons, in words a person can act on. */
+function passwordErrorMessage(reason: string): string {
+  const r = reason.toLowerCase();
+  if (r.includes('same') || r.includes('different')) return 'Choose a password you haven’t used here before.';
+  if (r.includes('weak') || r.includes('short')) return 'That password is too easy to guess. Use at least 8 characters with a mix of letters and numbers.';
+  return 'We couldn’t set that password. Try again.';
 }

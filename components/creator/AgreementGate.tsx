@@ -9,6 +9,7 @@ import Wordmark from '@/components/home/Wordmark';
 import Button from '@/components/shared/Button';
 import { acceptAgreement } from '@/app/actions/agreement';
 import { useConfirm } from '@/components/shared/useConfirm';
+import { toast } from '@/lib/toast';
 import { signOut } from '@/app/actions/auth';
 import { AGREEMENT_PREAMBLE, AGREEMENT_SECTIONS, type AgreementBlock } from '@/lib/agreement';
 import { ROUTES } from '@/lib/routes';
@@ -41,9 +42,18 @@ export default function AgreementGate({ version }: { version: number }) {
   const handleAgree = () => {
     setError('');
     startTransition(async () => {
-      const result = await acceptAgreement();
+      let result;
+      try {
+        result = await acceptAgreement();
+      } catch {
+        setError('We couldn’t reach the server. Check your connection and press Agree again.');
+        return;
+      }
       if (!result.ok) setError(result.message);
-      else router.push(ROUTES.creator.dashboard);
+      else {
+        toast.success('Agreement accepted', 'Welcome to blackcoffee network.');
+        router.push(ROUTES.creator.dashboard);
+      }
     });
   };
 
@@ -57,9 +67,9 @@ export default function AgreementGate({ version }: { version: number }) {
           <ThemeToggle />
         </div>
 
-        <div className={legalStyles.body}>
-          <h1 className={legalStyles.title}>Creator Agreement</h1>
-          <p className={legalStyles.updated}>Version {version} &middot; Blackcoffee Creator Network</p>
+        <div className={`${legalStyles.body} ${legalStyles.bodySingle}`}>
+          <h1 className={legalStyles.title}>Creator agreement</h1>
+          <p className={legalStyles.updated}>Version {version} &middot; blackcoffee network</p>
 
           {AGREEMENT_PREAMBLE.map((block, i) => (
             <Block key={i} block={block} />

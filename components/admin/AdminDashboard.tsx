@@ -1,15 +1,14 @@
 import Link from 'next/link';
-import Button from '@/components/shared/Button';
-import { cx, formatDate } from '@/lib/utils';
+import { ArrowRight } from 'lucide-react';
 import { ageLabel, type RankedInboxItem } from '@/lib/inbox';
 import { ROUTES } from '@/lib/routes';
-import styles from './admin.module.css';
+import { cx } from '@/lib/utils';
+import styles from './AdminDashboard.module.css';
 
 /**
- * The landing page: a few real counts, and the top of the same queue
- * Action Required shows in full — this page doesn't compute anything of
- * its own, it's a summary view over getCreatorQueue/getInboxItems/
- * getAllBriefs, which the page component already fetched.
+ * Admin's landing page: four counts, each a link to where it's handled,
+ * then the top of the Inbox. Nothing here is computed; the page reads
+ * counts from the database and the ranked Inbox.
  */
 export default function AdminDashboard({
   pendingApplications,
@@ -19,88 +18,66 @@ export default function AdminDashboard({
   actionItems,
 }: {
   pendingApplications: number;
-  /** Briefs brands sent that BCN hasn't reviewed yet. */
   briefRequestCount: number;
   liveBriefCount: number;
   totalBriefCount: number;
   actionItems: RankedInboxItem[];
 }) {
-  const topItems = actionItems.slice(0, 5);
+  const overdue = actionItems.filter((i) => i.overdueDays > 0).length;
+  const top = actionItems.slice(0, 6);
+
+  const stats = [
+    { label: 'Inbox', value: actionItems.length, note: overdue ? `${overdue} overdue` : 'Nothing overdue', hot: overdue > 0, href: ROUTES.admin.inbox },
+    { label: 'New applicants', value: pendingApplications, note: 'Waiting for review', hot: pendingApplications > 0, href: ROUTES.admin.creators },
+    { label: 'Brief requests', value: briefRequestCount, note: 'Sent by brands', hot: briefRequestCount > 0, href: ROUTES.admin.briefRequests },
+    { label: 'Open in Find work', value: liveBriefCount, note: `of ${totalBriefCount} briefs`, hot: false, href: ROUTES.admin.briefs },
+  ];
 
   return (
-    <div>
-      <div className={styles.statGrid}>
-        <div className={styles.card} style={{ marginBottom: 0 }}>
-          <p className={styles.detailLabel}>Applications pending</p>
-          <p className={styles.cardTitle}>{pendingApplications}</p>
-          <Button variant="ghost" size="small" href={ROUTES.admin.creators}>
-            Review
-          </Button>
-        </div>
-        <div className={styles.card} style={{ marginBottom: 0 }}>
-          <p className={styles.detailLabel}>Brief requests</p>
-          <p className={styles.cardTitle} style={briefRequestCount > 0 ? { color: 'var(--status-warning)' } : undefined}>
-            {briefRequestCount}
-          </p>
-          <Button variant="ghost" size="small" href={ROUTES.admin.briefRequests}>
-            Review requests
-          </Button>
-        </div>
-        <div className={styles.card} style={{ marginBottom: 0 }}>
-          <p className={styles.detailLabel}>Inbox</p>
-          <p className={styles.cardTitle}>
-            {actionItems.length}
-            {actionItems.some((i) => i.overdueDays > 0) && (
-              <span className={styles.overdueBadge} style={{ marginLeft: '0.6rem', fontSize: 'var(--step--1)' }}>
-                {actionItems.filter((i) => i.overdueDays > 0).length} overdue
-              </span>
-            )}
-          </p>
-          <Button variant="ghost" size="small" href={ROUTES.admin.inbox}>
-            Open inbox
-          </Button>
-        </div>
-        <div className={styles.card} style={{ marginBottom: 0 }}>
-          <p className={styles.detailLabel}>Published in Find work</p>
-          <p className={styles.cardTitle}>
-            {liveBriefCount} / {totalBriefCount}
-          </p>
-          <Button variant="ghost" size="small" href={ROUTES.admin.briefs}>
-            View
-          </Button>
-        </div>
+    <div className={styles.wrap}>
+      <div className={styles.stats}>
+        {stats.map((s) => (
+          <Link key={s.label} href={s.href} className={cx(styles.stat, s.hot && styles.statHot)}>
+            <span className={styles.statLabel}>{s.label}</span>
+            <span className={styles.statValue}>{s.value}</span>
+            <span className={styles.statNote}>{s.note}</span>
+          </Link>
+        ))}
       </div>
 
-      <div className={styles.card}>
-        <p className={styles.cardTitle}>Needs you next</p>
-        {topItems.length === 0 ? (
-          <p className={styles.muted}>Nothing pending — you&rsquo;re caught up.</p>
+      <section className={styles.panel} aria-labelledby="next-title">
+        <div className={styles.panelHead}>
+          <h2 id="next-title" className={styles.panelTitle}>
+            Needs you next
+          </h2>
+          {actionItems.length > top.length && (
+            <Link href={ROUTES.admin.inbox} className={styles.seeAll}>
+              All {actionItems.length} in Inbox <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+          )}
+        </div>
+        {top.length === 0 ? (
+          <p className={styles.empty}>Nothing waiting. You&rsquo;re caught up.</p>
         ) : (
-          <>
-            {topItems.map((item) => (
-              <Link key={item.key} href={item.href} className={cx(styles.queueRow, styles.queueRowLink)}>
-                <div className={styles.queueRowHead}>
-                  <span className={styles.name}>{item.title}</span>
-                  <span className={styles.queueBrand}>
-                    {item.brandName} · {item.briefTitle}
+          <ul className={styles.list}>
+            {top.map((item) => (
+              <li key={item.key}>
+                <Link href={item.href} className={styles.row}>
+                  <span className={styles.rowMain}>
+                    <span className={styles.rowTitle}>{item.title}</span>
+                    <span className={styles.rowContext}>
+                      {item.brandName} · {item.briefTitle}
+                    </span>
                   </span>
-                  {item.overdueDays > 0 ? (
-                    <span className={styles.overdueBadge}>Overdue {ageLabel(item.overdueDays).toLowerCase()}</span>
-                  ) : (
-                    <span className={styles.muted}>{ageLabel(item.ageDays)}</span>
-                  )}
-                </div>
-                {item.detail && <p className={styles.journeyStatusText}>{item.detail}</p>}
-              </Link>
+                  <span className={cx(styles.age, item.overdueDays > 0 && styles.ageLate)}>
+                    {item.overdueDays > 0 ? `${ageLabel(item.overdueDays)} late` : ageLabel(item.ageDays)}
+                  </span>
+                </Link>
+              </li>
             ))}
-            {actionItems.length > topItems.length && (
-              <Button variant="ghost" size="small" href={ROUTES.admin.inbox}>
-                See all {actionItems.length}
-              </Button>
-            )}
-          </>
+          </ul>
         )}
-      </div>
+      </section>
     </div>
   );
 }

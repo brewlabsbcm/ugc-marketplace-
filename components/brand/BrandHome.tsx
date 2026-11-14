@@ -4,7 +4,7 @@ import NextStepCard from '@/components/shared/NextStepCard';
 import HowItWorks from '@/components/shared/HowItWorks';
 import { brandBriefStatus, brandNextStep } from '@/lib/nextStep';
 import { cx } from '@/lib/utils';
-import { ROUTES } from '@/lib/routes';
+import { brandBriefPath, ROUTES } from '@/lib/routes';
 import type { BrandDashboardBrief } from '@/lib/data/brief';
 import type { BrandApprovalView } from '@/lib/data/approvals';
 import styles from './brand.module.css';
@@ -18,7 +18,7 @@ const HOW_IT_WORKS = [
 
 /** Where a brief lives on Briefs, so a row here opens it. */
 export function briefHref(briefId: string) {
-  return `${ROUTES.brand.dashboard}#brief-${briefId}`;
+  return brandBriefPath(briefId);
 }
 
 /**

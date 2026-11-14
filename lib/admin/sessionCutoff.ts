@@ -22,7 +22,9 @@ export async function signedOutSince(email: string, issuedAt: number): Promise<b
     .select('signed_out_at')
     .eq('email', email.trim().toLowerCase())
     .maybeSingle();
-  // Before migration 0052 there's nothing to check against.
-  if (error || !data) return false;
+  // Before migration 0052 there's nothing to check against. Any other
+  // error counts as signed out: a session is never let through unchecked.
+  if (error) return !isMissingSchema(error);
+  if (!data) return false;
   return issuedAt < Math.floor(new Date(data.signed_out_at).getTime() / 1000);
 }

@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import Button from '@/components/shared/Button';
 import StatusPill from '@/components/shared/StatusPill';
 import { useConfirm } from '@/components/shared/useConfirm';
@@ -13,7 +12,6 @@ import styles from './admin.module.css';
 /** Every problem the app recorded, open ones first. Resolving one only
  *  hides it: if it happens again it comes back as a new problem. */
 export default function HealthEvents({ events, labels }: { events: SystemEventRow[]; labels: Record<string, string> }) {
-  const router = useRouter();
   const [confirm, confirmDialog] = useConfirm();
   const [isPending, startTransition] = useTransition();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -35,14 +33,19 @@ export default function HealthEvents({ events, labels }: { events: SystemEventRo
         <div className={styles.historyTable}>
           {shown.map((e) => (
             <div key={e.id}>
-              <div className={styles.historyRow} style={{ cursor: 'pointer' }} onClick={() => setOpenId(openId === e.id ? null : e.id)}>
-                <span className={styles.inboxMain}>
+              <div className={styles.historyRow}>
+                <button
+                  type="button"
+                  className={`${styles.inboxMain} ${styles.rowToggle}`}
+                  onClick={() => setOpenId(openId === e.id ? null : e.id)}
+                  aria-expanded={openId === e.id}
+                >
                   <span className={styles.name}>{e.message}</span>
                   <span className={styles.muted}>
                     {labels[e.source] ?? e.source}
                     {typeof e.details.path === 'string' && ` · ${e.details.path}`}
                   </span>
-                </span>
+                </button>
                 <StatusPill
                   status={e.level}
                   tone={e.resolvedAt ? 'neutral' : e.level === 'error' ? 'danger' : 'warning'}
@@ -52,7 +55,7 @@ export default function HealthEvents({ events, labels }: { events: SystemEventRo
                   {e.count > 1 ? `${e.count} times, last ` : ''}
                   {formatDateTime(e.lastSeenAt)}
                 </span>
-                <span className={styles.ctaGroup} onClick={(ev) => ev.stopPropagation()}>
+                <span className={styles.ctaGroup}>
                   {!e.resolvedAt && (
                     <Button
                       variant="ghost"
@@ -68,7 +71,6 @@ export default function HealthEvents({ events, labels }: { events: SystemEventRo
                           () =>
                             startTransition(async () => {
                               await resolveSystemEvent(e.id);
-                              router.refresh();
                             })
                         )
                       }

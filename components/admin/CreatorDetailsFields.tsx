@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import { Plus, Trash2 } from 'lucide-react';
 import Button from '@/components/shared/Button';
 import { useConfirm } from '@/components/shared/useConfirm';
@@ -9,6 +8,7 @@ import { markProductReturned, saveCreatorDetails } from '@/app/actions/tracker';
 import type { TrackerFields } from '@/lib/tracker';
 import { formatDate, formatINR } from '@/lib/utils';
 import styles from './admin.module.css';
+import { toast } from '@/lib/toast';
 
 /**
  * BCN's own columns for one creator on a campaign, each shown where it
@@ -33,14 +33,13 @@ function wholeNumber(value: string): number | null {
 }
 
 function useSave() {
-  const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   const save = (action: () => Promise<{ ok: boolean; message: string }>) =>
     startTransition(async () => {
-      const outcome = await action();
+      const outcome = await toast.action(() => action());
+      if (!outcome) return;
       setResult(outcome);
-      if (outcome.ok) router.refresh();
     });
   const note = result && <span className={result.ok ? styles.authNoteOk : styles.queueError}>{result.message}</span>;
   return { isPending, save, note };
@@ -75,7 +74,7 @@ export function ProductsEditor({ briefId, brandId, creatorId, tracking }: Props)
     );
 
   return (
-    <div className={styles.dealForm} style={{ marginTop: '0.9rem' }}>
+    <div className={`${styles.dealForm} u-mt-3`}>
       {confirmDialog}
       <p className={styles.dealSub}>
         Products{total !== null && <span className={styles.muted}> · total {formatINR(total)}</span>}
@@ -170,8 +169,7 @@ export function NoteField({ briefId, brandId, creatorId, tracking }: Props) {
   return (
     <div className={styles.actions} style={{ alignItems: 'center' }}>
       <input
-        className={styles.filterSelect}
-        style={{ flex: 1 }}
+        className={`${styles.filterSelect} u-flex-1`}
         placeholder="Note only BCN sees, e.g. didn't pick up, call again Monday"
         maxLength={500}
         value={text}

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit · blackcoffee network</title>
+<link rel="stylesheet" href="docs.css">
+</head>
+<body class="doc">
+<div class="doc-wrap">
+
+  <header class="doc-head">
+    <p class="eyebrow">Audit · 13 November 2026, launch day</p>
+    <h1 class="display">The foundations are sound. The edges are where it breaks.</h1>
+    <p class="lead">The database rules hold: every private table refuses strangers, and all 17 built-in security checks pass on the live database. What fails is everything around them: who gets sent where after logging in, what one form reveals about another account, what happens when something goes wrong, how it behaves on a phone, and how long every click waits.</p>
+    <nav class="doc-toc"><a href="#top">The ten that matter</a><a href="#security">Security</a><a href="#flows">Admin, brand, creator</a><a href="#speed">Speed</a><a href="#errors">Errors and state</a><a href="#ux">Navigation and layout</a><a href="#copy">Copy</a><a href="#good">What is already right</a><a href="#how">How this was checked</a></nav>
+  </header>
+
+  <section class="doc-sec" id="top">
+    <h2 class="h1">The ten that matter most.</h2>
+    <ol class="steps-list">
+      <li><div><b>Signed-in people still see login pages, and get bounced between portals.</b> Only /admin/login redirects. A brand opening a creator page lands on the creator login while still signed in (reproduced with the test brand).</div></li>
+      <li><div><b>Two public forms tell anyone whether an email is registered.</b> The creator form checks live as you leave step 1; brand sign-up says so on submit. Admin emails are included.</div></li>
+      <li><div><b>Every click waits on email and Slack.</b> 69 awaited email, Slack or log calls inside server actions; each button waits for Resend and Slack to answer before it returns.</div></li>
+      <li><div><b>The servers are in the United States.</b> Vercel functions run in iad1 (Washington). Users are in India, so every page and every click crosses the world at least once, more if the database sits elsewhere.</div></li>
+      <li><div><b>The portals have almost no phone layout.</b> 11 phone rules across about 3,500 lines of portal CSS. The sidebar becomes a 350 to 650px block above every page; tables cut off their right-hand columns.</div></li>
+      <li><div><b>A failed query replaces the whole page.</b> 34 places in the data loaders throw. The result is an unstyled “Something went wrong” page with no header, and anything typed is lost.</div></li>
+      <li><div><b>Admin filters are lost on Back.</b> Tabs, search and filters live only in memory, on every admin list.</div></li>
+      <li><div><b>90 of 93 creators can’t log in.</b> They were imported from the Mastersheet with no login; 77 have no email. There is no way to invite them from the roster.</div></li>
+      <li><div><b>Deactivated or rejected creators keep their login.</b> Brands get blocked; creators can still upload agreements, submit videos and edit payout details.</div></li>
+      <li><div><b>The privacy policy describes things the platform doesn’t do</b>: Instagram and YouTube API connections, Google Analytics, Meta Pixel, Aadhaar, brands paying creators directly.</div></li>
+    </ol>
+  </section>
+
+  <section class="doc-sec" id="security">
+    <h2 class="h1">Security: what is open, and how it closes.</h2>
+    <p class="lead">Checked against the code, the live database (read-only, as an anonymous visitor and with the service key), and the running app with the [TEST] accounts. Severity is for this product today, with real creators and brands on it.</p>
+    <div class="tbl-scroll"><table class="tbl">
+      <thead><tr><th>Level</th><th>Finding</th><th>Where</th><th>Fix</th></tr></thead>
+      <tbody>
+        <tr><td><span class="sev sev--h">High</span></td><td>Signed-in users reach every login and sign-up page, and are sent to the wrong portal’s login when they open another portal’s page.</td><td>middleware.ts (only /admin/login checks a session); page guards redirect to their own login</td><td>Middleware reads the role once (admin cookie, or a Supabase session plus a cached role lookup) and sends every signed-in visitor from /login, /*/login, /brand/signup, /become-a-creator/apply and other portals’ pages to their own home.</td></tr>
+        <tr><td><span class="sev sev--h">High</span></td><td>Public email lookup. Anyone can check whether an address belongs to an admin, brand or creator, about 20 tries per 10 minutes per IP, unlimited across IPs.</td><td>checkApplicationEmail, brandSignUp, lib/emailUse.ts EMAIL_TAKEN_PUBLIC</td><td>Remove the live check. On submit, a taken email gets the same reply as a new one, and the owner of that email is emailed a login link. Admins still see the full reason.</td></tr>
+        <tr><td><span class="sev sev--h">High</span></td><td>Deactivated and rejected creators keep a working login and can write: agreements, videos, profile, payout and address.</td><td>creator-settings.ts deactivateAccount, review.ts reviewCreator, creator actions check “signed in”, not “approved”</td><td>Block the login exactly as brands are blocked (lib/loginBlock.ts), and require status approved in every creator write action and in RLS.</td></tr>
+        <tr><td><span class="sev sev--m">Medium</span></td><td>Saving a creator profile deletes all social profiles and sample links before re-adding them. A failure in between loses them.</td><td>app/actions/profile.ts</td><td>One Postgres function that replaces them in a transaction.</td></tr>
+        <tr><td><span class="sev sev--m">Medium</span></td><td>Random sign-outs: a signed-in creator was sent to the login page once during testing while the next page worked. Two requests refreshing the session at once can invalidate it.</td><td>lib/data/creator.ts calls auth.getUser() several times per request; no request-level cache</td><td>One cached session read per request (React cache), and session refresh only in middleware.</td></tr>
+        <tr><td><span class="sev sev--m">Medium</span></td><td>Anyone can lock an admin out for an hour with 15 wrong passwords to a known admin email.</td><td>lib/admin/signIn.ts per-account limit</td><td>Count only from IPs that haven’t passed before, and let a correct password plus the emailed code through a per-account lock.</td></tr>
+        <tr><td><span class="sev sev--m">Medium</span></td><td>The privacy policy and terms describe data collection that doesn’t exist, and name a different company brand.</td><td>app/privacy, app/terms</td><td>Rewrite to match the product; lawyer review before publishing.</td></tr>
+        <tr><td><span class="sev sev--l">Low</span></td><td>The shared login checks for an admin email before the password, so response timing shows which emails are admins.</td><td>app/actions/unified-auth.ts</td><td>Check the password first on every path.</td></tr>
+        <tr><td><span class="sev sev--l">Low</span></td><td>The admin “signed out everywhere” check fails open if the database doesn’t answer.</td><td>lib/admin/sessionCutoff.ts</td><td>Fail closed and record a health event.</td></tr>
+        <tr><td><span class="sev sev--l">Low</span></td><td>An expired brand set-up link sends the brand to the creator login.</td><td>app/auth/callback/route.ts</td><td>Send to /login with a message that works for both.</td></tr>
+        <tr><td><span class="sev sev--l">Low</span></td><td>One login exists with no creator or brand behind it.</td><td>Supabase Auth</td><td>Remove it; health page shows any new ones.</td></tr>
+        <tr><td><span class="sev sev--l">Fixed</span></td><td>Every admin page returned a 500 in local development: the session check passed bytes the edge sandbox refuses. Nobody could work on admin locally.</td><td>lib/admin/session.ts</td><td>Fixed today: re-sign and compare in constant time. Tests pass.</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout"><b>Decided on 13 November:</b> the Internal team role keeps its current access to money (it sees creator pay and can mark payments done; bank details and invoices stay owner-only). The build makes sure the server, not just the screen, enforces the owner-only parts.</div>
+  </section>
+
+  <section class="doc-sec" id="flows">
+    <h2 class="h1">Every handoff between admin, brands and creators.</h2>
+    <p class="lead">Traced through the code and checked against live data. “Works” means the code path is complete and the data shows it being used.</p>
+    <div class="tbl-scroll"><table class="tbl">
+      <thead><tr><th>Journey</th><th>Steps</th><th>Today</th></tr></thead>
+      <tbody>
+        <tr><td>Creator joins</td><td>Apply → team told on Slack → BCN approves → approval email with set-password link → password → creator agreement → home</td><td><span class="tag tag--todo">BROKEN AT SCALE</span> Works for new applicants. 90 imported creators have no login, 77 no email, and no invite path from the roster.</td></tr>
+        <tr><td>Brand joins</td><td>Sign up → inactive → Slack → BCN activates → set-up email → password → home</td><td><span class="tag tag--custom">PARTLY</span> 3 of 5 brands are active but never set a password. No forgotten-password path for brands.</td></tr>
+        <tr><td>Brand asks for a campaign</td><td>Draft → send → Slack → BCN accepts or sends back with a note → brand edits and resends</td><td><span class="tag tag--native">WORKS</span> Copy and layout issues only.</td></tr>
+        <tr><td>Campaign delivery</td><td>Creators picked → agreement → signed copy → BCN accepts → product shipped → video → BCN review → brand approves → completed → paid</td><td><span class="tag tag--custom">PARTLY</span> Works end to end. 11 creators completed and not marked paid; nothing surfaces it.</td></tr>
+        <tr><td>Find work</td><td>BCN opens a brief → approved creators apply → Slack → BCN shortlists or declines</td><td><span class="tag tag--native">WORKS</span> 0 of 4 briefs published today.</td></tr>
+        <tr><td>Messages</td><td>Brand ↔ BCN on each brief</td><td><span class="tag tag--todo">MISSING</span> Creators have no thread with BCN.</td></tr>
+        <tr><td>Team updates</td><td>Every event above posts to Slack</td><td><span class="tag tag--todo">CHECK</span> SLACK_UPDATES_WEBHOOK_URL isn’t in the env file provided. If it isn’t set in Vercel, the team hears about nothing.</td></tr>
+        <tr><td>Leaving</td><td>Deactivate account</td><td><span class="tag tag--todo">BROKEN</span> Brands are blocked; creators are not, and “left” is stored as “rejected”, so admin can’t tell them apart.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="doc-sec" id="speed">
+    <h2 class="h1">Why every click takes three to four seconds.</h2>
+    <dl class="kv">
+      <div><dt>Waiting on email and Slack</dt><dd>69 awaited calls to Resend, Slack or the activity log inside server actions. Resend and Slack each take 300 to 800 ms; one action can make three. They move to <code>after()</code>, which runs once the response has been sent.</dd></div>
+      <div><dt>The same checks, again and again</dt><dd>getAdminSession runs two database queries and is called by the layout, the page and every loader. getCurrentCreator calls Supabase Auth over the network each time. Wrapping both in React <code>cache()</code> makes it once per request.</dd></div>
+      <div><dt>Two refreshes per action</dt><dd>89 revalidatePath calls in actions, then 25 router.refresh() calls in components, which render the page a second time.</dd></div>
+      <div><dt>A blank wait on every page</dt><dd>No loading.tsx anywhere. The old page stays frozen until the new one is complete, which feels like the click didn’t register.</dd></div>
+      <div><dt>Middleware on every request</dt><dd>It calls Supabase Auth on public pages and images too.</dd></div>
+      <div><dt>Distance</dt><dd>Functions in iad1 (Washington). A simple database request from Mumbai took 450 to 920 ms. Both should sit in Mumbai (bom1 and ap-south-1). Needs the database region confirmed.</dd></div>
+      <div><dt>Whole tables every time</dt><dd>The creators page loads every creator with every social profile for both tabs; brands load every brief and every campaign creator to count them. Counts move into the database; lists get pages.</dd></div>
+    </dl>
+  </section>
+
+  <section class="doc-sec" id="errors">
+    <h2 class="h1">Errors, state and feedback.</h2>
+    <ul class="bul">
+      <li>One error page for the whole site (app/error.tsx), unstyled, with inline styles and no header. No not-found.tsx, no global-error.tsx, no portal-level error pages.</li>
+      <li>34 throws in data loaders turn one failed query into a full-page crash.</li>
+      <li>57 actions answer “Not permitted.”, which tells nobody what to do next.</li>
+      <li>Forms built on server actions are cleared by React 19 after a failed submit, unless every field is controlled. Three of the six are; the rest lose input.</li>
+      <li>No toasts. Success shows as a small line of text, or not at all. Sileo is now installed and wired (lib/toast.ts) for the build.</li>
+      <li>No draft saving anywhere: the creator application, brand brief and admin brief forms all start empty after a crash or a closed tab.</li>
+      <li>The health log still lists two crashes from today as open although the fix shipped at 12:34.</li>
+    </ul>
+  </section>
+
+  <section class="doc-sec" id="ux">
+    <h2 class="h1">Navigation, layout and tidiness.</h2>
+    <ul class="bul">
+      <li>Four login pages, four designs. Brand login says “Create an account” although brand accounts wait for BCN’s approval.</li>
+      <li>The policy pages use the old dark-and-gold design and a different header; everything else uses the landing design. One component (LandingRoot) fixes it.</li>
+      <li>Phones: portal sidebars become tall blocks above content; tables clip columns; the creator profile is about 11,000px tall with three Save buttons.</li>
+      <li>Picking from a list: tiles and checkbox walls (12 categories, 9 styles, 14 languages, 6 formats, 8 platforms). One multi-select dropdown replaces all of them.</li>
+      <li>No back links on inner pages; admin filters are lost on Back.</li>
+      <li>Admin tabs in monospace capitals; creator and brand tabs in sentence case. Admin’s sidebar background stops at the first screen on long pages. The sidebar shows “BCN” for whoever is signed in.</li>
+      <li>193 inline styles in components, outside the token system, and a dashed border that RULES.md forbids. These are where stray spacing and cursors come from.</li>
+      <li>Lists not manageable in admin: categories and styles need SQL; languages, equipment, turnaround, gender and age group are in code.</li>
+    </ul>
+  </section>
+
+  <section class="doc-sec" id="copy">
+    <h2 class="h1">Copy: one name, one voice.</h2>
+    <ul class="bul">
+      <li>The product is called four things in page titles: “blackcoffee network”, “blackcoffee. UGC”, “Blackcoffee Creator Network”, and “blackcoffee network” with a different separator. Decided: <b>blackcoffee network</b>, short form <b>BCN</b>.</li>
+      <li>BCN appears 140 times and BCM 49 times in components; the legal pages switch between them.</li>
+      <li>About 33 em dashes in visible copy (RULES.md forbids them), e.g. “Winter launch — 3 UGC videos”.</li>
+      <li>Admin dashboard lists finished campaigns as “Overdue 34 days” next to “Campaign complete.”, which reads as a contradiction; it means payment is overdue.</li>
+      <li>Empty states say “Nothing here.” with no next step.</li>
+      <li>Placeholders that do a label’s job (the follower count field on the profile has no label).</li>
+    </ul>
+  </section>
+
+  <section class="doc-sec" id="good">
+    <h2 class="h1">What is already right, and stays.</h2>
+    <ul class="bul">
+      <li>Row Level Security on every table; 17 of 17 built-in checks pass; anonymous visitors can’t read briefs, creators, brands or payout details; public sign-up is off.</li>
+      <li>Every server action checks who is calling. File downloads check ownership and hand out one-minute links.</li>
+      <li>Admin sign-in has an emailed code, sign-in alerts to owners, and sign-out that ends sessions everywhere.</li>
+      <li>Bank and PAN numbers are encrypted; payout details are owner-only.</li>
+      <li>An enforced Content Security Policy, HSTS, no framing.</li>
+      <li>The landing design, type and colour are strong. This is not a redesign.</li>
+    </ul>
+  </section>
+
+  <section class="doc-sec" id="how">
+    <h2 class="h1">How this was checked.</h2>
+    <ul class="bul">
+      <li>Every server action, route handler, the middleware and the data loaders read; each action’s auth check mapped.</li>
+      <li>Live database, read-only: anonymous reads of every table, RPC permissions, the built-in health checks, counts that show stuck records.</li>
+      <li>Live site, read-only: response headers and regions, every public page captured at 390 and 1440 wide.</li>
+      <li>The app run locally against the live database with four [TEST] accounts (owner, team, brand, creator) and one [TEST] campaign; every portal page captured at both widths. Real people’s details are blurred in admin captures.</li>
+      <li>Not checked: Vercel settings and env vars, the Supabase dashboard (region, auth email templates, redirect allow list), Resend domain settings, Slack.</li>
+    </ul>
+  </section>
+
+</div>
+</body>
+</html>

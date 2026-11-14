@@ -2,10 +2,12 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.3rem 0.7rem;
+  padding: 0.2rem 0.6rem;
   border-radius: var(--radius-full);
-  font-family: var(--font-mono);
-  font-size: var(--step--1);
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
 }
 
 .pill::before {

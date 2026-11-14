@@ -1,0 +1,100 @@
+.board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: var(--space-4);
+}
+
+.lane {
+  padding: var(--space-4);
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius-lg);
+  background: var(--bcm-roast);
+}
+
+.laneTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  color: var(--bcm-crema);
+  font-size: var(--step--1);
+  font-weight: 600;
+}
+
+.laneSub {
+  width: 100%;
+  color: var(--bcm-ash-dim);
+  font-weight: 400;
+}
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--bcm-line);
+}
+
+.stepMain {
+  min-width: 0;
+}
+
+.stepLabel {
+  color: var(--bcm-crema);
+  font-size: var(--step--1);
+  font-weight: 500;
+}
+
+.stepLabel:hover {
+  color: var(--bcm-accent-dim);
+}
+
+.stepDetail {
+  margin-top: 2px;
+  color: var(--bcm-ash-dim);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.stepNumbers {
+  display: grid;
+  justify-items: end;
+  text-align: right;
+}
+
+.count {
+  font-family: var(--lp-font-display, var(--font-display));
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--bcm-crema);
+  font-variant-numeric: tabular-nums;
+}
+
+.stepAlert .count {
+  color: var(--bcm-accent-dim);
+}
+
+.oldest {
+  margin-top: 2px;
+  color: var(--bcm-ash-dim);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .step {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .step > :last-child {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}

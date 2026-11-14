@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import { AlertTriangle, ExternalLink, X } from 'lucide-react';
 import Button from '@/components/shared/Button';
 import BrandAvatar from '@/components/shared/BrandAvatar';
@@ -15,6 +14,7 @@ import { safeHref } from '@/lib/safeUrl';
 import { ROUTES } from '@/lib/routes';
 import type { SheetRow } from './CampaignSheet';
 import styles from './admin.module.css';
+import { toast } from '@/lib/toast';
 
 /**
  * Everything about one creator on a campaign, in a side panel over the
@@ -41,7 +41,6 @@ export default function CreatorPanel({
   canSeePayments: boolean;
   onClose: () => void;
 }) {
-  const router = useRouter();
   const closeRef = useRef<HTMLButtonElement>(null);
   const [confirm, confirmDialog] = useConfirm();
   const [isPending, startTransition] = useTransition();
@@ -80,9 +79,9 @@ export default function CreatorPanel({
       () =>
         startTransition(async () => {
           setError('');
-          const result = await adminSetDecision(briefId, e.creatorId, decision, brandId);
+          const result = await toast.action(() => adminSetDecision(briefId, e.creatorId, decision, brandId));
+          if (!result) return;
           if (!result.ok) setError(result.message);
-          router.refresh();
         })
     );
 
@@ -99,13 +98,13 @@ export default function CreatorPanel({
       () =>
         startTransition(async () => {
           setError('');
-          const result = await removeFromShortlist(briefId, brandId, e.creatorId);
+          const result = await toast.action(() => removeFromShortlist(briefId, brandId, e.creatorId));
+          if (!result) return;
           if (!result.ok) {
             setError(result.message);
             return;
           }
           onClose();
-          router.refresh();
         })
     );
 

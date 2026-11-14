@@ -3,7 +3,8 @@
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
-import { getCurrentCreator } from '@/lib/data/creator';
+import { getApprovedCreator } from '@/lib/auth/current';
+import { SESSION_ENDED_MESSAGE } from '@/lib/auth/messages';
 import { logBriefEvent } from '@/lib/activity';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { videoSubmittedUpdate } from '@/lib/teamUpdates';
@@ -33,8 +34,8 @@ export async function submitDeliverable(
   /** Which of their videos this is (Video 1, Video 2, ...; migration 0050). */
   slot = 1
 ): Promise<DeliverableActionResult> {
-  const creator = await getCurrentCreator();
-  if (!creator) return { ok: false, message: 'Not permitted.' };
+  const creator = await getApprovedCreator();
+  if (!creator) return { ok: false, message: SESSION_ENDED_MESSAGE };
 
   const parsed = contentSchema.safeParse(content);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
@@ -61,7 +62,7 @@ export async function submitDeliverable(
 
   if (existing) {
     const { error } = await supabase.from('deliverables').update({ content: parsed.data }).eq('id', existing.id);
-    if (error) return { ok: false, message: 'Could not resubmit — is it actually your turn?' };
+    if (error) return { ok: false, message: 'We couldn’t send the new link. Refresh the page: this video may already be with BCN.' };
   } else {
     const { error } = await supabase.from('deliverables').insert({
       brief_id: briefId,

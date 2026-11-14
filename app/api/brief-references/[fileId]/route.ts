@@ -1,3 +1,4 @@
+import { getAuthUserId } from '@/lib/auth/current';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
@@ -16,13 +17,11 @@ export async function GET(_request: NextRequest, { params: paramsPromise }: { pa
   if (!file) return new NextResponse(null, { status: 404 });
 
   if (!(await getAdminSession())) {
-    const {
-      data: { user },
-    } = await createClient().auth.getUser();
-    if (!user) return new NextResponse(null, { status: 404 });
+    const userId = await getAuthUserId();
+    if (!userId) return new NextResponse(null, { status: 404 });
     const { data: brief } = await admin.from('briefs').select('brand_id').eq('id', file.brief_id).maybeSingle();
     const { data: brand } = brief
-      ? await admin.from('brands').select('id').eq('id', brief.brand_id).eq('auth_user_id', user.id).maybeSingle()
+      ? await admin.from('brands').select('id').eq('id', brief.brand_id).eq('auth_user_id', userId).maybeSingle()
       : { data: null };
     if (!brand) return new NextResponse(null, { status: 404 });
   }

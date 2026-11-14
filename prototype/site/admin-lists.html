@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lists · Settings · blackcoffee network</title>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/proto.css">
+<style>
+  .lists { display: grid; gap: var(--s5); grid-template-columns: 220px minmax(0, 1fr); align-items: start; }
+  .lists nav { display: grid; gap: 2px; }
+  @media (max-width: 760px) { .lists { grid-template-columns: 1fr; } .lists nav { display: flex; overflow-x: auto; gap: var(--s2); } .lists nav .navlink { flex: none; border: 1px solid var(--line); } }
+  .item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: var(--s3); align-items: center; padding: var(--s2) 0; border-top: 1px solid var(--line); }
+  .item:first-child { border-top: 0; }
+  .item .grip { color: var(--faint); cursor: grab; display: grid; place-items: center; width: 28px; height: 36px; }
+  .item .input { min-height: 38px; }
+  .switch { position: relative; width: 38px; height: 22px; border-radius: 11px; background: var(--ok); cursor: pointer; flex: none; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 19px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }
+  .switch[aria-checked="false"] { background: var(--line-strong); }
+  .switch[aria-checked="false"]::after { left: 3px; }
+  @media (max-width: 760px) { .item { grid-template-columns: auto minmax(0, 1fr) auto; } .item .uses { display: none; } }
+</style>
+</head>
+<body data-page="admin-lists">
+<div class="portal portal--admin">
+  <aside class="side">
+    <div><a class="logo" href="#">blackcoffee <b>network</b></a><span class="side__role">Admin · Owner</span></div>
+    <button class="searchbox"><i data-i="search"></i>Search<kbd>Ctrl K</kbd></button>
+    <nav>
+      <a class="navlink" href="#"><i data-i="home"></i>Dashboard</a><a class="navlink" href="admin-creators.html"><i data-i="users"></i>Creators<span class="count">4</span></a><a class="navlink" href="#"><i data-i="store"></i>Brands</a><a class="navlink" href="#"><i data-i="file"></i>Briefs</a><a class="navlink" href="#"><i data-i="inbox"></i>Inbox<span class="count">6</span></a><a class="navlink" href="admin-lists.html" aria-current="page"><i data-i="settings"></i>Settings</a><a class="navlink" href="admin-health.html"><i data-i="pulse"></i>System health</a>
+    </nav>
+    <div class="side__foot"><b>Dhruv</b><span class="faint">Owner</span></div>
+  </aside>
+  <header class="topbar"><button class="iconbtn" aria-label="Menu"><i data-i="menu"></i></button><a class="logo" href="#">blackcoffee <b>network</b></a><button class="iconbtn" aria-label="Search"><i data-i="search"></i></button></header>
+
+  <main class="main">
+    <div class="pagehead"><div><h1 class="title">Settings</h1><p>Your account, the team, and the lists every form uses.</p></div></div>
+    <div class="tabs" role="tablist" data-note="1" data-build="custom" data-build-label="Settings tabs: /admin/settings/[section]">
+      <a role="tab" href="#">Your account</a><a role="tab" href="#">Team</a><a role="tab" aria-selected="true" href="#">Lists</a>
+    </div>
+
+    <div class="lists">
+      <nav data-note="2" data-build="custom" data-build-label="One table per list: categories, content_styles exist; languages, equipment, turnarounds, genders, age_groups move from code to the DB">
+        <a class="navlink" href="#" aria-current="page">Categories<span class="count" style="background: var(--raised); color: var(--muted)">12</span></a>
+        <a class="navlink" href="#">Content styles</a>
+        <a class="navlink" href="#">Languages</a>
+        <a class="navlink" href="#">Equipment</a>
+        <a class="navlink" href="#">Turnaround</a>
+        <a class="navlink" href="#">Content formats</a>
+        <a class="navlink" href="#">Platforms</a>
+      </nav>
+
+      <section class="card">
+        <div class="card__head"><div><p class="h3">Categories</p><p class="small muted">Shown on the creator application, profiles, briefs and filters, in this order.</p></div></div>
+        <div data-note="3" data-build="custom" data-build-label="Reorder by drag (sort_order), rename in place, hide (is_active). Never hard delete: old records keep their label">
+          <div class="item"><span class="grip" aria-label="Drag to reorder"><i data-i="grip"></i></span><input class="input" value="Beauty and skincare" aria-label="Name"><span class="uses xs faint">38 creators</span><span class="switch" role="switch" aria-checked="true" aria-label="Shown"></span></div>
+          <div class="item"><span class="grip"><i data-i="grip"></i></span><input class="input" value="Fashion and apparel" aria-label="Name"><span class="uses xs faint">29 creators</span><span class="switch" role="switch" aria-checked="true" aria-label="Shown"></span></div>
+          <div class="item"><span class="grip"><i data-i="grip"></i></span><input class="input" value="Food and beverage" aria-label="Name"><span class="uses xs faint">17 creators</span><span class="switch" role="switch" aria-checked="true" aria-label="Shown"></span></div>
+          <div class="item"><span class="grip"><i data-i="grip"></i></span><input class="input" value="Tech and gadgets" aria-label="Name"><span class="uses xs faint">9 creators</span><span class="switch" role="switch" aria-checked="true" aria-label="Shown"></span></div>
+          <div class="item"><span class="grip"><i data-i="grip"></i></span><input class="input" value="Automotive" aria-label="Name"><span class="uses xs faint">1 creator</span><span class="switch" role="switch" aria-checked="false" aria-label="Hidden"></span></div>
+        </div>
+        <div class="row" style="margin-top: var(--s4)" data-note="4">
+          <input class="input" style="flex: 1 1 220px" placeholder="New category, e.g. Gaming">
+          <button class="btn btn--ghost" data-toast="Category added" data-toast-desc="It shows on every form now.">Add</button>
+        </div>
+        <p class="hint" style="margin-top: var(--s3)">Hidden categories stay on the creators who have them, and stop showing on forms.</p>
+      </section>
+    </div>
+  </main>
+</div>
+<script src="assets/site.js"></script>
+<script src="assets/proto.js"></script>
+</body>
+</html>

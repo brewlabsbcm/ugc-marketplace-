@@ -52,7 +52,7 @@ export default function BrandOverviewCard({ brandId, overview }: { brandId: stri
       {overview.pendingApprovals.length > 0 && (
         <>
           <p className={styles.detailLabel}>Waiting on the brand to approve ({overview.pendingApprovals.length})</p>
-          <div className={styles.historyTable} style={{ marginBottom: '1.2rem' }}>
+          <div className={`${styles.historyTable} u-mb-4`}>
             {overview.pendingApprovals.map((a) => (
               <Link key={a.id} href={briefHref(a.briefId, '?tab=actions')} className={styles.historyRow}>
                 <span className={styles.name}>

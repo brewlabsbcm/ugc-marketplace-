@@ -1,11 +1,17 @@
 'use server';
 
+import { getActiveBrand } from '@/lib/auth/current';
+import { SESSION_ENDED_MESSAGE } from '@/lib/auth/messages';
+
+/** A brief BCN has already accepted can't be edited by the brand. */
+const BRIEF_LOCKED = 'BCN has already accepted this brief, so it can’t be changed here. Message BCN on the brief to ask for a change.';
+
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { checkReferenceFile, storeReferenceFile, MAX_REFERENCE_FILES, REFERENCES_BUCKET } from '@/lib/briefReferences';
-import { sendEmail } from '@/lib/email';
+import { queueEmail } from '@/lib/email';
 import { brandBriefSubmittedEmail } from '@/lib/emails/brief';
 import { brandMessageUpdate, briefRequestUpdate } from '@/lib/teamUpdates';
 import { adminBriefLink, notifyTeam } from '@/lib/notifyTeam';
@@ -48,10 +54,7 @@ export async function updateBriefAsBrand(briefId: string, input: BrandBriefEditI
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { ok: false, message: 'Not signed in.' };
+  if (!(await currentBrand())) return { ok: false, message: SESSION_ENDED_MESSAGE };
 
   const { data, error } = await supabase
     .from('briefs')
@@ -60,10 +63,10 @@ export async function updateBriefAsBrand(briefId: string, input: BrandBriefEditI
     .select('id');
 
   if (error) return { ok: false, message: 'Could not save those changes.' };
-  if (!data || data.length === 0) return { ok: false, message: 'Not permitted.' };
+  if (!data || data.length === 0) return { ok: false, message: BRIEF_LOCKED };
 
   revalidatePath(ROUTES.brand.dashboard);
-  return { ok: true, message: 'Saved.' };
+  return { ok: true, message: 'Brief saved.' };
 }
 
 const brandBriefCreateSchema = briefRequestSchema;
@@ -86,17 +89,10 @@ export interface BrandBriefResult extends BrandPortalResult {
 
 const brandBriefColumns = briefRequestColumns;
 
-async function currentBrand(supabase: ReturnType<typeof createClient>) {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
-  const { data: brand } = await supabase
-    .from('brands')
-    .select('id, name, contact_email')
-    .eq('auth_user_id', user.id)
-    .maybeSingle();
-  return brand;
+/** The signed-in brand, only while active: a turned-off brand can't
+ *  change anything even with a session still open. */
+async function currentBrand(_supabase?: ReturnType<typeof createClient>) {
+  return getActiveBrand();
 }
 
 /** The brief has gone to BCN: email the brand it arrived, tell the team
@@ -114,7 +110,7 @@ async function announceSent(
     summary: again ? `${brand.name} updated the request and sent it again` : `${brand.name} sent this request`,
   });
   const confirmation = brandBriefSubmittedEmail(brand.name);
-  if (brand.contact_email) await sendEmail(brand.contact_email, confirmation.subject, confirmation.html, { context });
+  if (brand.contact_email) queueEmail(brand.contact_email, confirmation.subject, confirmation.html, { context });
   await notifyTeam(briefRequestUpdate(brand.name, d.title, d.message, again, await adminBriefLink(brand.id, briefId)));
 }
 
@@ -130,7 +126,7 @@ export async function submitBriefAsBrand(input: BrandBriefCreateInput, send = tr
 
   const supabase = createClient();
   const brand = await currentBrand(supabase);
-  if (!brand) return { ok: false, message: 'Not signed in.' };
+  if (!brand) return { ok: false, message: SESSION_ENDED_MESSAGE };
 
   const { data: created, error } = await supabase
     .from('briefs')
@@ -144,7 +140,7 @@ export async function submitBriefAsBrand(input: BrandBriefCreateInput, send = tr
     .select('id')
     .single();
   if (isMissingSchema(error)) return { ok: false, message: 'Saving drafts needs migration 0043. Ask BCN to apply it.' };
-  if (error || !created) return { ok: false, message: 'Could not save your brief — please try again.' };
+  if (error || !created) return { ok: false, message: 'We couldn’t save your brief. It’s still on the page; try again.' };
 
   if (send) await announceSent(brand, created.id, parsed.data);
 
@@ -153,7 +149,7 @@ export async function submitBriefAsBrand(input: BrandBriefCreateInput, send = tr
   return {
     ok: true,
     briefId: created.id,
-    message: send ? 'Sent — BCN will review it shortly.' : 'Draft saved. Send it to BCN when it is ready.',
+    message: send ? 'Sent. BCN will review it and reply here.' : 'Draft saved. Send it to BCN when it is ready.',
   };
 }
 
@@ -168,10 +164,10 @@ export async function saveBrandBrief(briefId: string, input: BrandBriefCreateInp
 
   const supabase = createClient();
   const brand = await currentBrand(supabase);
-  if (!brand) return { ok: false, message: 'Not signed in.' };
+  if (!brand) return { ok: false, message: SESSION_ENDED_MESSAGE };
 
   const { data: current } = await supabase.from('briefs').select('review_status').eq('id', briefId).maybeSingle();
-  if (!current) return { ok: false, message: 'Not permitted.' };
+  if (!current) return { ok: false, message: 'This brief no longer exists. Go back to Briefs and refresh.' };
   if (current.review_status !== 'draft' && current.review_status !== 'pending') {
     return { ok: false, message: 'BCN has already accepted this brief. Message BCN to change it.' };
   }
@@ -199,7 +195,7 @@ export async function saveBrandBrief(briefId: string, input: BrandBriefCreateInp
   return {
     ok: true,
     briefId,
-    message: sending ? 'Sent — BCN will review it shortly.' : current.review_status === 'draft' ? 'Draft saved.' : 'Saved. BCN sees the update.',
+    message: sending ? 'Sent. BCN will review it and reply here.' : current.review_status === 'draft' ? 'Draft saved.' : 'Saved. BCN sees the update.',
   };
 }
 
@@ -231,7 +227,7 @@ async function editableOwnBrief(briefId: string): Promise<boolean> {
 /** A reference file (photo or PDF) attached to the brand's own brief. */
 export async function uploadBriefReference(formData: FormData): Promise<BrandPortalResult> {
   const briefId = String(formData.get('briefId') ?? '');
-  if (!(await editableOwnBrief(briefId))) return { ok: false, message: 'Not permitted.' };
+  if (!(await editableOwnBrief(briefId))) return { ok: false, message: BRIEF_LOCKED };
   const checked = await checkReferenceFile(formData.get('file'));
   if (!checked.ok) return checked;
 
@@ -257,7 +253,7 @@ export async function uploadBriefReference(formData: FormData): Promise<BrandPor
 export async function removeBriefReference(fileId: string): Promise<BrandPortalResult> {
   const admin = createAdminClient();
   const { data: file } = await admin.from('brief_reference_files').select('brief_id, path').eq('id', fileId).maybeSingle();
-  if (!file || !(await editableOwnBrief(file.brief_id))) return { ok: false, message: 'Not permitted.' };
+  if (!file || !(await editableOwnBrief(file.brief_id))) return { ok: false, message: BRIEF_LOCKED };
   await admin.storage.from(REFERENCES_BUCKET).remove([file.path]);
   await admin.from('brief_reference_files').delete().eq('id', fileId);
   revalidatePath(ROUTES.brand.dashboard);
@@ -276,17 +272,8 @@ export async function sendBriefMessageAsBrand(briefId: string, body: string): Pr
   if (text.length > 4000) return { ok: false, message: 'Keep it under 4,000 characters.' };
 
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { ok: false, message: 'Not signed in.' };
-
-  const { data: brand } = await supabase
-    .from('brands')
-    .select('id, name, contact_email')
-    .eq('auth_user_id', user.id)
-    .maybeSingle();
-  if (!brand) return { ok: false, message: 'Not permitted.' };
+  const brand = await currentBrand();
+  if (!brand) return { ok: false, message: SESSION_ENDED_MESSAGE };
 
   const { error } = await supabase
     .from('brief_messages')

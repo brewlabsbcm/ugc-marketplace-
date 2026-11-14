@@ -1,16 +1,8 @@
 import { escapeHtml } from './escape';
+import { emailLayout } from './layout';
 
-/** Same wrap shape as lib/emails/creator.ts and lib/emails/brand-inquiry.ts
- *  — kept as its own small copy rather than a shared import. */
 function wrap(name: string, bodyHtml: string): string {
-  return `
-    <div style="font-family:-apple-system,Helvetica,Arial,sans-serif;max-width:480px;margin:0 auto;padding:32px 20px;color:#1a1a1a;">
-      <p style="font-size:13px;letter-spacing:0.04em;text-transform:uppercase;color:#8a8a8a;margin:0 0 24px;">blackcoffee. UGC</p>
-      <p style="margin:0 0 16px;">Hi ${escapeHtml(name)},</p>
-      ${bodyHtml}
-      <p style="margin:32px 0 0;font-size:13px;color:#8a8a8a;">— BCN</p>
-    </div>
-  `;
+  return emailLayout({ greeting: name, body: bodyHtml });
 }
 
 export function brandBriefSubmittedEmail(brandName: string) {
@@ -18,7 +10,7 @@ export function brandBriefSubmittedEmail(brandName: string) {
     subject: "We've received your brief",
     html: wrap(
       brandName,
-      `<p style="margin:0;">Thanks for submitting a brief — BCN will review it and follow up shortly.</p>`
+      `<p style="margin:0;">Thanks for sending your brief. BCN will review it and reply here and by email.</p>`
     ),
   };
 }
@@ -36,7 +28,7 @@ export function brandBriefReviewedEmail(
 ) {
   const body =
     decision === 'approved'
-      ? `<p style="margin:0;">Your brief <strong>${escapeHtml(title)}</strong> has been approved — BCN will begin shortlisting creators for it.</p>`
+      ? `<p style="margin:0;">Your brief <strong>${escapeHtml(title)}</strong> is approved. BCN is now shortlisting creators for it.</p>`
       : `<p style="margin:0;">Your brief <strong>${escapeHtml(title)}</strong> wasn't approved this time.${reason ? ' From BCN:' : " Reach out if you'd like to discuss it."}</p>${reason ? quote(reason) : ''}`;
 
   return {

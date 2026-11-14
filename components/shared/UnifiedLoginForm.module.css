@@ -4,6 +4,7 @@
 
 .authForm {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 
 }
@@ -36,6 +37,7 @@
 }
 
 .authNoteOk,
+.authNoteInfo,
 .authNoteError {
   font-size: var(--step--1);
   line-height: 1.5;
@@ -43,6 +45,10 @@
 
 .authNoteOk {
   color: var(--status-success);
+}
+
+.authNoteInfo {
+  color: var(--bcm-ash);
 }
 
 .authNoteError {

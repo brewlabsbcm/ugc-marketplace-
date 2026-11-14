@@ -5,11 +5,12 @@
 }
 
 .top {
+  --lp-logo-h: 17px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  height: var(--lp-header-h);
+  height: 68px;
   padding-inline: var(--gutter);
   border-bottom: 1px solid var(--lp-line);
 }
@@ -18,29 +19,186 @@
   display: inline-flex;
 }
 
-.body {
-  flex: 1;
+.topRight {
   display: flex;
   align-items: center;
-  padding: var(--space-6) var(--gutter) var(--space-8);
+  gap: var(--space-4);
 }
 
-.inner {
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--lp-text-sm);
+  color: var(--lp-muted);
+}
+
+.back:hover {
+  color: var(--lp-ink);
+}
+
+/* Pitch left, form right. */
+.body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: clamp(var(--space-6), 5vw, var(--space-8));
   width: 100%;
+  max-width: var(--lp-measure);
+  margin-inline: auto;
+  padding: clamp(var(--space-5), 4vw, var(--space-8)) var(--gutter) var(--space-8);
+  align-items: start;
+}
+
+.bodyWide {
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+}
+
+.pitch {
+  position: sticky;
+  top: var(--space-6);
+  display: grid;
+  gap: var(--space-5);
+  padding: clamp(var(--space-5), 3.5vw, var(--space-7));
+  border: 1px solid var(--lp-line);
+  border-radius: var(--lp-radius-frame);
+  background: var(--lp-frame-bg);
+  min-height: min(560px, 70vh);
+  align-content: end;
+}
+
+.eyebrow {
+  font-size: var(--lp-text-sm);
+  color: var(--lp-muted);
+}
+
+.pitchHeading {
+  font-family: var(--lp-font-display);
+  font-size: var(--lp-title-md);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--lp-ink);
+}
+
+.points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+  font-size: var(--lp-text-md);
+  color: var(--lp-ink);
+  line-height: 1.45;
+}
+
+.points li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.tick {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: var(--radius-full);
+  background: var(--lp-accent);
+  color: var(--lp-on-accent);
+}
+
+.main {
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.formCol {
+  width: 100%;
+  max-width: 30rem;
+  padding-top: var(--space-4);
+}
+
+.bodyWide .formCol {
+  max-width: 44rem;
 }
 
 .title {
-  text-align: center;
-  margin-bottom: var(--space-7);
+  font-family: var(--lp-font-display);
+  font-weight: 400;
+  font-size: var(--lp-title-sm);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: var(--lp-ink);
+}
+
+.sub {
+  margin-top: var(--space-2);
+  margin-bottom: var(--space-6);
+  color: var(--lp-muted);
+  font-size: var(--lp-text-md);
+  line-height: 1.55;
+}
+
+.title + :not(.sub) {
+  margin-top: var(--space-6);
+}
+
+/* The landing's rounder inputs on these pages. FormField is shared with
+   the portals, so it is reshaped only here. */
+.formCol :global(input:not([type='checkbox']):not([type='radio'])),
+.formCol :global(select),
+.formCol :global(textarea) {
+  border-radius: 12px;
 }
 
 .foot {
-  text-align: center;
-  margin-top: var(--space-5);
-  font-size: var(--step--1);
-  color: var(--bcm-ash);
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--lp-line);
+  font-size: var(--lp-text-sm);
+  color: var(--lp-muted);
 }
 
 .foot a {
-  color: var(--bcm-accent);
+  color: var(--lp-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--lp-accent);
+  text-underline-offset: 0.25em;
+}
+
+@media (max-width: 960px) {
+  .body,
+  .bodyWide {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+
+  .pitch {
+    position: static;
+    min-height: 0;
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-5);
+    border-radius: var(--lp-radius-card);
+  }
+
+  .pitchHeading {
+    font-size: var(--lp-title-sm);
+  }
+
+  .points {
+    display: none;
+  }
+
+  .formCol {
+    padding-top: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .back span {
+    display: none;
+  }
 }

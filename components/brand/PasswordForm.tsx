@@ -10,7 +10,7 @@ import styles from './brand.module.css';
  *  same shape as components/creator/PasswordForm.tsx, kept as its own
  *  small copy per this codebase's per-role convention rather than a
  *  shared component. */
-export default function PasswordForm() {
+export default function PasswordForm({ submitLabel = 'Create password' }: { submitLabel?: string }) {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
@@ -55,7 +55,7 @@ export default function PasswordForm() {
       {error && <p className={styles.authNoteError}>{error}</p>}
 
       <Button type="submit" variant="primary" block arrow disabled={isPending}>
-        {isPending ? 'Saving' : 'Create password'}
+        {isPending ? 'Saving' : submitLabel}
       </Button>
     </form>
   );

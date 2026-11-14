@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home · blackcoffee network</title>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/proto.css">
+</head>
+<body data-page="creator-home">
+<div class="portal">
+  <aside class="side" data-note-key="side" data-build="custom" data-build-label="DashboardShell: one shell for all three portals, sidebar from 961px">
+    <div><a class="logo" href="#">blackcoffee <b>network</b></a><span class="side__role">Creator</span></div>
+    <nav>
+      <a class="navlink" href="creator-home.html" aria-current="page"><i data-i="home"></i>Home</a>
+      <a class="navlink" href="#"><i data-i="compass"></i>Find work<span class="count">2</span></a>
+      <a class="navlink" href="#"><i data-i="folder"></i>My campaigns</a>
+      <a class="navlink" href="creator-profile.html"><i data-i="user"></i>Profile</a>
+    </nav>
+    <div class="side__foot"><b>Riya Sharma</b><span class="faint">riya@studio.in</span>
+      <div class="row"><a class="btn btn--quiet btn--sm" href="creator-profile.html#account"><i data-i="settings"></i>Account</a><button class="btn btn--quiet btn--sm"><i data-i="logout"></i>Log out</button></div></div>
+  </aside>
+
+  <header class="topbar" data-note-key="top" data-build="custom" data-build-label="Phone top bar: logo and account, 56px">
+    <a class="logo" href="#">blackcoffee <b>network</b></a>
+    <a class="iconbtn" href="creator-profile.html" aria-label="Account"><i data-i="user"></i></a>
+  </header>
+
+  <main class="main">
+    <div class="pagehead"><div><h1 class="title">Hi, Riya</h1><p>Here's what to do next.</p></div></div>
+
+    <section class="next" data-note="3" data-build="native" data-build-label="NextStepCard: existing, one action per state (lib/nextStep.ts)">
+      <span class="eyebrow">Waiting on you</span>
+      <div><p class="small muted">Northleaf Skincare · Winter glow launch</p><h2 class="h2" style="font-size: 1.5rem">Sign your campaign agreement</h2>
+        <p class="muted" style="margin-top: var(--s2)">Download it, sign it, and upload the signed copy or paste a link. BCN checks it within a day.</p></div>
+      <div class="row"><a class="btn btn--primary" href="#">Open agreement</a><span class="small faint">Due by 16 Nov</span></div>
+    </section>
+
+    <div class="stats" style="margin-top: var(--s4)" data-note="4" data-build="native" data-build-label="Stat tiles: existing, now links">
+      <a class="stat" href="#"><b>3</b><span>Campaigns</span></a>
+      <a class="stat stat--alert" href="#"><b>1</b><span>Waiting on you</span></a>
+      <a class="stat" href="#"><b>2</b><span>Open to apply</span></a>
+      <a class="stat" href="#"><b>&#8377;18,000</b><span>Paid to you</span></a>
+    </div>
+
+    <section style="margin-top: var(--s6)">
+      <div class="spread" style="margin-bottom: var(--s3)"><h2 class="h2">Your campaigns</h2><a class="link small" href="#">See all</a></div>
+      <div class="card"><div class="spread"><div><p class="xs faint">Northleaf Skincare</p><p class="h3">Winter glow launch</p><p class="small muted">Agreement sent · sign by 16 Nov</p></div><span class="pill pill--warn">Your turn</span></div></div>
+      <div class="card"><div class="spread"><div><p class="xs faint">Pulse Audio</p><p class="h3">Earbuds festive reels</p><p class="small muted">Video 1 with BCN for review</p></div><span class="pill pill--info">With BCN</span></div></div>
+      <div class="card"><div class="spread"><div><p class="xs faint">Rosebud Cosmetics</p><p class="h3">Matte lip try-on</p><p class="small muted">Paid 2 Nov</p></div><span class="pill pill--ok">Paid</span></div></div>
+    </section>
+
+    <section class="card card--raised" style="margin-top: var(--s5)" data-note="5" data-build="custom" data-build-label="New: creator message thread with BCN (brief_messages, author 'creator')">
+      <div class="spread"><div><p class="h3">Questions about a campaign?</p><p class="small muted">Message BCN from the campaign page. Replies show here and by email.</p></div><a class="btn btn--ghost btn--sm" href="#">Message BCN</a></div>
+    </section>
+  </main>
+
+  <nav class="tabbar" aria-label="Main" data-note-key="tabs" data-build="custom" data-build-label="Phone tab bar: four destinations, thumb reach">
+    <a href="creator-home.html" aria-current="page"><i data-i="home"></i>Home</a>
+    <a href="#"><i data-i="compass"></i>Find work</a>
+    <a href="#"><i data-i="folder"></i>Campaigns</a>
+    <a href="creator-profile.html"><i data-i="user"></i>Profile</a>
+  </nav>
+</div>
+<script>window.PROTO_NOTES = { side: 1, top: 2, tabs: 2 };</script>
+<script src="assets/site.js"></script>
+<script src="assets/proto.js"></script>
+</body>
+</html>

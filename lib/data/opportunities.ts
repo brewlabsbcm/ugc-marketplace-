@@ -1,3 +1,4 @@
+import { getAuthUserId } from '@/lib/auth/current';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCreatorPayByBrief } from '@/lib/data/pricing';
@@ -57,10 +58,8 @@ function brandNamesFor(briefs: OpportunityRow[]) {
 export async function getOpportunities(): Promise<OpportunityView[]> {
   const supabase = createClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return [];
+  const userId = await getAuthUserId();
+  if (!userId) return [];
 
   const { data: openBriefs, error } = await supabase
     .from('briefs')
@@ -112,10 +111,8 @@ export async function getOpportunities(): Promise<OpportunityView[]> {
 export async function getOpportunityDetail(briefId: string): Promise<OpportunityView | null> {
   const supabase = createClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
+  const userId = await getAuthUserId();
+  if (!userId) return null;
 
   const { data: brief, error } = await supabase
     .from('briefs')

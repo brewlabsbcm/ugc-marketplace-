@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import FormField from '@/components/shared/FormField';
 import Button from '@/components/shared/Button';
+import { toast } from '@/lib/toast';
 import ConfirmDialog from '@/components/shared/ConfirmDialog';
 import { setCreatorPassword, deactivateAccount } from '@/app/actions/creator-settings';
 import { ROUTES } from '@/lib/routes';
@@ -19,12 +20,13 @@ function PasswordField() {
     startTransition(async () => {
       const result = await setCreatorPassword(password);
       setMessage({ ok: result.ok, text: result.message });
+      toast.result(result);
       if (result.ok) setPassword('');
     });
   };
 
   return (
-    <div style={{ maxWidth: '360px' }}>
+    <div className="u-maxw-sm">
       <FormField
         label="New password"
         type="password"
@@ -34,7 +36,7 @@ function PasswordField() {
         disabled={isPending}
       />
       {message && <p className={message.ok ? styles.authNoteOk : styles.authNoteError}>{message.text}</p>}
-      <div style={{ marginTop: '0.8rem' }}>
+      <div className="u-mt-3">
         <Button variant="secondary" size="small" disabled={isPending || password.length < 8} onClick={submit}>
           {isPending ? 'Saving' : 'Change password'}
         </Button>
@@ -51,14 +53,14 @@ function AccountSection({ fullName, email }: { fullName: string; email: string }
     <div className={styles.section}>
       <p className={styles.sectionTitle}>Account</p>
 
-      <div style={{ maxWidth: '360px', marginBottom: '1.2rem' }}>
+      <div className="u-maxw-sm u-mb-4">
         <span className={styles.groupHint}>Name</span>
-        <p style={{ marginTop: '0.3rem' }}>{fullName}</p>
+        <p className="u-mt-2">{fullName}</p>
       </div>
 
-      <div style={{ maxWidth: '360px', marginBottom: '1.2rem' }}>
+      <div className="u-maxw-sm u-mb-4">
         <span className={styles.groupHint}>Email</span>
-        <p style={{ marginTop: '0.3rem' }}>{email}</p>
+        <p className="u-mt-2">{email}</p>
       </div>
 
       <PasswordField />
@@ -80,7 +82,7 @@ function DeactivateSection() {
         setConfirmOpen(false);
         setError(result.message);
       } else {
-        router.push(ROUTES.home);
+        router.push(`${ROUTES.login}?reason=left`);
       }
     });
   };
@@ -88,7 +90,7 @@ function DeactivateSection() {
   return (
     <div className={styles.section}>
       <p className={styles.sectionTitle}>Deactivate account</p>
-      <p className={styles.groupHint} style={{ marginBottom: '0.8rem' }}>
+      <p className={`${styles.groupHint} u-mb-3`}>
         Signs you out and ends your access. Reach out to BCN if you want back in later.
       </p>
       {error && <p className={styles.authNoteError}>{error}</p>}
@@ -99,7 +101,7 @@ function DeactivateSection() {
       <ConfirmDialog
         open={confirmOpen}
         title="Deactivate your account?"
-        message="You'll be signed out immediately and lose access to briefs, your profile, and everything else here. You can apply again later, but someone at BCN will need to help you get back in — this can't be undone from your side."
+        message="You'll be logged out straight away and lose access to your campaigns and profile. To come back later, write to brew@blackcoffee.media and BCN will reopen your account."
         confirmLabel="Deactivate"
         danger
         isPending={isPending}

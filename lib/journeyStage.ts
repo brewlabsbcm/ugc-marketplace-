@@ -130,6 +130,8 @@ export interface ShortlistEntry {
   categories: CreatorCategoryTag[];
   instagramHandle: string | null;
   instagramFollowers: number | null;
+  /** Numbers from "Verify with Instagram" (migration 0055), when they did. */
+  verifiedInstagram?: import('@/lib/data/instagram').InstagramSummary | null;
   city: string;
   sampleLinks: string[];
   contentStyles: string[];

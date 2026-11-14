@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
+import { useUrlState } from '@/lib/useUrlState';
 import Button from '@/components/shared/Button';
 import StatusPill from '@/components/shared/StatusPill';
 import { useConfirm } from '@/components/shared/useConfirm';
@@ -9,6 +9,7 @@ import { setLeadStatus } from '@/app/actions/leads';
 import type { Lead } from '@/lib/data/operations';
 import { cx, formatDate } from '@/lib/utils';
 import styles from './admin.module.css';
+import { toast } from '@/lib/toast';
 
 const TABS = [
   { key: 'new', label: 'New' },
@@ -25,8 +26,9 @@ const TONE = { new: 'warning', contacted: 'info', closed: 'neutral' } as const;
  * Work through New: reply by email, mark contacted, close when done.
  */
 export default function LeadsList({ leads }: { leads: Lead[] }) {
-  const router = useRouter();
-  const [tab, setTab] = useState<(typeof TABS)[number]['key']>(leads.some((l) => l.status === 'new') ? 'new' : 'all');
+  const [view, setView] = useUrlState({ tab: leads.some((l) => l.status === 'new') ? 'new' : 'all' });
+  const tab = (TABS.some((t) => t.key === view.tab) ? view.tab : 'all') as (typeof TABS)[number]['key'];
+  const setTab = (key: (typeof TABS)[number]['key']) => setView({ tab: key });
   const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
@@ -52,9 +54,9 @@ export default function LeadsList({ leads }: { leads: Lead[] }) {
       () => {
         setError('');
         startTransition(async () => {
-          const result = await setLeadStatus(lead.id, status);
+          const result = await toast.action(() => setLeadStatus(lead.id, status));
+          if (!result) return;
           if (!result.ok) setError(result.message);
-          else router.refresh();
         });
       }
     );
@@ -85,11 +87,11 @@ export default function LeadsList({ leads }: { leads: Lead[] }) {
 
       {shown.length === 0 ? (
         <div className={styles.queueEmpty}>
-          <p className={styles.name}>{leads.length === 0 ? 'No enquiries yet.' : 'Nothing here.'}</p>
+          <p className={styles.name}>{leads.length === 0 ? 'No enquiries yet. Messages from the contact form on /brands land here.' : 'None in this view. Try another tab.'}</p>
           <p className={styles.muted}>Enquiries from the website&rsquo;s contact form show up here.</p>
         </div>
       ) : (
-        <div className={styles.card} style={{ padding: 0 }}>
+        <div className={`${styles.card} u-p-0`}>
           {shown.map((lead) => {
             const open = openId === lead.id;
             return (
@@ -146,7 +148,7 @@ export default function LeadsList({ leads }: { leads: Lead[] }) {
                         </div>
                       )}
                     </dl>
-                    <div className={styles.actions} style={{ marginTop: '1rem' }}>
+                    <div className={`${styles.actions} u-mt-4`}>
                       <Button variant="secondary" size="small" href={`mailto:${lead.email}?subject=${encodeURIComponent(`BCN x ${lead.brand_name}`)}`}>
                         Email them
                       </Button>

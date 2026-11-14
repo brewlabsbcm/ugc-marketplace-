@@ -75,14 +75,14 @@ export default function BrandList({ brands, briefs }: { brands: BrandRow[]; brie
             {b.needs} campaign{b.needs === 1 ? '' : 's'}
           </span>
         ) : (
-          <span className={styles.muted}>—</span>
+          <span className={styles.muted}>None</span>
         ),
     },
     {
       header: 'With brand',
-      cell: (b) => (b.who.brand > 0 ? `${b.who.brand} to approve` : <span className={styles.muted}>—</span>),
+      cell: (b) => (b.who.brand > 0 ? `${b.who.brand} to approve` : <span className={styles.muted}>None</span>),
     },
-    { header: 'Creator pay', cell: (b) => (b.pay > 0 ? formatINR(b.pay) : <span className={styles.muted}>—</span>) },
+    { header: 'Creator pay', cell: (b) => (b.pay > 0 ? formatINR(b.pay) : <span className={styles.muted}>None</span>) },
     {
       header: 'Brand login',
       cell: (b) =>

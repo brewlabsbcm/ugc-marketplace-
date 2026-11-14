@@ -1,3 +1,6 @@
+import { cache } from 'react';
+import { getCurrentBrand } from '@/lib/auth/current';
+import { getInstagramByCreator } from '@/lib/data/instagram';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCreatorPayByBrief } from '@/lib/data/pricing';
@@ -452,6 +455,7 @@ async function getShortlist(
     shippingAddressByCreator,
     approvalsByCreator,
     trackingByCreator,
+    verifiedByCreator,
   ] = await Promise.all([
     admin.from('creators').select('id, full_name, city, content_styles, languages, rate_band, turnaround').in('id', creatorIds),
     getCategoryTagsByCreator(admin, creatorIds),
@@ -465,6 +469,7 @@ async function getShortlist(
     includePricing ? getShippingAddressByCreator(admin, creatorIds) : Promise.resolve(new Map<string, ShippingAddress>()),
     includePricing ? getApprovalsByCreator(admin, briefId) : Promise.resolve(new Map<string, BriefApproval[]>()),
     includePricing ? getTrackingByCreator(admin, [briefId], { includeInvoice }) : Promise.resolve(null),
+    getInstagramByCreator(creatorIds),
   ]);
   const dueDates = await getVideoDueDates(authClient, [briefId]);
   if (creatorsError) throw creatorsError;
@@ -490,7 +495,9 @@ async function getShortlist(
       fullName: details?.full_name ?? '',
       categories: categoriesByCreator.get(l.creator_id) ?? [],
       instagramHandle: instagramByCreator.get(l.creator_id)?.handle ?? null,
-      instagramFollowers: instagramByCreator.get(l.creator_id)?.followers ?? null,
+      instagramFollowers:
+        verifiedByCreator.get(l.creator_id)?.followers ?? instagramByCreator.get(l.creator_id)?.followers ?? null,
+      verifiedInstagram: verifiedByCreator.get(l.creator_id) ?? null,
       city: details?.city ?? '',
       sampleLinks: sampleLinksByCreator.get(l.creator_id) ?? [],
       contentStyles: details?.content_styles ?? [],
@@ -620,16 +627,9 @@ export interface BrandDashboardBrief {
 }
 
 /** The brand's own view: every brief they have, each with its shortlist. */
-export async function getBrandDashboard(): Promise<{ brand: Brand; briefs: BrandDashboardBrief[] } | null> {
+export const getBrandDashboard = cache(async (): Promise<{ brand: Brand; briefs: BrandDashboardBrief[] } | null> => {
   const supabase = createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
-
-  const { data: brand, error } = await supabase.from('brands').select('*').eq('auth_user_id', user.id).maybeSingle();
-  if (error) throw error;
+  const brand = await getCurrentBrand();
   if (!brand) return null;
 
   // Service role, scoped to the brand found through its own session above:
@@ -647,7 +647,7 @@ export async function getBrandDashboard(): Promise<{ brand: Brand; briefs: Brand
   );
 
   return { brand, briefs };
-}
+});
 
 export interface ReturnedBrief {
   id: string;

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New brief · blackcoffee network</title>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/proto.css">
+</head>
+<body data-page="brand-brief">
+<div class="portal">
+  <aside class="side">
+    <div><a class="logo" href="#">blackcoffee <b>network</b></a><span class="side__role">Brand</span></div>
+    <nav>
+      <a class="navlink" href="#"><i data-i="home"></i>Home</a>
+      <a class="navlink" href="brand-brief.html" aria-current="page"><i data-i="file"></i>Briefs</a>
+      <a class="navlink" href="#"><i data-i="check"></i>Approvals<span class="count">1</span></a>
+      <a class="navlink" href="#"><i data-i="settings"></i>Settings</a>
+    </nav>
+    <div class="side__foot"><b>Northleaf Skincare</b><span class="faint">brand@northleaf.in</span></div>
+  </aside>
+  <header class="topbar"><a class="logo" href="#">blackcoffee <b>network</b></a><a class="iconbtn" href="#" aria-label="Account"><i data-i="user"></i></a></header>
+
+  <main class="main" style="max-width: 860px">
+    <a class="back" href="#" data-note="1" data-build="custom" data-build-label="Back link: to the list you came from, with its filters (router state)"><i data-i="left"></i>Briefs</a>
+    <div class="pagehead"><div><h1 class="title">New brief</h1><p>Tell BCN what you need. Only the title is required to save a draft.</p></div></div>
+
+    <form class="form" onsubmit="return false">
+      <div class="field">
+        <label for="t">Brief title</label>
+        <input class="input" id="t" placeholder="e.g. Winter launch, 3 UGC videos" value="Winter glow launch">
+      </div>
+      <div class="field">
+        <label for="m">What do you need?</label>
+        <textarea class="textarea" id="m" placeholder="The product, who it's for, and what a great video looks like."></textarea>
+      </div>
+
+      <p class="h3 section-title">Deliverables</p>
+      <div class="grid2" data-note="2" data-build="native" data-build-label="FormField: number inputs, existing">
+        <div class="field"><label for="c">Creators</label><input class="input" id="c" inputmode="numeric" value="5"></div>
+        <div class="field"><label for="v">Videos per creator</label><input class="input" id="v" inputmode="numeric" value="2"></div>
+      </div>
+      <div class="grid2" data-note="3">
+        <div class="field" data-build="custom" data-build-label="MultiSelect: replaces 6 checkboxes">
+          <span class="label">Content format</span>
+          <div class="ms" data-ms data-placeholder="Reel, story, short...">
+            <ul hidden><li data-v="reel" data-sel>Reel</li><li data-v="story">Story</li><li data-v="static">Static post</li><li data-v="short">YouTube Short</li><li data-v="long">Long-form video</li><li data-v="other">Other</li></ul>
+          </div>
+        </div>
+        <div class="field" data-build="custom" data-build-label="MultiSelect: replaces 8 checkboxes">
+          <span class="label">Where it will run</span>
+          <div class="ms" data-ms data-placeholder="Instagram, YouTube...">
+            <ul hidden><li data-v="ig" data-sel>Instagram</li><li data-v="yt">YouTube</li><li data-v="fb">Facebook</li><li data-v="li">LinkedIn</li><li data-v="x">X</li><li data-v="sc">Snapchat</li><li data-v="web">Website</li></ul>
+          </div>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label for="b">Total budget <span class="opt">· optional</span></label><input class="input" id="b" inputmode="numeric" placeholder="e.g. 1,50,000"><p class="hint">Only BCN sees this.</p></div>
+        <div class="field"><label for="d">Deadline <span class="opt">· optional</span></label><input class="input" id="d" type="date"></div>
+      </div>
+
+      <div class="field section-title" data-note="4" data-build="custom" data-build-label="File drop: solid border (RULES.md), shows each file with remove">
+        <span class="label">References <span class="opt">· optional, up to 5 links and 5 files</span></span>
+        <div class="row"><input class="input" style="flex: 1 1 260px" placeholder="Paste a link to an ad, mood board or product page"><button class="btn btn--ghost">Add link</button></div>
+        <label class="drop"><i data-i="upload"></i><span><b>Attach photos or PDFs</b><br>JPG, PNG, WebP or PDF, 10 MB each</span><input type="file" class="sr" multiple></label>
+      </div>
+    </form>
+
+    <div class="formbar" data-note="5" data-build="custom" data-build-label="Sticky actions + autosaved draft + toast; fields never clear on an error">
+      <span class="saved">Draft saved 10:42</span>
+      <div class="row"><button class="btn btn--ghost" data-toast="Draft saved" data-toast-desc="Only you can see it until you send it.">Save draft</button><button class="btn btn--primary" data-toast="Sent to BCN" data-toast-desc="We'll review it within one working day.">Send to BCN</button></div>
+    </div>
+  </main>
+  <nav class="tabbar" aria-label="Main">
+    <a href="#"><i data-i="home"></i>Home</a><a href="brand-brief.html" aria-current="page"><i data-i="file"></i>Briefs</a><a href="#"><i data-i="check"></i>Approvals</a><a href="#"><i data-i="settings"></i>Settings</a>
+  </nav>
+</div>
+<script src="assets/site.js"></script>
+<script src="assets/proto.js"></script>
+</body>
+</html>

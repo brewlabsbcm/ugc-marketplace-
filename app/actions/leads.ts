@@ -1,5 +1,6 @@
 'use server';
 
+import { ADMIN_SESSION_ENDED } from '@/lib/auth/messages';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
@@ -14,7 +15,7 @@ export interface LeadActionResult {
 /** Where a landing-page enquiry stands: new, contacted, or closed. */
 export async function setLeadStatus(leadId: string, status: 'new' | 'contacted' | 'closed'): Promise<LeadActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const { error } = await createAdminClient()
     .from('leads')

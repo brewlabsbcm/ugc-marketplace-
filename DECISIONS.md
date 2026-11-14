@@ -701,3 +701,81 @@ A creator's panel has no general "Products and notes" form any more. **Products*
 - **Why**: Supabase Auth already kept brands and creators apart (one login per email), but admins aren't Supabase logins, so an admin's email could apply as a creator or sign up as a brand.
 - **Messages**: the public forms now say plainly "This email is already registered with BCN…", by request. This replaces the same-reply-either-way behaviour from audit L-3, so these forms do reveal whether an email is registered; the existing rate limits (5 sign-ups per hour, 5 applications and 20 email checks per 10 minutes, per IP) still apply. Admin screens name who has the email.
 - Emails already shared before this rule are left as they are.
+
+## 2026-11-13: Platform overhaul starts; Sileo for toasts
+
+- **Sileo** (`sileo@0.1.6`, depends on `motion`) is the toast library, chosen by Dhruv. One viewport, `components/shared/AppToaster.tsx`, mounted in `app/layout.tsx`; every toast goes through `lib/toast.ts` (`toast.result(actionResult)` for server action results). Colours come from the status tokens in `app/globals.css`; the toast fill is read from `--bcm-crema` because Sileo sets it as an SVG attribute, where CSS variables don't resolve. Needs Nupur's agreement per RULES.md.
+- **Admin sessions are checked by re-signing, not `crypto.subtle.verify()`** (`lib/admin/session.ts`). In local development the middleware's edge sandbox refused the signature bytes, so every admin page was a 500 locally. Same security: HMAC-SHA256, compared in constant time.
+- **Test logins**: `scripts/test-accounts.mjs create|remove <email>` makes an owner and a team admin, a brand, an approved creator and one campaign, all labelled `[TEST]`, on plus-addresses of the given email. Passwords are printed once and stored nowhere.
+- The audit, prototype and build plan for the overhaul are in `prototype/` (open `prototype/index.html`). Decided: the product name is **blackcoffee network** (short form BCN) everywhere; the Internal team role keeps its current access to money.
+
+## 2026-11-13: Platform overhaul, built
+
+What changed, by area. The audit and the reasons are in `prototype/docs/audit.html`.
+
+**Sign-in and routing**
+- **One login, `/login`**, for creators, brands and admins. `/creator/login`, `/brand/login` and `/admin/login` redirect to it (with their old `?error=` turned into a message). `/forgot-password` and `/reset-password` are shared by creators and brands: brands can now reset a forgotten password too.
+- **`middleware.ts` routes by who is signed in**: a signed-in person is sent from any login, sign-up or apply page to their own home, and from the other portals' pages back to theirs. Signed out, a portal page goes to `/login?next=` and comes back after signing in. Which portal a login belongs to is cached in a signed, httpOnly cookie (`bcn_role`, HMAC with `ADMIN_SESSION_SECRET`) so this costs no database read per request. It only decides redirects; RLS still decides what anyone can read.
+- **Sessions are verified locally** with `getClaims()` (the project signs with ES256), not `getUser()`, which was a network round trip on every request from both middleware and pages. Public pages and visitors without a session cookie skip Supabase entirely. If the key can't be checked, the page shows "try again" instead of signing anyone out (`lib/auth/current.ts`).
+- **`lib/auth/current.ts`**: `requireCreator()`, `requireBrand()`, `getApprovedCreator()`, `getActiveBrand()`, read once per request with React `cache()`. `getAdminSession()` is cached the same way.
+- **`/auth/signout`** ends a session that has nothing valid behind it (a turned-off brand, a creator who left) and lands on `/login` with the reason, so nobody bounces between pages.
+
+**Security**
+- **No public email lookup.** The creator application and brand sign-up give the same reply for a taken email as a new one; the owner of the inbox gets an email saying the address is already registered (`lib/emails/account.ts`). This replaces the 2026-11-13 "One email, one role" message on the public forms; the one-email-one-role rule itself stands.
+- **Creators who are rejected or close their account lose their login** (`setLoginBlocked`, as brands already did), and every creator write requires an approved creator. Closing your own account also stamps `left_at` (migration 0053). BCN approving them again gives the login back. Decided default for the open question: a creator who left rejoins through BCN, not on their own.
+- **Saving a profile can't lose data any more**: new rows go in before old ones come out. Categories save to `creator_categories`, the list admin filters by.
+- **Same reply for every wrong login**, staff or not (`lib/auth/messages.ts`). Admin attempt limits count per account and IP together, so a stranger can't lock an admin out. The sign-out cut-off fails closed.
+
+**Speed**
+- Emails, Slack posts and timeline entries run after the response (`lib/background.ts`, Next's `after()`); `queueEmail`, `notifyTeam` and `logBriefEvent` no longer hold the button.
+- Actions already revalidate; the extra `router.refresh()` after them is gone.
+- Each portal's frame is a layout (`app/{admin,creator,brand}/(portal)/layout.tsx`), drawn once and kept between pages, with `loading.tsx` skeletons so every click answers at once.
+
+**Errors and state**
+- Branded `not-found.tsx` (site and each portal), `error.tsx` per portal (inside the menu), `global-error.tsx`. Every one says what happened, whether anything was lost, and what to do; server errors show their reference.
+- `toast.action()` wraps every action call in the portals: a toast for the outcome, and a dropped connection becomes "nothing was saved" instead of a crash.
+- Filters, tabs and search are in the address (`lib/useUrlState.ts`): admin creators, leads, the campaign sheet, profile tabs, settings. Back returns to the list as it was.
+- Long forms keep a draft on the device (`lib/useDraft.ts`): the creator application and brief forms. Forms with unsaved changes warn before the tab closes.
+
+**Layout**
+- `DashboardShell`: sidebar from 961px; below, a top bar with a slide-in menu, plus a bottom tab bar for creators and brands. `DataTable` turns into labelled cards under 760px.
+- `MultiSelect` (`components/shared/MultiSelect.tsx`) replaces tile and checkbox walls for categories, styles, languages, equipment, formats and platforms. OptionTile stays for short single choices (turnaround).
+- Privacy and terms are in the landing theme with a contents list (`components/shared/LegalFrame.tsx`). Their text is unchanged and still needs a legal review.
+- Inline styles moved to token classes (`.u-*` in `app/globals.css`); no dashed borders; sentence-case labels; status colours readable on the light theme.
+
+**Missing pieces**
+- **Admin, Settings, Lists**: categories, content styles, languages, equipment. Add, rename, hide, reorder; nothing is deleted. Every admin can edit them.
+- **Creator and BCN messages** on each campaign (migration 0053). In the creator's campaign card, on the brief's Messages tab in admin, and in the Inbox.
+- **System health** shows every hand-off between creators, brands and BCN (who is waiting, the oldest, against a limit), live service probes (Supabase Auth, Storage, Resend domain), and reads the database as a visitor to prove private tables are closed. Owners can post a test to Slack.
+- Emails share one layout (`lib/emails/layout.ts`): one product name, no emoji, no em dashes.
+
+## 2026-11-13: Server functions run in Tokyo, next to the database
+
+- The Supabase database is in AWS ap-northeast-1 (Tokyo): its address is in AWS's published Tokyo range. Vercel ran the functions in iad1 (Washington), so every query crossed the Pacific and a page with several queries took seconds.
+- `vercel.json` sets `"regions": ["hnd1"]` (Tokyo). Queries are now local to the database; the one hop left is the visitor to Tokyo, about 120 ms from India.
+- If the database ever moves (to Mumbai, say), change this to match (`bom1`).
+
+## 2026-11-13: Second round: pages per brief and campaign, invoices, verified Instagram, payments
+
+Decided with Dhruv after the platform review.
+
+- **Brands** get a page per brief (`/brand/briefs/[id]`): a summary (creators, videos approved against due, waiting for you, deadline), then Overview, Creators, Scripts and videos (every file BCN sent, with its link), and Messages. Briefs is a list of rows. No video storage: brands get the links BCN sends. Not now: colleagues, invoices from BCN, WhatsApp.
+- **Creators** get a page per campaign (`/creator/briefs/[id]`) and **Earnings** (`/creator/earnings`): pay per campaign, paid and due, and **invoice upload** (a PDF or photo, or a link), saved on the campaign tracker where owners already look before paying. BCN is told on Slack.
+- **Verify with Instagram** (Instagram API with Instagram Login, `lib/instagram.ts`): on the application and the profile. Proves the creator owns the account and stores followers, 28-day reach and views, engagement on recent posts, and audience age, gender, cities and countries (`creator_instagram`, migration 0055, server-only; the token is encrypted). Refreshed every Monday (`/api/cron/instagram`, `vercel.json`). Shown to the creator, to admin on the creator's page, and to brands on their brief's creators as "Verified audience". Needs `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` and `CRON_SECRET`, and Meta's app review; until then the button is hidden.
+- **Admin**: Payments page (`/admin/finance`: to pay with invoice status and a spreadsheet download, paid, budget against creator cost per campaign), bulk approve or reject applicants, the brief page loads approved creators only, the roster table draws 50 at a time, the dashboard counts in the database.
+- **Database**: indexes (0054) and every RLS policy checking the user once per query (0056).
+- **Look**: one sans family inside the portals, the serif only for page titles; status labels in plain text; compact counts; no text arrows (icons instead).
+- **Still to do from the review**: narrowing service-role use; leaked-password protection and two-factor login for brands (Supabase settings); Upstash Redis for rate limits (two env vars); server-side paging for the roster and Inbox views once the roster is in the thousands.
+
+## 2026-11-14: Admin login stays as it is; the database moves to Mumbai
+
+- **Admin sign-in is not moving to Supabase Auth.** Decided with Dhruv: one login page for everyone (as now), and the BCN team keep their current sign-in (password plus emailed code, `lib/admin/session.ts`). The review's suggestion to put admins on Supabase Auth is dropped.
+- **New production database in Mumbai** (Supabase, AWS ap-south-1), copied from the Tokyo project with Supabase's documented dump and restore: `scripts/db-move.mjs`, steps in `docs/GO_LIVE.md`. Database updates 0053 to 0056 run on the new database as part of the move; the old project is left untouched as a fallback.
+- When the database moves, `vercel.json` changes to `bom1` (Mumbai) with it.
+- **Instagram**: Meta requires a disconnect address and a data deletion address. Both are built (`/api/instagram/deauthorize`, `/api/instagram/data-deletion`, status page `/instagram-data-deletion`); they check Meta's signature with the app secret and delete the account's stored numbers and token. `creator_instagram` keeps both IDs Meta may send (`ig_user_id`, `ig_app_user_id`).
+
+## 2026-11-14: Live on the current setup first; Mumbai and Instagram later
+
+- Decided with Dhruv: the new platform goes live on the **current** Tokyo database, GitHub repo and Vercel project. The Mumbai move, the Instagram app and CRON_SECRET wait until the platform has been tested live (`docs/GO_LIVE.md`, marked on hold).
+- The live database gets one update, `supabase/updates/2026-11-14_go_live.sql` (0053 to 0056 in one transaction, safe to re-run). 0053 and 0055 were already on the live database when checked.
+- `vercel.json` keeps `hnd1` (Tokyo, next to the database). The weekly Instagram job is taken out of `vercel.json` until Instagram is set up, so Vercel doesn't call it every week for nothing. Without the Instagram keys, Verify with Instagram stays hidden.

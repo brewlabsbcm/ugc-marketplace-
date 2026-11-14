@@ -1,5 +1,6 @@
 'use server';
 
+import { ADMIN_SESSION_ENDED } from '@/lib/auth/messages';
 import { siteOrigin } from '@/lib/siteUrl';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -26,7 +27,7 @@ export async function updateCreatorProfile(
   input: AdminCreatorEditInput
 ): Promise<AdminCreatorEditResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const parsed = adminCreatorEditSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
@@ -84,7 +85,7 @@ export async function updateCreatorProfile(
  */
 export async function inviteCreator(creatorId: string): Promise<AdminCreatorEditResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const admin = createAdminClient();
   const { data: creator } = await admin

@@ -34,7 +34,7 @@ const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(function Sel
           className={`${styles.input} ${styles.select}`}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
-          defaultValue=""
+          {...(selectProps.value === undefined && selectProps.defaultValue === undefined ? { defaultValue: '' } : {})}
           {...selectProps}
         >
           <option value="" disabled>

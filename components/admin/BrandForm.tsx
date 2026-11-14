@@ -2,145 +2,112 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { TriangleAlert } from 'lucide-react';
+import { Mail } from 'lucide-react';
 import FormField from '@/components/shared/FormField';
+import PhoneField from '@/components/shared/PhoneField';
 import Button from '@/components/shared/Button';
 import StatusPill from '@/components/shared/StatusPill';
-import { createBrand, updateBrand, resetBrandPassword } from '@/app/actions/brand';
+import { createBrand, sendBrandAccessLink, updateBrand } from '@/app/actions/brand';
 import { useConfirm } from '@/components/shared/useConfirm';
+import { useUnsavedChanges } from '@/lib/useUnsavedChanges';
+import { toast } from '@/lib/toast';
 import type { BrandStatus } from '@/lib/types';
 import { ROUTES } from '@/lib/routes';
 import styles from './admin.module.css';
 
+/**
+ * Adding a brand BCN works with, or editing one. BCN never sets or sees a
+ * brand's password: the brand is emailed a link to choose their own, now
+ * or later from their page.
+ */
 export default function BrandForm({
   mode,
   brandId,
   initialValues,
+  hasPassword,
 }: {
   mode: 'create' | 'edit';
   brandId?: string;
   initialValues?: { name: string; contactEmail: string; contactPhone: string; status: BrandStatus };
+  /** Edit only: whether the brand has set a password yet. */
+  hasPassword?: boolean;
 }) {
   const router = useRouter();
   const [name, setName] = useState(initialValues?.name ?? '');
   const [contactEmail, setContactEmail] = useState(initialValues?.contactEmail ?? '');
   const [contactPhone, setContactPhone] = useState(initialValues?.contactPhone ?? '');
   const [status, setStatus] = useState<BrandStatus>(initialValues?.status ?? 'active');
-  const [password, setPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [loginCopied, setLoginCopied] = useState(false);
+  const [sendInvite, setSendInvite] = useState(true);
   const [isSaving, startSaving] = useTransition();
-  const [isResetting, startResetting] = useTransition();
-  const [isTogglingStatus, startTogglingStatus] = useTransition();
+  const [isSending, startSending] = useTransition();
+  const [isToggling, startToggling] = useTransition();
   const [confirm, confirmDialog] = useConfirm();
 
-  const saveDetails = () => {
-    setError('');
-    setNotice('');
+  const dirty =
+    name !== (initialValues?.name ?? '') ||
+    contactEmail !== (initialValues?.contactEmail ?? '') ||
+    contactPhone !== (initialValues?.contactPhone ?? '');
+  useUnsavedChanges(dirty && !isSaving);
+
+  const save = () =>
     startSaving(async () => {
       if (mode === 'create') {
-        const result = await createBrand({ name, contactEmail, contactPhone, status, password });
-        if (!result.ok) setError(result.message);
-        else if (result.brandId) router.push(`${ROUTES.admin.brands}/${result.brandId}`);
+        const result = await toast.action(() => createBrand({ name, contactEmail, contactPhone, sendInvite }));
+        if (result?.ok && result.brandId) router.push(`${ROUTES.admin.brands}/${result.brandId}`);
         return;
       }
-
-      const result = await updateBrand(brandId!, { name, contactEmail, contactPhone, status });
-      if (!result.ok) setError(result.message);
-      else setNotice(result.message);
+      await toast.action(() => updateBrand(brandId!, { name, contactEmail, contactPhone, status }));
     });
-  };
 
   const toggleStatus = () => {
     if (!brandId) return;
-    setError('');
-    setNotice('');
     const next: BrandStatus = status === 'active' ? 'inactive' : 'active';
-    startTogglingStatus(async () => {
-      const result = await updateBrand(brandId, { name, contactEmail, contactPhone, status: next });
-      if (!result.ok) setError(result.message);
-      else {
-        setStatus(next);
-        setNotice(next === 'inactive' ? 'Brand archived — login blocked.' : 'Brand reactivated.');
-      }
+    startToggling(async () => {
+      const result = await toast.action(() => updateBrand(brandId, { name, contactEmail, contactPhone, status: next }));
+      if (result?.ok) setStatus(next);
     });
   };
 
-  const resetPassword = () => {
-    if (!brandId || !newPassword) return;
-    setError('');
-    setNotice('');
-    startResetting(async () => {
-      const result = await resetBrandPassword(brandId, newPassword);
-      if (!result.ok) setError(result.message);
-      else {
-        setNotice(result.message);
-        setNewPassword('');
-      }
-    });
-  };
+  const sendLink = () => brandId && startSending(async () => void (await toast.action(() => sendBrandAccessLink(brandId))));
 
-  const copyLogin = async () => {
-    const url = `${window.location.origin}${ROUTES.brand.login}`;
-    const lines = [
-      `Log in at ${url}`,
-      `Email: ${contactEmail}`,
-      newPassword ? `Password: ${newPassword}` : 'Password: (the one we shared with you separately)',
-    ];
-    await navigator.clipboard.writeText(lines.join('\n'));
-    setLoginCopied(true);
-    setTimeout(() => setLoginCopied(false), 2000);
-  };
-
-  const isPending = isSaving || isResetting || isTogglingStatus;
+  const isPending = isSaving || isSending || isToggling;
 
   return (
     <div>
-      {error && <p className={styles.queueError}>{error}</p>}
-      {notice && !error && <p className={styles.authNoteOk}>{notice}</p>}
-
       <div className={styles.card}>
-        <p className={styles.cardTitle}>Brand details</p>
-
+        <p className={styles.cardTitle}>{mode === 'create' ? 'Brand details' : 'Details'}</p>
         {mode === 'create' && (
-          <p className={styles.muted} style={{ marginBottom: '1.2rem' }}>
-            Brands can now create their own account at /brand/signup — most don&rsquo;t need this form any more.
-            Use it only for a white-glove setup where you&rsquo;d rather hand someone a ready-made login yourself.
+          <p className={`${styles.muted} u-mb-4`}>
+            For a brand BCN already works with. New brands can also sign up themselves from the website.
           </p>
         )}
 
-        <div className={styles.expandBody} style={{ marginBottom: mode === 'create' ? '1.4rem' : 0 }}>
-          <FormField label="Brand name" value={name} onChange={(e) => setName(e.target.value)} disabled={isPending} />
+        <div className={styles.formGrid}>
+          <FormField label="Brand name" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} disabled={isPending} />
           <FormField
-            label="Contact email (also the login)"
+            label="Login email"
             type="email"
+            // Not "email": the browser would fill in the admin's own address.
+            autoComplete="off"
+            name="brand-login-email"
             value={contactEmail}
             onChange={(e) => setContactEmail(e.target.value)}
             disabled={isPending}
           />
-          <FormField
-            label="Contact phone"
-            value={contactPhone}
-            onChange={(e) => setContactPhone(e.target.value)}
-            disabled={isPending}
-          />
+          <PhoneField label="Phone (optional)" value={contactPhone} onChange={setContactPhone} />
         </div>
 
         {mode === 'create' && (
-          <div style={{ marginBottom: '1.4rem' }}>
-            <FormField
-              label="Initial password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={isPending}
-            />
-          </div>
+          <label className={styles.inviteRow}>
+            <input type="checkbox" checked={sendInvite} onChange={(e) => setSendInvite(e.target.checked)} disabled={isPending} />
+            <span>
+              <strong>Email them an invite now</strong>
+              <span className={styles.muted}> A link to set their own password. Untick to send it later from their page.</span>
+            </span>
+          </label>
         )}
 
-        <div className={styles.actions} style={{ marginTop: '1.4rem' }}>
+        <div className={`${styles.actions} u-mt-5`}>
           <Button
             variant="primary"
             disabled={isPending}
@@ -148,117 +115,68 @@ export default function BrandForm({
               mode === 'create'
                 ? confirm(
                     {
-                      title: `Create a brand account for ${name.trim() || 'this brand'}?`,
-                      message: `A login is created for ${contactEmail.trim() || 'their email'} with the password you set. Share it with them yourself.`,
-                      confirmLabel: 'Create brand',
+                      title: `Add ${name.trim() || 'this brand'}?`,
+                      message: sendInvite
+                        ? `${contactEmail.trim() || 'Their email'} gets a link to set a password and log in.`
+                        : 'Their login is created without a password. Send the invite from their page when you’re ready.',
+                      confirmLabel: 'Add brand',
                     },
-                    saveDetails
+                    save
                   )
-                : saveDetails()
+                : save()
             }
           >
-            {mode === 'create' ? (isSaving ? 'Creating' : 'Create brand') : isSaving ? 'Saving' : 'Save details'}
+            {mode === 'create' ? (isSaving ? 'Adding' : 'Add brand') : isSaving ? 'Saving' : 'Save details'}
           </Button>
-          {mode === 'edit' && (
-            <Button variant="ghost" href={ROUTES.admin.brands}>
-              Back to brands
-            </Button>
-          )}
         </div>
       </div>
 
       {mode === 'edit' && (
-        <>
-          <div className={styles.card}>
-            <p className={styles.cardTitle}>Account &amp; login</p>
-
-            <div className={styles.filterBar} style={{ marginBottom: '1.6rem' }}>
-              <StatusPill status={status} />
-              <Button
-                variant="ghost"
-                size="small"
-                disabled={isPending}
-                onClick={() =>
-                  confirm(
-                    status === 'active'
-                      ? {
-                          title: `Archive ${name}?`,
-                          message: 'Their login is blocked straight away. You can reactivate them later.',
-                          confirmLabel: 'Archive brand',
-                          danger: true,
-                        }
-                      : {
-                          title: `Reactivate ${name}?`,
-                          message: 'They can log in again straight away.',
-                          confirmLabel: 'Reactivate',
-                        },
-                    toggleStatus
-                  )
-                }
-              >
-                {isTogglingStatus ? 'Updating' : status === 'active' ? 'Archive brand' : 'Reactivate brand'}
-              </Button>
-              {status === 'inactive' && <span className={styles.muted}>Login is blocked while archived.</span>}
-            </div>
-
-            <fieldset className={styles.group} style={{ margin: 0 }}>
-              <legend className={styles.groupLabel}>Share login details</legend>
-              <p className={styles.muted} style={{ marginBottom: '0.6rem' }}>
-                Copies the login link and email to your clipboard, to send the brand yourself (WhatsApp, email, however).{' '}
-                {newPassword
-                  ? 'Includes the password you just set above.'
-                  : "Doesn't include a password — share that separately."}
-              </p>
-              <Button variant="ghost" size="small" onClick={copyLogin}>
-                {loginCopied ? 'Copied' : 'Copy login info'}
-              </Button>
-            </fieldset>
+        <div className={styles.card}>
+          <p className={styles.cardTitle}>Login</p>
+          <div className={`${styles.filterBar} u-mb-4`}>
+            <StatusPill status={status} />
+            <span className={styles.muted}>
+              {status === 'inactive'
+                ? 'Turned off: they can’t log in.'
+                : hasPassword
+                  ? 'They have set a password.'
+                  : 'They haven’t set a password yet.'}
+            </span>
           </div>
-
-          <div className={styles.card}>
-            <p className={styles.cardTitle}>Security</p>
-
-            <fieldset className={styles.group} style={{ margin: 0 }}>
-              <legend className={styles.groupLabel}>Reset the brand&rsquo;s password</legend>
-
-              <div className={styles.warningBox}>
-                <TriangleAlert size={15} aria-hidden="true" />
-                <span>
-                  Setting a new password below changes their login <strong>immediately</strong> — they have no
-                  self-serve reset, so this is the only way in until you share it with them.
-                </span>
-              </div>
-
-              <div className={styles.filterBar} style={{ marginTop: '0.9rem', marginBottom: 0 }}>
-                <FormField
-                  label="New password"
-                  type="password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  disabled={isPending}
-                />
-                <Button
-                  variant="secondary"
-                  size="small"
-                  disabled={isPending || !newPassword}
-                  onClick={() =>
-                    confirm(
-                      {
-                        title: `Change ${name}'s password?`,
-                        message: 'Their old password stops working immediately. Share the new one with them.',
-                        confirmLabel: 'Set new password',
+          <div className={styles.actions}>
+            {status === 'active' && (
+              <Button variant="secondary" size="small" disabled={isPending} onClick={sendLink}>
+                <Mail size={15} aria-hidden="true" />
+                {isSending ? 'Sending' : hasPassword ? 'Email a password reset link' : 'Email the invite again'}
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="small"
+              disabled={isPending}
+              onClick={() =>
+                confirm(
+                  status === 'active'
+                    ? {
+                        title: `Turn off ${name}?`,
+                        message: 'Their login stops working straight away. Their briefs stay. You can turn them back on any time.',
+                        confirmLabel: 'Turn off',
                         danger: true,
+                      }
+                    : {
+                        title: `Turn ${name} back on?`,
+                        message: 'They can log in again straight away.',
+                        confirmLabel: 'Turn on',
                       },
-                      resetPassword
-                    )
-                  }
-                >
-                  {isResetting ? 'Setting' : 'Set new password'}
-                </Button>
-              </div>
-            </fieldset>
+                  toggleStatus
+                )
+              }
+            >
+              {isToggling ? 'Updating' : status === 'active' ? 'Turn off brand' : 'Turn brand back on'}
+            </Button>
           </div>
-        </>
+        </div>
       )}
       {confirmDialog}
     </div>

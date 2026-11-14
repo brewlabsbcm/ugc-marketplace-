@@ -1,6 +1,9 @@
 'use server';
 
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
+import { readSignedValue } from '@/lib/admin/session';
+import { IG_CLAIM_COOKIE } from '@/lib/instagramCookies';
+import { after } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { creatorApplicationSchema, type CreatorApplication } from '@/lib/schemas/creator';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -9,7 +12,8 @@ import { applicationReceivedEmail } from '@/lib/emails/creator';
 import { newCreatorApplicationUpdate } from '@/lib/teamUpdates';
 import { adminLink, notifyTeam } from '@/lib/notifyTeam';
 import { ROUTES } from '@/lib/routes';
-import { EMAIL_TAKEN_PUBLIC, findEmailUse } from '@/lib/emailUse';
+import { findEmailUse } from '@/lib/emailUse';
+import { emailAlreadyRegisteredEmail } from '@/lib/emails/account';
 
 export interface SubmitResult {
   ok: boolean;
@@ -49,9 +53,15 @@ export async function submitApplication(input: CreatorApplication): Promise<Subm
   const application = parsed.data;
   const admin = createAdminClient();
 
-  // One email, one role (lib/emailUse.ts): an admin's, a brand's or another
-  // creator's email can't apply.
-  if (await findEmailUse(application.email)) return { ok: false, message: EMAIL_TAKEN_PUBLIC };
+  const received: SubmitResult = { ok: true, message: 'Application received.' };
+
+  // One email, one role (lib/emailUse.ts). The form gives the same reply
+  // for a taken email as for a new one, so it can't be used to find out who
+  // is registered; the owner of the inbox is told instead.
+  if (await findEmailUse(application.email)) {
+    after(() => notifyRegistered(application.email));
+    return received;
+  }
 
   const { data: created, error: createError } = await admin.auth.admin.createUser({
     email: application.email,
@@ -60,13 +70,13 @@ export async function submitApplication(input: CreatorApplication): Promise<Subm
   });
 
   if (createError || !created.user) {
-    // Deliberately the same message regardless of *why* creation failed —
-    // branching on "this email already exists" turns the form into an
-    // account-enumeration oracle (an attacker can check which emails have
-    // already applied). A genuine returning applicant is still pointed at
-    // logging in, just without the app confirming their email specifically
-    // is the reason.
-    return { ok: false, message: EMAIL_TAKEN_PUBLIC };
+    // An auth login with this email but no creator, brand or admin record
+    // behind it: treated as taken, with the same reply.
+    if (createError?.message?.toLowerCase().includes('already')) {
+      after(() => notifyRegistered(application.email));
+      return received;
+    }
+    return { ok: false, message: 'We couldn’t submit your application. Nothing was saved; try again in a minute.' };
   }
 
   // Deletes the auth user, which cascades to the creators row and
@@ -102,7 +112,7 @@ export async function submitApplication(input: CreatorApplication): Promise<Subm
 
   if (creatorError || !creator) {
     await rollback();
-    return { ok: false, message: 'Could not submit the application. Try again in a bit.' };
+    return { ok: false, message: 'We couldn’t submit your application. Nothing was saved; try again in a minute.' };
   }
 
   const { error: categoriesError } = await admin
@@ -111,7 +121,7 @@ export async function submitApplication(input: CreatorApplication): Promise<Subm
 
   if (categoriesError) {
     await rollback();
-    return { ok: false, message: 'Could not submit the application. Try again in a bit.' };
+    return { ok: false, message: 'We couldn’t submit your application. Nothing was saved; try again in a minute.' };
   }
 
   const { error: socialError } = await admin.from('creator_social_profiles').insert(
@@ -126,7 +136,29 @@ export async function submitApplication(input: CreatorApplication): Promise<Subm
 
   if (socialError) {
     await rollback();
-    return { ok: false, message: 'Could not submit the application. Try again in a bit.' };
+    return { ok: false, message: 'We couldn’t submit your application. Nothing was saved; try again in a minute.' };
+  }
+
+  // Verified Instagram from "Verify with Instagram" on the form: linked to
+  // the new creator, and their Instagram row takes the verified handle and
+  // follower count.
+  const claim = await readSignedValue((await cookies()).get(IG_CLAIM_COOKIE)?.value, 'ig_claim');
+  if (claim) {
+    const { data: linked } = await admin
+      .from('creator_instagram')
+      .update({ creator_id: creator.id, claim_token: null })
+      .eq('claim_token', claim)
+      .is('creator_id', null)
+      .select('username, followers_count')
+      .maybeSingle();
+    if (linked) {
+      await admin
+        .from('creator_social_profiles')
+        .update({ handle: linked.username, follower_count: linked.followers_count })
+        .eq('creator_id', creator.id)
+        .eq('platform', 'instagram');
+    }
+    (await cookies()).delete(IG_CLAIM_COOKIE);
   }
 
   if (application.sampleLinks.length > 0) {
@@ -136,26 +168,22 @@ export async function submitApplication(input: CreatorApplication): Promise<Subm
 
     if (linksError) {
       await rollback();
-      return { ok: false, message: 'Could not submit the application. Try again in a bit.' };
+      return { ok: false, message: 'We couldn’t submit your application. Nothing was saved; try again in a minute.' };
     }
   }
 
-  const { subject, html } = applicationReceivedEmail(application.fullName);
-  await sendEmail(application.email, subject, html);
-  await notifyTeam(newCreatorApplicationUpdate(application.fullName, await adminLink(`${ROUTES.admin.creators}/${creator.id}`)));
+  // After the reply: the applicant doesn't wait on email or Slack.
+  const link = await adminLink(`${ROUTES.admin.creators}/${creator.id}`);
+  after(async () => {
+    const { subject, html } = applicationReceivedEmail(application.fullName);
+    await sendEmail(application.email, subject, html);
+    await notifyTeam(newCreatorApplicationUpdate(application.fullName, link));
+  });
 
-  return { ok: true, message: 'Application received.' };
+  return received;
 }
 
-/**
- * Step 1 of the application checks the email straight away, so a creator
- * isn't told it's taken only after filling in every step. Rate limited
- * separately from submitting.
- */
-export async function checkApplicationEmail(email: string): Promise<SubmitResult> {
-  const ip = getClientIp(await headers());
-  const rateLimit = await checkRateLimit(`apply-email:${ip}`, 20, 600);
-  if (!rateLimit.allowed) return { ok: true, message: '' };
-  if (typeof email !== 'string' || email.length > 320) return { ok: true, message: '' };
-  return (await findEmailUse(email)) ? { ok: false, message: EMAIL_TAKEN_PUBLIC } : { ok: true, message: '' };
+async function notifyRegistered(email: string) {
+  const { subject, html } = emailAlreadyRegisteredEmail('creator application');
+  await sendEmail(email, subject, html);
 }

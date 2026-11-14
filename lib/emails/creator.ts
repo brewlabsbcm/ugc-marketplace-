@@ -1,4 +1,5 @@
 import { escapeHtml } from './escape';
+import { emailButton, emailLayout } from './layout';
 import { configuredSiteOrigin } from '@/lib/siteUrl';
 import { ROUTES } from '@/lib/routes';
 
@@ -9,15 +10,7 @@ import { ROUTES } from '@/lib/routes';
  */
 
 function wrap(name: string, bodyHtml: string, ctaHtml = ''): string {
-  return `
-    <div style="font-family:-apple-system,Helvetica,Arial,sans-serif;max-width:480px;margin:0 auto;padding:32px 20px;color:#1a1a1a;">
-      <p style="font-size:13px;letter-spacing:0.04em;text-transform:uppercase;color:#8a8a8a;margin:0 0 24px;">blackcoffee. UGC</p>
-      <p style="margin:0 0 16px;">Hi ${escapeHtml(name)},</p>
-      ${bodyHtml}
-      ${ctaHtml}
-      <p style="margin:32px 0 0;font-size:13px;color:#8a8a8a;">— BCN</p>
-    </div>
-  `;
+  return emailLayout({ greeting: name, body: bodyHtml + ctaHtml });
 }
 
 export function applicationReceivedEmail(fullName: string) {
@@ -33,18 +26,17 @@ export function applicationReceivedEmail(fullName: string) {
 
 export function approvedEmail(fullName: string, setupLink: string) {
   return {
-    subject: "You're approved as a creator!",
+    subject: "You're approved as a creator",
     html: wrap(
       fullName,
-      `<p style="margin:0 0 16px;">🎉 You're approved as a creator!</p>
-       <p style="margin:0 0 24px;">Your creator account is now ready. Set your password to access your dashboard.</p>`,
-      `<a href="${escapeHtml(setupLink)}" style="display:inline-block;background:#1a1a1a;color:#fff;text-decoration:none;padding:12px 24px;border-radius:6px;font-size:14px;">Set up my account</a>`
+      `<p style="margin:0 0 16px;">You're approved as a blackcoffee network creator.</p>
+       <p style="margin:0;">Set a password to open your creator portal. The link works once.</p>`,
+      emailButton('Set my password', setupLink)
     ),
   };
 }
 
-const dashboardButton = () =>
-  `<a href="${escapeHtml(`${configuredSiteOrigin()}${ROUTES.creator.login}`)}" style="display:inline-block;margin-top:24px;background:#1a1a1a;color:#fff;text-decoration:none;padding:12px 24px;border-radius:6px;font-size:14px;">Log in to your dashboard</a>`;
+const dashboardButton = () => emailButton('Open your portal', `${configuredSiteOrigin()}${ROUTES.login}`);
 
 /** One step in a campaign: what happened, and what to do on the dashboard. */
 function campaignStep(fullName: string, subject: string, what: string, todo: string) {
@@ -61,7 +53,7 @@ export const shortlistedEmail = (fullName: string, briefTitle: string) =>
     fullName,
     "You've been shortlisted for a new campaign",
     `You've been shortlisted for ${campaign(briefTitle)}.`,
-    'Sign in to your dashboard to see the campaign details.'
+    'Log in to see the campaign details.'
   );
 
 export const mouReadyEmail = (fullName: string, briefTitle: string) =>
@@ -69,7 +61,7 @@ export const mouReadyEmail = (fullName: string, briefTitle: string) =>
     fullName,
     'Your campaign agreement is ready to sign',
     `Your agreement for ${campaign(briefTitle)} is ready.`,
-    'Sign in to your dashboard, open My campaigns, download it, sign it and upload the signed copy.'
+    'Log in, open My campaigns, download it, sign it and upload the signed copy.'
   );
 
 export const productShippedEmail = (fullName: string, briefTitle: string) =>
@@ -77,7 +69,7 @@ export const productShippedEmail = (fullName: string, briefTitle: string) =>
     fullName,
     'Your product has shipped',
     `Your product for ${campaign(briefTitle)} is on its way.`,
-    'Sign in to your dashboard to track it.'
+    'Log in to track it.'
   );
 
 export const scriptSharedEmail = (fullName: string, briefTitle: string) =>
@@ -85,7 +77,7 @@ export const scriptSharedEmail = (fullName: string, briefTitle: string) =>
     fullName,
     'Your script is ready',
     `Your script for ${campaign(briefTitle)} is ready.`,
-    'Sign in to your dashboard to read it, shoot your video and upload it.'
+    'Log in to read it, shoot your video and upload it.'
   );
 
 /** Video only: a script is never a review item. */
@@ -94,7 +86,7 @@ export const revisionRequestedEmail = (fullName: string, briefTitle: string) =>
     fullName,
     'Changes requested on your video',
     `Changes have been requested on your video for ${campaign(briefTitle)}.`,
-    'Sign in to your dashboard to see what to change and upload the new version.'
+    'Log in to see what to change and upload the new version.'
   );
 
 export const videoApprovedEmail = (fullName: string, briefTitle: string) =>
@@ -102,7 +94,7 @@ export const videoApprovedEmail = (fullName: string, briefTitle: string) =>
     fullName,
     'Your video is approved',
     `Your video for ${campaign(briefTitle)} is approved. Nice work.`,
-    'Sign in to your dashboard to see what’s next.'
+    'Log in to see what’s next.'
   );
 
 export const campaignCompletedEmail = (fullName: string, briefTitle: string) =>
@@ -110,7 +102,7 @@ export const campaignCompletedEmail = (fullName: string, briefTitle: string) =>
     fullName,
     'Campaign complete',
     `${campaign(briefTitle)} is complete. Thanks for the work on this one.`,
-    'Sign in to your dashboard to check your payment details are up to date.'
+    'Log in to check your payment details are up to date.'
   );
 
 export const paymentCompletedEmail = (fullName: string, briefTitle: string) =>
@@ -118,5 +110,8 @@ export const paymentCompletedEmail = (fullName: string, briefTitle: string) =>
     fullName,
     'Payment sent',
     `Your payment for ${campaign(briefTitle)} has been sent.`,
-    'Sign in to your dashboard to see your payments and find new work.'
+    'Log in to see your payments and find new work.'
   );
+
+export const messageFromBcnEmail = (fullName: string, briefTitle: string) =>
+  campaignStep(fullName, 'BCN sent you a message', `BCN wrote to you about ${campaign(briefTitle)}.`, 'Log in and open My campaigns to read it and reply.');

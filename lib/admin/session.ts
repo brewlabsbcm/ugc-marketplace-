@@ -47,19 +47,27 @@ async function sign(payload: object): Promise<string> {
   return `${payloadB64}.${toBase64Url(signature)}`;
 }
 
+/** Compares two signatures without stopping at the first difference, so
+ *  the time taken says nothing about how much of a guess was right. */
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 /** The payload, if the signature is ours and it hasn't expired. */
 async function verify(token: string): Promise<Record<string, unknown> | null> {
   const [payloadB64, signatureB64] = token.split('.');
   if (!payloadB64 || !signatureB64) return null;
 
+  // Re-sign and compare, rather than crypto.subtle.verify(): verify needs
+  // the signature as bytes, and in the edge sandbox (middleware in local
+  // dev) bytes built here come from another realm and are rejected
+  // outright, which made every admin page a 500 locally.
   const key = await getSigningKey();
-  const valid = await crypto.subtle.verify(
-    'HMAC',
-    key,
-    fromBase64Url(signatureB64),
-    new TextEncoder().encode(payloadB64)
-  );
-  if (!valid) return null;
+  const expected = toBase64Url(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payloadB64)));
+  if (!constantTimeEqual(expected, signatureB64)) return null;
 
   let payload: Record<string, unknown>;
   try {
@@ -68,7 +76,7 @@ async function verify(token: string): Promise<Record<string, unknown> | null> {
     return null;
   }
 
-  if (typeof payload.email !== 'string' || typeof payload.exp !== 'number') return null;
+  if (typeof payload.exp !== 'number') return null;
   if (payload.exp < Math.floor(Date.now() / 1000)) return null;
   return payload;
 }
@@ -85,7 +93,7 @@ export async function createAdminSessionToken(email: string): Promise<string> {
 export async function verifyAdminSessionToken(token: string): Promise<{ email: string; issuedAt: number } | null> {
   const payload = await verify(token);
   // An invite link is signed with the same key; it must never work as a session.
-  if (!payload || payload.purpose !== undefined) return null;
+  if (!payload || payload.purpose !== undefined || typeof payload.email !== 'string') return null;
   // Sessions from before issue times were added count as issued at 0.
   return { email: payload.email as string, issuedAt: typeof payload.iat === 'number' ? payload.iat : 0 };
 }
@@ -101,7 +109,7 @@ export async function createStaffInviteToken(email: string, version: string): Pr
 
 export async function verifyStaffInviteToken(token: string): Promise<{ email: string; version: string } | null> {
   const payload = await verify(token);
-  if (!payload || payload.purpose !== 'staff_invite' || typeof payload.v !== 'string') return null;
+  if (!payload || payload.purpose !== 'staff_invite' || typeof payload.email !== 'string' || typeof payload.v !== 'string') return null;
   return { email: payload.email as string, version: payload.v };
 }
 
@@ -128,7 +136,15 @@ export async function createLoginCodeToken(email: string, id: string, codeHash: 
 
 export async function verifyLoginCodeToken(token: string): Promise<{ email: string; id: string; codeHash: string } | null> {
   const payload = await verify(token);
-  if (!payload || payload.purpose !== 'login_code' || typeof payload.id !== 'string' || typeof payload.h !== 'string') return null;
+  if (
+    !payload ||
+    payload.purpose !== 'login_code' ||
+    typeof payload.email !== 'string' ||
+    typeof payload.id !== 'string' ||
+    typeof payload.h !== 'string'
+  ) {
+    return null;
+  }
   return { email: payload.email as string, id: payload.id, codeHash: payload.h };
 }
 
@@ -139,5 +155,61 @@ export function loginCodeCookieOptions() {
     sameSite: 'strict' as const,
     path: '/',
     maxAge: LOGIN_CODE_MAX_AGE_SECONDS,
+  };
+}
+
+export type PortalRole = 'brand' | 'creator';
+
+/** Which portal a Supabase login belongs to, cached in a signed cookie so
+ *  middleware can send people to the right place without a database read
+ *  on every request. It only decides redirects; RLS still decides what any
+ *  page can read. Tied to the login's id, so another login on the same
+ *  browser is looked up afresh. */
+export const ROLE_HINT_COOKIE = 'bcn_role';
+const ROLE_HINT_MAX_AGE_SECONDS = 60 * 60 * 12;
+
+export async function createRoleHintToken(userId: string, role: PortalRole): Promise<string> {
+  return sign({ purpose: 'role', uid: userId, role, exp: Math.floor(Date.now() / 1000) + ROLE_HINT_MAX_AGE_SECONDS });
+}
+
+export async function verifyRoleHintToken(token: string, userId: string): Promise<PortalRole | null> {
+  const payload = await verify(token).catch(() => null);
+  if (!payload || payload.purpose !== 'role' || payload.uid !== userId) return null;
+  return payload.role === 'brand' || payload.role === 'creator' ? payload.role : null;
+}
+
+export function roleHintCookieOptions() {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax' as const,
+    path: '/',
+    maxAge: ROLE_HINT_MAX_AGE_SECONDS,
+  };
+}
+
+/**
+ * A small signed value for a cookie (Instagram's sign-in state, an
+ * application's connected-account claim). Same key and checks as the
+ * session; `purpose` keeps one kind from being used as another.
+ */
+export async function createSignedValue(purpose: string, value: string, maxAgeSeconds: number): Promise<string> {
+  return sign({ purpose, v: value, exp: Math.floor(Date.now() / 1000) + maxAgeSeconds });
+}
+
+export async function readSignedValue(token: string | undefined, purpose: string): Promise<string | null> {
+  if (!token) return null;
+  const payload = await verify(token).catch(() => null);
+  if (!payload || payload.purpose !== purpose || typeof payload.v !== 'string') return null;
+  return payload.v;
+}
+
+export function shortCookieOptions(maxAgeSeconds: number) {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax' as const,
+    path: '/',
+    maxAge: maxAgeSeconds,
   };
 }

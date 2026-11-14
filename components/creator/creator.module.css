@@ -134,6 +134,7 @@
 
 .authForm {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   max-width: 420px;
   margin-inline: auto;
@@ -182,6 +183,7 @@
 
 .profileForm {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   max-width: 760px;
 }
@@ -529,7 +531,7 @@
   gap: var(--space-2);
   max-width: 100%;
   padding: 0.55rem 0.9rem;
-  border: 1px dashed var(--bcm-line-strong);
+  border: 1px solid var(--bcm-line-strong);
   border-radius: var(--radius-lg);
   font-size: var(--step--1);
   color: var(--bcm-crema);
@@ -627,10 +629,7 @@
 }
 
 .infoTitle {
-  font-family: var(--font-mono);
   font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--bcm-ash-dim);
 }
 
@@ -693,4 +692,250 @@
 .linkInput:focus {
   outline: none;
   border-color: var(--bcm-accent);
+}
+
+/* ---- Profile tabs (2026-11-13 overhaul) ---- */
+
+.formStack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  max-width: 720px;
+}
+
+.formRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+
+.formNarrow {
+  max-width: 200px;
+}
+
+.formIntro {
+  color: var(--bcm-ash);
+  font-size: var(--step--1);
+  max-width: 60ch;
+}
+
+.formActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+@media (max-width: 560px) {
+  .formRow {
+    grid-template-columns: 1fr;
+  }
+  .formNarrow {
+    max-width: none;
+  }
+}
+
+.messages {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--bcm-line);
+}
+
+.messagesSummary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  margin-bottom: var(--space-3);
+  color: var(--bcm-crema);
+  font-size: var(--step--1);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.messagesSummary::-webkit-details-marker {
+  display: none;
+}
+
+.messagesChevron {
+  margin-left: auto;
+  color: var(--bcm-ash-dim);
+  transition: transform 160ms ease;
+}
+
+.messages[open] .messagesChevron {
+  transform: rotate(180deg);
+}
+
+.messagesNew {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius);
+  background: var(--bcm-accent);
+  color: var(--bcm-on-accent);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+/* Compact counts (2026-11-13): a number and its label, no icon, so the
+   row reads at a glance and the list below starts higher. */
+.statRow {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+
+.statTile {
+  gap: 2px;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  transition: border-color var(--duration-fast) var(--ease);
+}
+
+.statTile svg {
+  display: none;
+}
+
+.statTile:hover {
+  border-color: var(--bcm-line-strong);
+}
+
+.statValue {
+  font-size: 1.75rem;
+  line-height: 1.1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Campaign list and page (2026-11-13) ---- */
+
+.campaignList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius-lg);
+  background: var(--bcm-roast);
+  overflow: hidden;
+}
+
+.campaignList li + li {
+  border-top: 1px solid var(--bcm-line);
+}
+
+.campaignRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  transition: background var(--duration-fast) var(--ease);
+}
+
+.campaignRow:hover {
+  background: var(--bcm-roast-hi);
+}
+
+.campaignMain {
+  display: grid;
+  min-width: 0;
+}
+
+.campaignBrand {
+  font-size: 0.8rem;
+  color: var(--bcm-ash-dim);
+}
+
+.campaignTitle {
+  font-weight: 600;
+  color: var(--bcm-crema);
+}
+
+.campaignNext {
+  font-size: var(--step--1);
+  color: var(--bcm-ash);
+}
+
+.campaignNextYou {
+  color: var(--bcm-accent-dim);
+  font-weight: 500;
+}
+
+.campaignChevron {
+  color: var(--bcm-ash-dim);
+}
+
+.campaignDetail {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.invoiceForm {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.invoiceModes {
+  display: flex;
+  gap: var(--space-1);
+  width: fit-content;
+  padding: var(--space-1);
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius);
+}
+
+.invoiceMode {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius);
+  color: var(--bcm-ash);
+  font-size: var(--step--1);
+  font-weight: 500;
+}
+
+.invoiceMode[aria-checked='true'] {
+  background: var(--bcm-accent-wash);
+  color: var(--bcm-accent-dim);
+}
+
+.invoiceLink {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 480px;
+}
+
+.invoiceLinkLabel {
+  font-size: 0.8rem;
+  color: var(--bcm-ash-dim);
+}
+
+.textInput {
+  min-height: 42px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--bcm-line-strong);
+  border-radius: var(--radius);
+  background: var(--bcm-roast);
+  color: var(--bcm-crema);
+  font-size: var(--step--1);
+}
+
+.textInput:focus {
+  outline: none;
+  border-color: var(--bcm-accent);
+}
+
+@media (max-width: 640px) {
+  .campaignRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .campaignRow > :nth-child(2) {
+    grid-row: 2;
+    justify-self: start;
+  }
+
+  .campaignChevron {
+    grid-row: 1;
+    grid-column: 2;
+  }
 }

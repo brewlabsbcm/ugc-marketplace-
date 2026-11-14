@@ -1,19 +1,15 @@
 import { redirect } from 'next/navigation';
 import AgreementGate from '@/components/creator/AgreementGate';
-import { getCurrentCreator } from '@/lib/data/creator';
+import { requireCreator } from '@/lib/auth/current';
 import { hasAcceptedCurrentAgreement } from '@/lib/data/agreement';
 import { CURRENT_AGREEMENT_VERSION } from '@/lib/agreement';
 import { ROUTES } from '@/lib/routes';
 
-export const metadata = { title: 'Creator Agreement · blackcoffee. UGC' };
+export const metadata = { title: 'Creator agreement · blackcoffee network' };
 
 export default async function CreatorAgreementPage() {
-  const creator = await getCurrentCreator();
-  if (!creator) redirect(ROUTES.creator.login);
-  if (!creator.password_set_at) redirect(ROUTES.creator.createPassword);
-
-  const accepted = await hasAcceptedCurrentAgreement(creator.id);
-  if (accepted) redirect(ROUTES.creator.dashboard);
+  const creator = await requireCreator({ approved: false, agreement: false });
+  if (await hasAcceptedCurrentAgreement(creator.id)) redirect(ROUTES.creator.dashboard);
 
   return <AgreementGate version={CURRENT_AGREEMENT_VERSION} />;
 }

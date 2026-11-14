@@ -34,7 +34,7 @@ export async function checkAgreementFile(
   kind: AgreementKind
 ): Promise<{ ok: true; file: File; ext: string } | { ok: false; message: string }> {
   if (!(file instanceof File) || file.size === 0) return { ok: false, message: 'Choose a file to upload.' };
-  if (file.size > MAX_AGREEMENT_BYTES) return { ok: false, message: 'That file is over 10 MB. Try a smaller scan.' };
+  if (file.size > MAX_AGREEMENT_BYTES) return { ok: false, message: 'That file is over 10 MB. Try a smaller one.' };
   const ext = (kind === 'agreement' ? AGREEMENT_TYPES : SIGNED_TYPES)[file.type];
   if (!ext) {
     return {

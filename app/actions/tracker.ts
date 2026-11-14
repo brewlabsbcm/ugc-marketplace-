@@ -1,5 +1,6 @@
 'use server';
 
+import { ADMIN_SESSION_ENDED } from '@/lib/auth/messages';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -66,7 +67,7 @@ export async function saveCreatorDetails(
   input: CreatorDetailsInput
 ): Promise<TrackerActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const parsed = detailsSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
@@ -118,7 +119,7 @@ export async function saveInvoiceLink(
   invoiceLink: string
 ): Promise<TrackerActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
   if (session.role !== 'owner') return { ok: false, message: 'Only owners can add invoices.' };
 
   const parsed = optionalLink('Invoice link').safeParse(invoiceLink);
@@ -168,7 +169,7 @@ export async function markProductReturned(
   returned: boolean
 ): Promise<TrackerActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const admin = createAdminClient();
   const { error } = await admin.from('brief_creator_tracking').upsert({
@@ -220,7 +221,7 @@ function handleFrom(line: string): string {
  */
 export async function matchCreatorList(briefId: string, text: string): Promise<{ ok: boolean; message: string; matches: ListMatch[] }> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.', matches: [] };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED, matches: [] };
 
   const lines = [...new Set(text.split(/[\n,]+/).map((l) => l.trim()).filter(Boolean))].slice(0, 300);
   if (lines.length === 0) return { ok: false, message: 'Paste at least one handle or name.', matches: [] };

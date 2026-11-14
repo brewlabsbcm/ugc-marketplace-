@@ -1,5 +1,6 @@
 import 'server-only';
 import { recordSystemEvent } from '@/lib/health/events';
+import { inBackground } from '@/lib/background';
 import { ROUTES } from '@/lib/routes';
 import { siteOrigin } from '@/lib/siteUrl';
 import type { TeamUpdate } from '@/lib/teamUpdates';
@@ -47,7 +48,14 @@ export function slackPayload(update: TeamUpdate) {
  * creator's or brand's action; a post that doesn't go through shows in
  * System health. Resolves true when Slack took it.
  */
-export async function notifyTeam(update: TeamUpdate): Promise<boolean> {
+export function notifyTeam(update: TeamUpdate): Promise<void> {
+  inBackground('Slack update', () => postTeamUpdate(update));
+  return Promise.resolve();
+}
+
+/** Posts now and says whether Slack took it. notifyTeam is the one to use
+ *  from actions; this is for checks that need the answer (System health). */
+export async function postTeamUpdate(update: TeamUpdate): Promise<boolean> {
   const webhook = process.env.SLACK_UPDATES_WEBHOOK_URL?.trim();
   if (!webhook) {
     console.warn(`[team] SLACK_UPDATES_WEBHOOK_URL not set, skipping: ${update.title}`);

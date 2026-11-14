@@ -1,23 +1,26 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useTransition } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import FormField from '@/components/shared/FormField';
 import Button from '@/components/shared/Button';
 import { upsertPayoutDetails } from '@/app/actions/payout';
 import { payoutDetailsSchema, type PayoutDetailsInput } from '@/lib/schemas/payout';
+import { toast } from '@/lib/toast';
+import { useUnsavedChanges } from '@/lib/useUnsavedChanges';
 import type { PayoutDetails } from '@/lib/types';
-import fieldStyles from '@/components/shared/FormField.module.css';
 import styles from './creator.module.css';
 
+/** Saved numbers come back masked to their last four digits, so editing
+ *  means typing the full number again. */
 export default function PayoutDetailsForm({ existing }: { existing: PayoutDetails | null }) {
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [isPending, startTransition] = useTransition();
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    reset,
+    formState: { errors, isDirty },
   } = useForm<PayoutDetailsInput>({
     resolver: zodResolver(payoutDetailsSchema),
     mode: 'onTouched',
@@ -31,38 +34,35 @@ export default function PayoutDetailsForm({ existing }: { existing: PayoutDetail
         }
       : undefined,
   });
+  useUnsavedChanges(isDirty);
 
   const onSubmit = (values: PayoutDetailsInput) => {
-    setMessage(null);
     startTransition(async () => {
-      const result = await upsertPayoutDetails(values);
-      setMessage({ ok: result.ok, text: result.message });
+      const result = await toast.action(() => upsertPayoutDetails(values));
+      if (result?.ok) reset(values);
     });
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate>
-      <FormField label="Account holder name" error={errors.accountHolderName?.message} {...register('accountHolderName')} />
-
-      <div className={fieldStyles.duo} style={{ marginTop: '1rem' }}>
+    <form onSubmit={handleSubmit(onSubmit)} className={styles.formStack} noValidate>
+      <p className={styles.formIntro}>
+        BCN pays you directly, so we need these before your first payment. They are stored encrypted and shown back with
+        only the last four digits.
+      </p>
+      <FormField label="Account holder name" autoComplete="name" error={errors.accountHolderName?.message} {...register('accountHolderName')} />
+      <div className={styles.formRow}>
         <FormField label="Bank name" error={errors.bankName?.message} {...register('bankName')} />
-        <FormField label="Account number" error={errors.accountNumber?.message} {...register('accountNumber')} />
+        <FormField label="Account number" inputMode="numeric" autoComplete="off" error={errors.accountNumber?.message} {...register('accountNumber')} />
       </div>
-
-      <div className={fieldStyles.duo} style={{ marginTop: '1rem' }}>
-        <FormField label="IFSC code" error={errors.ifsc?.message} {...register('ifsc')} />
-        <FormField label="PAN number" error={errors.panNumber?.message} {...register('panNumber')} />
+      <div className={styles.formRow}>
+        <FormField label="IFSC code" autoComplete="off" error={errors.ifsc?.message} {...register('ifsc')} />
+        <FormField label="PAN number" autoComplete="off" error={errors.panNumber?.message} {...register('panNumber')} />
       </div>
-
-      {message && (
-        <p className={message.ok ? styles.authNoteOk : styles.authNoteError} style={{ marginTop: '1rem' }}>
-          {message.text}
-        </p>
-      )}
-
-      <Button type="submit" variant="primary" disabled={isPending} arrow>
-        {isPending ? 'Saving' : existing ? 'Update bank details' : 'Save bank details'}
-      </Button>
+      <div className={styles.formActions}>
+        <Button type="submit" variant="primary" disabled={isPending}>
+          {isPending ? 'Saving' : existing ? 'Update bank details' : 'Save bank details'}
+        </Button>
+      </div>
     </form>
   );
 }

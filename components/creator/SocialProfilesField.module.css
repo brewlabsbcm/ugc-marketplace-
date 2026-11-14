@@ -143,3 +143,32 @@
   background: var(--bcm-roast-hi);
   color: var(--bcm-accent);
 }
+
+.sub {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.subLabel {
+  font-size: 0.8rem;
+  color: var(--bcm-ash-dim);
+}
+
+.prefixed {
+  position: relative;
+  display: block;
+}
+
+.prefix {
+  position: absolute;
+  left: var(--space-4);
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--bcm-ash);
+  pointer-events: none;
+}
+
+.prefixed .input {
+  padding-left: calc(var(--space-4) + 1.1rem);
+}

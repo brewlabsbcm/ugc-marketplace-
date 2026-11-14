@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System health · blackcoffee network</title>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/proto.css">
+</head>
+<body data-page="admin-health">
+<div class="portal portal--admin">
+  <aside class="side">
+    <div><a class="logo" href="#">blackcoffee <b>network</b></a><span class="side__role">Admin · Owner</span></div>
+    <button class="searchbox"><i data-i="search"></i>Search<kbd>Ctrl K</kbd></button>
+    <nav>
+      <a class="navlink" href="#"><i data-i="home"></i>Dashboard</a><a class="navlink" href="admin-creators.html"><i data-i="users"></i>Creators<span class="count">4</span></a><a class="navlink" href="#"><i data-i="store"></i>Brands</a><a class="navlink" href="#"><i data-i="file"></i>Briefs</a><a class="navlink" href="#"><i data-i="inbox"></i>Inbox<span class="count">6</span></a><a class="navlink" href="admin-lists.html"><i data-i="settings"></i>Settings</a><a class="navlink" href="admin-health.html" aria-current="page"><i data-i="pulse"></i>System health</a>
+    </nav>
+    <div class="side__foot"><b>Dhruv</b><span class="faint">Owner</span></div>
+  </aside>
+  <header class="topbar"><button class="iconbtn" aria-label="Menu"><i data-i="menu"></i></button><a class="logo" href="#">blackcoffee <b>network</b></a><button class="iconbtn" aria-label="Search"><i data-i="search"></i></button></header>
+
+  <main class="main">
+    <div class="pagehead"><div><h1 class="title">System health</h1><p>Owners only. Every service, every handoff between BCN, brands and creators, and every error.</p></div>
+      <button class="btn btn--ghost btn--sm" data-toast="All checks ran" data-toast-desc="23 passed, 2 need attention, 0 failing."><i data-i="refresh"></i>Run checks now</button></div>
+
+    <section class="health-hero" data-note="1" data-build="custom" data-build-label="lib/health/run.ts: runs every check in parallel, 5s timeout each, cached 60s">
+      <span class="dot dot--warn"></span>
+      <div><p class="h2">Working, 2 things need attention</p><p class="small muted">Checked 12 seconds ago from Mumbai (bom1) · build cffec7c · refreshes every minute while open</p></div>
+    </section>
+
+    <h2 class="h2" style="margin: var(--s6) 0 var(--s3)">Services</h2>
+    <div class="hgrid" data-note="2" data-build="custom" data-build-label="Live probes: DB round trip, Auth health, Storage list, Resend domain API, Slack webhook config, rate limiter RPC, pg_cron last run">
+      <div class="card"><div class="check"><span class="dot"></span><span>Database<small>Round trip 38 ms · 17 of 17 security checks pass</small></span><span class="pill pill--ok">OK</span></div>
+        <div class="check"><span class="dot"></span><span>Logins (Supabase Auth)<small>Healthy · public sign-up off</small></span><span class="pill pill--ok">OK</span></div>
+        <div class="check"><span class="dot"></span><span>File storage<small>2 private buckets · signed links work</small></span><span class="pill pill--ok">OK</span></div></div>
+      <div class="card"><div class="check"><span class="dot"></span><span>Email (Resend)<small>Domain verified · 41 sent, 0 failed in 24 h</small></span><span class="pill pill--ok">OK</span></div>
+        <div class="check"><span class="dot dot--warn"></span><span>Slack updates<small>Webhook not set: the team gets no updates</small></span><span class="pill pill--warn">Check</span></div>
+        <div class="check"><span class="dot"></span><span>Daily clean-up job<small>Last ran 03:00 today</small></span><span class="pill pill--ok">OK</span></div></div>
+    </div>
+
+    <h2 class="h2" style="margin: var(--s6) 0 var(--s3)">Journeys between BCN, brands and creators</h2>
+    <div class="stack" data-note="3" data-build="custom" data-build-label="lib/health/journeys.ts: counts records stuck at each step longer than its time limit">
+      <div class="card"><div class="spread"><p class="h3">Creator joins</p><span class="pill pill--warn">90 stuck</span></div>
+        <div class="flow"><span>Applies</span><span>BCN reviews <small>&lt; 48 h</small></span><span>Approval email</span><span class="w">Sets password · 90 never did</span><span>Signs agreement</span></div>
+        <p class="small muted" style="margin-top: var(--s3)">90 imported creators have no login. 77 have no email on file. <a class="link" href="admin-creators.html">Invite them</a></p></div>
+      <div class="card"><div class="spread"><p class="h3">Brand joins</p><span class="pill pill--warn">3 stuck</span></div>
+        <div class="flow"><span>Signs up</span><span>BCN activates</span><span>Set-up email</span><span class="w">Sets password · 3 waiting</span><span>First brief</span></div></div>
+      <div class="card"><div class="spread"><p class="h3">Brief to campaign</p><span class="pill pill--ok">Flowing</span></div>
+        <div class="flow"><span>Brand sends</span><span>BCN reviews &lt; 1 day</span><span>Creators picked</span><span>Shared with brand</span></div></div>
+      <div class="card"><div class="spread"><p class="h3">Campaign delivery</p><span class="pill pill--warn">11 to pay</span></div>
+        <div class="flow"><span>Agreement</span><span>Product shipped</span><span>Video sent</span><span>BCN review &lt; 24 h</span><span>Brand approves</span><span>Completed</span><span class="w">Paid · 11 waiting</span></div></div>
+      <div class="card"><div class="spread"><p class="h3">Messages</p><span class="pill pill--ok">Answered</span></div>
+        <p class="small muted">Brand messages answered in 3 h on average this week. None waiting over a day.</p></div>
+    </div>
+
+    <h2 class="h2" style="margin: var(--s6) 0 var(--s3)">Who can see what</h2>
+    <div class="card" data-note="4" data-build="custom" data-build-label="Access probes: runs as anon, a test brand and a test creator against RLS, read-only">
+      <div class="check"><span class="dot"></span><span>A visitor who isn't logged in can't read briefs, creators or brands</span><span class="pill pill--ok">Pass</span></div>
+      <div class="check"><span class="dot"></span><span>A brand sees only its own briefs, and never creator pay or BCN notes</span><span class="pill pill--ok">Pass</span></div>
+      <div class="check"><span class="dot"></span><span>A creator sees only their own campaigns and payout details</span><span class="pill pill--ok">Pass</span></div>
+      <div class="check"><span class="dot"></span><span>Deactivated brands and creators can't log in</span><span class="pill pill--ok">Pass</span></div>
+      <div class="check"><span class="dot"></span><span>Admin sign-in codes are on · 6 sign-ins this week · 0 lockouts</span><span class="pill pill--ok">Pass</span></div>
+    </div>
+
+    <h2 class="h2" style="margin: var(--s6) 0 var(--s3)">Errors</h2>
+    <div class="card" data-note="5" data-build="native" data-build-label="HealthEvents: existing, adds page, user role and a link to the record">
+      <div class="check"><span class="dot dot--bad"></span><span>Form crashed in the browser (Safari) on /become-a-creator/apply<small>2 times · last 12:21 · fixed in build 4095ec0</small></span><button class="btn btn--quiet btn--sm" data-toast="Marked resolved">Resolve</button></div>
+      <div class="check"><span class="dot"></span><span>No server errors in the last 7 days</span><span></span></div>
+    </div>
+  </main>
+</div>
+<script src="assets/site.js"></script>
+<script src="assets/proto.js"></script>
+</body>
+</html>

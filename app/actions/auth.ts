@@ -1,12 +1,13 @@
 'use server';
 
 import { z } from 'zod';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { siteOrigin } from '@/lib/siteUrl';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { ROUTES } from '@/lib/routes';
+import { ROUTES, loginUrl } from '@/lib/routes';
+import { ROLE_HINT_COOKIE } from '@/lib/admin/session';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 const emailSchema = z.string().trim().toLowerCase().email("That email doesn't look right.");
@@ -28,44 +29,15 @@ function tooManyAttempts(retryAfterSeconds: number): ActionResult {
 }
 
 /**
- * Primary creator login — email + password, same shape as any normal app
- * login (see the 2026-09-14 correction in DECISIONS.md: creators used to
- * have no password and had to request a fresh magic link every single
- * time). Called directly from a click handler, not a <form action> — it
- * doesn't redirect itself, the caller navigates on success, since a server
- * action ending in redirect() breaks when invoked as a plain function.
- */
-export async function loginWithPassword(email: string, password: string): Promise<ActionResult> {
-  const ip = getClientIp(await headers());
-  const rateLimit = await checkRateLimit(`login:creator:${ip}`, 10, 600);
-  if (!rateLimit.allowed) return tooManyAttempts(rateLimit.retryAfterSeconds);
-
-  const parsedEmail = emailSchema.safeParse(email);
-  if (!parsedEmail.success) return { ok: false, message: parsedEmail.error.issues[0].message };
-  if (!password) return { ok: false, message: 'Enter your password.' };
-
-  const supabase = createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email: parsedEmail.data, password });
-  if (error) return { ok: false, message: 'Incorrect email or password.' };
-
-  return { ok: true, message: 'Signed in.' };
-}
-
-/**
- * Forgot-password: emails a recovery link (the only email-triggered sign-in
- * link left in the app — routine logins use a password now, not this).
- * Lands on /auth/callback same as the old magic link did, which then sends
- * them to /creator/reset-password to actually set the new one.
+ * Forgot password, for creators and brands. Emails a reset link that lands
+ * on /auth/callback, then /creator/reset-password, which sets the new one.
  *
- * Always reports success regardless of whether the email has an account, or
- * has one but isn't `approved` yet — matches `resetPasswordForEmail`'s own
- * behavior (it never reveals which emails are registered). An applicant's
- * auth account exists from the moment they apply (see app/actions/
- * application.ts), so without the status check below this would be a way
- * for an unapproved creator to set a password and log in, bypassing review
- * entirely — see DECISIONS.md 2026-09-16. The two skip cases return the
- * exact same success message as a real send so neither is distinguishable
- * from the outside.
+ * Always gives the same reply, whether or not the email has an account, so
+ * the form can't be used to find out who is registered. Only an approved
+ * creator or an active brand that has set a password before gets a link:
+ * an applicant has a login from the moment they apply, and without this an
+ * unapproved creator could set a password and skip review (DECISIONS.md
+ * 2026-09-16).
  */
 export async function sendPasswordResetLink(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
   const ip = getClientIp(await headers());
@@ -77,24 +49,32 @@ export async function sendPasswordResetLink(_prev: ActionResult | null, formData
     return { ok: false, message: parsed.error.issues[0].message };
   }
 
-  const genericSuccess: ActionResult = { ok: true, message: "If an account exists for that email, we've sent a reset link." };
+  const genericSuccess: ActionResult = {
+    ok: true,
+    message: 'If that email has an account, a reset link is on its way. It works once, for one hour. Check spam if it hasn’t arrived in a few minutes.',
+  };
 
   const admin = createAdminClient();
-  const { data: creator } = await admin.from('creators').select('status').eq('email', parsed.data).maybeSingle();
-  if (!creator || creator.status !== 'approved') return genericSuccess;
+  const [{ data: creator }, { data: brand }] = await Promise.all([
+    admin.from('creators').select('status').eq('email', parsed.data).maybeSingle(),
+    admin.from('brands').select('status, password_set_at').eq('contact_email', parsed.data).maybeSingle(),
+  ]);
+  const creatorCanReset = creator?.status === 'approved';
+  const brandCanReset = brand?.status === 'active' && Boolean(brand.password_set_at);
+  if (!creatorCanReset && !brandCanReset) return genericSuccess;
 
   const origin = await siteOrigin();
   const supabase = createClient();
 
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data, {
-    redirectTo: `${origin}/auth/callback?next=${ROUTES.creator.resetPassword}`,
+    redirectTo: `${origin}/auth/callback?next=${ROUTES.resetPassword}`,
   });
 
   if (error) {
     if (error.code === 'over_email_send_rate_limit' || error.code === 'over_request_rate_limit' || error.status === 429) {
       return { ok: false, message: 'Too many attempts. Wait a few minutes and try again.' };
     }
-    return { ok: false, message: 'Could not send that link. Try again in a bit.' };
+    return { ok: false, message: 'We couldn’t send the link just now. Try again in a minute.' };
   }
 
   return genericSuccess;
@@ -103,5 +83,6 @@ export async function sendPasswordResetLink(_prev: ActionResult | null, formData
 export async function signOut() {
   const supabase = createClient();
   await supabase.auth.signOut();
-  redirect(ROUTES.home);
+  (await cookies()).delete(ROLE_HINT_COOKIE);
+  redirect(loginUrl(undefined, 'signed_out'));
 }

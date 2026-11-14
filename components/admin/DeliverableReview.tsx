@@ -7,9 +7,10 @@ import { adminReviewDeliverable, markVideoBrandApproved } from '@/app/actions/br
 import type { Deliverable } from '@/lib/types';
 import { safeHref } from '@/lib/safeUrl';
 import styles from './admin.module.css';
+import { toast } from '@/lib/toast';
 
 const STATUS_TEXT: Record<Deliverable['status'], string> = {
-  pending_admin: 'Submitted — awaiting review',
+  pending_admin: 'Submitted, waiting for review',
   pending_brand: 'With the brand for final approval',
   approved: 'Approved',
   rejected: 'Rejected',
@@ -49,7 +50,7 @@ export default function DeliverableReview({
 
   if (!deliverable) {
     return (
-      <div className={styles.expandBody} style={{ marginTop: '0.4rem' }}>
+      <div className={`${styles.expandBody} u-mt-2`}>
         <p className={styles.muted}>Video: not submitted yet</p>
       </div>
     );
@@ -58,7 +59,8 @@ export default function DeliverableReview({
   const review = (decision: 'approved' | 'rejected') => {
     setError('');
     startTransition(async () => {
-      const result = await adminReviewDeliverable(deliverable.id, decision, feedback, brandId, briefId);
+      const result = await toast.action(() => adminReviewDeliverable(deliverable.id, decision, feedback, brandId, briefId));
+      if (!result) return;
       if (!result.ok) setError(result.message);
       else {
         setFeedback('');
@@ -68,9 +70,9 @@ export default function DeliverableReview({
   };
 
   return (
-    <div style={{ marginTop: '0.6rem' }}>
+    <div className="u-mt-3">
       <p className={styles.detailLabel}>
-        Video (rev {deliverable.revision}) — {STATUS_TEXT[deliverable.status]}
+        Video (version {deliverable.revision}) · {STATUS_TEXT[deliverable.status]}
       </p>
       <p className={styles.detailValue} style={{ marginBottom: '0.4rem', overflowWrap: 'anywhere' }}>
         {safeHref(deliverable.content) ? (
@@ -88,7 +90,7 @@ export default function DeliverableReview({
 
       {deliverable.status === 'pending_brand' && !suggestedFeedback && (
         <div className={styles.actions}>
-          <p className={styles.muted} style={{ margin: 0, flex: 1 }}>
+          <p className={`${styles.muted} u-m-0 u-flex-1`}>
             Waiting on the brand. It&rsquo;s in their Approvals; the creator is emailed once they approve it.
           </p>
           <Button
@@ -105,7 +107,8 @@ export default function DeliverableReview({
                 () =>
                   startTransition(async () => {
                     setError('');
-                    const result = await markVideoBrandApproved(deliverable.id, brandId, briefId);
+                    const result = await toast.action(() => markVideoBrandApproved(deliverable.id, brandId, briefId));
+                    if (!result) return;
                     if (!result.ok) setError(result.message);
                     else onReviewed?.();
                   })
@@ -120,8 +123,7 @@ export default function DeliverableReview({
       {(deliverable.status === 'pending_admin' || (deliverable.status === 'pending_brand' && suggestedFeedback)) && (
         <div className={styles.actions}>
           <input
-            className={styles.filterSelect}
-            style={{ flex: 1 }}
+            className={`${styles.filterSelect} u-flex-1`}
             placeholder="What to change, if asking for a reshoot"
             value={feedback}
             onChange={(e) => setFeedback(e.target.value)}

@@ -107,7 +107,7 @@ export default function AdminSearch() {
             </div>
             <ul className={styles.searchResults} role="listbox">
               {query.trim().length >= 2 && hits.length === 0 && !isPending && (
-                <li className={styles.muted} style={{ padding: '0.8rem' }}>
+                <li className={`${styles.muted} u-p-3`}>
                   Nothing found for &ldquo;{query.trim()}&rdquo;.
                 </li>
               )}

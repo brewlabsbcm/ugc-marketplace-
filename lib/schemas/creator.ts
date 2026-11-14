@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { httpUrl } from '@/lib/safeUrl';
 import { normaliseHandle, validateHandle } from '@/lib/social';
+import { phoneProblem } from '@/lib/phone';
 
 /**
  * Defined once, imported by both the application form and the server action
@@ -79,7 +80,10 @@ export const creatorApplicationSchema = z.object({
   phone: z
     .string()
     .trim()
-    .regex(/^\+?[0-9 ]{10,16}$/, 'Enter a valid phone number.'),
+    .superRefine((v, ctx) => {
+      const problem = phoneProblem(v);
+      if (problem) ctx.addIssue({ code: 'custom', message: problem });
+    }),
   email: z.string().trim().toLowerCase().email("That email doesn't look right."),
   gender: z.enum(GENDERS, { message: 'Choose one.' }),
   ageGroup: z.enum(AGE_GROUPS, { message: 'Choose your age group.' }),
@@ -102,7 +106,7 @@ export type CreatorApplicationInput = z.input<typeof creatorApplicationSchema>;
 
 export const creatorProfileSchema = z.object({
   bio: z.string().trim().max(600, 'Keep it under 600 characters.').default(''),
-  categoryId: z.string().uuid('Choose your category.'),
+  categoryIds: z.array(z.string().uuid()).min(1, 'Choose at least one category.'),
   contentStyles: z.array(z.string()).min(1, 'Choose at least one content style.'),
   languages: z.array(z.string()).min(1, 'Choose at least one language.'),
   socialProfiles: socialProfilesSchema,

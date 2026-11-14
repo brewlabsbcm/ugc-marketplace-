@@ -1,5 +1,7 @@
 import 'server-only';
 import { cookies, headers } from 'next/headers';
+import { after } from 'next/server';
+import { INVALID_LOGIN_MESSAGE } from '@/lib/auth/messages';
 import { getOwnerEmails, recordStaffSignIn, verifyStaffPassword } from '@/lib/admin/staff';
 import {
   ADMIN_CODE_COOKIE,
@@ -68,11 +70,14 @@ export async function signInAdmin(
 
   const byIp = await checkRateLimit(`login:admin:${ip}`, 12, 900);
   if (!byIp.allowed) return tooMany(byIp.retryAfterSeconds);
-  const byAccount = await checkRateLimit(`login:admin-account:${email}`, 15, 3600);
+  // Per account and IP together: a stranger guessing at an admin's email
+  // from elsewhere can't lock the real admin out (the emailed code is what
+  // stops a guessed password on its own).
+  const byAccount = await checkRateLimit(`login:admin-account:${email}:${ip}`, 15, 3600);
   if (!byAccount.allowed) return tooMany(byAccount.retryAfterSeconds);
 
-  // Same message for an unknown email and a wrong password.
-  if (!(await verifyStaffPassword(email, password))) return { ok: false, message: 'Invalid email or password.' };
+  // The same message as every other wrong login on /login.
+  if (!(await verifyStaffPassword(email, password))) return { ok: false, message: INVALID_LOGIN_MESSAGE };
 
   const jar = await cookies();
   if (emailCodesEnabled()) {
@@ -98,12 +103,14 @@ export async function signInAdmin(
   const session = await createAdminSessionToken(email);
   jar.set(ADMIN_SESSION_COOKIE, session, adminSessionCookieOptions());
 
-  await recordStaffSignIn(email).catch(() => undefined);
+  after(() => recordStaffSignIn(email).catch(() => undefined));
 
   // Every sign-in is emailed to all owners (never Slack), so one nobody made is noticed.
   const alert = adminSignInAlertEmail({ who: email, at: new Date(), ip, userAgent: headerList.get('user-agent') ?? 'Unknown' });
-  const owners = await getOwnerEmails().catch(() => [email]);
-  await Promise.all(owners.map((to) => sendEmail(to, alert.subject, alert.html, { internal: true }).catch(() => false)));
+  after(async () => {
+    const owners = await getOwnerEmails().catch(() => [email]);
+    await Promise.all(owners.map((to) => sendEmail(to, alert.subject, alert.html, { internal: true }).catch(() => false)));
+  });
 
   return { ok: true };
 }

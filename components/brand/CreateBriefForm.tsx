@@ -3,6 +3,10 @@
 import { useState, useTransition } from 'react';
 import { X } from 'lucide-react';
 import FormField from '@/components/shared/FormField';
+import MultiSelect from '@/components/shared/MultiSelect';
+import { toast } from '@/lib/toast';
+import { useDraft } from '@/lib/useDraft';
+import { useUnsavedChanges } from '@/lib/useUnsavedChanges';
 import Button from '@/components/shared/Button';
 import { useConfirm } from '@/components/shared/useConfirm';
 import {
@@ -101,12 +105,39 @@ export default function CreateBriefForm({
 
   const isDraft = !existing || existing.reviewStatus === 'draft';
 
-  const toggle = <T,>(set: Set<T>, value: T, update: (s: Set<T>) => void) => {
-    const next = new Set(set);
-    if (next.has(value)) next.delete(value);
-    else next.add(value);
-    update(next);
+  // What's typed is kept on this device until it's saved, so a reload or a
+  // dropped connection doesn't lose a half-written brief. (Files can't be
+  // kept this way; they're attached again after a reload.)
+  const draftValues = {
+    brandId, title, message, deliverables, creatorsNeeded, videosNeeded, maxBudget, estimatedPay,
+    contentFormats: Array.from(contentFormats), deadline, requiredPlatforms: Array.from(requiredPlatforms),
+    productNeeded, productDetails, productUnits, productReturn, links,
   };
+  const clearDraft = useDraft(
+    admin ? 'admin-brief-new' : existing ? `brief-${existing.id}` : 'brand-brief-new',
+    draftValues,
+    (d) => {
+      if (!d) return;
+      if (admin && d.brandId) setBrandId(d.brandId);
+      setTitle(d.title ?? '');
+      setMessage(d.message ?? '');
+      setDeliverables(d.deliverables ?? '');
+      setCreatorsNeeded(d.creatorsNeeded ?? '');
+      setVideosNeeded(d.videosNeeded ?? '');
+      setMaxBudget(d.maxBudget ?? '');
+      setEstimatedPay(d.estimatedPay ?? '');
+      setContentFormats(new Set(d.contentFormats ?? []));
+      setDeadline(d.deadline ?? '');
+      setRequiredPlatforms(new Set(d.requiredPlatforms ?? []));
+      setProductNeeded(Boolean(d.productNeeded));
+      setProductDetails(d.productDetails ?? '');
+      setProductUnits(d.productUnits ?? '');
+      setProductReturn(Boolean(d.productReturn));
+      setLinks(d.links ?? []);
+    }
+  );
+  const dirty = title.trim() !== (existing?.title ?? '') || message.trim() !== (existing?.message ?? '');
+  useUnsavedChanges(dirty && !isPending);
 
   const addLink = () => {
     const link = linkDraft.trim();
@@ -137,25 +168,36 @@ export default function CreateBriefForm({
   const save = (send: boolean) => {
     setError('');
     startTransition(async () => {
-      const result = admin
-        ? await createBrief({ brandId, ...input() })
-        : existing
-          ? await saveBrandBrief(existing.id, input(), send)
-          : await submitBriefAsBrand(input(), send);
-      if (!result.ok || !result.briefId) {
-        setError(result.message);
+      let result;
+      try {
+        result = admin
+          ? await createBrief({ brandId, ...input() })
+          : existing
+            ? await saveBrandBrief(existing.id, input(), send)
+            : await submitBriefAsBrand(input(), send);
+      } catch {
+        setError('We couldn’t reach the server. Your brief is still here; check your connection and try again.');
+        toast.failed();
         return;
       }
+      if (!result.ok || !result.briefId) {
+        setError(result.message);
+        toast.error('Your brief wasn’t saved', result.message);
+        return;
+      }
+      clearDraft();
       for (const file of newFiles) {
         const data = new FormData();
         data.set('briefId', result.briefId);
         data.set('file', file);
         const uploaded = admin ? await uploadBriefReferenceAsAdmin(data) : await uploadBriefReference(data);
         if (!uploaded.ok) {
-          setError(`Brief saved, but ${uploaded.message}`);
+          setError(`Your brief is saved, but a file didn’t attach: ${uploaded.message}`);
+          toast.warning('Brief saved, one file didn’t attach', uploaded.message);
           return;
         }
       }
+      toast.success(admin ? 'Brief created' : send ? 'Brief sent to BCN' : 'Draft saved');
       onDone(result.briefId, brandId || undefined);
     });
   };
@@ -167,7 +209,7 @@ export default function CreateBriefForm({
       : confirm(
           {
             title: `Create "${title.trim()}" for ${brandName}?`,
-            message: `It goes straight to Briefs → Active, and ${brandName} can see it in their portal. Nothing is published to creators until you do it from the brief.`,
+            message: `It goes straight to Briefs, Active, and ${brandName} can see it in their portal. Nothing is published to creators until you do it from the brief.`,
             confirmLabel: 'Create brief',
           },
           () => save(true)
@@ -197,23 +239,24 @@ export default function CreateBriefForm({
       },
       () =>
         startTransition(async () => {
-          const result = await deleteBrandDraft(existing.id);
-          if (!result.ok) setError(result.message);
-          else onDone();
+          const result = await toast.action(() => deleteBrandDraft(existing.id), 'Draft deleted');
+          if (result?.ok) {
+            clearDraft();
+            onDone();
+          }
         })
     );
 
   const removeSavedFile = (fileId: string) =>
     startTransition(async () => {
-      const result = await removeBriefReference(fileId);
-      if (!result.ok) setError(result.message);
-      else setSavedFiles((prev) => prev.filter((f) => f.id !== fileId));
+      const result = await toast.action(() => removeBriefReference(fileId), 'File removed');
+      if (result?.ok) setSavedFiles((prev) => prev.filter((f) => f.id !== fileId));
     });
 
   const fileCount = savedFiles.length + newFiles.length;
 
   return (
-    <div className={styles.editBrief} style={{ marginBottom: '1.4rem' }}>
+    <div className={`${styles.editBrief} u-mb-5`}>
       {existing?.returnNote && (
         <div className={styles.returnNote}>
           <strong>BCN sent this back with a few questions:</strong>
@@ -222,7 +265,7 @@ export default function CreateBriefForm({
         </div>
       )}
       {admin && (
-        <div className={styles.selectField} style={{ marginBottom: '1rem' }}>
+        <div className={`${styles.selectField} u-mb-4`}>
           <label className={styles.selectLabel} htmlFor="new-brief-brand">
             Brand
           </label>
@@ -242,13 +285,13 @@ export default function CreateBriefForm({
           </select>
         </div>
       )}
-      <div style={{ marginBottom: '1rem' }}>
+      <div className="u-mb-4">
         <FormField
           label="Brief title"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           disabled={isPending}
-          placeholder="e.g. Winter launch — 3 UGC videos"
+          placeholder="e.g. Winter launch, 3 UGC videos"
         />
       </div>
 
@@ -309,34 +352,29 @@ export default function CreateBriefForm({
           </div>
         </div>
         {Number(creatorsNeeded) > 0 && Number(videosNeeded) > 0 && (
-          <p className={styles.meta} style={{ marginBottom: '1rem' }}>
+          <p className={`${styles.meta} u-mb-4`}>
             {Number(creatorsNeeded) * Number(videosNeeded)} videos in total ({creatorsNeeded} creators × {videosNeeded} each)
           </p>
         )}
 
-        <span className={styles.filterLabel}>Preferred content format</span>
-        <div className={styles.checkboxList} style={{ marginTop: '0.5rem' }}>
-          {CONTENT_FORMATS.map((f) => (
-            <label key={f} className={styles.checkboxRow}>
-              <input type="checkbox" checked={contentFormats.has(f)} onChange={() => toggle(contentFormats, f, setContentFormats)} />
-              {CONTENT_FORMAT_LABELS[f]}
-            </label>
-          ))}
+        <div className={styles.formPair}>
+          <MultiSelect
+            label="Content formats"
+            placeholder="Any format"
+            options={CONTENT_FORMATS.map((f) => ({ value: f, label: CONTENT_FORMAT_LABELS[f] }))}
+            value={Array.from(contentFormats)}
+            onChange={(next) => setContentFormats(new Set(next as ContentFormat[]))}
+          />
+          <MultiSelect
+            label="Platforms it’s for"
+            placeholder="Any platform"
+            options={SOCIAL_PLATFORMS.map((p) => ({ value: p, label: PLATFORM_LABELS[p] }))}
+            value={Array.from(requiredPlatforms)}
+            onChange={(next) => setRequiredPlatforms(new Set(next as SocialPlatform[]))}
+          />
         </div>
 
-        <span className={styles.filterLabel} style={{ marginTop: '1rem', display: 'block' }}>
-          Required platform
-        </span>
-        <div className={styles.checkboxList} style={{ marginTop: '0.5rem' }}>
-          {SOCIAL_PLATFORMS.map((p) => (
-            <label key={p} className={styles.checkboxRow}>
-              <input type="checkbox" checked={requiredPlatforms.has(p)} onChange={() => toggle(requiredPlatforms, p, setRequiredPlatforms)} />
-              {PLATFORM_LABELS[p]}
-            </label>
-          ))}
-        </div>
-
-        <label className={styles.filterLabel} htmlFor="new-brief-deliverables" style={{ marginTop: '1rem', display: 'block' }}>
+        <label className={`${styles.filterLabel} u-mt-4 u-block`} htmlFor="new-brief-deliverables">
           Anything else about the deliverables
         </label>
         <textarea
@@ -357,7 +395,7 @@ export default function CreateBriefForm({
         </label>
         {productNeeded && (
           <>
-            <div className={styles.formGrid} style={{ marginTop: '0.8rem' }}>
+            <div className={`${styles.formGrid} u-mt-3`}>
               <FormField
                 label="Units you can send"
                 type="number"
@@ -368,7 +406,7 @@ export default function CreateBriefForm({
                 placeholder="e.g. 5"
               />
             </div>
-            <label className={styles.filterLabel} htmlFor="new-brief-product" style={{ marginTop: '0.8rem', display: 'block' }}>
+            <label className={`${styles.filterLabel} u-mt-3 u-block`} htmlFor="new-brief-product">
               What is the product?
             </label>
             <textarea
@@ -379,7 +417,7 @@ export default function CreateBriefForm({
               rows={2}
               placeholder="e.g. Winter moisturiser, 50 ml, one per creator. We ship from Mumbai."
             />
-            <label className={styles.checkboxRow} style={{ marginTop: '0.6rem' }}>
+            <label className={`${styles.checkboxRow} u-mt-3`}>
               <input type="checkbox" checked={productReturn} onChange={(e) => setProductReturn(e.target.checked)} />
               Creators send the product back after the shoot
             </label>
@@ -389,7 +427,7 @@ export default function CreateBriefForm({
 
       <fieldset className={styles.formGroup} disabled={isPending}>
         <legend className={styles.formGroupTitle}>References (optional)</legend>
-        <p className={styles.meta} style={{ marginBottom: '0.6rem' }}>
+        <p className={`${styles.meta} u-mb-3`}>
           Ads you like, your product page, a mood board, product photos. Up to {MAX_LINKS} links and {MAX_FILES} files.
         </p>
 
@@ -429,7 +467,7 @@ export default function CreateBriefForm({
         )}
 
         {fileCount > 0 && (
-          <ul className={styles.refList} style={{ marginTop: '0.8rem' }}>
+          <ul className={`${styles.refList} u-mt-3`}>
             {savedFiles.map((f) => (
               <li key={f.id}>
                 <a href={`/api/brief-references/${f.id}`} target="_blank" rel="noreferrer">
@@ -467,13 +505,13 @@ export default function CreateBriefForm({
         )}
       </fieldset>
 
-      <div style={{ maxWidth: '240px', marginTop: '1rem' }}>
+      <div className="u-maxw-xs u-mt-4">
         <FormField label="Deadline" type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} disabled={isPending} />
       </div>
 
       {error && <p className={styles.authNoteError}>{error}</p>}
 
-      <p className={styles.meta} style={{ marginTop: '1rem' }}>
+      <p className={`${styles.meta} u-mt-4`}>
         {admin
           ? 'Only the brand and title are required. The brand sees it in their portal once it is created.'
           : isDraft
@@ -481,7 +519,7 @@ export default function CreateBriefForm({
           : 'BCN has this brief and is reviewing it. Your changes go to them straight away.'}
       </p>
 
-      <div className={styles.actions} style={{ marginTop: '1rem' }}>
+      <div className={`${styles.actions} u-mt-4`}>
         {admin ? (
           <Button variant="primary" size="small" disabled={isPending} onClick={askCreate}>
             {isPending ? 'Creating' : 'Create brief'}

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Plus, X } from 'lucide-react';
-import { ADDITIONAL_PLATFORMS, handlePlaceholder, PRIMARY_PLATFORM } from '@/lib/social';
+import { ADDITIONAL_PLATFORMS, PRIMARY_PLATFORM } from '@/lib/social';
 import { PLATFORM_LABELS } from '@/lib/options';
 import { cx } from '@/lib/utils';
 import type { SocialPlatform } from '@/lib/types';
@@ -86,29 +86,42 @@ export default function SocialProfilesField({
             </div>
 
             <div className={cx(styles.inputs, isPrimary && styles.inputsPrimary)}>
-              <input
-                className={styles.input}
-                value={row.handle}
-                placeholder={handlePlaceholder(row.platform)}
-                aria-label={`${PLATFORM_LABELS[row.platform]} handle`}
-                onChange={(e) => setRow(index, { handle: e.target.value })}
-              />
+              <label className={styles.sub}>
+                <span className={styles.subLabel}>{row.platform === 'website' ? 'Link' : 'Handle or profile link'}</span>
+                <span className={styles.prefixed}>
+                  {row.platform !== 'website' && (
+                    <span className={styles.prefix} aria-hidden="true">
+                      @
+                    </span>
+                  )}
+                  <input
+                    className={styles.input}
+                    value={row.handle.replace(/^@/, '')}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    onChange={(e) => setRow(index, { handle: e.target.value })}
+                    aria-invalid={errors?.[index] ? true : undefined}
+                  />
+                </span>
+              </label>
 
               {isPrimary && (
-                <input
-                  className={cx(styles.input, styles.followers)}
-                  type="number"
-                  min={0}
-                  inputMode="numeric"
-                  value={row.followerCount ?? ''}
-                  placeholder="Followers"
-                  aria-label="Instagram follower count"
-                  onChange={(e) =>
-                    setRow(index, {
-                      followerCount: e.target.value === '' ? null : Number(e.target.value),
-                    })
-                  }
-                />
+                <label className={styles.sub}>
+                  <span className={styles.subLabel}>Followers</span>
+                  <input
+                    className={cx(styles.input, styles.followers)}
+                    type="number"
+                    min={0}
+                    inputMode="numeric"
+                    value={row.followerCount ?? ''}
+                    onChange={(e) =>
+                      setRow(index, {
+                        followerCount: e.target.value === '' ? null : Number(e.target.value),
+                      })
+                    }
+                  />
+                </label>
               )}
             </div>
 

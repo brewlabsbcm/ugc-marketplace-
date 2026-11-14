@@ -108,10 +108,6 @@ export function validateHandle(platform: SocialPlatform, handle: string): string
   return rule.pattern.test(handle) ? null : rule.hint;
 }
 
-export function handlePlaceholder(platform: SocialPlatform): string {
-  return RULES[platform].placeholder;
-}
-
 /** Instagram is always present and always first. */
 export const PRIMARY_PLATFORM: SocialPlatform = 'instagram';
 

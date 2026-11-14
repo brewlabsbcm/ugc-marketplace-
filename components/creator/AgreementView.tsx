@@ -12,6 +12,7 @@ import { agreementHref } from '@/lib/agreementLinks';
 import { formatDate } from '@/lib/utils';
 import type { CreatorJourney } from '@/lib/journeyStage';
 import styles from './creator.module.css';
+import { toast } from '@/lib/toast';
 
 /**
  * The per-brief campaign agreement (rate and deliverables for this one
@@ -53,7 +54,8 @@ export default function AgreementView({ briefId, journey }: { briefId: string; j
   const sendLink = () => {
     setError('');
     startTransition(async () => {
-      const result = await sendSignedAgreementLink(briefId, link);
+      const result = await toast.action(() => sendSignedAgreementLink(briefId, link));
+      if (!result) return;
       if (!result.ok) setError(result.message);
       else {
         setReplacing(false);
@@ -73,7 +75,8 @@ export default function AgreementView({ briefId, journey }: { briefId: string; j
     data.set('briefId', briefId);
     data.set('file', file);
     startTransition(async () => {
-      const result = await uploadSignedAgreement(data);
+      const result = await toast.action(() => uploadSignedAgreement(data));
+      if (!result) return;
       if (!result.ok) setError(result.message);
       else {
         setReplacing(false);

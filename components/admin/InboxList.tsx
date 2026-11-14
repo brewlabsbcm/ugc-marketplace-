@@ -61,7 +61,7 @@ export default function InboxList({ items }: { items: RankedInboxItem[] }) {
             );
           })}
         </nav>
-        <div className={styles.filterBar} style={{ marginBottom: 0 }}>
+        <div className={`${styles.filterBar} u-mb-0`}>
           {overdueCount > 0 && (
             <label className={styles.pickerRow} style={{ gridTemplateColumns: 'auto auto' }}>
               <input type="checkbox" checked={overdueOnly} onChange={(e) => setOverdueOnly(e.target.checked)} />
@@ -81,7 +81,7 @@ export default function InboxList({ items }: { items: RankedInboxItem[] }) {
 
       {visible.length === 0 && <p className={styles.muted}>Nothing matches this filter.</p>}
 
-      <div className={styles.card} style={{ padding: 0 }}>
+      <div className={`${styles.card} u-p-0`}>
         {visible.map((item) => (
           <Link key={item.key} href={item.href} className={styles.inboxRow} data-overdue={item.overdueDays > 0}>
             <div className={styles.inboxMain}>
@@ -97,7 +97,7 @@ export default function InboxList({ items }: { items: RankedInboxItem[] }) {
               ) : (
                 <span className={styles.muted}>{ageLabel(item.ageDays)}</span>
               )}
-              <span className={styles.inboxOpen}>Open →</span>
+              <span className={styles.inboxOpen}>Open</span>
             </div>
           </Link>
         ))}

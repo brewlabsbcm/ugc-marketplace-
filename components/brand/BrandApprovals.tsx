@@ -10,6 +10,7 @@ import type { BrandApprovalView } from '@/lib/data/approvals';
 import styles from './brand.module.css';
 import { safeHref } from '@/lib/safeUrl';
 import { samplePreview } from '@/lib/sampleLinks';
+import { toast } from '@/lib/toast';
 
 function ApprovalCard({ approval }: { approval: BrandApprovalView }) {
   const [note, setNote] = useState('');
@@ -20,7 +21,8 @@ function ApprovalCard({ approval }: { approval: BrandApprovalView }) {
   const respond = (decision: 'approved' | 'changes_requested') => {
     setError('');
     startTransition(async () => {
-      const result = await respondToApproval(approval.id, decision, note);
+      const result = await toast.action(() => respondToApproval(approval.id, decision, note));
+      if (!result) return;
       if (!result.ok) setError(result.message);
     });
   };
@@ -46,7 +48,7 @@ function ApprovalCard({ approval }: { approval: BrandApprovalView }) {
         </p>
 
         {approval.details && (
-          <p className={styles.meta} style={{ marginTop: '0.6rem' }}>
+          <p className={`${styles.meta} u-mt-3`}>
             {approval.details}
           </p>
         )}
@@ -102,7 +104,7 @@ function ApprovalCard({ approval }: { approval: BrandApprovalView }) {
           </>
         ) : (
           approval.brandNote && (
-            <p className={styles.meta} style={{ marginTop: '0.6rem' }}>
+            <p className={`${styles.meta} u-mt-3`}>
               Your note: &ldquo;{approval.brandNote}&rdquo;
             </p>
           )

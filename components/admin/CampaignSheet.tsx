@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState, useTransition, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
+import { useUrlState } from '@/lib/useUrlState';
 import { AlertTriangle, Download, Plus, Search, X } from 'lucide-react';
 import Button from '@/components/shared/Button';
 import { useConfirm } from '@/components/shared/useConfirm';
@@ -26,6 +26,7 @@ import {
 import { formatFollowers } from '@/lib/sampleLinks';
 import { cx, formatDate, formatINR } from '@/lib/utils';
 import styles from './admin.module.css';
+import { toast } from '@/lib/toast';
 
 export interface SheetRow {
   entry: ShortlistEntry;
@@ -109,13 +110,18 @@ export default function CampaignSheet({
   /** Open the add tools straight away (e.g. from an "N applied" link). */
   openAdd?: boolean;
 }) {
-  const router = useRouter();
   const [confirm, confirmDialog] = useConfirm();
   const [isPending, startTransition] = useTransition();
-  const [filter, setFilter] = useState<Filter>('all');
-  const [query, setQuery] = useState('');
+  // Filter, search and the open creator live in the address: refresh or
+  // Back keeps them.
+  const [view, setView] = useUrlState({ show: 'all', find: '', creator: '' });
+  const filter = view.show as Filter;
+  const setFilter = (next: Filter) => setView({ show: next });
+  const query = view.find;
+  const setQuery = (next: string) => setView({ find: next });
+  const openId = view.creator || null;
+  const setOpenId = (id: string | null) => setView({ creator: id ?? '' });
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(openAdd || applicants > 0 || shortlist.length === 0);
   const [notice, setNotice] = useState<{ ok: boolean; message: string } | null>(null);
 
@@ -163,9 +169,9 @@ export default function CampaignSheet({
 
   const run = (action: () => Promise<{ ok: boolean; message: string }>) =>
     startTransition(async () => {
-      const result = await action();
+      const result = await toast.action(() => action());
+      if (!result) return;
       setNotice(result);
-      router.refresh();
     });
 
   /** The quick steps run from the row; the rest open the creator's panel
@@ -287,7 +293,7 @@ export default function CampaignSheet({
       {adding ? (
         <div className={styles.addPanel}>
           <div className={styles.sectionHead}>
-            <p className={styles.cardTitle} style={{ marginBottom: 0 }}>
+            <p className={`${styles.cardTitle} u-mb-0`}>
               Add creators
             </p>
             {rows.length > 0 && (
@@ -297,7 +303,7 @@ export default function CampaignSheet({
             )}
           </div>
           {rows.length === 0 && (
-            <p className={styles.muted} style={{ marginBottom: '1rem' }}>
+            <p className={`${styles.muted} u-mb-4`}>
               No creators on this campaign yet. Add them below: each one gets a row in the sheet, and the row tells you
               what to do next.
             </p>
@@ -365,7 +371,6 @@ export default function CampaignSheet({
           onDone={(result) => {
             setNotice(result);
             if (result.ok) setSelected(new Set());
-            router.refresh();
           }}
         />
       )}
@@ -408,9 +413,8 @@ export default function CampaignSheet({
                   key={e.creatorId}
                   className={cx(styles.sheetRow, selected.has(e.creatorId) && styles.sheetRowSelected)}
                   data-who={stage.who}
-                  onClick={() => setOpenId(e.creatorId)}
                 >
-                  <td className={styles.sheetCheck} onClick={(ev) => ev.stopPropagation()}>
+                  <td className={styles.sheetCheck}>
                     <input
                       type="checkbox"
                       checked={selected.has(e.creatorId)}
@@ -419,7 +423,9 @@ export default function CampaignSheet({
                     />
                   </td>
                   <td>
-                    <span className={styles.name}>{e.fullName}</span>
+                    <button type="button" className={`${styles.name} ${styles.rowToggle}`} onClick={() => setOpenId(e.creatorId)}>
+                      {e.fullName}
+                    </button>
                     <span className={styles.sheetSub}>
                       {e.instagramHandle ? `@${e.instagramHandle}` : 'No Instagram'}
                       {e.instagramFollowers != null && ` · ${formatFollowers(e.instagramFollowers)}`}
@@ -439,7 +445,7 @@ export default function CampaignSheet({
                       </span>
                     )}
                   </td>
-                  <td onClick={(ev) => ev.stopPropagation()}>
+                  <td>
                     {stage.next ? (
                       <Button
                         variant={stage.who === 'bcn' ? 'primary' : 'ghost'}
@@ -523,7 +529,7 @@ export default function CampaignSheet({
                     ) : e.journey.videoDueDate && !e.journey.completedAt ? (
                       formatDate(e.journey.videoDueDate)
                     ) : (
-                      <span className={styles.muted}>—</span>
+                      <span className={styles.muted}>None</span>
                     )}
                   </td>
                   <td>
@@ -532,10 +538,10 @@ export default function CampaignSheet({
                     ) : e.tracking?.invoiceReceivedAt ? (
                       <span className={styles.muted}>Invoice in</span>
                     ) : (
-                      <span className={styles.muted}>—</span>
+                      <span className={styles.muted}>None</span>
                     )}
                   </td>
-                  <td onClick={(ev) => ev.stopPropagation()}>
+                  <td>
                     <Button variant="ghost" size="small" onClick={() => setOpenId(e.creatorId)}>
                       Open
                     </Button>

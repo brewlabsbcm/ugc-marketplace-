@@ -80,7 +80,7 @@ export function briefColumns(showBrand: boolean): Column<BriefWithBrand | (Brief
         b.tracker.who.bcn > 0 ? (
           <span className={styles.pendingBadge}>{b.tracker.who.bcn}</span>
         ) : (
-          <span className={styles.muted}>—</span>
+          <span className={styles.muted}>None</span>
         ),
     },
     {
@@ -91,7 +91,7 @@ export function briefColumns(showBrand: boolean): Column<BriefWithBrand | (Brief
         ) : b.tracker.nextDue ? (
           formatDate(b.tracker.nextDue)
         ) : (
-          <span className={styles.muted}>—</span>
+          <span className={styles.muted}>None</span>
         ),
     },
     {
@@ -103,7 +103,7 @@ export function briefColumns(showBrand: boolean): Column<BriefWithBrand | (Brief
             <span className={styles.sheetSub}>{formatINR(b.tracker.paid)} paid</span>
           </span>
         ) : (
-          <span className={styles.muted}>—</span>
+          <span className={styles.muted}>None</span>
         ),
     },
     {
@@ -170,7 +170,7 @@ export default function BriefsList({
             );
           })}
         </nav>
-        <span className={styles.filterBar} style={{ marginBottom: 0 }}>
+        <span className={`${styles.filterBar} u-mb-0`}>
           <Link
             href={href(tab, !mine)}
             className={cx(styles.filterTab, mine && styles.filterTabActive)}

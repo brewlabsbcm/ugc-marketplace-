@@ -1,13 +1,13 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import { Mail, MessageSquareText, Activity } from 'lucide-react';
 import Button from '@/components/shared/Button';
 import { addBriefNote } from '@/app/actions/brief';
 import type { TimelineEntry } from '@/lib/data/operations';
 import { cx } from '@/lib/utils';
 import styles from './admin.module.css';
+import { toast } from '@/lib/toast';
 
 const FILTERS = [
   { key: 'all', label: 'All' },
@@ -33,7 +33,6 @@ export default function BriefTimeline({
   brandId: string;
   entries: TimelineEntry[];
 }) {
-  const router = useRouter();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['key']>('all');
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
@@ -42,11 +41,11 @@ export default function BriefTimeline({
   const add = () => {
     setError('');
     startTransition(async () => {
-      const result = await addBriefNote(briefId, brandId, note);
+      const result = await toast.action(() => addBriefNote(briefId, brandId, note));
+      if (!result) return;
       if (!result.ok) setError(result.message);
       else {
         setNote('');
-        router.refresh();
       }
     });
   };
@@ -66,7 +65,7 @@ export default function BriefTimeline({
           disabled={isPending}
         />
         {error && <p className={styles.queueError}>{error}</p>}
-        <div className={styles.actions} style={{ marginTop: '0.6rem' }}>
+        <div className={`${styles.actions} u-mt-3`}>
           <Button variant="secondary" size="small" disabled={isPending || !note.trim()} onClick={add}>
             {isPending ? 'Adding' : 'Add note'}
           </Button>
@@ -75,7 +74,7 @@ export default function BriefTimeline({
 
       <div className={styles.card}>
         <div className={styles.sectionHead}>
-          <p className={styles.cardTitle} style={{ marginBottom: 0 }}>
+          <p className={`${styles.cardTitle} u-mb-0`}>
             Timeline
           </p>
           <nav className={styles.filterTabs} aria-label="Show">

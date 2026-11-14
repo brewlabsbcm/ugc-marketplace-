@@ -1,12 +1,14 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
+import { inBackground } from '@/lib/background';
 
 /**
  * A brief's timeline (migration 0042, `brief_events`): what happened, who
  * did it, and BCN's internal notes, shown on the brief's Timeline tab.
- * Logging never blocks or fails the action it describes: before the
- * migration is applied, or if the insert fails, it's skipped quietly.
+ * Logging never blocks or fails the action it describes: it's written
+ * after the response, and before the migration is applied, or if the
+ * insert fails, it's skipped quietly.
  */
 export async function logBriefEvent(event: {
   briefId: string;
@@ -16,6 +18,11 @@ export async function logBriefEvent(event: {
   creatorId?: string | null;
   kind?: 'activity' | 'note';
 }): Promise<void> {
+  inBackground('brief event', () => writeBriefEvent(event));
+  return Promise.resolve();
+}
+
+async function writeBriefEvent(event: Parameters<typeof logBriefEvent>[0]): Promise<void> {
   try {
     const { error } = await createAdminClient()
       .from('brief_events')

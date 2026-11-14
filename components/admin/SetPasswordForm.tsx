@@ -19,7 +19,7 @@ export default function SetPasswordForm({ token }: { token: string }) {
     return (
       <div className={styles.authForm}>
         <p className={styles.authNoteOk}>{result.message}</p>
-        <Button href={ROUTES.admin.login} variant="primary" block arrow>
+        <Button href={ROUTES.login} variant="primary" block arrow>
           Sign in
         </Button>
       </div>

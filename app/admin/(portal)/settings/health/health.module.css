@@ -1,0 +1,110 @@
+.summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+  padding: var(--space-5);
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius-lg);
+  background: var(--bcm-roast);
+}
+
+.summary[data-status='warning'] {
+  border-color: color-mix(in srgb, var(--status-warning) 45%, transparent);
+}
+
+.summary[data-status='error'] {
+  border-color: color-mix(in srgb, var(--status-danger) 55%, transparent);
+}
+
+.dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-full);
+  background: var(--status-success);
+  box-shadow: 0 0 0 6px var(--status-success-wash);
+}
+
+.dot[data-status='warning'] {
+  background: var(--status-warning);
+  box-shadow: 0 0 0 6px var(--status-warning-wash);
+}
+
+.dot[data-status='error'] {
+  background: var(--status-danger);
+  box-shadow: 0 0 0 6px var(--status-danger-wash);
+}
+
+.headline {
+  font-family: var(--lp-font-display, var(--font-display));
+  font-size: var(--step-2);
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.summaryText {
+  margin-top: var(--space-1);
+  color: var(--bcm-ash);
+  font-size: var(--step--1);
+}
+
+.section {
+  margin-bottom: var(--space-7);
+}
+
+.sectionTitle {
+  font-size: var(--step-0);
+  font-weight: 600;
+  color: var(--bcm-crema);
+}
+
+.sectionSub {
+  margin: var(--space-1) 0 var(--space-4);
+  color: var(--bcm-ash);
+  font-size: var(--step--1);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: var(--space-4);
+}
+
+.grid > section {
+  margin-bottom: 0;
+}
+
+.cardTitle {
+  font-size: var(--step-0);
+  font-weight: 600;
+}
+
+.checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.check {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--bcm-line);
+}
+
+.checkLabel {
+  color: var(--bcm-crema);
+  font-size: var(--step--1);
+  font-weight: 500;
+}
+
+.checkDetail {
+  margin-top: 2px;
+  color: var(--bcm-ash);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}

@@ -61,7 +61,7 @@ export default function BriefSummary({
   return (
     <div className={styles.card}>
       <div className={styles.sectionHead}>
-        <span className={styles.filterBar} style={{ marginBottom: 0 }}>
+        <span className={`${styles.filterBar} u-mb-0`}>
           <CampaignPhasePill phase={phase} inFindWork={brief.open_for_applications} />
           <span className={styles.muted}>
             {working} creator{working === 1 ? '' : 's'} confirmed
@@ -76,7 +76,7 @@ export default function BriefSummary({
             )}
           </span>
         </span>
-        <span className={styles.filterBar} style={{ marginBottom: 0 }}>
+        <span className={`${styles.filterBar} u-mb-0`}>
           <span className={styles.muted}>Owner</span>
           <BriefOwnerSelect briefId={brief.id} brandId={brief.brand_id} owner={brief.owner_email} admins={admins} />
         </span>
@@ -94,23 +94,23 @@ export default function BriefSummary({
         ))}
         <div className={styles.summaryCell} data-hot={overdue > 0}>
           <span className={styles.summaryLabel}>Next video due</span>
-          <span className={styles.summaryValue} style={{ fontSize: 'var(--step-0)' }}>
-            {nextDue ? formatDate(nextDue) : '—'}
+          <span className={`${styles.summaryValue} u-text-0`}>
+            {nextDue ? formatDate(nextDue) : 'Not set'}
             {overdue > 0 && <span className={styles.overdueBadge} style={{ marginLeft: '0.4rem' }}>{overdue} late</span>}
           </span>
         </div>
         <div className={styles.summaryCell}>
           <span className={styles.summaryLabel}>Creator pay</span>
-          <span className={styles.summaryValue} style={{ fontSize: 'var(--step-0)' }}>
-            {pay ? formatINR(pay) : '—'}
+          <span className={`${styles.summaryValue} u-text-0`}>
+            {pay ? formatINR(pay) : 'Not set'}
             {pay > 0 && <span className={styles.sheetSub}>{formatINR(paid)} paid</span>}
           </span>
         </div>
         {productNeeded && (
           <div className={styles.summaryCell}>
             <span className={styles.summaryLabel}>Product cost</span>
-            <span className={styles.summaryValue} style={{ fontSize: 'var(--step-0)' }}>
-              {products ? formatINR(products) : '—'}
+            <span className={`${styles.summaryValue} u-text-0`}>
+              {products ? formatINR(products) : 'Not set'}
             </span>
           </div>
         )}

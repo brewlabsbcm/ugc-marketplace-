@@ -2,7 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
-import { getCurrentCreator } from '@/lib/data/creator';
+import { getApprovedCreator } from '@/lib/auth/current';
+import { SESSION_ENDED_MESSAGE } from '@/lib/auth/messages';
 import { logBriefEvent } from '@/lib/activity';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { creatorAppliedUpdate } from '@/lib/teamUpdates';
@@ -17,9 +18,8 @@ import type { ActionResult } from '@/app/actions/auth';
  * just for a clean error message, not the real boundary.
  */
 export async function applyToOpportunity(briefId: string, message?: string): Promise<ActionResult> {
-  const creator = await getCurrentCreator();
-  if (!creator) return { ok: false, message: 'Your session has expired — please log in again.' };
-  if (creator.status !== 'approved') return { ok: false, message: 'Only approved creators can apply.' };
+  const creator = await getApprovedCreator();
+  if (!creator) return { ok: false, message: SESSION_ENDED_MESSAGE };
 
   const supabase = createClient();
   const { error } = await supabase.from('brief_applications').insert({
@@ -30,7 +30,7 @@ export async function applyToOpportunity(briefId: string, message?: string): Pro
 
   if (error) {
     if (error.code === '23505') return { ok: false, message: "You've already applied to this one." };
-    return { ok: false, message: 'Could not submit your application — please try again.' };
+    return { ok: false, message: 'We couldn’t send your application. Try again.' };
   }
 
   await logBriefEvent({ briefId, creatorId: creator.id, actor: creator.full_name, summary: `${creator.full_name} applied through Find work` });
@@ -40,5 +40,5 @@ export async function applyToOpportunity(briefId: string, message?: string): Pro
   );
 
   revalidatePath(ROUTES.creator.opportunities);
-  return { ok: true, message: 'Applied — BCN will follow up if you’re shortlisted.' };
+  return { ok: true, message: 'Applied. BCN will let you know if the brand picks you.' };
 }

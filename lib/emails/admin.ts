@@ -1,22 +1,7 @@
-/** Same wrap shape as the other files in lib/emails, kept as its own copy
- *  like they are. */
+import { escapeHtml } from './escape';
+import { emailLayout } from './layout';
 function wrap(bodyHtml: string): string {
-  return `
-    <div style="font-family:-apple-system,Helvetica,Arial,sans-serif;max-width:480px;margin:0 auto;padding:32px 20px;color:#1a1a1a;">
-      <p style="font-size:13px;letter-spacing:0.04em;text-transform:uppercase;color:#8a8a8a;margin:0 0 24px;">blackcoffee. UGC</p>
-      ${bodyHtml}
-      <p style="margin:32px 0 0;font-size:13px;color:#8a8a8a;">— BCN</p>
-    </div>
-  `;
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+  return emailLayout({ body: bodyHtml });
 }
 
 /** Sent when an owner adds someone to the admin team (app/actions/staff.ts). */

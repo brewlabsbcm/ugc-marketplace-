@@ -1,6 +1,6 @@
 /** Campaign agreement files: BCN's agreement PDF, or the creator's signed
  *  copy (lib/agreements.ts holds the server side). */
-export type AgreementKind = 'agreement' | 'signed';
+export type AgreementKind = 'agreement' | 'signed' | 'invoice';
 
 /**
  * A creator can send their signed copy as a link (Drive, an e-sign site)

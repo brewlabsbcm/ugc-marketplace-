@@ -1,7 +1,6 @@
 'use client';
 
 import { useId, useMemo, useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import { Search } from 'lucide-react';
 import Button from '@/components/shared/Button';
 import BrandAvatar from '@/components/shared/BrandAvatar';
@@ -15,6 +14,7 @@ import type { CreatorRow } from '@/lib/data/admin';
 import type { ShortlistEntry } from '@/lib/journeyStage';
 import type { Category, BriefDecision } from '@/lib/types';
 import styles from './admin.module.css';
+import { toast } from '@/lib/toast';
 
 const DECISION_LABEL: Record<BriefDecision, string> = {
   pending: 'Pending',
@@ -69,7 +69,6 @@ export default function ShortlistPicker({
    *  sheet itself, so the list of them here is left out. */
   compact?: boolean;
 }) {
-  const router = useRouter();
   const listId = useId();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
@@ -140,7 +139,6 @@ export default function ShortlistPicker({
             setNotice(result.message);
             setSelected(new Set());
             setQuery('');
-            router.refresh();
           }
         });
       }
@@ -160,11 +158,11 @@ export default function ShortlistPicker({
         setError('');
         setNotice('');
         startTransition(async () => {
-          const result = await closeAndDeclineRest(briefId, brandId);
+          const result = await toast.action(() => closeAndDeclineRest(briefId, brandId));
+          if (!result) return;
           if (!result.ok) setError(result.message);
           else {
             setNotice(result.message);
-            router.refresh();
           }
         });
       }
@@ -212,7 +210,8 @@ export default function ShortlistPicker({
     setNotice('');
     setBusyId(creator.id);
     startTransition(async () => {
-      const result = await addToShortlist(briefId, brandId, creator.id);
+      const result = await toast.action(() => addToShortlist(briefId, brandId, creator.id));
+      if (!result) return;
       setBusyId(null);
       setPreviewing(null);
       if (!result.ok) setError(result.message);
@@ -220,7 +219,6 @@ export default function ShortlistPicker({
         setNotice(result.message);
         setQuery('');
         setActive(0);
-        router.refresh();
       }
     });
   };
@@ -230,12 +228,12 @@ export default function ShortlistPicker({
     setNotice('');
     setBusyId(entry.creatorId);
     startTransition(async () => {
-      const result = await removeFromShortlist(briefId, brandId, entry.creatorId);
+      const result = await toast.action(() => removeFromShortlist(briefId, brandId, entry.creatorId));
+      if (!result) return;
       setBusyId(null);
       if (!result.ok) setError(result.message);
       else {
         setNotice(`${entry.fullName}: ${result.message.toLowerCase()}`);
-        router.refresh();
       }
     });
   };
@@ -260,7 +258,7 @@ export default function ShortlistPicker({
   return (
     <div className={styles.card}>
       <div className={styles.sectionHead}>
-        <p className={styles.cardTitle} style={{ marginBottom: 0 }}>
+        <p className={`${styles.cardTitle} u-mb-0`}>
           {compact ? 'Search by name' : `Shortlist · ${shortlist.length} creator${shortlist.length === 1 ? '' : 's'}`}
         </p>
         {creatorsNeeded !== null && (
@@ -327,7 +325,7 @@ export default function ShortlistPicker({
       {(terms.length > 0 || browsing) && (
         <ul id={listId} role="listbox" className={styles.pickResults}>
           {shown.length === 0 && (
-            <li className={styles.muted} style={{ padding: '0.6rem' }}>
+            <li className={`${styles.muted} u-p-2`}>
               No approved creator matches{terms.length > 0 ? ` "${query.trim()}"` : ' in this category'} who isn&rsquo;t
               already on this brief.
             </li>
@@ -412,14 +410,14 @@ export default function ShortlistPicker({
       )}
 
       {terms.length === 0 && !browsing && (
-        <p className={styles.muted} style={{ marginTop: '0.6rem' }}>
+        <p className={`${styles.muted} u-mt-3`}>
           {available} approved creator{available === 1 ? '' : 's'} can be added. Click (or Enter) to select several,
           then add them together; each is emailed. Pick a category to browse instead.
         </p>
       )}
 
-      {error && <p className={styles.queueError} style={{ marginTop: '0.8rem' }}>{error}</p>}
-      {notice && !error && <p className={styles.authNoteOk} style={{ marginTop: '0.8rem' }}>{notice}</p>}
+      {error && <p className={`${styles.queueError} u-mt-3`}>{error}</p>}
+      {notice && !error && <p className={`${styles.authNoteOk} u-mt-3`}>{notice}</p>}
 
       {!compact && (
       <div className={styles.pickOnBrief}>

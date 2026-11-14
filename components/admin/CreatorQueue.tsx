@@ -12,6 +12,7 @@ import { formatDate } from '@/lib/utils';
 import { ROUTES } from '@/lib/routes';
 import type { CreatorRow } from '@/lib/data/admin';
 import styles from './admin.module.css';
+import { toast } from '@/lib/toast';
 
 export default function CreatorQueue({ rows }: { rows: CreatorRow[] }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -20,11 +21,55 @@ export default function CreatorQueue({ rows }: { rows: CreatorRow[] }) {
   const [confirm, confirmDialog] = useConfirm();
 
   const visible = rows.filter((c) => c.status === 'applied' || c.status === 'in_review');
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const chosen = visible.filter((c) => selected.has(c.id));
+  const toggle = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  // Several at once: one confirm, then each in turn, one toast at the end.
+  const reviewMany = (status: 'approved' | 'rejected') =>
+    confirm(
+      status === 'approved'
+        ? {
+            title: `Approve ${chosen.length} creator${chosen.length === 1 ? '' : 's'}?`,
+            message: 'Each is emailed a link to set their password and open their portal.',
+            confirmLabel: `Approve ${chosen.length}`,
+          }
+        : {
+            title: `Reject ${chosen.length} application${chosen.length === 1 ? '' : 's'}?`,
+            message: 'They aren’t emailed. Their login is turned off.',
+            confirmLabel: `Reject ${chosen.length}`,
+            danger: true,
+          },
+      () =>
+        startTransition(async () => {
+          let done = 0;
+          const failed: string[] = [];
+          for (const c of chosen) {
+            try {
+              const result = await reviewCreator(c.id, status);
+              if (result.ok) done += 1;
+              else failed.push(c.full_name);
+            } catch {
+              failed.push(c.full_name);
+            }
+          }
+          setSelected(new Set());
+          if (failed.length === 0) toast.success(`${status === 'approved' ? 'Approved' : 'Rejected'} ${done}`);
+          else toast.warning(`${done} done, ${failed.length} didn’t go through`, failed.slice(0, 3).join(', '));
+        })
+    );
 
   const review = (id: string, status: 'in_review' | 'approved' | 'rejected') => {
     setError('');
     startTransition(async () => {
-      const result = await reviewCreator(id, status);
+      const result = await toast.action(() => reviewCreator(id, status));
+      if (!result) return;
       if (!result.ok) setError(result.message);
     });
   };
@@ -40,14 +85,20 @@ export default function CreatorQueue({ rows }: { rows: CreatorRow[] }) {
           }
         : {
             title: `Reject ${c.full_name}?`,
-            message: `${c.full_name} is emailed that their application wasn't accepted.`,
-            confirmLabel: 'Reject and email them',
+            message: `${c.full_name} isn’t emailed. Their login is turned off; you can approve them later.`,
+            confirmLabel: 'Reject',
             danger: true,
           },
       () => review(c.id, status)
     );
 
   const columns: Column<CreatorRow>[] = [
+    {
+      header: 'Select',
+      cell: (c) => (
+        <input type="checkbox" checked={selected.has(c.id)} onChange={() => toggle(c.id)} aria-label={`Select ${c.full_name}`} />
+      ),
+    },
     { header: 'Creator', cell: (c) => <span className={styles.name}>{c.full_name}</span> },
     { header: 'Category', cell: (c) => c.categories.map((cat) => cat.label).join(', ') || 'None' },
     { header: 'Submitted', cell: (c) => formatDate(c.created_at) },
@@ -59,7 +110,7 @@ export default function CreatorQueue({ rows }: { rows: CreatorRow[] }) {
     {
       header: 'Action',
       cell: (c) => (
-        <div className={styles.actions} onClick={(e) => e.stopPropagation()}>
+        <div className={styles.actions}>
           <Button variant="secondary" size="small" disabled={isPending} onClick={() => ask(c, 'approved')}>
             Approve
           </Button>
@@ -78,13 +129,27 @@ export default function CreatorQueue({ rows }: { rows: CreatorRow[] }) {
     <div>
       {error && <p className={styles.queueError}>{error}</p>}
       {confirmDialog}
+      {chosen.length > 0 && (
+        <div className={styles.bulkBar} role="region" aria-label="Selected applicants">
+          <span>{chosen.length} selected</span>
+          <Button size="small" disabled={isPending} onClick={() => reviewMany('approved')}>
+            Approve {chosen.length}
+          </Button>
+          <Button size="small" variant="ghost" disabled={isPending} onClick={() => reviewMany('rejected')}>
+            Reject {chosen.length}
+          </Button>
+          <Button size="small" variant="ghost" onClick={() => setSelected(new Set())}>
+            Clear
+          </Button>
+        </div>
+      )}
 
       <DataTable
         columns={columns}
         rows={visible}
         expandedId={expandedId}
         onToggleExpand={(id) => setExpandedId(expandedId === id ? null : id)}
-        emptyLabel="Nothing here."
+        emptyLabel="No applications waiting. New applicants show up here as soon as they apply."
         renderExpanded={(c) => (
           <div className={styles.expandBody}>
             <div>

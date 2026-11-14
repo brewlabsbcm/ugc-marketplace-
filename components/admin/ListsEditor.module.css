@@ -1,0 +1,150 @@
+.card {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius-lg);
+  background: var(--bcm-roast);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.title {
+  font-size: var(--step-0);
+  font-weight: 600;
+  color: var(--bcm-crema);
+}
+
+.description {
+  margin-top: var(--space-1);
+  max-width: 60ch;
+  color: var(--bcm-ash);
+  font-size: var(--step--1);
+}
+
+.count {
+  color: var(--bcm-ash-dim);
+  font-size: var(--step--1);
+  font-variant-numeric: tabular-nums;
+}
+
+.items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 48px;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+}
+
+.item + .item {
+  border-top: 1px solid var(--bcm-line);
+}
+
+.itemHidden .label {
+  color: var(--bcm-ash-dim);
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+  color: var(--bcm-crema);
+  font-size: var(--step--1);
+  font-family: var(--font-indic), inherit;
+  overflow-wrap: anywhere;
+}
+
+.hiddenTag,
+.usage {
+  flex: none;
+  color: var(--bcm-ash-dim);
+  font-size: 0.78rem;
+}
+
+.hiddenTag {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius);
+  background: var(--bcm-line);
+}
+
+.controls {
+  flex: none;
+  display: flex;
+  gap: 2px;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius);
+  color: var(--bcm-ash);
+}
+
+.icon:hover:not(:disabled) {
+  color: var(--bcm-crema);
+  background: var(--bcm-roast-hi);
+}
+
+.icon:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.renameForm,
+.addForm {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.input {
+  flex: 1 1 200px;
+  min-height: 40px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--bcm-line-strong);
+  border-radius: var(--radius);
+  background: var(--bcm-black);
+  color: var(--bcm-crema);
+  font-size: var(--step--1);
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--bcm-accent);
+}
+
+.empty,
+.unavailable {
+  padding: var(--space-4);
+  color: var(--bcm-ash);
+  font-size: var(--step--1);
+}
+
+@media (max-width: 560px) {
+  .item {
+    flex-wrap: wrap;
+  }
+  .usage {
+    order: 3;
+  }
+  .controls {
+    margin-left: auto;
+  }
+}

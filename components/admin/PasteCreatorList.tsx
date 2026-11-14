@@ -1,12 +1,12 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import Button from '@/components/shared/Button';
 import { useConfirm } from '@/components/shared/useConfirm';
 import { addManyToShortlist } from '@/app/actions/brief';
 import { matchCreatorList, type ListMatch } from '@/app/actions/tracker';
 import styles from './admin.module.css';
+import { toast } from '@/lib/toast';
 
 /**
  * A whole roster at once: paste a column from a sheet (Instagram handles,
@@ -15,7 +15,6 @@ import styles from './admin.module.css';
  * listed, so they can be added to the creator database first.
  */
 export default function PasteCreatorList({ briefId, brandId }: { briefId: string; brandId: string }) {
-  const router = useRouter();
   const [confirm, confirmDialog] = useConfirm();
   const [isPending, startTransition] = useTransition();
   const [text, setText] = useState('');
@@ -29,7 +28,8 @@ export default function PasteCreatorList({ briefId, brandId }: { briefId: string
   const find = () =>
     startTransition(async () => {
       setNote(null);
-      const result = await matchCreatorList(briefId, text);
+      const result = await toast.action(() => matchCreatorList(briefId, text));
+      if (!result) return;
       setMatches(result.ok ? result.matches : null);
       if (!result.ok) setNote(result);
     });
@@ -44,12 +44,12 @@ export default function PasteCreatorList({ briefId, brandId }: { briefId: string
       () =>
         startTransition(async () => {
           const ids = [...new Set(toAdd.map((m) => m.creatorId!))];
-          const result = await addManyToShortlist(briefId, brandId, ids);
+          const result = await toast.action(() => addManyToShortlist(briefId, brandId, ids));
+          if (!result) return;
           setNote(result);
           if (result.ok) {
             setText('');
             setMatches(null);
-            router.refresh();
           }
         })
     );
@@ -58,7 +58,7 @@ export default function PasteCreatorList({ briefId, brandId }: { briefId: string
     <div className={styles.card}>
       {confirmDialog}
       <p className={styles.cardTitle}>Paste a list</p>
-      <p className={styles.muted} style={{ marginBottom: '0.8rem' }}>
+      <p className={`${styles.muted} u-mb-3`}>
         Copy a column of Instagram handles, profile links or full names from a sheet, one per line.
       </p>
       <textarea
@@ -72,7 +72,7 @@ export default function PasteCreatorList({ briefId, brandId }: { briefId: string
         }}
         aria-label="Creators to add, one per line"
       />
-      <span className={styles.ctaGroup} style={{ marginTop: '0.6rem' }}>
+      <span className={`${styles.ctaGroup} u-mt-3`}>
         <Button variant="secondary" size="small" disabled={isPending || !text.trim()} onClick={find}>
           {isPending && !matches ? 'Looking' : 'Find them'}
         </Button>

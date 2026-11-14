@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build plan · blackcoffee network</title>
+<link rel="stylesheet" href="docs.css">
+</head>
+<body class="doc">
+<div class="doc-wrap">
+
+  <header class="doc-head">
+    <p class="eyebrow">Build plan</p>
+    <h1 class="display">Close the holes first, then make it fast, then make it tidy.</h1>
+    <p class="lead">Six stages, in the order they protect the business. Security goes first because the site is live. Speed and error handling come next because they touch every page and make the later work easier to check. Layout, then the missing features, then a full re-test with the [TEST] accounts.</p>
+    <nav class="doc-toc"><a href="#today">Today, no code</a><a href="#s1">1 Security</a><a href="#s2">2 Speed</a><a href="#s3">3 Errors and state</a><a href="#s4">4 Layout and phones</a><a href="#s5">5 Missing pieces</a><a href="#s6">6 Verify and ship</a><a href="#how">How we work</a></nav>
+  </header>
+
+  <section class="doc-sec" id="today">
+    <h2 class="h1">First, the settings that need no code.</h2>
+    <p class="lead">In the Supabase and Vercel dashboards. Each is quick and some are worth more speed than any code change.</p>
+    <ol class="steps-list">
+      <li><div><b>Put the servers next to the users.</b> Supabase › Settings › General shows the database region. If it is Mumbai (ap-south-1), set Vercel › Settings › Functions › Region to Mumbai (bom1). If it is in the US, keep iad1 for now and plan a database move later.</div></li>
+      <li><div><b>Check the Slack webhook in Vercel.</b> SLACK_UPDATES_WEBHOOK_URL. Without it the team hears about no application, brief or video.</div></li>
+      <li><div><b>Mark today’s two fixed crashes as resolved</b> in System health.</div></li>
+      <li><div><b>Mark the 11 paid creators as paid</b> (Briefs › campaign › Payment), or pay them.</div></li>
+      <li><div><b>Delete the one login with no creator or brand</b> (Supabase › Authentication).</div></li>
+    </ol>
+  </section>
+
+  <section class="doc-sec" id="s1">
+    <h2 class="h1">Stage 1. Security and routing.</h2>
+    <div class="tbl-scroll"><table class="tbl">
+      <thead><tr><th>Change</th><th>Files</th><th>Kind</th></tr></thead>
+      <tbody>
+        <tr><td>Role-aware middleware: every signed-in visitor goes to their own home from any login, sign-up or other portal’s page. One /login; the other login addresses redirect to it.</td><td>middleware.ts, lib/auth/role.ts (new), app/*/login</td><td><span class="tag tag--custom">NEW CODE</span></td></tr>
+        <tr><td>No public email lookup: remove the live check; same reply for taken and new emails; email the owner of a taken address.</td><td>app/actions/application.ts, brand-auth.ts, lib/emailUse.ts, RegisterWizard.tsx</td><td><span class="tag tag--custom">NEW CODE</span></td></tr>
+        <tr><td>Creators who leave or are rejected lose their login; every creator write requires “approved”. A separate “left” state so admin can tell them apart.</td><td>migration 0053, creator-settings.ts, review.ts, creator actions</td><td><span class="tag tag--custom">NEW CODE</span></td></tr>
+        <tr><td>Profile save in one transaction (Postgres function).</td><td>migration 0053, app/actions/profile.ts</td><td><span class="tag tag--custom">NEW CODE</span></td></tr>
+        <tr><td>One session read per request; session refresh only in middleware (fixes random sign-outs).</td><td>lib/data/creator.ts, lib/admin/guard.ts, lib/data/brand.ts</td><td><span class="tag tag--custom">NEW CODE</span></td></tr>
+        <tr><td>Password reset for brands too.</td><td>app/actions/auth.ts, ForgotPasswordForm</td><td><span class="tag tag--custom">NEW CODE</span></td></tr>
+        <tr><td>Small ones: password checked first on the shared login; sign-out cut-off fails closed; callback errors land on /login; admin lockout can’t be triggered by strangers; owner-only actions checked on the server.</td><td>unified-auth.ts, sessionCutoff.ts, auth/callback, lib/admin/signIn.ts</td><td><span class="tag tag--custom">NEW CODE</span></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="doc-sec" id="s2">
+    <h2 class="h1">Stage 2. Speed.</h2>
+    <dl class="kv">
+      <div><dt>Answer first, notify after</dt><dd>Every email, Slack post and activity log in a server action moves into <code>after()</code>. The button finishes as soon as the database write does.</dd></div>
+      <div><dt>Once per request</dt><dd>getAdminSession, getCurrentCreator and the brand lookup wrapped in React <code>cache()</code>.</dd></div>
+      <div><dt>One refresh, not two</dt><dd>Actions revalidate; components stop calling router.refresh() after them. Lists update in place where the result is known (optimistic updates).</dd></div>
+      <div><dt>Something on screen at once</dt><dd>loading.tsx with skeletons for every portal section, so a click always shows a response.</dd></div>
+      <div><dt>Less work per page</dt><dd>Counts computed in the database (one view or function each) instead of loading whole tables; lists paged at 50; middleware skips public pages and files.</dd></div>
+      <div><dt>Measured</dt><dd>Each portal page timed before and after with the [TEST] accounts; the numbers go in this document.</dd></div>
+    </dl>
+  </section>
+
+  <section class="doc-sec" id="s3">
+    <h2 class="h1">Stage 3. Errors, state and feedback.</h2>
+    <ul class="bul">
+      <li>Toasts on every action that changes something, through lib/toast.ts (Sileo, already installed and mounted).</li>
+      <li>One action result shape everywhere: ok, message, and errors per field. “Not permitted.” replaced by what happened and what to do.</li>
+      <li>Every form keeps its values on error; long forms save a draft on the device (creator application, brand brief, admin brief) and warn before leaving with unsaved changes.</li>
+      <li>Filters, tabs, search and page number in the URL on every list (one hook, useUrlState), so Back, refresh and shared links keep them.</li>
+      <li>Branded 404 pages (site-wide and inside each portal), styled error pages per portal, and global-error.tsx. Loaders return an error state for their own section instead of crashing the page.</li>
+    </ul>
+  </section>
+
+  <section class="doc-sec" id="s4">
+    <h2 class="h1">Stage 4. Layout, phones and tidiness.</h2>
+    <ul class="bul">
+      <li>One DashboardShell for all three portals: full-height sidebar from 961px; below it a 56px top bar with bottom tabs (creator, brand) or a slide-in menu (admin). Signed-in name, role and counts in the sidebar.</li>
+      <li>DataTable turns into labelled cards under 760px.</li>
+      <li>One MultiSelect component (searchable, chips, maximum) replaces tile groups and checkbox walls everywhere. RULES.md and DESIGN_GUIDE.md updated to name it.</li>
+      <li>Creator profile in tabs with one sticky save bar; brand brief and admin forms in two columns on desktop; back links on every inner page.</li>
+      <li>Privacy and terms inside the landing theme with the same header and footer; contents list.</li>
+      <li>The 193 inline styles moved into CSS modules on tokens; one pass for spacing, alignment and cursors (pointer only on things that act); the dashed border removed; admin tabs in sentence case.</li>
+    </ul>
+  </section>
+
+  <section class="doc-sec" id="s5">
+    <h2 class="h1">Stage 5. The pieces that make it complete.</h2>
+    <div class="tbl-scroll"><table class="tbl">
+      <thead><tr><th>Piece</th><th>What it needs</th><th>Kind</th></tr></thead>
+      <tbody>
+        <tr><td>Admin › Settings › Lists: categories, styles, languages, equipment, turnaround, formats, platforms</td><td>Migration moving the last five from code to tables; forms read from the database</td><td><span class="tag tag--custom">NEW CODE</span></td></tr>
+        <tr><td>Getting the imported roster on the platform: “Not on the platform yet” tab, add an email, invite one or many</td><td>Uses the existing inviteCreator; a bulk version</td><td><span class="tag tag--custom">NEW CODE</span></td></tr>
+        <tr><td>Creator ↔ BCN messages on each campaign</td><td>brief_messages gets a creator author and creator RLS; Admin › Inbox shows them</td><td><span class="tag tag--custom">NEW CODE</span></td></tr>
+        <tr><td>System health for owners: live service probes, journeys with stuck counts, access probes, errors with context</td><td>lib/health/*, the [TEST] accounts as probes</td><td><span class="tag tag--custom">NEW CODE</span></td></tr>
+        <tr><td>Copy pass: one name, BCN only, no em dashes, empty states with a next step, clearer admin dashboard wording</td><td>All components and emails</td><td><span class="tag tag--custom">NEW CODE</span></td></tr>
+        <tr><td>Privacy policy and terms rewritten to match the product</td><td>A lawyer’s review before publishing</td><td><span class="tag tag--todo">NEEDS INPUT</span></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="doc-sec" id="s6">
+    <h2 class="h1">Stage 6. Verify, then ship.</h2>
+    <ul class="bul">
+      <li>Typecheck, build and unit tests pass on every commit (RULES.md).</li>
+      <li>The capture script becomes a smoke test: logs in as each [TEST] role, opens every page at phone and desktop width, fails on any error, clipped table or login page shown to a signed-in user.</li>
+      <li>Access tests run as a visitor, brand and creator against the database rules.</li>
+      <li>The full journey walked by hand with the test logins: apply, approve, brief, campaign, video, brand approval, payment.</li>
+      <li>SITEMAP.md, RULES.md, DECISIONS.md, PROJECT_REPORT.md and SECURITY_AUDIT_REPORT.md updated to describe what exists.</li>
+    </ul>
+  </section>
+
+  <section class="doc-sec" id="how">
+    <h2 class="h1">How we work.</h2>
+    <dl class="kv">
+      <div><dt>Never straight to live</dt><dd>One branch and pull request per stage. Each gets a Vercel preview to check before it goes to production.</dd></div>
+      <div><dt>Schema changes</dt><dd>Migration first, then regenerated types, then Zod, UI and actions, as RULES.md sets out. Run in Supabase before the code that needs it is deployed.</dd></div>
+      <div><dt>The live database</dt><dd>Local development uses the production database today. Anything that writes uses the [TEST] records. A separate staging project would remove that risk and is worth setting up.</dd></div>
+      <div><dt>Test logins</dt><dd>Created with <code>node scripts/test-accounts.mjs create &lt;email&gt;</code>, removed with <code>remove</code>. Everything is labelled [TEST].</dd></div>
+    </dl>
+  </section>
+
+</div>
+</body>
+</html>

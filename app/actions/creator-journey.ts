@@ -2,7 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getCurrentCreator } from '@/lib/data/creator';
+import { getApprovedCreator } from '@/lib/auth/current';
+import { SESSION_ENDED_MESSAGE } from '@/lib/auth/messages';
 import { logBriefEvent } from '@/lib/activity';
 import { signedAgreementUpdate } from '@/lib/teamUpdates';
 import { adminBriefLink, notifyTeam } from '@/lib/notifyTeam';
@@ -36,8 +37,8 @@ export interface UploadSignedAgreementResult {
  * creator_id. FormData: briefId, file.
  */
 export async function uploadSignedAgreement(formData: FormData): Promise<UploadSignedAgreementResult> {
-  const creator = await getCurrentCreator();
-  if (!creator) return { ok: false, message: 'Your session has expired. Log in again.' };
+  const creator = await getApprovedCreator();
+  if (!creator) return { ok: false, message: SESSION_ENDED_MESSAGE };
 
   const briefId = String(formData.get('briefId') ?? '');
   const checked = await checkAgreementFile(formData.get('file'), 'signed');
@@ -85,8 +86,8 @@ export async function uploadSignedAgreement(formData: FormData): Promise<UploadS
  * it the same way as an uploaded copy.
  */
 export async function sendSignedAgreementLink(briefId: string, link: string): Promise<UploadSignedAgreementResult> {
-  const creator = await getCurrentCreator();
-  if (!creator) return { ok: false, message: 'Your session has expired. Log in again.' };
+  const creator = await getApprovedCreator();
+  if (!creator) return { ok: false, message: SESSION_ENDED_MESSAGE };
 
   const trimmed = link.trim();
   if (!isHttpUrl(trimmed) || trimmed.length > 1000) {

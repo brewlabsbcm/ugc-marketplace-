@@ -1,9 +1,9 @@
 import Link from 'next/link';
-import Logo from '@/components/shared/Logo';
+import LegalFrame from '@/components/shared/LegalFrame';
 import { ROUTES } from '@/lib/routes';
 import styles from '@/components/shared/LegalPage.module.css';
 
-export const metadata = { title: 'Privacy Policy · Blackcoffee Creator Network' };
+export const metadata = { title: 'Privacy policy · blackcoffee network' };
 
 const EMAIL = 'sid@blackcoffee.media';
 const LLPIN = 'AAT-1710';
@@ -68,20 +68,32 @@ const USE_ROWS: { purpose: string; data: string; basis: string }[] = [
   },
 ];
 
+const CONTENTS = [
+  '1. Who we are',
+  '2. Your consent',
+  '3. Information we collect',
+  '4. How we use your information',
+  '5. How we share your information',
+  '6. Cookies and similar technologies',
+  '7. International data transfers',
+  '8. How long we keep your information',
+  '9. Security',
+  '10. Your rights',
+  '11. Age restriction',
+  '12. Third-party links and services',
+  '13. Changes to this policy',
+  '14. Grievance Officer and contact',
+];
+
 export default function PrivacyPolicyPage() {
   return (
-    <div className={styles.page}>
-      <div className={styles.top}>
-        <Link href={ROUTES.home} className={styles.brand}>
-          <Logo height={18} />
-        </Link>
-      </div>
+    <LegalFrame
+      title="Privacy policy"
+      updated="Effective date: 1 October 2026 · Last updated: 1 October 2026"
+      contents={CONTENTS}
+    >
 
-      <div className={styles.body}>
-        <h1 className={styles.title}>Privacy Policy</h1>
-        <p className={styles.updated}>Effective date: 1 October 2026 &middot; Last updated: 1 October 2026</p>
-
-        <h2>1. Who we are</h2>
+        <h2 id="s1">1. Who we are</h2>
         <p>
           Blackcoffee Creator Network (the &ldquo;Platform&rdquo;) is owned and operated by Blackcoffee Media LLP,
           a limited liability partnership registered in India (LLPIN: {LLPIN}) with its office at {ADDRESS}{' '}
@@ -101,7 +113,7 @@ export default function PrivacyPolicyPage() {
           <Link href={ROUTES.terms}>Terms of Use</Link>.
         </p>
 
-        <h2>2. Your consent</h2>
+        <h2 id="s2">2. Your consent</h2>
         <p>
           By creating an account or using the Platform, you confirm that you have read this Privacy Policy. Where
           we rely on your consent, we will ask for it through a clear notice and affirmative action (for example,
@@ -109,7 +121,7 @@ export default function PrivacyPolicyPage() {
           10. Withdrawal does not affect processing that took place before it.
         </p>
 
-        <h2>3. Information we collect</h2>
+        <h2 id="s3">3. Information we collect</h2>
         <h3>3.1 Information you give us</h3>
         <p>
           <strong>Creators:</strong>
@@ -158,6 +170,12 @@ export default function PrivacyPolicyPage() {
           access what you authorise on the connection screen.
         </p>
         <p>
+          You can disconnect at any time: on Instagram, open Settings, then Website permissions, then Apps and
+          websites, and remove blackcoffee network. When you do, or when you ask Instagram to delete your data, we
+          delete everything we hold from that account straight away. See{' '}
+          <Link href="/instagram-data-deletion">Instagram data deletion</Link>.
+        </p>
+        <p>
           Our use of YouTube data is governed by the{' '}
           <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">
             YouTube Terms of Service
@@ -188,7 +206,7 @@ export default function PrivacyPolicyPage() {
           Platform.
         </p>
 
-        <h2>4. How we use your information</h2>
+        <h2 id="s4">4. How we use your information</h2>
         <div className={styles.tableWrap}>
           <table className={styles.table}>
             <thead>
@@ -214,7 +232,7 @@ export default function PrivacyPolicyPage() {
           effects on you. Our vetting decisions involve human review.
         </p>
 
-        <h2>5. How we share your information</h2>
+        <h2 id="s5">5. How we share your information</h2>
         <ul>
           <li>
             <strong>With other users.</strong> Approved Brands can view Creator profiles, social data and
@@ -255,7 +273,7 @@ export default function PrivacyPolicyPage() {
           described in Sections 6 and 10.
         </p>
 
-        <h2>6. Cookies and similar technologies</h2>
+        <h2 id="s6">6. Cookies and similar technologies</h2>
         <p>We use cookies, pixels and similar technologies in the following categories:</p>
         <ul>
           <li>
@@ -280,7 +298,7 @@ export default function PrivacyPolicyPage() {
           where required by law. Blocking some cookies may affect how the Platform works.
         </p>
 
-        <h2>7. International data transfers</h2>
+        <h2 id="s7">7. International data transfers</h2>
         <p>
           The Platform serves users globally. Your data may be stored and processed in India and in other
           countries where we or our service providers operate. When we transfer personal data out of the European
@@ -289,7 +307,7 @@ export default function PrivacyPolicyPage() {
           to any country restricted by the Government of India under the DPDP Act.
         </p>
 
-        <h2>8. How long we keep your information</h2>
+        <h2 id="s8">8. How long we keep your information</h2>
         <ul>
           <li>
             <strong>Account and profile data:</strong> for as long as your account is active, and up to 3 years
@@ -321,7 +339,7 @@ export default function PrivacyPolicyPage() {
         </ul>
         <p>When data is no longer needed, we delete or anonymise it.</p>
 
-        <h2>9. Security</h2>
+        <h2 id="s9">9. Security</h2>
         <p>
           We use reasonable technical and organisational measures to protect personal data, including encryption
           in transit, access controls, restricted access to verification and payment details, and vendor due
@@ -329,7 +347,7 @@ export default function PrivacyPolicyPage() {
           Protection Board of India, relevant supervisory authorities and affected users as required by law.
         </p>
 
-        <h2>10. Your rights</h2>
+        <h2 id="s10">10. Your rights</h2>
         <p>
           <strong>All users</strong> have the right to:
         </p>
@@ -358,27 +376,27 @@ export default function PrivacyPolicyPage() {
           have to close your account.
         </p>
 
-        <h2>11. Age restriction</h2>
+        <h2 id="s11">11. Age restriction</h2>
         <p>
           The Platform is only for people aged 18 and above. We do not knowingly collect personal data from
           anyone under 18. If we learn that we have, we will delete it and close the account.
         </p>
 
-        <h2>12. Third-party links and services</h2>
+        <h2 id="s12">12. Third-party links and services</h2>
         <p>
           The Platform may link to or integrate with third-party websites and services, including social media
           platforms. Their privacy practices are governed by their own policies, and we are not responsible for
           them.
         </p>
 
-        <h2>13. Changes to this policy</h2>
+        <h2 id="s13">13. Changes to this policy</h2>
         <p>
           We may update this Privacy Policy from time to time. We will post the updated version on the Platform
           with a revised &ldquo;Last updated&rdquo; date. For material changes, we will notify you by email or
           through the Platform before they take effect.
         </p>
 
-        <h2>14. Grievance Officer and contact</h2>
+        <h2 id="s14">14. Grievance Officer and contact</h2>
         <p>
           In accordance with the Information Technology Act, 2000, the rules made under it and the DPDP Act, our
           Grievance Officer is:
@@ -395,7 +413,6 @@ export default function PrivacyPolicyPage() {
           you are not satisfied with our response, you may file a complaint with the Data Protection Board of
           India or, if applicable, your local data protection authority.
         </p>
-      </div>
-    </div>
+    </LegalFrame>
   );
 }

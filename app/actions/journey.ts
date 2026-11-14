@@ -1,10 +1,11 @@
 'use server';
 
+import { ADMIN_SESSION_ENDED } from '@/lib/auth/messages';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
 import { getCreatorContact } from '@/lib/data/admin';
-import { sendEmail } from '@/lib/email';
+import { queueEmail } from '@/lib/email';
 import { logBriefEvent } from '@/lib/activity';
 import { isMissingSchema, NEEDS_0042 } from '@/lib/data/schemaGuard';
 import {
@@ -33,7 +34,7 @@ async function notifyCreator(
   ]);
   if (!contact?.email) return;
   const { subject, html } = build(contact.fullName, brief.data?.title ?? 'your campaign');
-  await sendEmail(contact.email, subject, html, { context: { briefId, creatorId } });
+  queueEmail(contact.email, subject, html, { context: { briefId, creatorId } });
 }
 
 type BriefCreatorUpdate = Database['public']['Tables']['brief_creators']['Update'];
@@ -75,7 +76,7 @@ export async function sendMou(
   mouLink: string
 ): Promise<JourneyActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const trimmedLink = mouLink.trim() || null;
   if (trimmedLink && !isHttpUrl(trimmedLink)) return { ok: false, message: 'Paste the full link, starting with https://' };
@@ -127,7 +128,7 @@ export async function sendMou(
  */
 export async function uploadAgreement(formData: FormData): Promise<JourneyActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const briefId = String(formData.get('briefId') ?? '');
   const creatorId = String(formData.get('creatorId') ?? '');
@@ -180,7 +181,7 @@ export async function acceptSignedAgreement(
   brandId: string
 ): Promise<JourneyActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const admin = createAdminClient();
   const { data, error } = await admin
@@ -208,7 +209,7 @@ export async function requestNewSignedAgreement(
   note: string
 ): Promise<JourneyActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
   const trimmed = note.trim();
   if (!trimmed) return { ok: false, message: 'Say what needs fixing, so the creator knows.' };
 
@@ -230,7 +231,7 @@ export async function requestNewSignedAgreement(
 
 export async function receiveMou(briefId: string, creatorId: string, brandId: string): Promise<JourneyActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const admin = createAdminClient();
   const { error } = await admin
@@ -254,7 +255,7 @@ export async function updateShipping(
   tracking: string
 ): Promise<JourneyActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const now = new Date().toISOString();
   const patch: BriefCreatorUpdate = { shipping_status: status, shipping_tracking: tracking.trim() || null };
@@ -298,7 +299,7 @@ export async function markCreatorCompleted(
   brandId: string
 ): Promise<JourneyActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const admin = createAdminClient();
   const { error } = await admin
@@ -324,7 +325,7 @@ export async function undoCreatorCompleted(
   brandId: string
 ): Promise<JourneyActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const admin = createAdminClient();
   const { data, error } = await admin
@@ -354,7 +355,7 @@ export async function markPaymentComplete(
   brandId: string
 ): Promise<JourneyActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const admin = createAdminClient();
   const { error } = await admin
@@ -382,7 +383,7 @@ export async function setVideoDueDate(
   dueDate: string
 ): Promise<JourneyActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
   if (dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return { ok: false, message: 'Pick a date.' };
 
   const admin = createAdminClient();

@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import Button from '@/components/shared/Button';
 import FormField from '@/components/shared/FormField';
 import StatusPill from '@/components/shared/StatusPill';
@@ -10,6 +9,7 @@ import { addStaffMember, resendStaffInvite, updateStaffMember } from '@/app/acti
 import type { StaffListEntry } from '@/lib/data/staff';
 import { formatDate } from '@/lib/utils';
 import styles from './admin.module.css';
+import { toast } from '@/lib/toast';
 
 const ROLE = { owner: 'Owner', team: 'Internal team' } as const;
 const STATUS = {
@@ -24,7 +24,6 @@ const STATUS = {
  * list. Adding someone emails them a link to set a password.
  */
 export default function TeamList({ staff, ready, me }: { staff: StaffListEntry[]; ready: boolean; me: string }) {
-  const router = useRouter();
   const [confirm, confirmDialog] = useConfirm();
   const [isPending, startTransition] = useTransition();
   const [note, setNote] = useState<{ ok: boolean; message: string } | null>(null);
@@ -34,9 +33,9 @@ export default function TeamList({ staff, ready, me }: { staff: StaffListEntry[]
 
   const run = (action: () => Promise<{ ok: boolean; message: string }>) =>
     startTransition(async () => {
-      const result = await action();
+      const result = await toast.action(() => action());
+      if (!result) return;
       setNote(result);
-      if (result.ok) router.refresh();
     });
 
   const add = () =>
@@ -68,7 +67,7 @@ export default function TeamList({ staff, ready, me }: { staff: StaffListEntry[]
         this list.
       </p>
 
-      <div className={styles.historyTable} style={{ marginTop: '1rem' }}>
+      <div className={`${styles.historyTable} u-mt-4`}>
         {staff.map((s) => (
           <div key={s.email} className={styles.historyRow}>
             <span className={styles.inboxMain}>
@@ -171,10 +170,9 @@ export default function TeamList({ staff, ready, me }: { staff: StaffListEntry[]
           <label className={styles.detailLabel}>
             Access
             <select
-              className={styles.filterSelect}
+              className={`${styles.filterSelect} u-block u-mt-2`}
               value={role}
               onChange={(e) => setRole(e.target.value as 'owner' | 'team')}
-              style={{ display: 'block', marginTop: '0.4rem' }}
             >
               <option value="team">Internal team</option>
               <option value="owner">Owner (everything)</option>
@@ -187,7 +185,7 @@ export default function TeamList({ staff, ready, me }: { staff: StaffListEntry[]
           </span>
         </form>
       ) : (
-        <p className={styles.queueError} style={{ marginTop: '1rem' }}>
+        <p className={`${styles.queueError} u-mt-4`}>
           Adding people needs migration 0047. Apply it in the Supabase SQL Editor first.
         </p>
       )}

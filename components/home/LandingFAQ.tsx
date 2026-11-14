@@ -17,11 +17,11 @@ const FAQS = [
   },
   {
     q: 'Do I need professional equipment?',
-    a: 'No. You tell us what you shoot on when you apply — phone, phone and lights, or a full camera setup — and we only send briefs that match it.',
+    a: 'No. You tell us what you shoot on when you apply (phone, phone and lights, or a full camera setup) and we only send briefs that match it.',
   },
   {
     q: 'How fast do I need to turn a video around?',
-    a: 'Whatever you set at application — 48 hours, 3 to 5 days, or a week or more. Briefs are matched to your pace, not the other way round.',
+    a: 'Whatever you set at application: 48 hours, 3 to 5 days, or a week or more. Briefs are matched to your pace, not the other way round.',
   },
   {
     q: 'Does it cost anything to apply or join the roster?',

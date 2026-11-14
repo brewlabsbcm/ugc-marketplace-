@@ -4,6 +4,7 @@ import { getCreatorPayByBrief } from '@/lib/data/pricing';
 import { getVideoDueDates, isMissingSchema } from '@/lib/data/schemaGuard';
 import { rankInbox, type InboxItem, type RankedInboxItem } from '@/lib/inbox';
 import { ROUTES } from '@/lib/routes';
+import { getUnreadCreatorMessages } from '@/lib/data/creatorMessages';
 import { groupDeliverables, owesVideo, slotOf } from '@/lib/journeyStage';
 import type { Deliverable } from '@/lib/types';
 
@@ -202,6 +203,31 @@ export async function getInboxItems(): Promise<RankedInboxItem[]> {
       since: a.responded_at ?? a.created_at,
       creatorId: a.creator_id,
       ...base(a.brief_id, 'actions'),
+    });
+  }
+
+  // Creators who wrote to BCN (migration 0053), one row per conversation.
+  const unread = await getUnreadCreatorMessages();
+  const seenThread = new Set<string>();
+  const unreadNames = unread.length
+    ? new Map(
+        ((await admin.from('creators').select('id, full_name').in('id', [...new Set(unread.map((m) => m.creatorId))])).data ?? []).map((c) => [
+          c.id,
+          c.full_name,
+        ])
+      )
+    : new Map<string, string>();
+  for (const m of unread) {
+    const key = `${m.briefId}:${m.creatorId}`;
+    if (seenThread.has(key) || !briefById.has(m.briefId)) continue;
+    seenThread.add(key);
+    items.push({
+      key: `creator_message:${key}`,
+      kind: 'creator_message',
+      title: `Reply to ${unreadNames.get(m.creatorId) ?? 'a creator'}`,
+      detail: `“${m.body.length > 140 ? `${m.body.slice(0, 140)}…` : m.body}”`,
+      since: m.at,
+      ...base(m.briefId, 'messages'),
     });
   }
 

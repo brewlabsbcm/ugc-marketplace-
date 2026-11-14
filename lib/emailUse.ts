@@ -48,10 +48,6 @@ export async function findEmailUse(rawEmail: string, except: EmailUseExcept = {}
   return null;
 }
 
-/** For the public forms (creator application, brand sign-up). Doesn't say
- *  which role has it. */
-export const EMAIL_TAKEN_PUBLIC =
-  'This email is already registered with BCN, so it can’t be used here. Use a different email, or log in if it’s yours.';
 
 /** For admin screens, which can say who has it. */
 export function emailTakenAdminMessage(use: EmailUse): string {

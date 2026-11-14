@@ -1,0 +1,276 @@
+import 'server-only';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { isMissingSchema } from '@/lib/data/schemaGuard';
+import { CURRENT_AGREEMENT_VERSION } from '@/lib/agreement';
+import { ROUTES } from '@/lib/routes';
+import type { HealthStatus } from '@/lib/data/health';
+
+/**
+ * Every hand-off between creators, brands and BCN, as a live count: how
+ * many are waiting at each step and how long the oldest has waited. A step
+ * turns amber when anything has waited past its limit, red when it has
+ * waited three times as long. This is where "a creator uploaded and nobody
+ * looked" or "a brand asked and nobody answered" shows up.
+ */
+
+export type Party = 'Creator' | 'Brand' | 'BCN';
+
+export interface JourneyStep {
+  key: string;
+  /** Who is waiting, and on whom. */
+  from: Party;
+  to: Party;
+  label: string;
+  /** What the waiting party needs. */
+  detail: string;
+  count: number;
+  oldestAt: string | null;
+  limitDays: number;
+  status: HealthStatus;
+  href: string;
+  /** Set when the step can't be counted (a migration not applied). */
+  unavailable?: string;
+}
+
+const DAY = 86_400_000;
+
+function judge(count: number, oldestAt: string | null, limitDays: number): HealthStatus {
+  if (count === 0 || !oldestAt) return 'ok';
+  const age = (Date.now() - new Date(oldestAt).getTime()) / DAY;
+  if (age > limitDays * 3) return 'error';
+  if (age > limitDays) return 'warning';
+  return 'ok';
+}
+
+function oldest(dates: (string | null | undefined)[]): string | null {
+  const valid = dates.filter((d): d is string => Boolean(d)).sort();
+  return valid[0] ?? null;
+}
+
+export async function getJourneySteps(): Promise<JourneyStep[]> {
+  const admin = createAdminClient();
+  const steps: JourneyStep[] = [];
+  const add = (s: Omit<JourneyStep, 'status'>) => steps.push({ ...s, status: s.unavailable ? 'warning' : judge(s.count, s.oldestAt, s.limitDays) });
+
+  const [applicants, approvedNoPassword, acceptances, approvedCreators, brands, briefs, approvals, deliverables, messages, links] = await Promise.all([
+    admin.from('creators').select('created_at').in('status', ['applied', 'in_review']),
+    admin.from('creators').select('reviewed_at, email').eq('status', 'approved').is('password_set_at', null),
+    admin.from('creator_agreement_acceptances').select('creator_id').eq('agreement_version', CURRENT_AGREEMENT_VERSION),
+    admin.from('creators').select('id, password_set_at').eq('status', 'approved').not('password_set_at', 'is', null),
+    admin.from('brands').select('status, password_set_at, created_at'),
+    admin.from('briefs').select('id, created_at, review_status, origin'),
+    admin.from('brief_approvals').select('created_at').eq('status', 'pending'),
+    admin.from('deliverables').select('status, submitted_at, admin_decided_at'),
+    admin.from('brief_messages').select('brief_id, author, created_at').order('created_at', { ascending: false }).limit(2000),
+    admin
+      .from('brief_creators')
+      .select('decision, signed_mou_uploaded_at, mou_received_at, finalized_at, shipping_status, completed_at, payment_completed_at, decided_at')
+      .eq('decision', 'accepted'),
+  ]);
+
+  // ---- Creator -> BCN ----------------------------------------------------
+  add({
+    key: 'applications',
+    from: 'Creator',
+    to: 'BCN',
+    label: 'Applications to review',
+    detail: 'New applicants waiting for approve or reject.',
+    count: applicants.data?.length ?? 0,
+    oldestAt: oldest(applicants.data?.map((r) => r.created_at) ?? []),
+    limitDays: 3,
+    href: ROUTES.admin.creators,
+  });
+
+  const signedOff = (deliverables.data ?? []).filter((d) => d.status === 'pending_admin');
+  add({
+    key: 'videos-bcn',
+    from: 'Creator',
+    to: 'BCN',
+    label: 'Videos to check',
+    detail: 'Creators submitted a video; BCN hasn’t passed it on or sent it back.',
+    count: signedOff.length,
+    oldestAt: oldest(signedOff.map((d) => d.submitted_at)),
+    limitDays: 2,
+    href: ROUTES.admin.inbox,
+  });
+
+  const agreementsToCheck = (links.data ?? []).filter((l) => l.signed_mou_uploaded_at && !l.mou_received_at);
+  add({
+    key: 'signed-agreements',
+    from: 'Creator',
+    to: 'BCN',
+    label: 'Signed agreements to accept',
+    detail: 'Creators sent their signed campaign agreement.',
+    count: agreementsToCheck.length,
+    oldestAt: oldest(agreementsToCheck.map((l) => l.signed_mou_uploaded_at)),
+    limitDays: 2,
+    href: ROUTES.admin.inbox,
+  });
+
+  const creatorMessages = await admin.from('creator_messages').select('created_at').eq('author', 'creator').is('read_at', null);
+  add({
+    key: 'creator-messages',
+    from: 'Creator',
+    to: 'BCN',
+    label: 'Creator messages unread',
+    detail: 'Creators wrote to BCN about a campaign.',
+    count: creatorMessages.data?.length ?? 0,
+    oldestAt: oldest(creatorMessages.data?.map((m) => m.created_at) ?? []),
+    limitDays: 1,
+    href: ROUTES.admin.inbox,
+    unavailable: isMissingSchema(creatorMessages.error) ? 'Needs migration 0053' : undefined,
+  });
+
+  // ---- Brand -> BCN ------------------------------------------------------
+  const brandsWaiting = (brands.data ?? []).filter((b) => b.status === 'inactive' && !b.password_set_at);
+  add({
+    key: 'brand-signups',
+    from: 'Brand',
+    to: 'BCN',
+    label: 'Brand sign-ups to approve',
+    detail: 'New brands that signed up and can’t log in until BCN turns them on.',
+    count: brandsWaiting.length,
+    oldestAt: oldest(brandsWaiting.map((b) => b.created_at)),
+    limitDays: 2,
+    href: ROUTES.admin.brands,
+  });
+
+  const briefRequests = (briefs.data ?? []).filter((b) => b.review_status === 'pending');
+  add({
+    key: 'brief-requests',
+    from: 'Brand',
+    to: 'BCN',
+    label: 'Brief requests to review',
+    detail: 'Briefs brands sent that BCN hasn’t accepted or sent back.',
+    count: briefRequests.length,
+    oldestAt: oldest(briefRequests.map((b) => b.created_at)),
+    limitDays: 2,
+    href: ROUTES.admin.briefRequests,
+  });
+
+  // A thread whose last word is the brand's is waiting on BCN.
+  const lastByBrief = new Map<string, { author: string; created_at: string }>();
+  for (const m of messages.data ?? []) if (!lastByBrief.has(m.brief_id)) lastByBrief.set(m.brief_id, m);
+  const unanswered = [...lastByBrief.values()].filter((m) => m.author === 'brand');
+  add({
+    key: 'brand-messages',
+    from: 'Brand',
+    to: 'BCN',
+    label: 'Brand messages unanswered',
+    detail: 'Threads where the brand wrote last.',
+    count: unanswered.length,
+    oldestAt: oldest(unanswered.map((m) => m.created_at)),
+    limitDays: 1,
+    href: ROUTES.admin.inbox,
+    unavailable: isMissingSchema(messages.error) ? 'Needs migration 0042' : undefined,
+  });
+
+  // ---- BCN -> Brand ------------------------------------------------------
+  add({
+    key: 'brand-approvals',
+    from: 'BCN',
+    to: 'Brand',
+    label: 'Waiting on brand sign-off',
+    detail: 'Scripts and videos BCN sent to the brand for approval.',
+    count: approvals.data?.length ?? 0,
+    oldestAt: oldest(approvals.data?.map((a) => a.created_at) ?? []),
+    limitDays: 3,
+    href: ROUTES.admin.briefs,
+  });
+
+  const withBrand = (deliverables.data ?? []).filter((d) => d.status === 'pending_brand');
+  add({
+    key: 'videos-brand',
+    from: 'BCN',
+    to: 'Brand',
+    label: 'Videos with the brand',
+    detail: 'Passed to the brand, not yet approved or sent back.',
+    count: withBrand.length,
+    oldestAt: oldest(withBrand.map((d) => d.admin_decided_at ?? d.submitted_at)),
+    limitDays: 3,
+    href: ROUTES.admin.briefs,
+  });
+
+  const activeNoPassword = (brands.data ?? []).filter((b) => b.status === 'active' && !b.password_set_at);
+  add({
+    key: 'brand-no-password',
+    from: 'BCN',
+    to: 'Brand',
+    label: 'Active brands that never set a password',
+    detail: 'Turned on, but the set-up email was never used. Resend it from the brand’s page.',
+    count: activeNoPassword.length,
+    oldestAt: oldest(activeNoPassword.map((b) => b.created_at)),
+    limitDays: 3,
+    href: ROUTES.admin.brands,
+  });
+
+  // ---- BCN -> Creator ----------------------------------------------------
+  const invited = (approvedNoPassword.data ?? []).filter((c) => c.email);
+  add({
+    key: 'creator-no-password',
+    from: 'BCN',
+    to: 'Creator',
+    label: 'Approved creators who never logged in',
+    detail: 'Approved with an email, but the set-up link was never used. Send an invite from their page.',
+    count: invited.length,
+    oldestAt: oldest(invited.map((c) => c.reviewed_at)),
+    limitDays: 5,
+    href: `${ROUTES.admin.creators}?tab=all`,
+  });
+
+  const noEmail = (approvedNoPassword.data ?? []).filter((c) => !c.email).length;
+  steps.push({
+    key: 'creator-no-email',
+    from: 'BCN',
+    to: 'Creator',
+    label: 'Approved creators with no email',
+    detail: 'On the roster but can’t be invited until someone adds their email.',
+    count: noEmail,
+    oldestAt: null,
+    limitDays: 0,
+    status: noEmail > 0 ? 'warning' : 'ok',
+    href: `${ROUTES.admin.creators}?tab=all`,
+  });
+
+  const accepted = new Set((acceptances.data ?? []).map((a) => a.creator_id));
+  const noAgreement = (approvedCreators.data ?? []).filter((c) => !accepted.has(c.id));
+  add({
+    key: 'creator-agreement',
+    from: 'Creator',
+    to: 'BCN',
+    label: 'Creators who haven’t accepted the agreement',
+    detail: 'Logged in once but stopped at the creator agreement.',
+    count: noAgreement.length,
+    oldestAt: oldest(noAgreement.map((c) => c.password_set_at)),
+    limitDays: 5,
+    href: `${ROUTES.admin.creators}?tab=all`,
+  });
+
+  const toShip = (links.data ?? []).filter((l) => l.finalized_at && l.shipping_status === 'not_shipped' && !l.completed_at);
+  add({
+    key: 'to-ship',
+    from: 'BCN',
+    to: 'Creator',
+    label: 'Products to ship',
+    detail: 'Creators confirmed on a campaign, product not sent yet.',
+    count: toShip.length,
+    oldestAt: oldest(toShip.map((l) => l.finalized_at)),
+    limitDays: 5,
+    href: ROUTES.admin.briefs,
+  });
+
+  const toPay = (links.data ?? []).filter((l) => l.completed_at && !l.payment_completed_at);
+  add({
+    key: 'to-pay',
+    from: 'BCN',
+    to: 'Creator',
+    label: 'Creators to pay',
+    detail: 'Campaign complete, payment not marked as sent.',
+    count: toPay.length,
+    oldestAt: oldest(toPay.map((l) => l.completed_at)),
+    limitDays: 14,
+    href: ROUTES.admin.briefs,
+  });
+
+  return steps;
+}

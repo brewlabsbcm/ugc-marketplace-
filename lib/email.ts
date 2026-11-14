@@ -1,6 +1,7 @@
 import { Resend } from 'resend';
 import { logEmail, type EmailContext } from '@/lib/activity';
 import { recordSystemEvent } from '@/lib/health/events';
+import { inBackground } from '@/lib/background';
 
 const FROM = process.env.RESEND_FROM_EMAIL || 'blackcoffee network <onboarding@resend.dev>';
 
@@ -62,7 +63,7 @@ export async function sendEmail(
 async function deliver(to: string, subject: string, html: string, replyTo?: string): Promise<string | null> {
   const resend = getClient();
   if (!resend) {
-    console.warn(`[email] RESEND_API_KEY not set — skipping "${subject}" to ${to}`);
+    console.warn(`[email] RESEND_API_KEY not set, skipping "${subject}" to ${to}`);
     return 'RESEND_API_KEY is not set';
   }
 
@@ -77,4 +78,14 @@ async function deliver(to: string, subject: string, html: string, replyTo?: stri
     console.error(`[email] failed to send "${subject}" to ${to}:`, err);
     return `Could not reach Resend (${err instanceof Error ? err.message : 'unknown error'})`;
   }
+}
+
+/**
+ * sendEmail, after the response has gone back: for the emails an action
+ * sends as a side effect (a creator told their script is ready, a brand
+ * told its brief arrived). The action doesn't wait on Resend, and a
+ * failure still lands in the email log and System health.
+ */
+export function queueEmail(...args: Parameters<typeof sendEmail>): void {
+  inBackground('email', () => sendEmail(...args));
 }

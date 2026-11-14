@@ -1,43 +1,28 @@
 import type { ReactNode } from 'react';
-import DashboardShell, { type NavItem } from '@/components/shared/DashboardShell';
-import { signOut } from '@/app/actions/auth';
-import { ROUTES } from '@/lib/routes';
+import PageHeader from '@/components/shared/PageHeader';
 
-/** Named for what a first-time creator is trying to do: find work to
- *  apply for, then do the work they got. */
-const NAV: NavItem[] = [
-  { label: 'Home', href: ROUTES.creator.dashboard },
-  { label: 'Find work', href: ROUTES.creator.opportunities },
-  { label: 'My campaigns', href: ROUTES.creator.briefs },
-  { label: 'Profile', href: ROUTES.creator.profile },
-  { label: 'Account', href: ROUTES.creator.settings },
-];
-
+/**
+ * A creator portal page's header and content. The portal's frame (menu,
+ * tab bar, who is signed in) is app/creator/(portal)/layout.tsx, drawn once
+ * and kept between pages.
+ */
 export default function CreatorShell({
   pageTitle,
   pageSub,
-  sessionName,
-  sessionEmail,
+  back,
+  actions,
   children,
 }: {
   pageTitle: string;
-  pageSub?: string;
-  sessionName?: string;
-  sessionEmail?: string;
+  pageSub?: ReactNode;
+  back?: { href: string; label: string };
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <DashboardShell
-      portalLabel="Creator portal"
-      navItems={NAV}
-      sessionName={sessionName ?? ''}
-      sessionEmail={sessionEmail ?? ''}
-      onLogout={signOut}
-      pageTitle={pageTitle}
-      pageSub={pageSub}
-      glass
-    >
+    <>
+      <PageHeader title={pageTitle} sub={pageSub} back={back} actions={actions} />
       {children}
-    </DashboardShell>
+    </>
   );
 }

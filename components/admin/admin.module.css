@@ -38,9 +38,32 @@
 
 .filterBar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem;
-  margin-bottom: 1.4rem;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.filterSearch {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.resultCount {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  color: var(--bcm-ash);
+  font-size: var(--step--1);
+}
+
+.clearFilters {
+  color: var(--bcm-accent-dim);
+  font-size: var(--step--1);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .filterLabel {
@@ -49,10 +72,12 @@
 }
 
 .filterSelect {
+  min-height: 40px;
+  max-width: 100%;
   background: var(--bcm-roast);
   border: 1px solid var(--bcm-line-strong);
   border-radius: var(--radius);
-  padding: 0.5rem 0.7rem;
+  padding: var(--space-2) var(--space-3);
   color: var(--bcm-crema);
   font-size: var(--step--1);
 }
@@ -127,11 +152,8 @@
 }
 
 .detailLabel {
-  font-family: var(--font-mono);
   font-size: var(--step--1);
   color: var(--bcm-ash-dim);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   margin-bottom: 0.3rem;
 }
 
@@ -511,29 +533,40 @@
 /* ---- Brief tabs (Brief / Actions) --------------------------------------- */
 
 .tabGroup {
-  display: inline-flex;
+  display: flex;
+  gap: var(--space-1);
+  max-width: 100%;
+  width: fit-content;
+  margin-bottom: var(--space-6);
+  padding: var(--space-1);
   border: 1px solid var(--bcm-line);
-  border-radius: var(--radius-full);
-  padding: 4px;
+  border-radius: var(--radius-lg);
   background: var(--bcm-roast);
-  gap: 4px;
-  margin-bottom: 1.8rem;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .tab {
-  padding: 0.65rem 1.4rem;
-  border-radius: var(--radius-full);
-  font-family: var(--font-mono);
-  font-size: var(--step--1);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius);
   color: var(--bcm-ash);
+  font-size: var(--step--1);
+  font-weight: 500;
+  white-space: nowrap;
   transition: background var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
 }
 
+.tab:hover {
+  color: var(--bcm-crema);
+}
+
 .tab[data-active='true'] {
-  background: var(--bcm-accent);
-  color: var(--bcm-on-accent);
+  background: var(--bcm-accent-wash);
+  color: var(--bcm-accent-dim);
 }
 
 /* ---- Campaign agreement (CreatorJourney's MouFields) -------------------- */
@@ -550,7 +583,7 @@
   position: relative;
   flex: 1 1 14rem;
   padding: 0.55rem 0.8rem;
-  border: 1px dashed var(--bcm-line-strong);
+  border: 1px solid var(--bcm-line-strong);
   border-radius: var(--radius);
   font-size: var(--step--1);
   color: var(--bcm-ash);
@@ -1410,10 +1443,7 @@ button.pickAdd:hover {
 .searchKind {
   width: 4.2rem;
   flex-shrink: 0;
-  font-family: var(--font-mono);
   font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--bcm-ash-dim);
 }
 
@@ -1635,11 +1665,8 @@ button.pickAdd:hover {
   position: sticky;
   top: 0;
   text-align: left;
-  font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 500;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
   color: var(--bcm-ash-dim);
   padding: 0.75rem 0.9rem;
   border-bottom: 1px solid var(--bcm-line);
@@ -1658,7 +1685,6 @@ button.pickAdd:hover {
 }
 
 .sheetRow {
-  cursor: pointer;
   transition: background var(--duration-fast) var(--ease);
 }
 
@@ -1953,7 +1979,7 @@ button.pickAdd:hover {
 .addPanel {
   margin-bottom: 1.6rem;
   padding: 1rem 1rem 0.2rem;
-  border: 1px dashed var(--bcm-line-strong);
+  border: 1px solid var(--bcm-line-strong);
   border-radius: var(--radius-lg);
 }
 
@@ -1961,7 +1987,7 @@ button.pickAdd:hover {
 .mouEdit {
   margin: 0.6rem 0;
   padding: 0.8rem;
-  border: 1px dashed var(--bcm-line-strong);
+  border: 1px solid var(--bcm-line-strong);
   border-radius: var(--radius-lg);
 }
 
@@ -2004,4 +2030,92 @@ button.pickAdd:hover {
 }
 .resendCode:hover {
   color: inherit;
+}
+
+/* ---- 2026-11-13 overhaul ---- */
+
+.stack {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.stackTight {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* A row's main text as its open/close button: looks like text, acts
+   like a button (keyboard, focus ring). */
+.rowToggle {
+  display: grid;
+  gap: 2px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rowToggle:hover {
+  color: var(--bcm-accent-dim);
+}
+
+.growField {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.pickerBlock {
+  margin-top: var(--space-4);
+  max-width: 560px;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5) var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+@media (max-width: 720px) {
+  .formGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.inviteRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  max-width: 640px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius);
+  font-size: var(--step--1);
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.inviteRow input {
+  margin-top: 3px;
+  accent-color: var(--bcm-accent);
+}
+
+.bulkBar {
+  position: sticky;
+  top: var(--space-3);
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--bcm-accent) 40%, transparent);
+  border-radius: var(--radius-lg);
+  background: var(--bcm-roast);
+  font-size: var(--step--1);
+  font-weight: 600;
 }

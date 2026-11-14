@@ -5,7 +5,7 @@ vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
 vi.mock('@/lib/health/events', () => ({ recordSystemEvent: vi.fn(async () => undefined) }));
 
 describe('Slack team updates', async () => {
-  const { slackPayload, notifyTeam } = await import('./notifyTeam');
+  const { slackPayload, postTeamUpdate: notifyTeam } = await import('./notifyTeam');
   const { brandMessageUpdate } = await import('./teamUpdates');
 
   it('escapes what people typed and adds the admin button', () => {

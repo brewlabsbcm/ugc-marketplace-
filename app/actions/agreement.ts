@@ -1,7 +1,8 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
-import { getCurrentCreator } from '@/lib/data/creator';
+import { getApprovedCreator } from '@/lib/auth/current';
+import { SESSION_ENDED_MESSAGE } from '@/lib/auth/messages';
 import { CURRENT_AGREEMENT_VERSION } from '@/lib/agreement';
 import type { ActionResult } from '@/app/actions/auth';
 
@@ -12,8 +13,8 @@ import type { ActionResult } from '@/app/actions/auth';
  * function. The caller navigates to the dashboard on ok:true.
  */
 export async function acceptAgreement(): Promise<ActionResult> {
-  const creator = await getCurrentCreator();
-  if (!creator) return { ok: false, message: 'Your session has expired — please log in again.' };
+  const creator = await getApprovedCreator();
+  if (!creator) return { ok: false, message: SESSION_ENDED_MESSAGE };
 
   const supabase = createClient();
   const { error } = await supabase.from('creator_agreement_acceptances').insert({
@@ -24,7 +25,7 @@ export async function acceptAgreement(): Promise<ActionResult> {
   // A unique-violation here means this version was already accepted (e.g. a
   // double click) — not a real failure, just treat it as success.
   if (error && error.code !== '23505') {
-    return { ok: false, message: 'Could not record your acceptance — please try again.' };
+    return { ok: false, message: 'We couldn’t record your acceptance. Try again.' };
   }
 
   return { ok: true, message: 'Accepted.' };

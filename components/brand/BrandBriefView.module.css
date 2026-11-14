@@ -1,0 +1,147 @@
+.overview {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.block {
+  padding: var(--space-5);
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius-lg);
+  background: var(--bcm-roast);
+}
+
+.blockHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.blockTitle {
+  font-size: var(--step-0);
+  font-weight: 600;
+  margin-bottom: var(--space-3);
+}
+
+.blockHead .blockTitle {
+  margin-bottom: 0;
+}
+
+.message {
+  max-width: 70ch;
+  margin-bottom: var(--space-4);
+  color: var(--bcm-crema);
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.facts dt {
+  font-size: 0.8rem;
+  color: var(--bcm-ash-dim);
+}
+
+.facts dd {
+  margin: 2px 0 0;
+  color: var(--bcm-crema);
+}
+
+.refs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.refs a {
+  color: var(--bcm-accent-dim);
+  overflow-wrap: anywhere;
+}
+
+.returnNote {
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--status-warning-wash);
+  color: var(--bcm-crema);
+}
+
+.returnNote p {
+  margin-top: var(--space-1);
+  color: var(--bcm-ash);
+}
+
+.creators {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.videos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius-lg);
+  background: var(--bcm-roast);
+}
+
+.video {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+}
+
+.video + .video {
+  border-top: 1px solid var(--bcm-line);
+}
+
+.videoMain {
+  display: grid;
+  min-width: 0;
+}
+
+.videoTitle {
+  font-weight: 500;
+  color: var(--bcm-crema);
+}
+
+.videoMeta {
+  font-size: var(--step--1);
+  color: var(--bcm-ash-dim);
+}
+
+.videoActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--bcm-accent-dim);
+  font-size: var(--step--1);
+  font-weight: 600;
+}
+
+.empty {
+  padding: var(--space-6) var(--space-5);
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius-lg);
+  background: var(--bcm-roast);
+  color: var(--bcm-ash);
+}

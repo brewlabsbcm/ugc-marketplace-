@@ -1,5 +1,8 @@
 'use server';
 
+import { getActiveBrand } from '@/lib/auth/current';
+import { SESSION_ENDED_MESSAGE } from '@/lib/auth/messages';
+import { ADMIN_SESSION_ENDED } from '@/lib/auth/messages';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -7,7 +10,7 @@ import { logBriefEvent } from '@/lib/activity';
 import { getAdminSession } from '@/lib/admin/guard';
 import { ROUTES } from '@/lib/routes';
 import { getCreatorContact } from '@/lib/data/admin';
-import { sendEmail } from '@/lib/email';
+import { queueEmail } from '@/lib/email';
 import { videoApprovedEmail } from '@/lib/emails/creator';
 import type { BriefApprovalStatus } from '@/lib/types';
 import { brandRespondedUpdate } from '@/lib/teamUpdates';
@@ -37,7 +40,7 @@ export async function sendBriefApprovalRequest(
   details: string
 ): Promise<ApprovalActionResult> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   if (!stageLabel.trim()) return { ok: false, message: 'Missing stage label.' };
 
@@ -78,10 +81,7 @@ export async function respondToApproval(
   note: string
 ): Promise<ApprovalActionResult> {
   const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { ok: false, message: 'Not signed in.' };
+  if (!(await getActiveBrand())) return { ok: false, message: SESSION_ENDED_MESSAGE };
 
   const { data, error } = await supabase
     .from('brief_approvals')
@@ -89,8 +89,8 @@ export async function respondToApproval(
     .eq('id', approvalId)
     .select('id, brief_id, creator_id, stage_label');
 
-  if (error) return { ok: false, message: 'Could not save your response — please try again.' };
-  if (!data || data.length === 0) return { ok: false, message: 'Not permitted.' };
+  if (error) return { ok: false, message: 'We couldn’t save your response. Try again.' };
+  if (!data || data.length === 0) return { ok: false, message: 'This approval was already answered or withdrawn. Refresh to see where it stands.' };
 
   const row = data[0];
   const { data: creator } = await createAdminClient().from('creators').select('full_name').eq('id', row.creator_id).maybeSingle();
@@ -163,7 +163,7 @@ async function approveVideoAfterBrand(briefId: string, creatorId: string, slot: 
   ]);
   if (contact?.email) {
     const { subject, html } = videoApprovedEmail(contact.fullName, brief?.title ?? 'your campaign');
-    await sendEmail(contact.email, subject, html, { context: { briefId, creatorId } });
+    queueEmail(contact.email, subject, html, { context: { briefId, creatorId } });
   }
   await logBriefEvent({
     briefId,

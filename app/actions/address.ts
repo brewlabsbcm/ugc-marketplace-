@@ -2,7 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
-import { getCurrentCreator } from '@/lib/data/creator';
+import { getApprovedCreator } from '@/lib/auth/current';
+import { SESSION_ENDED_MESSAGE } from '@/lib/auth/messages';
 import { shippingAddressSchema, type ShippingAddressInput } from '@/lib/schemas/address';
 import { ROUTES } from '@/lib/routes';
 import type { ActionResult } from '@/app/actions/auth';
@@ -13,8 +14,8 @@ import type { ActionResult } from '@/app/actions/auth';
  * this needs `onConflict` to update in place instead of erroring.
  */
 export async function upsertShippingAddress(input: ShippingAddressInput): Promise<ActionResult> {
-  const creator = await getCurrentCreator();
-  if (!creator) return { ok: false, message: 'Your session has expired — please log in again.' };
+  const creator = await getApprovedCreator();
+  if (!creator) return { ok: false, message: SESSION_ENDED_MESSAGE };
 
   const parsed = shippingAddressSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
@@ -34,7 +35,7 @@ export async function upsertShippingAddress(input: ShippingAddressInput): Promis
     { onConflict: 'creator_id' }
   );
 
-  if (error) return { ok: false, message: 'Could not save your address — please check it and try again.' };
+  if (error) return { ok: false, message: 'We couldn’t save your address. Check it and try again.' };
 
   revalidatePath(ROUTES.creator.profile);
   return { ok: true, message: 'Address saved.' };

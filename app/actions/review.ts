@@ -8,6 +8,9 @@ import { getAdminSession } from '@/lib/admin/guard';
 import { ROUTES } from '@/lib/routes';
 import { sendEmail } from '@/lib/email';
 import { approvedEmail } from '@/lib/emails/creator';
+import { setLoginBlocked } from '@/lib/loginBlock';
+import { isMissingSchema } from '@/lib/data/schemaGuard';
+import { ADMIN_SESSION_ENDED } from '@/lib/auth/messages';
 import type { CreatorStatus } from '@/lib/types';
 
 type AdminClient = ReturnType<typeof createAdminClient>;
@@ -39,40 +42,63 @@ const reviewSchema = z.object({
  * (DECISIONS.md 2026-11-12).
  */
 export async function reviewCreator(creatorId: string, status: CreatorStatus): Promise<ReviewResult> {
-  if (!(await getAdminSession())) return { ok: false, message: 'Not permitted.' };
+  if (!(await getAdminSession())) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const parsed = reviewSchema.safeParse({ creatorId, status });
-  if (!parsed.success) return { ok: false, message: 'Invalid review action.' };
+  if (!parsed.success) return { ok: false, message: 'That isn’t a status a creator can be moved to.' };
 
   const supabase = createAdminClient();
 
   const { data: existing, error: fetchError } = await supabase
     .from('creators')
-    .select('email, full_name, status')
+    .select('email, full_name, status, auth_user_id, password_set_at')
     .eq('id', parsed.data.creatorId)
     .maybeSingle();
 
-  if (fetchError || !existing) return { ok: false, message: 'Not permitted.' };
+  if (fetchError) return { ok: false, message: 'We couldn’t load this creator. Refresh the page and try again.' };
+  if (!existing) return { ok: false, message: 'This creator no longer exists. Refresh the list.' };
 
   const { data, error } = await supabase
     .from('creators')
-    .update({ status: parsed.data.status })
+    .update({ status: parsed.data.status, ...(parsed.data.status === 'approved' ? { left_at: null } : {}) })
     .eq('id', parsed.data.creatorId)
     .select('id');
 
-  if (error) return { ok: false, message: 'Could not update this application.' };
-  if (!data || data.length === 0) return { ok: false, message: 'Not permitted.' };
+  if (error && isMissingSchema(error)) {
+    // Before migration 0053 there is no left_at to clear.
+    const retry = await supabase.from('creators').update({ status: parsed.data.status }).eq('id', parsed.data.creatorId);
+    if (retry.error) return { ok: false, message: 'We couldn’t update this creator. Nothing changed; try again.' };
+  } else if (error || !data || data.length === 0) {
+    return { ok: false, message: 'We couldn’t update this creator. Nothing changed; try again.' };
+  }
 
-  // Creators imported without an email have no login to send them to.
-  if (existing.status !== parsed.data.status && parsed.data.status === 'approved' && existing.email) {
-    await sendApprovedEmail(supabase, existing.email, existing.full_name);
+  // A rejected creator loses their login; approving again gives it back.
+  // Applicants in review have no password, so their login stays as it is.
+  if (parsed.data.status === 'rejected') await setLoginBlocked(supabase, existing.auth_user_id, true);
+  if (parsed.data.status === 'approved' && existing.status === 'rejected') await setLoginBlocked(supabase, existing.auth_user_id, false);
+
+  const label = STATUS_DONE[parsed.data.status];
+  // Creators imported without an email have no login to send them to. One
+  // who set a password before (rejoining) logs in as before.
+  if (existing.status !== parsed.data.status && parsed.data.status === 'approved' && existing.email && !existing.password_set_at) {
+    const sent = await sendApprovedEmail(supabase, existing.email, existing.full_name);
+    revalidatePath(ROUTES.admin.creators);
+    return sent
+      ? { ok: true, message: `${label} We emailed ${existing.full_name} a link to set their password.` }
+      : { ok: true, message: `${label} The set-up email didn’t send; use “Invite” on their page to send it again.` };
   }
 
   revalidatePath(ROUTES.admin.creators);
-  return { ok: true, message: 'Updated.' };
+  return { ok: true, message: label };
 }
 
-async function sendApprovedEmail(supabase: AdminClient, email: string, fullName: string): Promise<void> {
+const STATUS_DONE: Record<'in_review' | 'approved' | 'rejected', string> = {
+  in_review: 'Moved to in review.',
+  approved: 'Approved.',
+  rejected: 'Rejected. Their login is turned off.',
+};
+
+async function sendApprovedEmail(supabase: AdminClient, email: string, fullName: string): Promise<boolean> {
   const origin = await siteOrigin();
   const { data: link } = await supabase.auth.admin.generateLink({
     type: 'recovery',
@@ -81,39 +107,8 @@ async function sendApprovedEmail(supabase: AdminClient, email: string, fullName:
   });
 
   const actionLink = link?.properties?.action_link;
-  if (!actionLink) return;
+  if (!actionLink) return false;
 
   const { subject, html } = approvedEmail(fullName, actionLink);
-  await sendEmail(email, subject, html);
-}
-
-const noteSchema = z.object({
-  creatorId: z.string().uuid(),
-  note: z.string().trim().min(1).max(2000),
-});
-
-/**
- * Not wired into any UI yet. Left unfinished: `admin_notes.author` is a
- * not-null FK to auth.users, and admins no longer have an auth.users row
- * (see lib/admin/session.ts), so this insert will fail until that column is
- * migrated to something that can hold an admin's identity.
- */
-export async function addAdminNote(creatorId: string, note: string): Promise<ReviewResult> {
-  const session = await getAdminSession();
-  if (!session) return { ok: false, message: 'Not permitted.' };
-
-  const parsed = noteSchema.safeParse({ creatorId, note });
-  if (!parsed.success) return { ok: false, message: 'Write something first.' };
-
-  const supabase = createAdminClient();
-  const { error } = await supabase.from('admin_notes').insert({
-    creator_id: parsed.data.creatorId,
-    author: session.email,
-    note: parsed.data.note,
-  });
-
-  if (error) return { ok: false, message: 'Could not save that note.' };
-
-  revalidatePath(ROUTES.admin.creators);
-  return { ok: true, message: 'Note added.' };
+  return sendEmail(email, subject, html);
 }
