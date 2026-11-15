@@ -27,10 +27,11 @@ export const NEEDS_0057 = 'This needs migration 0057 (campaigns). Apply it in th
 
 export type CampaignTab = 'live' | 'requested' | 'completed' | 'all';
 const TAB_STATUSES: Record<CampaignTab, CampaignStatus[]> = {
-  live: ['live'],
+  // Paused campaigns are still running work, so they stay with the live ones.
+  live: ['live', 'paused'],
   requested: ['requested'],
   completed: ['completed'],
-  all: ['requested', 'live', 'completed', 'cancelled'],
+  all: ['requested', 'live', 'paused', 'completed', 'cancelled'],
 };
 
 export interface CampaignListRow extends Campaign {
@@ -146,8 +147,19 @@ export interface DealView {
 
 export type BriefSummary = Pick<
   Brief,
-  'id' | 'title' | 'content_format' | 'required_platform' | 'videos_needed' | 'videos_wanted' | 'deadline' | 'open_for_applications' | 'product_details' | 'shared_at' | 'brand_id'
+  'id' | 'title' | 'content_format' | 'required_platform' | 'videos_needed' | 'videos_wanted' | 'deadline' | 'open_for_applications' | 'product_details' | 'shared_at' | 'brand_id' | 'review_status' | 'origin'
 >;
+
+/** A creator BCN sent to the brand for approval on a brief (and the brand's answer). */
+export interface BrandReview {
+  creator: CreatorCard;
+  status: 'pending' | 'approved' | 'changes_requested';
+  /** Why BCN suggested them, and the brand's note back. */
+  details: string | null;
+  brandNote: string | null;
+  sentAt: string;
+  respondedAt: string | null;
+}
 
 export interface BriefView {
   brief: BriefSummary;
@@ -155,6 +167,8 @@ export interface BriefView {
   feePerVideo: number | null;
   negotiable: boolean;
   deals: DealView[];
+  /** Creators sent to the brand for approval and not yet offered (newest answer each). */
+  reviews: BrandReview[];
   /** On the brief's shortlist with no deal yet (no fee agreed). */
   shortlisted: CreatorCard[];
   placed: number;
@@ -215,14 +229,14 @@ export async function getCampaign(id: string): Promise<{ detail: CampaignDetail 
     admin.rpc('campaign_blockers', { p_campaign: id }),
     admin
       .from('briefs')
-      .select('id, title, content_format, required_platform, videos_needed, videos_wanted, deadline, open_for_applications, product_details, shared_at, brand_id')
+      .select('id, title, content_format, required_platform, videos_needed, videos_wanted, deadline, open_for_applications, product_details, shared_at, brand_id, review_status, origin')
       .eq('campaign_id', id)
       .order('created_at'),
   ]);
   const briefs = (briefRows ?? []) as BriefSummary[];
   const briefIds = briefs.map((b) => b.id);
 
-  const [{ data: pricing }, { data: deals }, { data: onBriefs }, { data: offers }, { data: approved }, { data: agreements }, { data: invoices }] =
+  const [{ data: pricing }, { data: deals }, { data: onBriefs }, { data: offers }, { data: approved }, { data: agreements }, { data: invoices }, { data: creatorReviews }] =
     briefIds.length
       ? await Promise.all([
           admin.from('brief_pricing').select('brief_id, creator_pay, negotiable').in('brief_id', briefIds),
@@ -232,14 +246,15 @@ export async function getCampaign(id: string): Promise<{ detail: CampaignDetail 
           admin.from('deliverables').select('brief_id, creator_id').in('brief_id', briefIds).eq('type', 'video').eq('status', 'approved'),
           admin.from('campaign_creators').select('*').eq('campaign_id', id),
           admin.from('invoices').select('*').eq('campaign_id', id).neq('status', 'void').order('sent_at', { ascending: false }),
+          admin.from('brief_approvals').select('brief_id, creator_id, status, details, brand_note, created_at, responded_at').in('brief_id', briefIds).eq('stage_label', 'Creator').order('created_at', { ascending: false }),
         ])
-      : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }];
+      : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }];
 
   const invoiceIds = (invoices ?? []).map((i) => i.id);
   const { data: payments } = invoiceIds.length ? await admin.from('payments').select('*').in('invoice_id', invoiceIds) : { data: [] };
 
   const dealRows = (deals ?? []) as Deal[];
-  const cards = await getCreatorCards([...dealRows.map((d) => d.creator_id), ...(onBriefs ?? []).map((b) => b.creator_id)]);
+  const cards = await getCreatorCards([...dealRows.map((d) => d.creator_id), ...(onBriefs ?? []).map((b) => b.creator_id), ...(creatorReviews ?? []).map((r) => r.creator_id)]);
   const approvedCount = new Map<string, number>();
   for (const a of approved ?? []) approvedCount.set(`${a.brief_id}:${a.creator_id}`, (approvedCount.get(`${a.brief_id}:${a.creator_id}`) ?? 0) + 1);
   const offersByDeal = new Map<string, DealOffer[]>();
@@ -271,12 +286,22 @@ export async function getCampaign(id: string): Promise<{ detail: CampaignDetail 
         };
       });
     const withDeal = new Set(dealsHere.map((d) => d.deal.creator_id));
+    const liveDeal = new Set(dealsHere.filter((d) => ['offered', 'countered', 'accepted'].includes(d.state)).map((d) => d.deal.creator_id));
     const accepted = dealsHere.filter((d) => d.state === 'accepted');
+    const seenReview = new Set<string>();
+    const reviews: BrandReview[] = [];
+    for (const r of creatorReviews ?? []) {
+      if (r.brief_id !== b.id || seenReview.has(r.creator_id)) continue;
+      seenReview.add(r.creator_id);
+      if (liveDeal.has(r.creator_id)) continue;
+      reviews.push({ creator: cards.get(r.creator_id) ?? unknown(r.creator_id), status: r.status, details: r.details, brandNote: r.brand_note, sentAt: r.created_at, respondedAt: r.responded_at });
+    }
     return {
       brief: b,
       feePerVideo: price.get(b.id)?.creator_pay ?? null,
       negotiable: price.get(b.id)?.negotiable ?? true,
       deals: dealsHere,
+      reviews,
       shortlisted: (onBriefs ?? [])
         .filter((r) => r.brief_id === b.id && r.decision !== 'rejected' && !withDeal.has(r.creator_id))
         .map((r) => cards.get(r.creator_id) ?? unknown(r.creator_id)),
@@ -446,15 +471,36 @@ export async function listInvoices(opts: { states: Invoice['status'][]; from?: s
 export async function expireStaleOffers(): Promise<number> {
   const admin = createAdminClient();
   const now = new Date().toISOString();
+  // A paused campaign's offers wait: their deadlines move when it resumes.
+  const { data: late } = await admin.from('brief_creator_tracking').select('brief_id').in('offer_state', ['offered', 'countered']).lt('offer_expires_at', now);
+  if (!late?.length) return 0;
+  const { data: briefsLate } = await admin.from('briefs').select('id, campaign_id').in('id', [...new Set(late.map((l) => l.brief_id))]);
+  const { data: paused } = await admin.from('campaigns').select('id').in('id', [...new Set((briefsLate ?? []).map((b) => b.campaign_id))]).eq('status', 'paused');
+  const pausedCampaigns = new Set((paused ?? []).map((c) => c.id));
+  const expirable = (briefsLate ?? []).filter((b) => !pausedCampaigns.has(b.campaign_id)).map((b) => b.id);
+  if (!expirable.length) return 0;
   const { data, error } = await admin
     .from('brief_creator_tracking')
     .update({ offer_state: 'expired', updated_at: now, updated_by: 'system' })
     .in('offer_state', ['offered', 'countered'])
     .lt('offer_expires_at', now)
+    .in('brief_id', expirable)
     .select('brief_id, creator_id');
   if (error || !data?.length) return 0;
   for (const d of data) {
     await admin.from('deal_offers').update({ outcome: 'expired', decided_at: now }).eq('brief_id', d.brief_id).eq('creator_id', d.creator_id).is('outcome', null);
   }
   return data.length;
+}
+
+/**
+ * Why a creator can't act on a campaign right now (accept an offer, send a
+ * video), or null when they can: BCN paused it, or it has ended.
+ */
+export async function campaignHoldMessage(campaignId: string): Promise<string | null> {
+  const { data } = await createAdminClient().from('campaigns').select('status').eq('id', campaignId).maybeSingle();
+  if (!data) return null;
+  if (data.status === 'paused') return 'This campaign is on hold. BCN will tell you when it carries on.';
+  if (data.status === 'completed' || data.status === 'cancelled') return 'This campaign has ended.';
+  return null;
 }

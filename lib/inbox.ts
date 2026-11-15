@@ -24,6 +24,8 @@ export type InboxKind =
   | 'video_review'
   | 'chase_video'
   | 'brand_changes'
+  | 'brand_comment'
+  | 'send_offer'
   | 'pay';
 
 /** How long each kind can wait before it's overdue, in days after it
@@ -50,6 +52,10 @@ export const INBOX_GRACE_DAYS: Record<InboxKind, number> = {
   video_review: 2,
   chase_video: 0,
   brand_changes: 2,
+  // A brand comment is a note to pass on, or a question to answer.
+  brand_comment: 1,
+  // The brand said yes to a creator: BCN offers next.
+  send_offer: 1,
   // Creators are told payment follows within 15 days.
   pay: 15,
 };
@@ -57,9 +63,9 @@ export const INBOX_GRACE_DAYS: Record<InboxKind, number> = {
 /** Grouping for the filter chips, in the order a brief moves. */
 export const INBOX_GROUPS: { key: string; label: string; kinds: InboxKind[] }[] = [
   { key: 'new', label: 'Applications and leads', kinds: ['application', 'lead', 'brand_signup'] },
-  { key: 'brands', label: 'Brands', kinds: ['request', 'brand_message', 'brand_changes'] },
+  { key: 'brands', label: 'Brands', kinds: ['request', 'brand_message', 'brand_changes', 'brand_comment'] },
   { key: 'creators', label: 'Creator messages', kinds: ['creator_message'] },
-  { key: 'casting', label: 'Casting and offers', kinds: ['applicants', 'no_pay', 'counter_offer'] },
+  { key: 'casting', label: 'Casting and offers', kinds: ['applicants', 'no_pay', 'counter_offer', 'send_offer'] },
   { key: 'agreements', label: 'Agreements', kinds: ['send_agreement', 'check_signed', 'chase_agreement'] },
   { key: 'production', label: 'Shipping & script', kinds: ['ship', 'script'] },
   { key: 'videos', label: 'Videos', kinds: ['video_review', 'chase_video'] },

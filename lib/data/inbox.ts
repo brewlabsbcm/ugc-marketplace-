@@ -205,12 +205,61 @@ async function getBriefItems(): Promise<InboxItem[]> {
     items.push({
       key: `brand_changes:${key}`,
       kind: 'brand_changes',
-      title: `${b.brandName} asked for changes on ${nameOf.get(a.creator_id) ?? 'a creator'}'s ${a.stage_label.toLowerCase()}`,
+      title:
+        a.stage_label === 'Creator'
+          ? `${b.brandName} declined ${nameOf.get(a.creator_id) ?? 'a creator'} for ${b.title}`
+          : `${b.brandName} asked for changes on ${nameOf.get(a.creator_id) ?? 'a creator'}'s ${a.stage_label.toLowerCase()}`,
       detail: a.brand_note ? `“${a.brand_note}”` : null,
       since: a.responded_at ?? a.created_at,
       creatorId: a.creator_id,
       ...base(a.brief_id, 'actions'),
     });
+  }
+
+  // The brand approved a creator BCN sent it: the offer is next (unless one is already out).
+  const approvedCreators = [...seen].length ? (approvals.data ?? []).filter((x) => x.stage_label === 'Creator') : [];
+  if (approvedCreators.length) {
+    const { data: tracked } = await admin
+      .from('brief_creator_tracking')
+      .select('brief_id, creator_id, offer_state')
+      .in('brief_id', [...new Set(approvedCreators.map((x) => x.brief_id))]);
+    const live = new Set((tracked ?? []).filter((t) => ['offered', 'countered', 'accepted'].includes(t.offer_state)).map((t) => `${t.brief_id}:${t.creator_id}`));
+    const latestStage = new Map<string, (typeof approvedCreators)[number]>();
+    for (const x of approvedCreators) if (!latestStage.has(`${x.brief_id}:${x.creator_id}`)) latestStage.set(`${x.brief_id}:${x.creator_id}`, x);
+    for (const [k, x] of latestStage) {
+      if (x.status !== 'approved' || live.has(k) || !briefById.has(x.brief_id)) continue;
+      const b = briefById.get(x.brief_id)!;
+      items.push({
+        key: `send_offer:${k}`,
+        kind: 'send_offer',
+        title: `${b.brandName} approved ${nameOf.get(x.creator_id) ?? 'a creator'}: send the offer`,
+        detail: b.title,
+        since: x.responded_at ?? x.created_at,
+        creatorId: x.creator_id,
+        ...base(x.brief_id, 'brief'),
+      });
+    }
+  }
+
+  // A brand's comment on a video, until BCN replies, approves it or sends it back.
+  const commentRows = await admin.from('video_comments').select('deliverable_id, brief_id, author, body, created_at').order('created_at', { ascending: false });
+  if (!commentRows.error) {
+    const lastByVideo = new Map<string, { brief_id: string; author: string; body: string; created_at: string }>();
+    for (const c of commentRows.data ?? []) if (!lastByVideo.has(c.deliverable_id)) lastByVideo.set(c.deliverable_id, c);
+    for (const [deliverableId, c] of lastByVideo) {
+      const d = (deliverables.data ?? []).find((x) => x.id === deliverableId);
+      if (c.author !== 'brand' || !d || (d.status !== 'pending_admin' && d.status !== 'pending_brand') || !briefById.has(c.brief_id)) continue;
+      const b = briefById.get(c.brief_id)!;
+      items.push({
+        key: `brand_comment:${deliverableId}`,
+        kind: 'brand_comment',
+        title: `${b.brandName} commented on ${nameOf.get(d.creator_id) ?? 'a creator'}'s video`,
+        detail: `“${c.body.length > 140 ? `${c.body.slice(0, 140)}…` : c.body}”`,
+        since: c.created_at,
+        creatorId: d.creator_id,
+        ...base(c.brief_id, 'actions'),
+      });
+    }
   }
 
   // Creators who wrote to BCN (migration 0053), one row per conversation.

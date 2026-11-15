@@ -9,7 +9,7 @@ import { ROUTES } from '@/lib/routes';
 const NAV: NavItem[] = [
   { label: 'Home', href: ROUTES.creator.dashboard, icon: 'home' },
   { label: 'Find work', href: ROUTES.creator.opportunities, icon: 'search', under: [ROUTES.creator.opportunities] },
-  { label: 'My work', href: ROUTES.creator.briefs, icon: 'campaigns', under: [ROUTES.creator.briefs, ROUTES.creator.offers] },
+  { label: 'My work', href: ROUTES.creator.briefs, icon: 'campaigns', under: [ROUTES.creator.briefs, ROUTES.creator.offers, ROUTES.creator.videos] },
   { label: 'Earnings', href: ROUTES.creator.earnings, icon: 'earnings', under: [ROUTES.creator.earnings, ROUTES.creator.invoices] },
   { label: 'Profile', href: ROUTES.creator.profile, icon: 'profile' },
 ];

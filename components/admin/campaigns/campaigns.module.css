@@ -611,3 +611,51 @@
     display: none;
   }
 }
+
+.modeRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.askNote {
+  display: grid;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+}
+
+.notice {
+  margin: 0;
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--bcm-line);
+  background: var(--status-warning-wash);
+  color: var(--status-warning);
+  font-size: var(--step--1);
+}
+
+.notice a {
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
+}
+
+@media (max-width: 40rem) {
+  .modeRow {
+    grid-template-columns: 1fr;
+  }
+}
+
+.gateActions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.inlineForm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}

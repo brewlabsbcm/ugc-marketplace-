@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { campaignSchema } from '@/lib/schemas/campaign';
+import { todayIST } from '@/lib/dates';
 import { useRouter } from 'next/navigation';
 import FormField from '@/components/shared/FormField';
 import SelectField from '@/components/shared/SelectField';
@@ -16,8 +18,7 @@ export interface CampaignFormValues {
   ownerEmail: string;
   startsOn: string;
   dueOn: string;
-  creatorBudget: string;
-  brandFee: string;
+  budget: string;
 }
 
 /**
@@ -47,14 +48,19 @@ export default function CampaignForm({
     ownerEmail: initial?.ownerEmail ?? sessionEmail,
     startsOn: initial?.startsOn ?? '',
     dueOn: initial?.dueOn ?? '',
-    creatorBudget: initial?.creatorBudget ?? '',
-    brandFee: initial?.brandFee ?? '',
+    budget: initial?.budget ?? '',
   });
   const set = (k: keyof CampaignFormValues) => (e: { target: { value: string } }) => setV((cur) => ({ ...cur, [k]: e.target.value }));
 
   const save = () => {
     setError('');
     startTransition(async () => {
+      // The same checks the server makes, so a bad entry is caught before sending.
+      const check = campaignSchema.safeParse(v);
+      if (!check.success) {
+        setError(check.error.issues[0].message);
+        return;
+      }
       const result = campaignId ? await toast.action(() => updateCampaign(campaignId, v)) : await toast.action(() => createCampaign(v));
       if (!result) return;
       if (!result.ok) {
@@ -88,15 +94,12 @@ export default function CampaignForm({
       </div>
       <div className={styles.fieldRow}>
         <SelectField label="Run by" value={v.ownerEmail} onChange={set('ownerEmail')} disabled={isPending} options={staff.map((s) => ({ value: s.email, label: s.name }))} />
-        <FormField label="Videos needed by" type="date" value={v.dueOn} onChange={set('dueOn')} disabled={isPending} />
+        <FormField label="Videos needed by" type="date" min={v.startsOn > todayIST() ? v.startsOn : todayIST()} value={v.dueOn} onChange={set('dueOn')} disabled={isPending} />
       </div>
       <div className={styles.fieldRow}>
-        <FormField label="Budget for creators (BCN only)" inputMode="numeric" value={v.creatorBudget} onChange={set('creatorBudget')} disabled={isPending} placeholder="₹ the most all fees can add up to" />
-        <FormField label="Brand pays BCN (BCN only, optional)" inputMode="numeric" value={v.brandFee} onChange={set('brandFee')} disabled={isPending} placeholder="₹ so the campaign shows its margin" />
+        <FormField label="Budget (BCN only, optional)" inputMode="numeric" value={v.budget} onChange={set('budget')} disabled={isPending} placeholder="₹" />
       </div>
-      <p className={styles.hint}>
-        The brand sees the campaign’s name and dates, never the budget or what creators are paid.
-      </p>
+      <p className={styles.hint}>The brand sees the campaign’s name and dates, never any money.</p>
       {error && (
         <p role="alert" className={styles.error}>
           {error}

@@ -1,5 +1,6 @@
 'use client';
 
+import { todayIST } from '@/lib/dates';
 import { useState, useTransition } from 'react';
 import { Download } from 'lucide-react';
 import Button from '@/components/shared/Button';
@@ -136,7 +137,7 @@ export default function SheetBulkBar({
           />
         )}
         {step === 'due' && (
-          <input className={styles.filterSelect} type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Due date" />
+          <input className={styles.filterSelect} type="date" min={todayIST()} value={date} onChange={(e) => setDate(e.target.value)} aria-label="Due date" />
         )}
         <Button variant="primary" size="small" disabled={isPending || !ready} onClick={ask}>
           {isPending ? 'Working' : 'Apply'}

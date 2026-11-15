@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import DataTable, { type Column } from '@/components/shared/DataTable';
 import StatusPill from '@/components/shared/StatusPill';
@@ -99,7 +100,14 @@ export default function CreatorQueue({ rows }: { rows: CreatorRow[] }) {
         <input type="checkbox" checked={selected.has(c.id)} onChange={() => toggle(c.id)} aria-label={`Select ${c.full_name}`} />
       ),
     },
-    { header: 'Creator', cell: (c) => <span className={styles.name}>{c.full_name}</span> },
+    {
+      header: 'Creator',
+      cell: (c) => (
+        <Link href={`${ROUTES.admin.creators}/${c.id}`} className={styles.name}>
+          {c.full_name}
+        </Link>
+      ),
+    },
     { header: 'Category', cell: (c) => c.categories.map((cat) => cat.label).join(', ') || 'None' },
     { header: 'Submitted', cell: (c) => formatDate(c.created_at) },
     {
@@ -116,6 +124,9 @@ export default function CreatorQueue({ rows }: { rows: CreatorRow[] }) {
           </Button>
           <Button variant="danger" size="small" disabled={isPending} onClick={() => ask(c, 'rejected')}>
             Reject
+          </Button>
+          <Button variant="ghost" size="small" href={`${ROUTES.admin.creators}/${c.id}`}>
+            Profile
           </Button>
           <Button variant="ghost" size="small" href={`${ROUTES.admin.creators}/${c.id}/edit`}>
             Edit

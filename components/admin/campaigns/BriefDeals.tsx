@@ -5,10 +5,11 @@ import { useRouter } from 'next/navigation';
 import Button from '@/components/shared/Button';
 import StatusPill from '@/components/shared/StatusPill';
 import SidePanel from '@/components/shared/SidePanel';
-import { sendOffers, answerCounter } from '@/app/actions/campaign';
+import OptionTile from '@/components/shared/OptionTile';
+import { sendOffers, answerCounter, askBrandToApprove, setAgreedFee } from '@/app/actions/campaign';
 import { toast } from '@/lib/toast';
 import { formatDate } from '@/lib/utils';
-import type { BriefView, CreatorCard, DealView } from '@/lib/data/campaigns';
+import type { BrandReview, BriefView, CreatorCard, DealView } from '@/lib/data/campaigns';
 import styles from './campaigns.module.css';
 
 type Roster = (CreatorCard & { rateBand: string | null; category: string | null })[];
@@ -43,10 +44,14 @@ function Deal({ v }: { v: { videos: number; fee: number; dim?: boolean } }) {
  */
 export default function BriefDeals({ view, roster, briefHref, campaignLive }: { view: BriefView; roster: Roster; briefHref: string; campaignLive: boolean }) {
   const [adding, setAdding] = useState(false);
+  const [preselect, setPreselect] = useState<string | null>(null);
   const [answering, setAnswering] = useState<DealView | null>(null);
+  const [fixingFee, setFixingFee] = useState<DealView | null>(null);
   const b = view.brief;
   const wanted = b.videos_wanted;
   const countered = view.deals.filter((d) => d.state === 'countered').length;
+  // A brief a brand asked for is BCN's to accept before anyone is chosen for it.
+  const needsAccepting = b.review_status !== 'approved';
 
   return (
     <section className={styles.brief} id={`brief-${b.id}`}>
@@ -68,7 +73,7 @@ export default function BriefDeals({ view, roster, briefHref, campaignLive }: { 
           <Button href={briefHref} variant="secondary" size="small">
             Scripts and videos
           </Button>
-          {campaignLive && (
+          {campaignLive && !needsAccepting && (
             <Button size="small" onClick={() => setAdding(true)}>
               Add creators
             </Button>
@@ -76,7 +81,14 @@ export default function BriefDeals({ view, roster, briefHref, campaignLive }: { 
         </div>
       </div>
 
-      {view.deals.length === 0 && view.shortlisted.length === 0 ? (
+      {needsAccepting && (
+        <p className={styles.notice}>
+          {b.review_status === 'declined' ? 'You declined this brief.' : `${b.origin === 'brand' ? 'The brand asked for this brief.' : 'This brief is not accepted yet.'} Review it and accept it, then add creators.`}{' '}
+          <a href={briefHref}>Review the brief</a>
+        </p>
+      )}
+
+      {view.deals.length === 0 && view.shortlisted.length === 0 && view.reviews.length === 0 ? (
         <p className={styles.empty}>No creators yet. Add creators and send each one an offer: their number of videos and their fee.</p>
       ) : (
         <table className={styles.deals}>
@@ -127,8 +139,16 @@ export default function BriefDeals({ view, roster, briefHref, campaignLive }: { 
                       Offer
                     </Button>
                   )}
+                  {d.state === 'accepted' && !d.feePerVideo && (
+                    <Button size="small" onClick={() => setFixingFee(d)}>
+                      Set fee
+                    </Button>
+                  )}
                 </td>
               </tr>
+            ))}
+            {view.reviews.map((r) => (
+              <ReviewRow key={r.creator.id} r={r} canOffer={campaignLive && !needsAccepting} onOffer={() => { setPreselect(r.creator.id); setAdding(true); }} />
             ))}
             {view.shortlisted.map((c) => (
               <tr key={c.id}>
@@ -149,38 +169,99 @@ export default function BriefDeals({ view, roster, briefHref, campaignLive }: { 
         </table>
       )}
 
-      {adding && <OfferPanel view={view} roster={roster} onClose={() => setAdding(false)} />}
+      {adding && <OfferPanel view={view} roster={roster} preselect={preselect} onClose={() => { setAdding(false); setPreselect(null); }} />}
       {answering && <AnswerPanel view={view} deal={answering} onClose={() => setAnswering(null)} />}
+      {fixingFee && <SetFeePanel view={view} deal={fixingFee} onClose={() => setFixingFee(null)} />}
     </section>
   );
 }
 
-/** Pick creators from the roster, set each one's videos and fee, send the offers. */
-function OfferPanel({ view, roster, onClose }: { view: BriefView; roster: Roster; onClose: () => void }) {
+/** A creator BCN sent to the brand for approval: where the brand is, and the next step. */
+function ReviewRow({ r, canOffer, onOffer }: { r: BrandReview; canOffer: boolean; onOffer: () => void }) {
+  const tone = r.status === 'approved' ? 'success' : r.status === 'pending' ? 'warning' : 'danger';
+  const label = r.status === 'approved' ? 'Brand approved' : r.status === 'pending' ? 'With the brand' : 'Brand declined';
+  return (
+    <tr>
+      <td>
+        <span className={styles.name}>{r.creator.name}</span>
+        {r.creator.instagram && (
+          <span className={styles.meta}>
+            @{r.creator.instagram}
+            {r.creator.followers != null ? ` · ${kfmt(r.creator.followers)}` : ''}
+          </span>
+        )}
+      </td>
+      <td>
+        <span className={styles.meta}>Not offered yet</span>
+      </td>
+      <td>
+        <StatusPill status={r.status} tone={tone} label={label} />
+        <span className={styles.meta}>
+          {r.status === 'pending' ? `Sent ${formatDate(r.sentAt)}` : r.respondedAt ? formatDate(r.respondedAt) : ''}
+          {r.brandNote ? ` · “${r.brandNote}”` : ''}
+        </span>
+      </td>
+      <td className={styles.right}>
+        {r.status === 'approved' && canOffer && (
+          <Button size="small" onClick={onOffer}>
+            Send offer
+          </Button>
+        )}
+      </td>
+    </tr>
+  );
+}
+
+/**
+ * Pick creators from the roster. Two ways, BCN's choice each time: send each
+ * an offer now (their videos and fee), or ask the brand to approve the
+ * profiles first and offer once it says yes.
+ */
+function OfferPanel({ view, roster, preselect, onClose }: { view: BriefView; roster: Roster; preselect: string | null; onClose: () => void }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [q, setQ] = useState('');
+  const [mode, setMode] = useState<'offer' | 'ask'>('offer');
+  const [note, setNote] = useState('');
   const onBrief = useMemo(() => new Set([...view.deals.filter((d) => ['offered', 'countered', 'accepted'].includes(d.state)).map((d) => d.creator.id)]), [view]);
-  const [picked, setPicked] = useState<Record<string, { videos: string; fee: string }>>(() =>
-    Object.fromEntries(view.shortlisted.map((c) => [c.id, { videos: String(view.brief.videos_needed ?? 1), fee: view.feePerVideo ? String(view.feePerVideo) : '' }]))
-  );
-  const list = roster.filter((c) => !onBrief.has(c.id) && (!q || `${c.name} ${c.instagram ?? ''} ${c.city ?? ''} ${c.category ?? ''}`.toLowerCase().includes(q.toLowerCase()))).slice(0, 60);
-  const lines = Object.entries(picked).map(([creatorId, p]) => ({ creatorId, videos: Number(p.videos) || 0, feePerVideo: Number(p.fee.replace(/[^0-9]/g, '')) || 0 }));
+  const reviewBy = useMemo(() => new Map(view.reviews.map((r) => [r.creator.id, r])), [view]);
+  const fresh = () => ({ videos: String(view.brief.videos_needed ?? 1), fee: view.feePerVideo ? String(view.feePerVideo) : '' });
+  const [picked, setPicked] = useState<Record<string, { videos: string; fee: string }>>(() => ({
+    ...Object.fromEntries(view.shortlisted.map((c) => [c.id, fresh()])),
+    ...(preselect ? { [preselect]: fresh() } : {}),
+  }));
+
+  // Offering waits for a brand that hasn't answered or said no; asking skips creators already sent.
+  const blockedWhy = (id: string): string | null => {
+    const r = reviewBy.get(id);
+    if (!r) return null;
+    if (mode === 'offer') return r.status === 'pending' ? 'Waiting for the brand' : r.status === 'changes_requested' ? 'The brand declined' : null;
+    return r.status === 'pending' ? 'Already with the brand' : r.status === 'approved' ? 'The brand already approved' : null;
+  };
+  const match = (c: Roster[number]) => !q || `${c.name} ${c.instagram ?? ''} ${c.city ?? ''} ${c.category ?? ''}`.toLowerCase().includes(q.toLowerCase());
+  const list = roster.filter((c) => !onBrief.has(c.id) && match(c)).slice(0, 60);
+  const approvedFirst = mode === 'offer' ? roster.filter((c) => reviewBy.get(c.id)?.status === 'approved' && !onBrief.has(c.id) && match(c)) : [];
+  const rows = [...approvedFirst, ...view.shortlisted.filter((c) => !list.some((x) => x.id === c.id) && !approvedFirst.some((x) => x.id === c.id)), ...list.filter((c) => !approvedFirst.some((x) => x.id === c.id))];
+
+  const active = Object.entries(picked).filter(([id]) => !blockedWhy(id));
+  const lines = active.map(([creatorId, p]) => ({ creatorId, videos: Number(p.videos) || 0, feePerVideo: Number(p.fee.replace(/[^0-9]/g, '')) || 0 }));
   const total = lines.reduce((s, l) => s + l.videos * l.feePerVideo, 0);
-  const ready = lines.length > 0 && lines.every((l) => l.videos >= 1 && l.feePerVideo >= 1);
+  const ready = mode === 'ask' ? active.length > 0 : lines.length > 0 && lines.every((l) => l.videos >= 1 && l.feePerVideo >= 1);
 
   const toggle = (id: string) =>
     setPicked((cur) => {
       const next = { ...cur };
       if (next[id]) delete next[id];
-      else next[id] = { videos: String(view.brief.videos_needed ?? 1), fee: view.feePerVideo ? String(view.feePerVideo) : '' };
+      else next[id] = fresh();
       return next;
     });
   const setField = (id: string, k: 'videos' | 'fee', value: string) => setPicked((cur) => ({ ...cur, [id]: { ...cur[id], [k]: value } }));
 
   const send = () =>
     startTransition(async () => {
-      const result = await toast.action(() => sendOffers({ briefId: view.brief.id, offers: lines }));
+      const result = await toast.action(() =>
+        mode === 'ask' ? askBrandToApprove({ briefId: view.brief.id, creatorIds: active.map(([id]) => id), note: note.trim() || undefined }) : sendOffers({ briefId: view.brief.id, offers: lines })
+      );
       if (result?.ok) {
         onClose();
         router.refresh();
@@ -192,11 +273,15 @@ function OfferPanel({ view, roster, onClose }: { view: BriefView; roster: Roster
       open
       onClose={onClose}
       backLabel={`Back to ${view.brief.title}`}
-      aside={`${lines.length} picked · ${inr(total)}`}
+      aside={mode === 'ask' ? `${active.length} picked` : `${lines.length} picked · ${inr(total)}`}
       title={
         <>
           <div className={styles.briefTitle}>Add creators</div>
-          <span className={styles.meta}>Tick creators, then set each one’s videos and fee per video. Each sees only their own offer and has 48 hours to answer.</span>
+          <span className={styles.meta}>
+            {mode === 'ask'
+              ? 'The brand sees each profile and approves or declines. You send offers once it says yes. The brand never sees a fee.'
+              : 'Tick creators, then set each one’s videos and fee per video. Each sees only their own offer and has 48 hours to answer.'}
+          </span>
         </>
       }
       footer={
@@ -205,25 +290,38 @@ function OfferPanel({ view, roster, onClose }: { view: BriefView; roster: Roster
             Cancel
           </Button>
           <Button onClick={send} disabled={!ready || isPending}>
-            {isPending ? 'Sending' : `Send ${lines.length || ''} offer${lines.length === 1 ? '' : 's'}`}
+            {isPending ? 'Sending' : mode === 'ask' ? `Ask the brand about ${active.length || ''}`.trim() : `Send ${lines.length || ''} offer${lines.length === 1 ? '' : 's'}`}
           </Button>
         </>
       }
     >
+      <div className={styles.modeRow} role="radiogroup" aria-label="How to go ahead">
+        <OptionTile option={{ value: 'offer', label: 'Start directly: send offers now' }} selected={mode === 'offer'} multiple={false} onToggle={() => setMode('offer')} />
+        <OptionTile option={{ value: 'ask', label: 'Ask the brand to approve first' }} selected={mode === 'ask'} multiple={false} onToggle={() => setMode('ask')} />
+      </div>
+      {mode === 'ask' && (
+        <label className={styles.askNote}>
+          <span className={styles.label}>A note for the brand, if you like</span>
+          <textarea className={styles.input} rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why you suggest these creators" />
+        </label>
+      )}
       <input className={styles.input} style={{ width: '100%', marginBottom: 'var(--space-3)' }} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, @handle, city or category" aria-label="Search the roster" />
       <div className={styles.picker}>
-        {[...view.shortlisted.filter((c) => !list.some((x) => x.id === c.id)), ...list].map((c) => {
+        {rows.map((c) => {
           const p = picked[c.id];
+          const why = blockedWhy(c.id);
+          const review = reviewBy.get(c.id);
           return (
             <div key={c.id} className={styles.pickRow}>
-              <input type="checkbox" checked={Boolean(p)} onChange={() => toggle(c.id)} aria-label={`Pick ${c.name}`} />
+              <input type="checkbox" checked={Boolean(p) && !why} disabled={Boolean(why)} onChange={() => toggle(c.id)} aria-label={`Pick ${c.name}`} />
               <div>
                 <span className={styles.name}>{c.name}</span>
                 <span className={styles.meta}>
                   {[c.instagram ? `@${c.instagram}` : null, c.followers != null ? kfmt(c.followers) : null, c.city, 'rateBand' in c && c.rateBand ? `usually ${c.rateBand}` : null].filter(Boolean).join(' · ')}
                 </span>
+                {(why || review?.status === 'approved') && <span className={styles.meta}>{why ?? 'Approved by the brand'}</span>}
               </div>
-              {p ? (
+              {p && !why && mode === 'offer' ? (
                 <>
                   <label>
                     <span className={styles.label}>Videos</span>
@@ -243,8 +341,54 @@ function OfferPanel({ view, roster, onClose }: { view: BriefView; roster: Roster
             </div>
           );
         })}
-        {list.length === 0 && <p className={styles.empty}>No one matches. Try another name or city.</p>}
+        {rows.length === 0 && <p className={styles.empty}>No one matches. Try another name or city.</p>}
       </div>
+    </SidePanel>
+  );
+}
+
+/** A deal that was agreed before offers existed and has no fee: record what was agreed. */
+function SetFeePanel({ view, deal, onClose }: { view: BriefView; deal: DealView; onClose: () => void }) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [fee, setFee] = useState('');
+  const save = () =>
+    startTransition(async () => {
+      const result = await toast.action(() => setAgreedFee({ briefId: view.brief.id, creatorId: deal.creator.id, feePerVideo: fee }));
+      if (result?.ok) {
+        onClose();
+        router.refresh();
+      }
+    });
+  return (
+    <SidePanel
+      open
+      onClose={onClose}
+      backLabel={`Back to ${view.brief.title}`}
+      title={
+        <>
+          <div className={styles.briefTitle}>Fee for {deal.creator.name}</div>
+          <span className={styles.meta}>
+            Agreed to {deal.videos} video{deal.videos === 1 ? '' : 's'}, with no fee recorded. Enter what you agreed per video. Their invoice is made from it.
+          </span>
+        </>
+      }
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={save} disabled={isPending || !fee.trim()}>
+            {isPending ? 'Saving' : 'Save fee'}
+          </Button>
+        </>
+      }
+    >
+      <label>
+        <span className={styles.label}>Fee per video (₹)</span>
+        <input className={styles.input} inputMode="numeric" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="e.g. 8,000" autoFocus />
+      </label>
+      {fee.trim() && Number(fee.replace(/[,\s₹]/g, '')) > 0 && <p className={styles.money}>{inr((Number(fee.replace(/[,\s₹]/g, '')) || 0) * deal.videos)} in all</p>}
     </SidePanel>
   );
 }

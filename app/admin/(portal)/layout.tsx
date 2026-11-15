@@ -20,7 +20,7 @@ export default async function AdminPortalLayout({ children }: { children: ReactN
   const nav: NavEntry[] = [
     { label: 'Home', href: ROUTES.admin.dashboard, icon: 'dashboard' },
     { label: 'To do', href: ROUTES.admin.inbox, icon: 'inbox' },
-    { label: 'Campaigns', href: ROUTES.admin.campaigns, icon: 'brief', under: [ROUTES.admin.campaigns, ROUTES.admin.briefs], within: ['/briefs/'] },
+    { label: 'Campaigns', href: ROUTES.admin.campaigns, icon: 'brief', under: [ROUTES.admin.campaigns, ROUTES.admin.briefs, ROUTES.admin.videos], within: ['/briefs/'] },
     { label: 'Creators', href: ROUTES.admin.creators, icon: 'users', under: [ROUTES.admin.creators] },
     { label: 'Brands', href: ROUTES.admin.brands, icon: 'store', under: [ROUTES.admin.brands, ROUTES.admin.leads], except: ['/briefs/'] },
     { label: 'Payments', href: ROUTES.admin.payments, icon: 'earnings', under: [ROUTES.admin.payments, ROUTES.admin.finance] },

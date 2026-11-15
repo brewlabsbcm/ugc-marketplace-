@@ -1,5 +1,6 @@
 'use client';
 
+import { todayIST } from '@/lib/dates';
 import { useEffect, useState, useTransition, type ReactNode } from 'react';
 import { BadgeCheck, Check, BadgeIndianRupee, FileSignature, Package, FileText, Video, CheckCircle2, type LucideIcon } from 'lucide-react';
 import Button from '@/components/shared/Button';
@@ -758,6 +759,7 @@ function VideoDueDate({ briefId, creatorId, brandId, journey }: StageProps) {
         </span>
         <input
           type="date"
+          min={todayIST()}
           className={styles.filterSelect}
           value={date}
           onChange={(e) => setDate(e.target.value)}

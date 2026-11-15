@@ -23,9 +23,14 @@ export default async function CreatorCampaignsPage() {
       pageTitle="My work"
       pageSub="Offers to answer, and every campaign you’re on. Open one to see what to do next."
       actions={
-        <Button href={ROUTES.creator.offers} size="small" variant={offers.length ? 'primary' : 'secondary'}>
-          {offers.length ? `Offers (${offers.length})` : 'Offers'}
-        </Button>
+        <>
+          <Button href={ROUTES.creator.videos} size="small" variant="secondary">
+            My videos
+          </Button>
+          <Button href={ROUTES.creator.offers} size="small" variant={offers.length ? 'primary' : 'secondary'}>
+            {offers.length ? `Offers (${offers.length})` : 'Offers'}
+          </Button>
+        </>
       }
     >
       {campaigns.length > 0 && (

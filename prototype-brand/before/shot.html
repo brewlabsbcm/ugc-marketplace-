@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Today</title>
+<style>
+body { margin: 0; min-height: 100vh; background: #0c0a09; color: #b9b0a5; font: 14px/1.5 system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; box-sizing: border-box; }
+img { max-width: 100%; height: auto; border: 1px solid #2b2522; border-radius: 8px; }
+p { max-width: 46ch; text-align: center; margin: 0; }
+</style>
+</head>
+<body>
+<img id="i" alt="Screenshot from the test run on 14 November">
+<p id="c"></p>
+<script>
+var q = new URLSearchParams(location.search);
+document.getElementById('i').src = q.get('i');
+document.getElementById('c').textContent = q.get('c') || '';
+</script>
+</body>
+</html>

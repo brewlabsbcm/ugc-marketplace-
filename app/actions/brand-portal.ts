@@ -17,6 +17,7 @@ import { brandMessageUpdate, briefRequestUpdate } from '@/lib/teamUpdates';
 import { adminBriefLink, notifyTeam } from '@/lib/notifyTeam';
 import { briefDetailsSchema, briefRequestColumns, briefRequestSchema, type BriefRequestInput } from '@/lib/schemas/brief';
 import { logBriefEvent } from '@/lib/activity';
+import { deadlineProblem } from '@/lib/dates';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
 import { ROUTES } from '@/lib/routes';
 
@@ -123,6 +124,8 @@ async function announceSent(
 export async function submitBriefAsBrand(input: BrandBriefCreateInput, send = true, campaignId?: string): Promise<BrandBriefResult> {
   const parsed = brandBriefCreateSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const late = deadlineProblem(parsed.data.deadline, 'Deadline');
+  if (late) return { ok: false, message: late };
 
   const supabase = createClient();
   const brand = await currentBrand(supabase);
@@ -135,6 +138,7 @@ export async function submitBriefAsBrand(input: BrandBriefCreateInput, send = tr
     if (!z.string().uuid().safeParse(campaignId).success) return { ok: false, message: 'That campaign no longer exists. Go back to Campaigns.' };
     const { data: own } = await supabase.from('campaigns').select('id, status').eq('id', campaignId).eq('brand_id', brand.id).maybeSingle();
     if (!own) return { ok: false, message: 'That campaign no longer exists. Go back to Campaigns.' };
+    if (own.status === 'paused') return { ok: false, message: 'That campaign is paused. Message BCN, or try again once it carries on.' };
     if (own.status === 'completed' || own.status === 'cancelled') return { ok: false, message: 'That campaign is closed. Start a new one instead.' };
     campaign = own.id;
   }
@@ -179,8 +183,10 @@ export async function saveBrandBrief(briefId: string, input: BrandBriefCreateInp
   const brand = await currentBrand(supabase);
   if (!brand) return { ok: false, message: SESSION_ENDED_MESSAGE };
 
-  const { data: current } = await supabase.from('briefs').select('review_status').eq('id', briefId).maybeSingle();
+  const { data: current } = await supabase.from('briefs').select('review_status, deadline').eq('id', briefId).maybeSingle();
   if (!current) return { ok: false, message: 'This brief no longer exists. Go back to Briefs and refresh.' };
+  const late = deadlineProblem(parsed.data.deadline, 'Deadline', current.deadline);
+  if (late) return { ok: false, message: late };
   if (current.review_status !== 'draft' && current.review_status !== 'pending') {
     return { ok: false, message: 'BCN has already accepted this brief. Message BCN to change it.' };
   }
@@ -214,8 +220,12 @@ export async function saveBrandBrief(briefId: string, input: BrandBriefCreateInp
 
 /** Throws away one of the brand's own drafts (RLS only allows drafts). */
 export async function deleteBrandDraft(briefId: string): Promise<BrandPortalResult> {
+  // Only an active brand, and only its own draft (the brand id is part of the match, not left to row security alone).
+  const brand = await currentBrand();
+  if (!brand) return { ok: false, message: SESSION_ENDED_MESSAGE };
+  if (!z.string().uuid().safeParse(briefId).success) return { ok: false, message: 'Could not delete this draft.' };
   const supabase = createClient();
-  const { data, error } = await supabase.from('briefs').delete().eq('id', briefId).eq('review_status', 'draft').select('id');
+  const { data, error } = await supabase.from('briefs').delete().eq('id', briefId).eq('brand_id', brand.id).eq('review_status', 'draft').select('id');
   if (error || !data?.length) return { ok: false, message: 'Could not delete this draft.' };
   revalidatePath(ROUTES.brand.dashboard);
   revalidatePath(ROUTES.brand.home);

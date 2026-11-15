@@ -6,9 +6,11 @@ import DataTable from '@/components/shared/DataTable';
 import StatusPill from '@/components/shared/StatusPill';
 import SummaryStrip from '@/components/shared/SummaryStrip';
 import Tabs from '@/components/shared/Tabs';
+import FinalVideos from '@/components/shared/FinalVideos';
+import { getFinalVideos } from '@/lib/data/videos';
 import InvoiceDocument from '@/components/shared/InvoiceDocument';
 import BriefDeals from '@/components/admin/campaigns/BriefDeals';
-import { CompleteButton, MakeLiveButton, PayPanel } from '@/components/admin/campaigns/CampaignActions';
+import { CancelButton, CompleteButton, MakeLiveButton, PauseButton, PayPanel, ReopenButton, ResumeButton } from '@/components/admin/campaigns/CampaignActions';
 import { requireAdmin } from '@/lib/admin/guard';
 import { NEEDS_0057, getCampaign, getRosterLite, toInvoiceDocument, type PersonView } from '@/lib/data/campaigns';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -20,7 +22,7 @@ import styles from '@/components/admin/campaigns/campaigns.module.css';
 
 export const metadata = { title: 'Campaign · blackcoffee network' };
 
-type Tab = 'overview' | 'briefs' | 'creators' | 'payments';
+type Tab = 'overview' | 'briefs' | 'creators' | 'videos' | 'payments';
 const THIRTY_DAYS = 30 * 24 * 3_600_000;
 
 /**
@@ -41,7 +43,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   if (!detail) notFound();
 
   const { campaign: c, brand, finance, stats, blockers, briefs, people } = detail;
-  const tab: Tab = (['overview', 'briefs', 'creators', 'payments'] as const).find((t) => t === sp.tab) ?? 'overview';
+  const tab: Tab = (['overview', 'briefs', 'creators', 'videos', 'payments'] as const).find((t) => t === sp.tab) ?? 'overview';
   const base = `${ROUTES.admin.campaigns}/${c.id}`;
   const stage = campaignStage(c, stats);
   const live = c.status === 'live';
@@ -57,7 +59,9 @@ export default async function CampaignPage({ params, searchParams }: { params: P
     for (const r of data ?? []) payoutChanged.set(r.creator_id, Boolean(r.bank_changed_at && Date.now() - Date.parse(r.bank_changed_at) < THIRTY_DAYS));
   }
 
-  const stageIndex = { draft: -1, requested: -1, casting: 0, production: 1, payments: 2, completed: 4, cancelled: -1 }[stage];
+  // A paused campaign keeps showing where its work had got to.
+  const shown = stage === 'paused' ? campaignStage({ status: 'live' }, stats) : stage;
+  const stageIndex = { draft: -1, requested: -1, casting: 0, production: 1, payments: 2, paused: -1, completed: 4, cancelled: -1 }[shown];
   const stages = [
     ['Creators', s ? `${s.videos_placed} of ${s.videos_needed} videos placed` : ''],
     ['Videos', s ? `${s.videos_approved} of ${s.videos_placed} approved` : ''],
@@ -83,11 +87,12 @@ export default async function CampaignPage({ params, searchParams }: { params: P
           <Button href={`${base}/edit`} variant="secondary" size="small">
             Edit
           </Button>
-          {c.status !== 'completed' && (
+          {c.status !== 'completed' && c.status !== 'cancelled' && (
             <Button href={`${ROUTES.admin.briefs}/new?campaign=${c.id}`} size="small">
               Add a brief
             </Button>
           )}
+          {['draft', 'requested', 'live', 'paused'].includes(c.status) && !(s?.creators ?? 0) && <CancelButton campaignId={c.id} />}
         </>
       }
     >
@@ -111,7 +116,25 @@ export default async function CampaignPage({ params, searchParams }: { params: P
               </li>
             ))}
           </ol>
-          {c.status !== 'completed' && (
+          {c.status === 'paused' && (
+            <div className={styles.gate}>
+              <div>
+                <b>Paused{c.paused_at ? ` on ${formatDate(c.paused_at)}` : ''}</b>
+                <p className={styles.meta}>{c.pause_reason ? `“${c.pause_reason}”. ` : ''}No new offers, and creators can’t accept offers or send videos until you resume. Open offers keep their time.</p>
+              </div>
+              <ResumeButton campaignId={c.id} />
+            </div>
+          )}
+          {c.status === 'completed' && (
+            <div className={styles.gate}>
+              <div>
+                <b>Completed{c.completed_at ? ` on ${formatDate(c.completed_at)}` : ''}</b>
+                <p className={styles.meta}>Closed. Reopen it if more work turns up.</p>
+              </div>
+              <ReopenButton campaignId={c.id} />
+            </div>
+          )}
+          {c.status === 'live' && (
             <div className={styles.gate}>
               <div>
                 <b>{ready ? 'Ready to complete' : 'Not ready to complete'}</b>
@@ -132,7 +155,12 @@ export default async function CampaignPage({ params, searchParams }: { params: P
                   })()}
                 </ul>
               </div>
-              {live && <CompleteButton campaignId={c.id} ready={ready} />}
+              {live && (
+                <span className={styles.gateActions}>
+                  <CompleteButton campaignId={c.id} ready={ready} />
+                  <PauseButton campaignId={c.id} />
+                </span>
+              )}
             </div>
           )}
         </>
@@ -144,6 +172,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
           { label: 'Overview', href: base, active: tab === 'overview' },
           { label: 'Briefs', href: `${base}?tab=briefs`, active: tab === 'briefs', count: briefs.length, hot: briefs.some((b) => b.deals.some((d) => d.state === 'countered')) },
           { label: 'Creators', href: `${base}?tab=creators`, active: tab === 'creators', count: people.length },
+          { label: 'Videos', href: `${base}?tab=videos`, active: tab === 'videos', count: s?.videos_approved || undefined },
           { label: 'Payments', href: `${base}?tab=payments`, active: tab === 'payments', hot: people.some((p) => p.invoice?.status === 'sent') },
         ]}
       />
@@ -154,8 +183,8 @@ export default async function CampaignPage({ params, searchParams }: { params: P
             items={[
               { label: 'Videos approved', value: `${s?.videos_approved ?? 0} of ${s?.videos_needed ?? 0}` },
               { label: 'Creators', value: String(s?.creators ?? 0) + (s?.open_offers ? ` (+${s.open_offers} offers out)` : ''), hot: Boolean(s?.open_offers) },
-              { label: 'Committed to creators', value: `${inr(s?.committed ?? 0)}${finance?.creator_budget ? ` of ${inr(finance.creator_budget)}` : ''}` },
-              { label: finance?.brand_fee ? 'Brand pays' : 'Paid', value: finance?.brand_fee ? inr(finance.brand_fee) : inr(s?.paid_amount ?? 0) },
+              { label: 'Committed to creators', value: `${inr(s?.committed ?? 0)}${finance?.creator_budget ? ` of ${inr(finance.creator_budget)}` : ''}`, hot: Boolean(finance?.creator_budget) && (s?.committed ?? 0) > finance!.creator_budget! },
+              { label: 'Paid', value: inr(s?.paid_amount ?? 0) },
             ]}
           />
           <h2 className={styles.briefTitle}>Briefs</h2>
@@ -229,6 +258,8 @@ export default async function CampaignPage({ params, searchParams }: { params: P
           ]}
         />
       )}
+
+      {tab === 'videos' && <FinalVideos groups={await getFinalVideos({ campaignId: c.id })} showBrand={false} showCreator empty="No approved videos in this campaign yet." />}
 
       {tab === 'payments' && (
         <>

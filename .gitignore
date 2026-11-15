@@ -40,3 +40,5 @@ next-env.d.ts
 # Database move (scripts/db-move.mjs): passwords and a full copy of the data
 /scripts/db-move/db-move.env
 /scripts/db-move/out/
+# Brand rebuild prototype: screenshots of the [TEST] brand account show a personal email, keep them local
+/prototype-brand/before/*.png

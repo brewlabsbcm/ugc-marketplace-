@@ -808,3 +808,14 @@ Signed off by Dhruv from the admin and creator prototypes (`prototype-admin`, `p
 - Accepting a deal (the creator accepting BCN's offer, or BCN accepting the creator's fee) now also marks them accepted on the brief (`placeOnBrief` in `lib/data/campaigns.ts`). The scripts, product and videos journey reads that; without it an accepted creator never got the brief.
 - Migration 0058 adds a suggested fee and reason to applications, for Find work. Until it runs, the fee is written into the application's message.
 - When a creator's last video in a campaign is approved, they get one email: invoice ready, or the details to add first.
+
+## 2026-11-16: Rules live in the database; BCN approval is final; campaigns can pause
+- A campaign with nothing in it could be marked completed. Completion now needs a live campaign, a creator who agreed to work, every video approved and everyone paid, checked by the action and by the database (migration 0060). Status moves are limited (a draft can't jump to completed, a cancelled campaign can't come back). A completed campaign can be reopened; a campaign can be cancelled only while no creator has agreed to work.
+- New: pause and resume. While paused: no new offers, creators can't accept offers or send videos, offer deadlines wait and move when it resumes. Payments carry on. Creators with work on it are emailed.
+- Accepting a deal is one database function (`accept_deal`), not five separate writes: the offer, the deal, the creator being on the brief and their agreement row succeed or fail together, and a paused or finished campaign refuses.
+- Shortlisting is only a shortlist. The old tools (accept an applicant, paste a list, the picker) put creators straight on a brief as accepted with no offer or fee. A creator now joins by accepting an offer. Offers only go to creators who have a login.
+- The old per-brief screens can no longer contradict the new rules: Mark paid needs a paid invoice, Mark done needs every video approved, an admin can't attach an invoice link for an agreed creator, and an agreed creator can't be turned down by hand. The creator's old "send any link as an invoice" is gone.
+- One money number on a campaign: what the brand pays BCN. Creators are paid their own fees (each deal) and the margin is worked out, not typed.
+- BCN's approval of a video is final. A brand sees a video as soon as it's submitted and can comment (migration 0059); it doesn't approve. A brand can add a brief to its campaign, which BCN accepts first. BCN chooses per creator whether the brand approves them before an offer.
+- Forms: text in a money field is refused (it used to be quietly dropped), dates must be real and "needed by" dates can't be in the past, payment dates can't be in the future.
+- System health has a Data checks section that finds records that contradict each other.

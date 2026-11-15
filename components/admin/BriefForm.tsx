@@ -1,5 +1,6 @@
 'use client';
 
+import { todayIST } from '@/lib/dates';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check } from 'lucide-react';
@@ -388,6 +389,7 @@ export default function BriefForm({
             <FormField
               label="Deadline"
               type="date"
+              min={todayIST()}
               value={deadline}
               onChange={(e) => setDeadline(e.target.value)}
               disabled={isPending}

@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
 import { logBriefEvent } from '@/lib/activity';
+import { dealState } from '@/lib/data/dealState';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
 import { isHttpUrl } from '@/lib/safeUrl';
 import { ROUTES } from '@/lib/routes';
@@ -121,6 +122,9 @@ export async function saveInvoiceLink(
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
   if (session.role !== 'owner') return { ok: false, message: 'Only owners can add invoices.' };
+  if ((await dealState(briefId, creatorId)).agreed) {
+    return { ok: false, message: 'Invoices are made on the platform now. The creator sends theirs from Earnings, Invoices, and you pay it from the campaign’s Payments tab.' };
+  }
 
   const parsed = optionalLink('Invoice link').safeParse(invoiceLink);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };

@@ -18,6 +18,8 @@ import { useConfirm } from '@/components/shared/useConfirm';
 import SocialProfilesField from './SocialProfilesField';
 import SampleLinksField from './SampleLinksField';
 import { submitApplication } from '@/app/actions/application';
+import { emailHasAccount } from '@/app/actions/email-check';
+import { EMAIL_TAKEN_MESSAGE } from '@/lib/auth/messages';
 import { creatorApplicationSchema, type CreatorApplication, type CreatorApplicationInput } from '@/lib/schemas/creator';
 import { AGE_GROUP_OPTIONS, GENDER_OPTIONS, PLATFORM_LABELS, TURNAROUND_OPTIONS } from '@/lib/options';
 import { useDraft } from '@/lib/useDraft';
@@ -81,6 +83,7 @@ export default function RegisterWizard({
     reset,
     watch,
     setValue,
+    setError,
     formState: { errors, isDirty },
   } = useForm<CreatorApplicationInput, unknown, CreatorApplication>({
     resolver: zodResolver(creatorApplicationSchema),
@@ -140,12 +143,30 @@ export default function RegisterWizard({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // Asked of the database as the email is left, so a taken address is
+  // caught here and not after the whole form is sent.
+  const checkEmail = async (): Promise<boolean> => {
+    const email = getValues('email').trim();
+    if (!email || !(await trigger('email'))) return true;
+    try {
+      const { taken } = await emailHasAccount(email);
+      if (taken) {
+        setError('email', { type: 'taken', message: EMAIL_TAKEN_MESSAGE }, { shouldFocus: true });
+        return false;
+      }
+    } catch {
+      // Offline or a hiccup: the send checks again on the server.
+    }
+    return true;
+  };
+
   const goNext = async () => {
     const valid = await trigger(STEP_FIELDS[step], { shouldFocus: true });
     if (!valid) {
       toast.warning('A few answers need a look', 'They’re marked in red.');
       return;
     }
+    if (STEP_FIELDS[step].includes('email') && !(await checkEmail())) return;
     goTo(step + 1);
   };
 
@@ -183,6 +204,7 @@ export default function RegisterWizard({
   if (submitted) return <Submitted name={submitted.name} email={submitted.email} />;
 
   const current = STEPS[step];
+  const emailField = register('email');
   const isReview = step === REVIEW_STEP;
 
   return (
@@ -258,7 +280,17 @@ export default function RegisterWizard({
             <>
               <FormField label="Full name" autoComplete="name" error={errors.fullName?.message} {...register('fullName')} />
               <div className={styles.duo}>
-                <FormField label="Email" type="email" autoComplete="email" error={errors.email?.message} {...register('email')} />
+                <FormField
+                  label="Email"
+                  type="email"
+                  autoComplete="email"
+                  error={errors.email?.message}
+                  {...emailField}
+                  onBlur={(e) => {
+                    void emailField.onBlur(e);
+                    void checkEmail();
+                  }}
+                />
                 <Controller
                   control={control}
                   name="phone"

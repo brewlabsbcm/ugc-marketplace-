@@ -1,0 +1,71 @@
+/* Document pages inside the presentation shell: brand, audit, plan, questions.
+   They borrow the storefront's tokens so the documents and the design are one system. */
+@import url("../site/assets/site.css");
+
+/* Aliases: the template names, mapped onto blackcoffee network tokens (site.css). */
+:root { --paper: var(--canvas); --white: #fff; --band: var(--raised); --dark: var(--ink); --ink-2: var(--muted); --ink-3: var(--faint); --accent: var(--orange); --accent-deep: var(--orange-deep);
+  --t-h1: clamp(1.75rem, 1.3rem + 1.8vw, 2.75rem); --t-h2: clamp(1.4rem, 1.1rem + 1.2vw, 2rem); --t-h3: clamp(1.15rem, 1rem + 0.6vw, 1.4rem); --t-lead: clamp(1.05rem, 1rem + 0.3vw, 1.2rem); --t-body: 0.97rem; --t-small: 0.875rem; --t-micro: 0.75rem; }
+.h1 { font: 400 var(--t-h1)/1.1 var(--serif); letter-spacing: -0.01em; }
+.h3 { font: 600 var(--t-h3)/1.25 var(--sans); }
+.lead { font-size: var(--t-lead); color: var(--muted); }
+.eyebrow { font-size: var(--t-xs); font-weight: 600; color: var(--orange-deep); }
+.tbl td, .tbl th { vertical-align: top; }
+.sev { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
+.sev--c { background: #a3231b; color: #fff; } .sev--h { background: #d14a1f; color: #fff; } .sev--m { background: #f2c14e; color: #3b2a00; } .sev--l { background: #e7e7e2; color: #44443f; }
+.doc-sec ul.bul { margin-top: 12px; display: grid; gap: 8px; } .doc-sec ul.bul li { position: relative; padding-left: 18px; color: var(--muted); max-width: 46em; } .doc-sec ul.bul li::before { content: ""; position: absolute; left: 0; top: .65em; width: 6px; height: 6px; border-radius: 50%; background: var(--orange); }
+.callout { margin-top: 20px; padding: 16px 18px; border-radius: 12px; background: var(--raised); max-width: 48em; }
+
+
+body.doc { background: var(--paper); }
+.doc-wrap { width: 100%; max-width: 1180px; margin-inline: auto; padding: clamp(28px, 5vw, 72px) clamp(20px, 4vw, 56px) 120px; }
+.doc-head { padding-bottom: clamp(28px, 4vw, 56px); margin-bottom: clamp(28px, 4vw, 56px); border-bottom: 1px solid var(--line); }
+.doc-head .display { max-width: 14em; margin-top: 14px; }
+.doc-head .lead { margin-top: 20px; max-width: 38em; }
+.doc-toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+.doc-toc a { display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border: 1px solid var(--line); font-size: var(--t-small); }
+.doc-toc a:hover { border-color: var(--dark); }
+
+.doc-sec { padding-block: clamp(36px, 5vw, 72px); border-top: 1px solid var(--line); scroll-margin-top: 16px; }
+.doc-sec:first-of-type { border-top: 0; padding-top: 0; }
+.doc-sec > .h1, .doc-sec > .h2 { max-width: 20em; }
+.doc-sec > .lead { margin-top: 14px; max-width: 40em; }
+.doc-sec h3.h3 { margin-top: 40px; }
+.doc-sec p.body { max-width: 44em; color: var(--ink-2); }
+.doc-sec p.body + p.body { margin-top: 12px; }
+.doc-grid { display: grid; gap: 24px; margin-top: 32px; }
+@media (min-width: 800px) { .doc-grid--2 { grid-template-columns: 1fr 1fr; } .doc-grid--3 { grid-template-columns: repeat(3, 1fr); } .doc-grid--4 { grid-template-columns: repeat(4, 1fr); } }
+
+/* principles: a heading and a paragraph under a rule */
+.principle { padding-top: 18px; border-top: 1px solid var(--dark); }
+.principle h3 { font-family: var(--serif); font-weight: 400; font-size: 1.35rem; line-height: 1.2; }
+.principle p { margin-top: 10px; color: var(--ink-2); font-size: 0.9375rem; }
+
+/* colour swatches */
+.swatches { display: grid; gap: 16px; margin-top: 32px; grid-template-columns: 1fr 1fr; }
+@media (min-width: 800px) { .swatches { grid-template-columns: repeat(4, 1fr); gap: 24px; } }
+.sw__chip { aspect-ratio: 4 / 5; display: flex; align-items: flex-end; padding: 14px; border: 1px solid var(--line); font-family: var(--serif); font-size: 1.5rem; }
+.sw__meta { margin-top: 12px; font-size: var(--t-small); line-height: 1.5; }
+.sw__meta span { display: block; color: var(--ink-3); margin-top: 2px; }
+
+/* key / value lists: questions, approach, decisions */
+.kv { margin-top: 28px; border-top: 1px solid var(--line); }
+.kv > div { display: grid; gap: 6px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+@media (min-width: 800px) { .kv > div { grid-template-columns: 16em 1fr; gap: 32px; } }
+.kv dt { font-weight: 500; }
+.kv dd { margin: 0; color: var(--ink-2); max-width: 44em; }
+
+/* numbered steps: housekeeping, sequence */
+.steps-list { margin-top: 28px; padding: 0; list-style: none; counter-reset: s; }
+.steps-list > li { counter-increment: s; display: grid; grid-template-columns: 2.4em 1fr; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); color: var(--ink-2); }
+.steps-list > li::before { content: counter(s); font-family: var(--serif); font-size: 1.25rem; color: var(--ink); }
+
+/* tables: capability audit, where each choice lives */
+.tbl-scroll { overflow-x: auto; margin-top: 28px; }
+.tbl { width: 100%; border-collapse: collapse; font-size: var(--t-small); }
+.tbl th, .tbl td { padding: 12px 14px 12px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.tbl th { font-weight: 500; color: var(--ink-3); white-space: nowrap; }
+
+/* status tags in tables, matching the build labels */
+.tag { display: inline-block; padding: 2px 6px; font-size: 10px; font-weight: 600; letter-spacing: .05em; color: #fff; white-space: nowrap; }
+.tag--native { background: #17683f; } .tag--custom { background: #b4530a; } .tag--app { background: #5b33b8; } .tag--todo { background: #a3231b; }
+code { font: 500 0.8125rem/1 ui-monospace, Menlo, Consolas, monospace; padding: 1px 4px; background: var(--band); }

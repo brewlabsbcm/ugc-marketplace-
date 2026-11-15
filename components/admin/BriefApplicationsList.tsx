@@ -114,9 +114,9 @@ export default function BriefApplicationsList({
     confirm(
       decision === 'add'
         ? {
-            title: one ? `Add ${names} to the shortlist?` : `Add ${list.length} applicants to the shortlist?`,
-            message: `${one ? `${names} is` : `${names}. Each is`} emailed that they've been shortlisted, and this brief moves to their My work.`,
-            confirmLabel: one ? 'Add and email them' : `Add and email all ${list.length}`,
+            title: one ? `Shortlist ${names}?` : `Shortlist ${list.length} applicants?`,
+            message: `${one ? `${names} is` : `${names}. Each is`} shortlisted, not told yet. Send them an offer from the campaign (Briefs, Add creators): they join the brief when they accept it.`,
+            confirmLabel: one ? 'Shortlist' : `Shortlist all ${list.length}`,
           }
         : {
             title: one ? `Decline ${names}'s application?` : `Decline ${list.length} applications?`,

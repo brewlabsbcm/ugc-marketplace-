@@ -6,7 +6,7 @@ import type { Campaign, CampaignStats } from '@/lib/types';
  * creators, videos, invoices and payment, completed. Worked out from the
  * campaign_stats view, so every page says the same thing.
  */
-export type CampaignStage = 'draft' | 'requested' | 'casting' | 'production' | 'payments' | 'completed' | 'cancelled';
+export type CampaignStage = 'draft' | 'requested' | 'casting' | 'production' | 'payments' | 'paused' | 'completed' | 'cancelled';
 
 export function campaignStage(c: Pick<Campaign, 'status'>, s: CampaignStats | null): CampaignStage {
   if (c.status !== 'live') return c.status;
@@ -21,6 +21,7 @@ export const STAGE_LABEL: Record<CampaignStage, { label: string; tone: Tone }> =
   casting: { label: 'Finding creators', tone: 'info' },
   production: { label: 'In production', tone: 'warning' },
   payments: { label: 'Paying creators', tone: 'warning' },
+  paused: { label: 'Paused', tone: 'warning' },
   completed: { label: 'Completed', tone: 'success' },
   cancelled: { label: 'Cancelled', tone: 'neutral' },
 };

@@ -34,8 +34,7 @@ export default async function EditCampaignPage({ params }: { params: Promise<{ i
           ownerEmail: c.owner_email ?? '',
           startsOn: c.starts_on ?? '',
           dueOn: c.due_on ?? '',
-          creatorBudget: f?.creator_budget != null ? String(f.creator_budget) : '',
-          brandFee: f?.brand_fee != null ? String(f.brand_fee) : '',
+          budget: f?.creator_budget != null ? String(f.creator_budget) : '',
         }}
       />
     </AdminShell>

@@ -2,6 +2,11 @@
 
 The build of the two signed-off prototypes (`prototype-admin`, `prototype-creator`, 14 November 2026). Order: database, admin, creator, emails and toasts, then the brand portal. Each step keeps the live app working.
 
+## Before anything ships (16 Nov)
+- [ ] Run `0059_video_comments.sql`, then `0060_campaign_control.sql`, in the Supabase SQL editor, in that order. Both are additive and safe to run twice. The app code needs them: accepting an offer uses a function from 0060, comments use the table from 0059.
+- [ ] The campaign "hcbszbcj" (made as a test on live, completed with no work): reopen it, then cancel it.
+- [ ] 12 agreed deals on the ARKs campaign have no fee: Campaigns, ARKs, Briefs, Set fee on each. 90 approved creators have no login: they can't be offered work until invited.
+
 ## Before anything ships
 - [ ] Push the password-link fixes (approved creators can't log in until then). Waiting for Dhruv's go-ahead.
 - [x] Migration 0057 is on the live database (checked 14 Nov). Don't run it again.

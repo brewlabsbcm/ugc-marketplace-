@@ -1,31 +1,32 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useCallback, useEffect, useState, useTransition } from 'react';
 import Button from '@/components/shared/Button';
 import { useConfirm } from '@/components/shared/useConfirm';
-import { adminReviewDeliverable, markVideoBrandApproved } from '@/app/actions/brief';
-import type { Deliverable } from '@/lib/types';
+import { adminReviewDeliverable } from '@/app/actions/brief';
+import { addBcnVideoComment, listVideoComments } from '@/app/actions/video-comments';
+import type { Deliverable, VideoComment } from '@/lib/types';
 import { safeHref } from '@/lib/safeUrl';
+import { formatDate } from '@/lib/utils';
 import styles from './admin.module.css';
 import { toast } from '@/lib/toast';
 
 const STATUS_TEXT: Record<Deliverable['status'], string> = {
   pending_admin: 'Submitted, waiting for review',
-  pending_brand: 'With the brand for final approval',
+  // The old flow sent approved videos to the brand. BCN's approval is final now: approve it here to finish it.
+  pending_brand: 'Left with the brand by the old flow',
   approved: 'Approved',
-  rejected: 'Rejected',
+  rejected: 'Sent back to the creator',
 };
 
 /**
  * Video only — the only deliverable admin still reviews (see migration
  * 0016; the script is admin-authored via ScriptShare, nothing to review).
  *
- * Approve/Reject show the moment a video is submitted — there used to be a
- * "Mark as under review" claim-step in between (an `admin_review_started_at`
- * stamp), but it never gated anything beyond its own button text, so it's
- * gone. The "Send to brand for approval" control admin may still raise on
- * this same stage (SendApprovalControl in CreatorJourney.tsx) is unrelated
- * and untouched.
+ * BCN's approval is final (16 Nov 2026): Approve finishes the video and
+ * emails the creator. The brand sees a video as soon as it's submitted and
+ * can comment; those comments show here, with a reply and a one-tap way to
+ * pass one on to the creator as the reason for a reshoot.
  */
 export default function DeliverableReview({
   deliverable,
@@ -44,9 +45,19 @@ export default function DeliverableReview({
   suggestedFeedback?: string | null;
 }) {
   const [feedback, setFeedback] = useState(suggestedFeedback ?? '');
+  const [reply, setReply] = useState('');
+  const [comments, setComments] = useState<VideoComment[]>([]);
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
   const [confirm, confirmDialog] = useConfirm();
+  const id = deliverable?.id;
+
+  const load = useCallback(async () => {
+    if (id) setComments(await listVideoComments(id));
+  }, [id]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   if (!deliverable) {
     return (
@@ -69,6 +80,17 @@ export default function DeliverableReview({
     });
   };
 
+  const sendReply = () =>
+    startTransition(async () => {
+      const result = await toast.action(() => addBcnVideoComment(deliverable.id, reply));
+      if (result?.ok) {
+        setReply('');
+        await load();
+      }
+    });
+
+  const canDecide = deliverable.status === 'pending_admin' || deliverable.status === 'pending_brand';
+
   return (
     <div className="u-mt-3">
       <p className={styles.detailLabel}>
@@ -83,44 +105,47 @@ export default function DeliverableReview({
           deliverable.content
         )}
       </p>
-      {suggestedFeedback && (
-        <p className={styles.journeyFeedback}>The brand asked for changes. Their note is filled in below; edit it before sending.</p>
-      )}
-      {error && <p className={styles.queueError}>{error}</p>}
+      {suggestedFeedback && <p className={styles.journeyFeedback}>The brand asked for changes. Their note is filled in below; edit it before sending.</p>}
 
-      {deliverable.status === 'pending_brand' && !suggestedFeedback && (
-        <div className={styles.actions}>
-          <p className={`${styles.muted} u-m-0 u-flex-1`}>
-            Waiting on the brand. It&rsquo;s in their Approvals; the creator is emailed once they approve it.
-          </p>
-          <Button
-            variant="ghost"
-            size="small"
-            disabled={isPending}
-            onClick={() =>
-              confirm(
-                {
-                  title: 'Record the brand’s approval yourself?',
-                  message: 'Only when the brand approved this video outside the platform (by email, or they have no login). The video is approved and the creator is emailed.',
-                  confirmLabel: 'Brand approved it',
-                },
-                () =>
-                  startTransition(async () => {
-                    setError('');
-                    const result = await toast.action(() => markVideoBrandApproved(deliverable.id, brandId, briefId));
-                    if (!result) return;
-                    if (!result.ok) setError(result.message);
-                    else onReviewed?.();
-                  })
-              )
-            }
-          >
-            Brand approved it elsewhere
-          </Button>
+      {comments.length > 0 && (
+        <div className={styles.expandBody} style={{ marginBottom: 'var(--space-3)' }}>
+          <p className={styles.detailLabel}>Comments from the brand</p>
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 'var(--space-2)' }}>
+            {comments.map((c) => (
+              <li key={c.id}>
+                <span className={styles.detailValue}>
+                  <b>{c.author === 'bcn' ? 'BCN' : c.author_name}</b> · {formatDate(c.created_at)}
+                </span>
+                <span className={styles.muted} style={{ display: 'block', overflowWrap: 'anywhere' }}>
+                  {c.body}{' '}
+                  {c.author === 'brand' && canDecide && (
+                    <button type="button" className={styles.linkButton} onClick={() => setFeedback(c.body)}>
+                      Use as the reshoot note
+                    </button>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
+      <div className={styles.actions}>
+        <input
+          className={`${styles.filterSelect} u-flex-1`}
+          placeholder="Reply to the brand, if you like"
+          value={reply}
+          maxLength={1000}
+          onChange={(e) => setReply(e.target.value)}
+          disabled={isPending}
+        />
+        <Button variant="ghost" size="small" disabled={isPending || !reply.trim()} onClick={sendReply}>
+          Reply
+        </Button>
+      </div>
 
-      {(deliverable.status === 'pending_admin' || (deliverable.status === 'pending_brand' && suggestedFeedback)) && (
+      {error && <p className={styles.queueError}>{error}</p>}
+
+      {canDecide && (
         <div className={styles.actions}>
           <input
             className={`${styles.filterSelect} u-flex-1`}
@@ -129,21 +154,28 @@ export default function DeliverableReview({
             onChange={(e) => setFeedback(e.target.value)}
             disabled={isPending}
           />
-          {deliverable.status === 'pending_admin' && (
-            <Button variant="secondary" size="small" disabled={isPending} onClick={() =>
-                confirm(
-                  {
-                    title: 'Approve and send to the brand?',
-                    message: 'It goes to the brand’s Approvals for final approval. The creator is emailed once the brand approves it.',
-                    confirmLabel: 'Send to brand',
-                  },
-                  () => review('approved')
-                )
-              }>
-              Approve and send to brand
-            </Button>
-          )}
-          <Button variant="danger" size="small" disabled={isPending} onClick={() =>
+          <Button
+            variant="secondary"
+            size="small"
+            disabled={isPending}
+            onClick={() =>
+              confirm(
+                {
+                  title: 'Approve this video?',
+                  message: 'It’s approved straight away and the creator is emailed. It counts toward their invoice. The brand has already seen it and can still comment.',
+                  confirmLabel: 'Approve',
+                },
+                () => review('approved')
+              )
+            }
+          >
+            Approve
+          </Button>
+          <Button
+            variant="danger"
+            size="small"
+            disabled={isPending}
+            onClick={() =>
               confirm(
                 {
                   title: 'Ask for changes on this video?',
@@ -155,7 +187,8 @@ export default function DeliverableReview({
                 },
                 () => review('rejected')
               )
-            }>
+            }
+          >
             Ask for reshoot
           </Button>
         </div>

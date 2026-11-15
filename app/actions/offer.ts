@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getApprovedCreator } from '@/lib/auth/current';
 import { SESSION_ENDED_MESSAGE } from '@/lib/auth/messages';
-import { effectiveState, placeOnBrief } from '@/lib/data/campaigns';
+import { campaignHoldMessage, effectiveState, placeOnBrief } from '@/lib/data/campaigns';
 import { logBriefEvent } from '@/lib/activity';
 import { notifyTeam, adminLink } from '@/lib/notifyTeam';
 import { suggestFeeSchema, invoiceNumberSchema } from '@/lib/schemas/campaign';
@@ -54,16 +54,18 @@ export async function acceptOffer(briefId: string): Promise<ActionResult> {
         ? ([...history].reverse().find((o) => o.from_party === 'bcn') ?? null)
         : null;
   if (!deal || !brief || !bcnOffer) return { ok: false, message: 'This offer is no longer open.' };
+  const held = await campaignHoldMessage(brief.campaign_id);
+  if (held) return { ok: false, message: held };
 
-  const now = new Date().toISOString();
-  if (open && open.id !== bcnOffer.id) await admin.from('deal_offers').update({ outcome: 'withdrawn', decided_at: now }).eq('id', open.id);
-  await admin.from('deal_offers').update({ outcome: 'accepted', decided_at: now }).eq('id', bcnOffer.id);
-  await admin
-    .from('brief_creator_tracking')
-    .update({ offer_state: 'accepted', rate_per_video: bcnOffer.fee_per_video, videos: bcnOffer.videos, accepted_at: now, updated_at: now, updated_by: creator.full_name })
-    .eq('brief_id', briefId)
-    .eq('creator_id', creator.id);
-  await placeOnBrief(briefId, brief.campaign_id, creator.id);
+  // One all-or-nothing step: the offer, the deal, being on the brief, the agreement row.
+  const { error: acceptError } = await admin.rpc('accept_deal', {
+    p_brief: briefId,
+    p_creator: creator.id,
+    p_offer: bcnOffer.id,
+    p_withdraw: open && open.id !== bcnOffer.id ? open.id : null,
+    p_actor: creator.full_name,
+  });
+  if (acceptError) return { ok: false, message: acceptError.code === '23514' ? acceptError.message : 'We couldn’t save that. Nothing changed; refresh and try again.' };
   await logBriefEvent({ briefId, creatorId: creator.id, actor: creator.full_name, summary: `${creator.full_name} accepted ${inr(bcnOffer.videos * bcnOffer.fee_per_video)}` });
   await notifyTeam({ title: `${creator.full_name} accepted the offer for ${brief.title}`, fields: [['Fee', `${bcnOffer.videos} × ${inr(bcnOffer.fee_per_video)}`]], link: await adminLink(`${ROUTES.admin.campaigns}/${brief.campaign_id}`) });
   refresh();
@@ -94,6 +96,8 @@ export async function suggestFee(input: { briefId: string; feePerVideo: number |
 
   const { admin, deal, open, brief } = await myDeal(briefId, creator.id);
   if (!deal || !brief || effectiveState(deal) !== 'offered' || !open || open.from_party !== 'bcn') return { ok: false, message: 'This offer is no longer open.' };
+  const held = await campaignHoldMessage(brief.campaign_id);
+  if (held) return { ok: false, message: held };
   if (deal.offer_final || open.is_final) return { ok: false, message: 'This is BCN’s final offer: accept or decline.' };
   const { data: pricing } = await admin.from('brief_pricing').select('negotiable').eq('brief_id', briefId).maybeSingle();
   if (pricing && !pricing.negotiable) return { ok: false, message: 'This brief has a fixed fee: accept or decline.' };

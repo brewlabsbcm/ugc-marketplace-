@@ -1,5 +1,7 @@
 'use server';
 
+import { isRealDate } from '@/lib/dates';
+import { dealState } from '@/lib/data/dealState';
 import { ADMIN_SESSION_ENDED } from '@/lib/auth/messages';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -79,7 +81,7 @@ export async function sendMou(
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const trimmedLink = mouLink.trim() || null;
-  if (trimmedLink && !isHttpUrl(trimmedLink)) return { ok: false, message: 'Paste the full link, starting with https://' };
+  if (trimmedLink && (!isHttpUrl(trimmedLink) || trimmedLink.length > 1000)) return { ok: false, message: 'Paste the full link, starting with https://' };
 
   const admin = createAdminClient();
   const { data: before } = await admin
@@ -212,6 +214,7 @@ export async function requestNewSignedAgreement(
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
   const trimmed = note.trim();
   if (!trimmed) return { ok: false, message: 'Say what needs fixing, so the creator knows.' };
+  if (trimmed.length > 1000) return { ok: false, message: 'Keep the note under 1,000 characters.' };
 
   const admin = createAdminClient();
   const { error } = await admin
@@ -256,6 +259,8 @@ export async function updateShipping(
 ): Promise<JourneyActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  if (!['not_shipped', 'shipped', 'delivered'].includes(status)) return { ok: false, message: 'Pick a shipping status.' };
+  if (tracking.trim().length > 200) return { ok: false, message: 'Keep the tracking details under 200 characters.' };
 
   const now = new Date().toISOString();
   const patch: BriefCreatorUpdate = { shipping_status: status, shipping_tracking: tracking.trim() || null };
@@ -300,6 +305,12 @@ export async function markCreatorCompleted(
 ): Promise<JourneyActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+
+  // "Done" tells the creator the work is finished: every video they owe has to be approved first.
+  const state = await dealState(briefId, creatorId);
+  if (state.agreed && !state.approvedAll) {
+    return { ok: false, message: `Not yet: ${state.approved} of ${state.owed} of their videos are approved.` };
+  }
 
   const admin = createAdminClient();
   const { error } = await admin
@@ -357,6 +368,13 @@ export async function markPaymentComplete(
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
+  // A payment is recorded on the creator's invoice (with its UTR): campaign, Payments.
+  // This old button only repeats that, so without a paid invoice it would say "paid" with nothing behind it.
+  const state = await dealState(briefId, creatorId);
+  if (!state.paid) {
+    return { ok: false, message: 'Payments are recorded on the creator’s invoice, with the UTR. Open the campaign, go to Payments, check the invoice and mark it paid.' };
+  }
+
   const admin = createAdminClient();
   const { error } = await admin
     .from('brief_creators')
@@ -384,7 +402,7 @@ export async function setVideoDueDate(
 ): Promise<JourneyActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
-  if (dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return { ok: false, message: 'Pick a date.' };
+  if (dueDate && !isRealDate(dueDate)) return { ok: false, message: 'Pick a real date.' };
 
   const admin = createAdminClient();
   const { error } = await admin

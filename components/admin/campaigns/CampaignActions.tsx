@@ -1,15 +1,20 @@
 'use client';
 
+import { todayIST } from '@/lib/dates';
 import { useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import Button from '@/components/shared/Button';
 import SidePanel from '@/components/shared/SidePanel';
 import { useConfirm } from '@/components/shared/useConfirm';
-import { completeCampaign, makeCampaignLive, recordPayment, returnInvoice } from '@/app/actions/campaign';
+import { cancelCampaign, completeCampaign, makeCampaignLive, pauseCampaign, recordPayment, reopenCampaign, resumeCampaign, returnInvoice } from '@/app/actions/campaign';
 import { toast } from '@/lib/toast';
 import styles from './campaigns.module.css';
 
-/** Mark completed: the database refuses while anything is left, and says what. */
+/**
+ * Mark completed. Disabled until everything is done: a live campaign with
+ * work agreed, every video approved and every creator paid. The server and
+ * the database check the same rules, so this is only the polite version.
+ */
 export function CompleteButton({ campaignId, ready }: { campaignId: string; ready: boolean }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -22,21 +27,90 @@ export function CompleteButton({ campaignId, ready }: { campaignId: string; read
   return (
     <>
       <Button
-        variant={ready ? 'primary' : 'secondary'}
+        variant="primary"
         size="small"
-        disabled={isPending}
-        onClick={() =>
-          ready
-            ? confirm({ title: 'Mark this campaign completed?', message: 'Every video is approved and every creator is paid. The brand sees it as completed.', confirmLabel: 'Mark completed' }, run)
-            : run()
-        }
+        disabled={isPending || !ready}
+        onClick={() => confirm({ title: 'Mark this campaign completed?', message: 'Every video is approved and every creator is paid. The brand sees it as completed. You can reopen it later.', confirmLabel: 'Mark completed' }, run)}
       >
-        {isPending ? 'Checking' : 'Mark completed'}
+        {isPending ? 'Completing' : 'Mark completed'}
       </Button>
       {dialog}
     </>
   );
 }
+
+/** Put the campaign on hold, with an optional reason that creators see. */
+export function PauseButton({ campaignId }: { campaignId: string }) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  if (!open)
+    return (
+      <Button variant="secondary" size="small" onClick={() => setOpen(true)}>
+        Pause
+      </Button>
+    );
+  return (
+    <span className={styles.inlineForm}>
+      <input className={styles.input} value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} placeholder="Why (optional)" aria-label="Why it is paused" />
+      <Button
+        size="small"
+        disabled={isPending}
+        onClick={() =>
+          startTransition(async () => {
+            const r = await toast.action(() => pauseCampaign(campaignId, reason));
+            if (r?.ok) {
+              setOpen(false);
+              router.refresh();
+            }
+          })
+        }
+      >
+        {isPending ? 'Pausing' : 'Pause campaign'}
+      </Button>
+      <Button variant="ghost" size="small" disabled={isPending} onClick={() => setOpen(false)}>
+        Not now
+      </Button>
+    </span>
+  );
+}
+
+function SimpleAction({ label, working, run, confirmCopy, variant = 'primary' }: { label: string; working: string; run: () => ReturnType<typeof resumeCampaign>; confirmCopy?: { title: string; message: string; confirmLabel: string; danger?: boolean }; variant?: 'primary' | 'secondary' | 'danger' | 'ghost' }) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [confirm, dialog] = useConfirm();
+  const go = () =>
+    startTransition(async () => {
+      const r = await toast.action(run);
+      if (r?.ok) router.refresh();
+    });
+  return (
+    <>
+      <Button variant={variant} size="small" disabled={isPending} onClick={() => (confirmCopy ? confirm(confirmCopy, go) : go())}>
+        {isPending ? working : label}
+      </Button>
+      {dialog}
+    </>
+  );
+}
+
+export const ResumeButton = ({ campaignId }: { campaignId: string }) => <SimpleAction label="Resume" working="Resuming" run={() => resumeCampaign(campaignId)} />;
+
+export const ReopenButton = ({ campaignId }: { campaignId: string }) => (
+  <SimpleAction label="Reopen" working="Reopening" variant="secondary" run={() => reopenCampaign(campaignId)} confirmCopy={{ title: 'Reopen this campaign?', message: 'It goes back to live, and can be completed again once the new work is done.', confirmLabel: 'Reopen' }} />
+);
+
+/** Only shown while no creator has agreed to any work: the database refuses it after that. */
+export const CancelButton = ({ campaignId }: { campaignId: string }) => (
+  <SimpleAction
+    label="Cancel campaign"
+    working="Cancelling"
+    variant="ghost"
+    run={() => cancelCampaign(campaignId)}
+    confirmCopy={{ title: 'Cancel this campaign?', message: 'It closes for good. Any offers still out are withdrawn and those creators are told. This can’t be undone.', confirmLabel: 'Cancel campaign', danger: true }}
+  />
+);
 
 export function MakeLiveButton({ campaignId }: { campaignId: string }) {
   const router = useRouter();
@@ -133,7 +207,7 @@ export function PayPanel({
             <div className={styles.fieldRow}>
               <label>
                 <span className={styles.label}>Paid on</span>
-                <input className={styles.input} style={{ width: '100%' }} type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
+                <input className={styles.input} style={{ width: '100%' }} type="date" max={todayIST()} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
               </label>
               <label>
                 <span className={styles.label}>UTR</span>

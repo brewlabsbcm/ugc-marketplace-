@@ -1,5 +1,6 @@
 'use client';
 
+import { todayIST } from '@/lib/dates';
 import { useState, useTransition } from 'react';
 import { X } from 'lucide-react';
 import FormField from '@/components/shared/FormField';
@@ -341,19 +342,22 @@ export default function CreateBriefForm({
             onChange={(e) => setMaxBudget(e.target.value)}
             placeholder="e.g. 1,50,000"
           />
-          <div className={styles.selectField}>
-            <label className={styles.selectLabel} htmlFor="new-brief-pay">
-              Estimated pay per creator
-            </label>
-            <select id="new-brief-pay" className={styles.select} value={estimatedPay} onChange={(e) => setEstimatedPay(e.target.value)}>
-              <option value="">Not sure yet</option>
-              {PAY_PER_CREATOR_OPTIONS.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          </div>
+          {/* What a creator is paid is between BCN and the creator: only BCN sets it. */}
+          {admin && (
+            <div className={styles.selectField}>
+              <label className={styles.selectLabel} htmlFor="new-brief-pay">
+                Estimated pay per creator
+              </label>
+              <select id="new-brief-pay" className={styles.select} value={estimatedPay} onChange={(e) => setEstimatedPay(e.target.value)}>
+                <option value="">Not sure yet</option>
+                {PAY_PER_CREATOR_OPTIONS.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
         {Number(creatorsNeeded) > 0 && Number(videosNeeded) > 0 && (
           <p className={`${styles.meta} u-mb-4`}>
@@ -510,7 +514,7 @@ export default function CreateBriefForm({
       </fieldset>
 
       <div className="u-maxw-xs u-mt-4">
-        <FormField label="Deadline" type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} disabled={isPending} />
+        <FormField label="Deadline" type="date" min={todayIST()} value={deadline} onChange={(e) => setDeadline(e.target.value)} disabled={isPending} />
       </div>
 
       {error && <p className={styles.authNoteError}>{error}</p>}

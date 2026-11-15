@@ -14,7 +14,6 @@ import { cx, formatDate } from '@/lib/utils';
 import type { MyBriefView } from '@/lib/data/deliverable';
 import styles from './creator.module.css';
 import CampaignMessages from './CampaignMessages';
-import InvoiceForm from './InvoiceForm';
 import type { CreatorThreads } from '@/lib/data/creatorMessages';
 import { safeHref } from '@/lib/safeUrl';
 
@@ -74,9 +73,8 @@ function Earnings({ b }: { b: MyBriefView }) {
           ? `Paid on ${formatDate(b.journey.paymentCompletedAt!)}`
           : b.invoice.receivedAt
             ? `Invoice sent ${formatDate(b.invoice.receivedAt)}. BCN pays within 15 days.`
-            : 'Send your invoice to get paid. BCN pays within 15 days of receiving it.'}
+            : 'Your invoice is made for you once every video is approved and your details are saved. Find it under Earnings, Invoices.'}
       </p>
-      {!paid && <InvoiceForm briefId={b.briefId} replacing={Boolean(b.invoice.receivedAt)} />}
     </div>
   );
 }

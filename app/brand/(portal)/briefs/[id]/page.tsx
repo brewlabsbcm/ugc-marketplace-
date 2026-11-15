@@ -7,6 +7,7 @@ import Button from '@/components/shared/Button';
 import { requireBrand } from '@/lib/auth/current';
 import { getBrandDashboard } from '@/lib/data/brief';
 import { getBrandApprovals } from '@/lib/data/approvals';
+import { getBrandBriefVideos } from '@/lib/data/videos';
 import { getBriefMessages, getReferenceFiles } from '@/lib/data/operations';
 import { brandBriefProgress } from '@/lib/nextStep';
 import { createClient } from '@/lib/supabase/server';
@@ -18,7 +19,7 @@ export const metadata = { title: 'Brief · blackcoffee network' };
 const TABS: { key: BriefTabKey; label: string }[] = [
   { key: 'overview', label: 'Overview' },
   { key: 'creators', label: 'Creators' },
-  { key: 'videos', label: 'Scripts and videos' },
+  { key: 'videos', label: 'Videos' },
   { key: 'messages', label: 'Messages' },
 ];
 
@@ -35,7 +36,7 @@ export default async function BrandBriefPage({
   searchParams: Promise<{ tab?: string }>;
 }) {
   const [{ id }, { tab: rawTab }] = await Promise.all([params, searchParams]);
-  await requireBrand();
+  const brand = await requireBrand();
   const found = await getBrandDashboard();
   const entry = found?.briefs.find((b) => b.brief.id === id);
   if (!entry) notFound();
@@ -43,13 +44,15 @@ export default async function BrandBriefPage({
   if (entry.brief.review_status === 'draft') redirect(`${brandBriefPath(id)}/edit`);
 
   const campaignId = (entry.brief as { campaign_id?: string | null }).campaign_id ?? null;
-  const [allApprovals, messages, filesByBrief, { data: campaign }] = await Promise.all([
+  const [allApprovals, messages, filesByBrief, videos, { data: campaign }] = await Promise.all([
     getBrandApprovals(),
     getBriefMessages(createClient(), id),
     getReferenceFiles([id]),
+    getBrandBriefVideos(brand.id, id),
     campaignId ? createClient().from('campaigns').select('id, name').eq('id', campaignId).maybeSingle() : Promise.resolve({ data: null }),
   ]);
-  const approvals = allApprovals.filter((a) => a.briefId === id);
+  // Only creators BCN sent for approval wait on the brand now: videos are BCN's to approve.
+  const approvals = allApprovals.filter((a) => a.briefId === id && !a.stageLabel.toLowerCase().startsWith('video'));
   const progress = brandBriefProgress(entry.brief, entry.shortlist);
   const tab = (TABS.some((t) => t.key === rawTab) ? rawTab : 'overview') as BriefTabKey;
 
@@ -90,8 +93,8 @@ export default async function BrandBriefPage({
           href: t.key === 'overview' ? brandBriefPath(id) : `${brandBriefPath(id)}?tab=${t.key}`,
           active: t.key === tab,
           count:
-            t.key === 'creators' ? working : t.key === 'videos' ? approvals.length : t.key === 'messages' ? messages.length : undefined,
-          hot: (t.key === 'videos' && waiting > 0) || (t.key === 'messages' && unreadFromBcn),
+            t.key === 'creators' ? working : t.key === 'videos' ? videos.length : t.key === 'messages' ? messages.length : undefined,
+          hot: (t.key === 'creators' && waiting > 0) || (t.key === 'messages' && unreadFromBcn),
         }))}
       />
       <BrandBriefView
@@ -99,6 +102,7 @@ export default async function BrandBriefPage({
         entry={entry}
         progress={progress}
         approvals={approvals}
+        videos={videos}
         messages={messages}
         files={filesByBrief[id] ?? []}
       />

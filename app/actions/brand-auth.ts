@@ -11,6 +11,7 @@ import { adminLink, notifyTeam } from '@/lib/notifyTeam';
 import { ROUTES } from '@/lib/routes';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { findEmailUse } from '@/lib/emailUse';
+import { EMAIL_TAKEN_MESSAGE } from '@/lib/auth/messages';
 import { sendEmail } from '@/lib/email';
 import { emailAlreadyRegisteredEmail } from '@/lib/emails/account';
 import { getAuthUserId } from '@/lib/auth/current';
@@ -75,7 +76,7 @@ export async function brandSignUp(_prev: BrandAuthResult | null, formData: FormD
     });
   if (await findEmailUse(parsed.data.contactEmail)) {
     notifyRegistered();
-    return done;
+    return { ok: false, message: EMAIL_TAKEN_MESSAGE };
   }
 
   // No password, and no working account yet (audit M-6, M-10): the brand
@@ -90,7 +91,7 @@ export async function brandSignUp(_prev: BrandAuthResult | null, formData: FormD
   if (createError || !created.user) {
     if (createError?.message?.toLowerCase().includes('already')) {
       notifyRegistered();
-      return done;
+      return { ok: false, message: EMAIL_TAKEN_MESSAGE };
     }
     return { ok: false, message: 'We couldn’t create your account. Nothing was saved; try again in a minute.' };
   }

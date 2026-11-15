@@ -49,6 +49,12 @@ export const brandRespondedUpdate = (brandName: string, what: string, approved: 
   link,
 });
 
+export const brandVideoCommentUpdate = (brandName: string, what: string, comment: string, link: string | null): TeamUpdate => ({
+  title: `${brandName} commented on ${what}`,
+  quote: comment,
+  link,
+});
+
 export const brandSignedUpUpdate = (companyName: string, email: string, phone: string | null | undefined, link: string | null): TeamUpdate => ({
   title: `New brand sign-up: ${companyName}. Check it's a real brand, then set it to Active in admin (that emails them their set-up link).`,
   fields: [['Email', email], ...(phone ? ([['Phone', phone]] as [string, string][]) : [])],

@@ -3,7 +3,7 @@ import type { Tone } from '@/components/shared/StatusPill';
 import styles from './BrandCampaigns.module.css';
 
 export const campaignTone = (s: CampaignStatus): Tone =>
-  s === 'live' ? 'info' : s === 'completed' ? 'success' : s === 'requested' ? 'warning' : 'neutral';
+  s === 'live' ? 'info' : s === 'completed' ? 'success' : s === 'requested' || s === 'paused' ? 'warning' : 'neutral';
 
 /** Videos approved out of videos wanted, as a thin bar and a count. */
 export function Progress({ approved, wanted }: { approved: number; wanted: number }) {

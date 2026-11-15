@@ -1,5 +1,7 @@
 'use server';
 
+import { deadlineProblem } from '@/lib/dates';
+import { dealState } from '@/lib/data/dealState';
 import { notifyIfReadyToInvoice } from '@/lib/data/creatorMoney';
 import { ADMIN_SESSION_ENDED } from '@/lib/auth/messages';
 import { z } from 'zod';
@@ -8,7 +10,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
 import { getCreatorContact } from '@/lib/data/admin';
 import { queueEmail } from '@/lib/email';
-import { shortlistedEmail, scriptSharedEmail, revisionRequestedEmail, videoApprovedEmail } from '@/lib/emails/creator';
+import { scriptSharedEmail, revisionRequestedEmail, videoApprovedEmail } from '@/lib/emails/creator';
 import { brandBriefReviewedEmail, briefMessageToBrandEmail, briefReturnedEmail } from '@/lib/emails/brief';
 import { logBriefEvent } from '@/lib/activity';
 import { isMissingSchema, NEEDS_0042 } from '@/lib/data/schemaGuard';
@@ -95,9 +97,12 @@ function detailColumns(
  * agreement, shipping, completion, payment all live on this row). Emails
  * only the ones newly added. Returns how many were new.
  *
- * Inserted as `decision: 'accepted'`: brands no longer have their own
- * approve/reject step, so BCN shortlisting someone is the whole approval.
- * `decision` stays a per-row admin override after this (adminSetDecision).
+ * Inserted as `decision: 'pending'` (16 Nov 2026): shortlisting is a
+ * shortlist, not a place on the brief. A creator joins the brief, and
+ * sees it, when they accept an offer (accept_deal, migration 0060): that is
+ * what gives the deal its fee and video count. BCN sends the offers from the
+ * campaign, where everyone shortlisted is already picked. They aren't
+ * emailed here: the offer email is the one that matters.
  */
 async function addCreatorsToBrief(
   briefId: string,
@@ -118,7 +123,7 @@ async function addCreatorsToBrief(
 
   const { error: insertError } = await admin
     .from('brief_creators')
-    .insert(newlyAdded.map((creator_id) => ({ brief_id: briefId, creator_id, decision: 'accepted' as const })));
+    .insert(newlyAdded.map((creator_id) => ({ brief_id: briefId, creator_id, decision: 'pending' as const })));
   if (insertError) throw insertError;
 
   // Anyone who had applied to this brief through Find work is now on it.
@@ -144,11 +149,7 @@ async function addCreatorsToBrief(
   for (const creatorId of newlyAdded) {
     const contact = await getCreatorContact(admin, creatorId);
     if (!contact) continue;
-    if (contact.email) {
-      const { subject, html } = shortlistedEmail(contact.fullName, briefTitle);
-      queueEmail(contact.email, subject, html, { context: { briefId, creatorId } });
-    }
-    await logBriefEvent({ briefId, creatorId, actor, summary: `Added ${contact.fullName} to the shortlist` });
+    await logBriefEvent({ briefId, creatorId, actor, summary: `Shortlisted ${contact.fullName} (an offer is next)` });
   }
   return newlyAdded.length;
 }
@@ -199,6 +200,8 @@ export async function createBrief(input: NewBriefInput): Promise<BriefActionResu
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
   const { brandId, campaignId, ...form } = parsed.data;
+  const late = deadlineProblem(form.deadline, 'Deadline');
+  if (late) return { ok: false, message: late };
   const admin = createAdminClient();
   const { data, error } = await admin
     .from('briefs')
@@ -336,10 +339,12 @@ export async function updateBrief(
   const admin = createAdminClient();
   const { data: current } = await admin
     .from('briefs')
-    .select('title, origin, review_status')
+    .select('title, origin, review_status, deadline')
     .eq('id', briefId)
     .maybeSingle();
   if (!current) return { ok: false, message: 'Brief not found.' };
+  const late = deadlineProblem(parsed.data.deadline, 'Deadline', current.deadline);
+  if (late) return { ok: false, message: late };
 
   const approving =
     (intent === 'accept' || intent === 'publish') && current.origin === 'brand' && current.review_status === 'pending';
@@ -511,6 +516,16 @@ export async function adminSetDecision(
 ): Promise<BriefActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+
+  // A creator is on a brief because they accepted an offer (a fee and a number of videos).
+  // Marking them accepted here would skip that, and turning an agreed creator down would leave their deal agreed.
+  const state = await dealState(briefId, creatorId);
+  if (decision === 'accepted' && !state.agreed) {
+    return { ok: false, message: 'A creator joins a brief when they accept an offer. Send one from the campaign: Briefs, Add creators.' };
+  }
+  if (decision !== 'accepted' && state.agreed) {
+    return { ok: false, message: 'This creator has agreed to work on the brief. Pause or complete the campaign instead of turning them down.' };
+  }
 
   const admin = createAdminClient();
   const { error } = await admin
@@ -689,13 +704,14 @@ export async function sendBriefMessage(briefId: string, brandId: string, body: s
 
 
 /**
- * BCN's internal review of a submitted video. The brand has the final
- * word on every video: approving here sends it to the brand (status
- * `pending_brand`, and a "Video 2" request in the brand's Approvals with
- * the video's link). The brand approving it is what makes it approved and
- * emails the creator (app/actions/approvals.ts). Asking for a reshoot,
- * whether BCN's own call or passing on the brand's note, sends it back to
- * the creator. Runs on the service role, so this sets every field itself.
+ * BCN's review of a submitted video. BCN's approval is final (16 Nov 2026):
+ * approving makes the video approved and emails the creator, and it counts
+ * toward the creator's invoice straight away. The brand sees the video as
+ * soon as it's submitted and can comment on it, but doesn't approve it.
+ * Asking for a reshoot, whether BCN's own call or passing on the brand's
+ * comment, sends it back to the creator. Runs on the service role, so this
+ * sets every field itself. A video left `pending_brand` by the old flow can
+ * be approved here too.
  */
 export async function adminReviewDeliverable(
   deliverableId: string,
@@ -715,7 +731,7 @@ export async function adminReviewDeliverable(
   const { data: updated, error } = await admin
     .from('deliverables')
     .update({
-      status: decision === 'approved' ? 'pending_brand' : 'rejected',
+      status: decision === 'approved' ? 'approved' : 'rejected',
       rejected_by: decision === 'rejected' ? 'admin' : null,
       feedback: trimmedFeedback,
       admin_decided_at: new Date().toISOString(),
@@ -738,27 +754,25 @@ export async function adminReviewDeliverable(
   const name = contact?.fullName ?? 'the creator';
 
   if (decision === 'approved') {
-    // Into the brand's Approvals, unless it's already waiting there.
-    const { data: waiting } = await admin
+    // A request the old flow left waiting in the brand's Approvals is closed: BCN's approval is final.
+    await admin
       .from('brief_approvals')
-      .select('id')
+      .update({ status: 'approved', brand_note: 'Approved by BCN.', responded_at: new Date().toISOString() })
       .eq('brief_id', briefId)
       .eq('creator_id', updated.creator_id)
-      .eq('stage_label', label)
-      .eq('status', 'pending')
-      .limit(1);
-    if (!waiting?.length) {
-      const { error: sendError } = await admin
-        .from('brief_approvals')
-        .insert({ brief_id: briefId, creator_id: updated.creator_id, stage_label: label, link: updated.content, details: null });
-      if (sendError) return { ok: false, message: 'Approved, but could not send it to the brand. Try again.' };
+      .in('stage_label', label === 'Video 1' ? ['Video 1', 'Video'] : [label])
+      .eq('status', 'pending');
+    if (contact?.email) {
+      const { subject, html } = videoApprovedEmail(contact.fullName, briefTitle);
+      queueEmail(contact.email, subject, html, { context: { briefId, creatorId: updated.creator_id } });
     }
     await logBriefEvent({
       briefId,
       creatorId: updated.creator_id,
       actor: session.email,
-      summary: `Approved ${name}'s ${which} and sent it to the brand for final approval`,
+      summary: `Approved ${name}'s ${which}`,
     });
+    await notifyIfReadyToInvoice(briefId, updated.creator_id);
   } else {
     if (contact?.email) {
       const { subject, html } = revisionRequestedEmail(contact.fullName, briefTitle);
@@ -779,62 +793,8 @@ export async function adminReviewDeliverable(
   revalidatePath(ROUTES.creator.briefs);
   return {
     ok: true,
-    message: decision === 'approved' ? 'Sent to the brand for final approval.' : 'Sent back to the creator.',
+    message: decision === 'approved' ? 'Approved. The creator is emailed.' : 'Sent back to the creator.',
   };
-}
-
-/**
- * For a brand that approved a video outside the platform (no login, or
- * over email): BCN records the brand's approval itself. The video is
- * approved, the brand's waiting request is closed as approved, and the
- * creator is emailed, exactly as when the brand approves it.
- */
-export async function markVideoBrandApproved(
-  deliverableId: string,
-  brandId: string,
-  briefId: string
-): Promise<BriefActionResult> {
-  const session = await getAdminSession();
-  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
-
-  const admin = createAdminClient();
-  const { data: updated, error } = await admin
-    .from('deliverables')
-    .update({ status: 'approved', rejected_by: null, feedback: null, brand_decided_at: new Date().toISOString() })
-    .eq('id', deliverableId)
-    .eq('type', 'video')
-    .eq('status', 'pending_brand')
-    .select('*')
-    .maybeSingle();
-  if (error || !updated) return { ok: false, message: 'Only a video waiting on the brand can be marked approved.' };
-
-  const { data: brief } = await admin.from('briefs').select('title, videos_needed').eq('id', briefId).maybeSingle();
-  const label = videoStageLabel(updated.slot ?? 1, brief?.videos_needed ?? 1);
-  await admin
-    .from('brief_approvals')
-    .update({ status: 'approved', brand_note: 'Approved outside the platform (recorded by BCN).', responded_at: new Date().toISOString() })
-    .eq('brief_id', briefId)
-    .eq('creator_id', updated.creator_id)
-    .in('stage_label', label === 'Video 1' ? ['Video 1', 'Video'] : [label])
-    .eq('status', 'pending');
-
-  const contact = await getCreatorContact(admin, updated.creator_id);
-  if (contact?.email) {
-    const { subject, html } = videoApprovedEmail(contact.fullName, brief?.title ?? 'your campaign');
-    queueEmail(contact.email, subject, html, { context: { briefId, creatorId: updated.creator_id } });
-  }
-  await logBriefEvent({
-    briefId,
-    creatorId: updated.creator_id,
-    actor: session.email,
-    summary: `Recorded the brand's approval of ${contact?.fullName ?? 'the creator'}'s ${label === 'Video' ? 'video' : label}`,
-  });
-  await notifyIfReadyToInvoice(briefId, updated.creator_id);
-
-  revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
-  revalidatePath(ROUTES.brand.approvals);
-  revalidatePath(ROUTES.creator.briefs);
-  return { ok: true, message: 'Recorded as approved by the brand.' };
 }
 
 const scriptContentSchema = z.string().trim().min(1, 'Write the script first.').max(4000);

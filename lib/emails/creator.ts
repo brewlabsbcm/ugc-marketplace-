@@ -108,6 +108,17 @@ export const videoApprovedEmail = (fullName: string, briefTitle: string) =>
     'Log in to see what’s next.'
   );
 
+export const campaignPausedEmail = (fullName: string, name: string) =>
+  campaignStep(
+    fullName,
+    'A campaign is on hold',
+    `${campaign(name)} is on hold. Please hold off on it until BCN tells you it carries on. Nothing you've already done is lost.`,
+    'Log in to see the details.'
+  );
+
+export const campaignResumedEmail = (fullName: string, name: string) =>
+  campaignStep(fullName, 'A campaign is back on', `${campaign(name)} carries on. Any offer deadline moved by the time it was on hold.`, 'Log in to pick up where you left off.');
+
 export const campaignCompletedEmail = (fullName: string, briefTitle: string) =>
   campaignStep(
     fullName,

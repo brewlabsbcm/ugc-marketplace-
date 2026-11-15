@@ -14,6 +14,7 @@ import { adminLink, notifyTeam } from '@/lib/notifyTeam';
 import { ROUTES } from '@/lib/routes';
 import { findEmailUse } from '@/lib/emailUse';
 import { emailAlreadyRegisteredEmail } from '@/lib/emails/account';
+import { EMAIL_TAKEN_MESSAGE } from '@/lib/auth/messages';
 
 export interface SubmitResult {
   ok: boolean;
@@ -60,7 +61,7 @@ export async function submitApplication(input: CreatorApplication): Promise<Subm
   // is registered; the owner of the inbox is told instead.
   if (await findEmailUse(application.email)) {
     after(() => notifyRegistered(application.email));
-    return received;
+    return { ok: false, message: EMAIL_TAKEN_MESSAGE };
   }
 
   const { data: created, error: createError } = await admin.auth.admin.createUser({
@@ -74,7 +75,7 @@ export async function submitApplication(input: CreatorApplication): Promise<Subm
     // behind it: treated as taken, with the same reply.
     if (createError?.message?.toLowerCase().includes('already')) {
       after(() => notifyRegistered(application.email));
-      return received;
+      return { ok: false, message: EMAIL_TAKEN_MESSAGE };
     }
     return { ok: false, message: 'We couldn’t submit your application. Nothing was saved; try again in a minute.' };
   }

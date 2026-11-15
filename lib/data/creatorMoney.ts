@@ -86,6 +86,8 @@ export interface MyCampaignMoney {
   total: number;
   agreementSigned: boolean;
   agreementSent: boolean;
+  /** live, paused (on hold), completed or cancelled. */
+  campaignStatus: string;
   invoice: Invoice | null;
   payment: Payment | null;
   canInvoice: boolean;
@@ -128,7 +130,7 @@ export async function getMyCampaignMoney(creator: { id: string; full_name: strin
   ]);
   const campaignIds = [...new Set((briefs ?? []).map((b) => b.campaign_id))];
   const [{ data: campaigns }, { data: brands }, { data: agreements }, { data: payments }] = await Promise.all([
-    admin.from('campaigns').select('id, name, brand_id').in('id', campaignIds),
+    admin.from('campaigns').select('id, name, brand_id, status').in('id', campaignIds),
     admin.from('brands').select('id, name').in('id', [...new Set((briefs ?? []).map((b) => b.brand_id))]),
     admin.from('campaign_creators').select('campaign_id, signed_at, agreement_sent_at').eq('creator_id', creator.id).in('campaign_id', campaignIds),
     admin.from('payments').select('*').in('invoice_id', (allInvoices ?? []).map((i) => i.id).concat('00000000-0000-0000-0000-000000000000')),
@@ -194,6 +196,7 @@ export async function getMyCampaignMoney(creator: { id: string; full_name: strin
       brandName: (brands ?? []).find((b) => b.id === c?.brand_id)?.name ?? '',
       lines,
       total,
+      campaignStatus: c?.status ?? 'live',
       agreementSigned: Boolean((agreements ?? []).find((a) => a.campaign_id === cid)?.signed_at),
       agreementSent: Boolean((agreements ?? []).find((a) => a.campaign_id === cid)?.agreement_sent_at),
       invoice: latest,

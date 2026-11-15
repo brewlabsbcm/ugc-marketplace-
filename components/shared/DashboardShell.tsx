@@ -20,6 +20,7 @@ import {
   Settings,
   Store,
   Users,
+  Video,
   Wallet,
   X,
   type LucideIcon,
@@ -48,6 +49,7 @@ const ICONS = {
   leads: Megaphone,
   health: Activity,
   earnings: Wallet,
+  video: Video,
 } satisfies Record<string, LucideIcon>;
 
 export type NavIcon = keyof typeof ICONS;

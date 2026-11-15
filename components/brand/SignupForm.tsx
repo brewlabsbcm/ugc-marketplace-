@@ -7,13 +7,15 @@ import FormField from '@/components/shared/FormField';
 import PhoneField from '@/components/shared/PhoneField';
 import Button from '@/components/shared/Button';
 import { brandSignUp } from '@/app/actions/brand-auth';
+import { emailHasAccount } from '@/app/actions/email-check';
+import { EMAIL_TAKEN_MESSAGE } from '@/lib/auth/messages';
 import type { BrandAuthResult } from '@/app/actions/brand-auth';
 import styles from './brand.module.css';
 
-function SubmitButton() {
+function SubmitButton({ blocked }: { blocked: boolean }) {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" variant="primary" block arrow disabled={pending}>
+    <Button type="submit" variant="primary" block arrow disabled={pending || blocked}>
       {pending ? 'Sending' : 'Create account'}
     </Button>
   );
@@ -30,6 +32,17 @@ export default function SignupForm() {
   const [companyName, setCompanyName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
   const [contactPhone, setContactPhone] = useState('');
+  // Asked of the database as the email is left, so a taken address is caught before sending.
+  const [emailError, setEmailError] = useState('');
+  const checkEmail = async () => {
+    if (!contactEmail.trim()) return;
+    try {
+      const { taken } = await emailHasAccount(contactEmail);
+      setEmailError(taken ? EMAIL_TAKEN_MESSAGE : '');
+    } catch {
+      // Offline or a hiccup: sending checks again on the server.
+    }
+  };
 
   if (state?.ok) {
     return (
@@ -61,7 +74,12 @@ export default function SignupForm() {
         autoComplete="email"
         required
         value={contactEmail}
-        onChange={(e) => setContactEmail(e.target.value)}
+        error={emailError || undefined}
+        onChange={(e) => {
+          setContactEmail(e.target.value);
+          setEmailError('');
+        }}
+        onBlur={() => void checkEmail()}
       />
       <PhoneField label="Phone (optional)" value={contactPhone} onChange={setContactPhone} />
       <input type="hidden" name="contactPhone" value={contactPhone} />
@@ -72,7 +90,7 @@ export default function SignupForm() {
         </p>
       )}
 
-      <SubmitButton />
+      <SubmitButton blocked={Boolean(emailError)} />
     </form>
   );
 }

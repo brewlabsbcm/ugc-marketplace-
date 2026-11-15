@@ -6,7 +6,7 @@ export type HealthStatus = 'ok' | 'warning' | 'error';
 
 export interface HealthCheck {
   key: string;
-  group: 'Platform' | 'Database' | 'Security' | 'Email' | 'Problems' | 'Services' | 'Access';
+  group: 'Platform' | 'Database' | 'Security' | 'Email' | 'Problems' | 'Services' | 'Access' | 'Data';
   label: string;
   status: HealthStatus;
   detail: string;

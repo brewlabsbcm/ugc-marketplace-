@@ -5,8 +5,11 @@ import Button from '@/components/shared/Button';
 import StatusPill from '@/components/shared/StatusPill';
 import { requireBrand } from '@/lib/auth/current';
 import { BRAND_CAMPAIGN_LABEL, getBrandCampaign, type BrandCampaignBrief } from '@/lib/data/brandCampaigns';
-import { brandBriefPath, ROUTES } from '@/lib/routes';
+import { brandBriefPath, brandCampaignPath, ROUTES } from '@/lib/routes';
 import { campaignTone, Progress } from '@/components/brand/CampaignParts';
+import FinalVideos from '@/components/shared/FinalVideos';
+import Tabs from '@/components/shared/Tabs';
+import { getFinalVideos } from '@/lib/data/videos';
 import styles from '@/components/brand/BrandCampaigns.module.css';
 
 export const metadata = { title: 'Campaign · blackcoffee network' };
@@ -21,12 +24,13 @@ function briefState(b: BrandCampaignBrief): { label: string; tone: 'neutral' | '
 }
 
 /** One campaign: its briefs, who is on them, and how many videos are done. No fees. */
-export default async function BrandCampaignPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function BrandCampaignPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const brand = await requireBrand();
-  const { id } = await params;
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  const tab = sp.tab === 'videos' ? 'videos' : 'briefs';
   const campaign = await getBrandCampaign(brand.id, id);
   if (!campaign) notFound();
-  const open = campaign.status !== 'completed' && campaign.status !== 'cancelled';
+  const open = campaign.status !== 'completed' && campaign.status !== 'cancelled' && campaign.status !== 'paused';
 
   return (
     <BrandShell
@@ -64,7 +68,16 @@ export default async function BrandCampaignPage({ params }: { params: Promise<{ 
         </div>
       </section>
 
-      <h2 className={styles.heading}>Briefs</h2>
+      <Tabs
+        label="Campaign"
+        tabs={[
+          { label: 'Briefs', href: brandCampaignPath(campaign.id), active: tab === 'briefs', count: campaign.briefs.length },
+          { label: 'Videos', href: `${brandCampaignPath(campaign.id)}?tab=videos`, active: tab === 'videos', count: campaign.videosApproved || undefined },
+        ]}
+      />
+      {tab === 'videos' ? (
+        <FinalVideos groups={await getFinalVideos({ brandId: brand.id, campaignId: campaign.id })} showBrand={false} showCreator={true} empty="Approved videos for this campaign show here, with their links." />
+      ) : (
       <ul className={styles.list}>
         {campaign.briefs.map((b) => {
           const state = briefState(b);
@@ -85,6 +98,7 @@ export default async function BrandCampaignPage({ params }: { params: Promise<{ 
           );
         })}
       </ul>
+      )}
     </BrandShell>
   );
 }

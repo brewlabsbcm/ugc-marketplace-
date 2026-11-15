@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { httpUrl } from '@/lib/safeUrl';
+import { isRealDate } from '@/lib/dates';
 import { SOCIAL_PLATFORMS } from '@/lib/schemas/creator';
 
 /** Shared by admin's brief form and a brand's own create-brief form — same
@@ -63,7 +64,12 @@ export const briefDetailsSchema = z.object({
     .default(null),
   estimatedPay: z.string().trim().max(120).optional().or(z.literal('')),
   contentFormat: z.array(z.enum(CONTENT_FORMATS)).default([]),
-  deadline: z.string().trim().optional().or(z.literal('')),
+  deadline: z
+    .string()
+    .trim()
+    .refine((d) => d === '' || isRealDate(d), 'Deadline: pick a real date.')
+    .optional()
+    .or(z.literal('')),
   requiredPlatform: z.array(z.enum(SOCIAL_PLATFORMS)).default([]),
   /** Whether creators need the brand's product to make the video
    *  (migration 0043), what it is, how many units, and whether it's

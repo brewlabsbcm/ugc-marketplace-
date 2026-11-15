@@ -20,14 +20,9 @@ export default async function BrandCampaignsPage() {
       pageTitle="Campaigns"
       pageSub="Every campaign you have with BCN. Open one to see its briefs, creators and videos."
       actions={
-        <>
-          <Button href={ROUTES.brand.dashboard} variant="secondary" size="small">
-            All briefs
-          </Button>
-          <Button href={ROUTES.brand.createBrief} size="small">
-            Request a campaign
-          </Button>
-        </>
+        <Button href={ROUTES.brand.createBrief} size="small">
+          Request a campaign
+        </Button>
       }
     >
       {campaigns.length === 0 ? (

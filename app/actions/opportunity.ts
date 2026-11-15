@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { toRupees } from '@/lib/schemas/money';
 import { createClient } from '@/lib/supabase/server';
 import { getApprovedCreator } from '@/lib/auth/current';
 import { SESSION_ENDED_MESSAGE } from '@/lib/auth/messages';
@@ -26,13 +27,18 @@ export async function applyToOpportunity(briefId: string, message?: string, sugg
   let fee: number | null = null;
   let reason: string | null = null;
   if (suggestion) {
-    fee = Number(String(suggestion.fee).replace(/[^0-9]/g, '')) || null;
+    const typed = toRupees(suggestion.fee);
     reason = suggestion.reason.trim();
-    if (!fee) return { ok: false, message: 'Set your fee per video.' };
+    if (!Number.isInteger(typed) || typed < 1) return { ok: false, message: 'Your fee per video must be a whole number, like 8,000.' };
+    if (typed > 10_000_000) return { ok: false, message: 'Your fee per video looks too large.' };
+    fee = typed;
     if (reason.length < 10) return { ok: false, message: 'Say why in a sentence or two.' };
     const { data: pricing } = await createAdminClient().from('brief_pricing').select('negotiable').eq('brief_id', briefId).maybeSingle();
     if (pricing && (pricing as { negotiable?: boolean }).negotiable === false) return { ok: false, message: 'This brief has a fixed fee. Apply at the fee shown.' };
   }
+
+  if ((message?.trim().length ?? 0) > 1000) return { ok: false, message: 'Keep your note under 1,000 characters.' };
+  if (reason && reason.length > 1000) return { ok: false, message: 'Keep the reason under 1,000 characters.' };
 
   const supabase = createClient();
   const row = { brief_id: briefId, creator_id: creator.id, message: message?.trim() || null };

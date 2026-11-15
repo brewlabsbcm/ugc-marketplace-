@@ -5,6 +5,8 @@ import { ExternalLink } from 'lucide-react';
 import Button from '@/components/shared/Button';
 import { BriefEditForm, CreatorRow, Fact, ProjectSteps, formatRupees, plural } from './BrandBriefParts';
 import BrandBriefThread from './BrandBriefThread';
+import BrandVideos from './BrandVideos';
+import type { BrandVideoView } from '@/lib/data/videos';
 import { CONTENT_FORMAT_LABELS } from '@/lib/schemas/brief';
 import { PLATFORM_LABELS } from '@/lib/options';
 import { brandBriefPath, ROUTES } from '@/lib/routes';
@@ -24,6 +26,7 @@ export default function BrandBriefView({
   entry,
   progress,
   approvals,
+  videos,
   messages,
   files,
 }: {
@@ -31,6 +34,7 @@ export default function BrandBriefView({
   entry: BrandDashboardBrief;
   progress: BriefProgress;
   approvals: BrandApprovalView[];
+  videos: BrandVideoView[];
   messages: BriefMessage[];
   files: ReferenceFile[];
 }) {
@@ -40,66 +44,48 @@ export default function BrandBriefView({
   const [editing, setEditing] = useState(false);
 
   if (tab === 'creators') {
+    const awaiting = approvals.filter((a) => a.stageLabel === 'Creator' && a.status === 'pending');
+    const banner =
+      awaiting.length > 0 ? (
+        <p className={styles.empty}>
+          {plural(awaiting.length, 'creator')} waiting for your approval.{' '}
+          <Button size="small" href={ROUTES.brand.approvals}>
+            See their profiles
+          </Button>
+        </p>
+      ) : null;
     if (working.length === 0) {
       return (
-        <p className={styles.empty}>
-          {brief.review_status === 'pending'
-            ? 'Creators appear here once BCN accepts this brief and picks them.'
-            : 'BCN is picking creators for this brief. They appear here once confirmed.'}
-        </p>
+        <>
+          {banner}
+          <p className={styles.empty}>
+            {brief.review_status === 'pending'
+              ? 'Creators appear here once BCN accepts this brief and picks them.'
+              : 'BCN is picking creators for this brief. They appear here once confirmed.'}
+          </p>
+        </>
       );
     }
     return (
-      <ul className={styles.creators}>
-        {working.map((c) => (
-          <CreatorRow
-            key={c.creatorId}
-            creator={c}
-            waiting={approvals.find((a) => a.creatorId === c.creatorId && a.status === 'pending')}
-            isOpen={openCreator === c.creatorId}
-            onToggle={() => setOpenCreator((cur) => (cur === c.creatorId ? null : c.creatorId))}
-          />
-        ))}
-      </ul>
+      <>
+        {banner}
+        <ul className={styles.creators}>
+          {working.map((c) => (
+            <CreatorRow
+              key={c.creatorId}
+              creator={c}
+              waiting={approvals.find((a) => a.creatorId === c.creatorId && a.status === 'pending')}
+              isOpen={openCreator === c.creatorId}
+              onToggle={() => setOpenCreator((cur) => (cur === c.creatorId ? null : c.creatorId))}
+            />
+          ))}
+        </ul>
+      </>
     );
   }
 
   if (tab === 'videos') {
-    if (approvals.length === 0) {
-      return <p className={styles.empty}>Scripts and videos show here as BCN sends them to you. Each has a link to the file.</p>;
-    }
-    return (
-      <ul className={styles.videos}>
-        {approvals.map((a) => (
-          <li key={a.id} className={styles.video}>
-            <div className={styles.videoMain}>
-              <span className={styles.videoTitle}>
-                {a.creatorName} · {a.stageLabel}
-              </span>
-              <span className={styles.videoMeta}>
-                {a.status === 'approved'
-                  ? `Approved ${formatDate(a.respondedAt ?? a.createdAt)}`
-                  : a.status === 'changes_requested'
-                    ? `You asked for changes ${formatDate(a.respondedAt ?? a.createdAt)}`
-                    : `Sent to you ${formatDate(a.createdAt)}`}
-              </span>
-            </div>
-            <div className={styles.videoActions}>
-              {a.link && (
-                <a href={safeHref(a.link)} target="_blank" rel="noopener noreferrer" className={styles.open}>
-                  Open file <ExternalLink size={14} aria-hidden="true" />
-                </a>
-              )}
-              {a.status === 'pending' && (
-                <Button size="small" href={ROUTES.brand.approvals}>
-                  Review
-                </Button>
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
-    );
+    return <BrandVideos videos={videos} />;
   }
 
   if (tab === 'messages') {
@@ -162,7 +148,6 @@ export default function BrandBriefView({
               <Fact label="Content format">{formats}</Fact>
               <Fact label="Platforms">{platforms}</Fact>
               <Fact label="Budget">{brief.max_budget !== null && formatRupees(brief.max_budget)}</Fact>
-              <Fact label="Pay per creator">{brief.estimated_pay}</Fact>
               <Fact label="Product">{product}</Fact>
               <Fact label="Other deliverables">{brief.deliverables}</Fact>
             </dl>

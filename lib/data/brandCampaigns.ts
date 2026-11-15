@@ -38,6 +38,7 @@ export const BRAND_CAMPAIGN_LABEL: Record<CampaignStatus, string> = {
   draft: 'Draft',
   requested: 'With BCN',
   live: 'In progress',
+  paused: 'Paused',
   completed: 'Done',
   cancelled: 'Cancelled',
 };

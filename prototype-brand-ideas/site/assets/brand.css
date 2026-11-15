@@ -1,0 +1,18 @@
+/* Brand prototype: the few pieces the creator and admin prototypes don't have. Tokens from bcn.css only. */
+.vprog { display: grid; gap: 6px; min-width: 0; }
+.vprog .bar { margin: 0; }
+.avs { display: inline-flex; align-items: center; }
+.avs { gap: 4px; }
+.av--dim { opacity: .55; }
+a.briefcard { display: block; color: inherit; text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+a.briefcard:hover { border-color: var(--line-strong, var(--line)); box-shadow: var(--shadow-sm, none); }
+.nextlist { margin: 0; padding-left: 20px; display: grid; gap: 12px; color: var(--text-2, inherit); }
+.nextlist b { color: var(--text); }
+
+/* Ideas prototype: a small player for timeline comments */
+.player__screen { position: relative; aspect-ratio: 16 / 9; background: #14100d; color: #d8cfc4; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+.player__screen span { display: inline-flex; gap: 8px; align-items: center; }
+.player__screen b { position: absolute; right: 14px; bottom: 10px; font-size: 13px; font-weight: 600; color: #fff; }
+.track { position: relative; margin-top: 10px; height: 24px; }
+.track input { width: 100%; margin: 0; position: relative; z-index: 1; accent-color: var(--accent); }
+.tpin { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--panel); z-index: 2; pointer-events: none; }

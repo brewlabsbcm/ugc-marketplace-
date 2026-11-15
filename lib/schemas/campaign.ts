@@ -1,39 +1,43 @@
 import { z } from 'zod';
+import { toRupees } from '@/lib/schemas/money';
+import { isRealDate, todayIST } from '@/lib/dates';
 
 /**
  * Campaigns, offers and invoices (migration 0057). Shared by the forms and
  * the server actions so they can't drift.
  */
 
-/** Whole rupees, typed any way people type them: "7000", "7,000", "₹7,000". */
+/** Whole rupees, typed the way people type them: "7000", "7,000", "₹7,000". Letters and other text are refused. */
 const rupees = (label: string, min = 0, minMessage = `${label} can't be negative.`) =>
   z.preprocess(
-    (v) => (typeof v === 'string' ? v.replace(/[^0-9.]/g, '') : v),
-    z.coerce
-      .number({ message: `${label} must be a number.` })
+    toRupees,
+    z
+      .number({ message: `${label} must be a number, like 50,000.` })
       .int(`${label} must be whole rupees.`)
       .min(min, minMessage)
       .max(10_000_000, `${label} looks too large.`)
   );
 
-const optionalRupees = (label: string) =>
-  z.preprocess((v) => (v === '' || v === null || v === undefined ? null : String(v).replace(/[^0-9]/g, '')), rupees(label).nullable());
+const optionalRupees = (label: string) => z.preprocess((v) => (v === '' || v === null || v === undefined ? null : v), rupees(label).nullable());
 
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a date.')
+  .trim()
+  .refine((d) => d === '' || isRealDate(d), 'Pick a real date.')
   .optional()
   .or(z.literal('').transform(() => undefined));
 
-export const campaignSchema = z.object({
+export const campaignSchema = z
+  .object({
   brandId: z.string().uuid('Pick the brand.'),
   name: z.string().trim().min(2, 'Give the campaign a name.').max(120, 'Keep the name under 120 characters.'),
   ownerEmail: z.string().trim().email('Pick who at BCN runs it.').optional().or(z.literal('').transform(() => undefined)),
   startsOn: isoDate,
   dueOn: isoDate,
-  creatorBudget: optionalRupees('Budget for creators'),
-  brandFee: optionalRupees('What the brand pays'),
-});
+  // The campaign's one money number, BCN only. Creators are paid their own fees (each deal); a brand never sees any of it.
+  budget: optionalRupees('Budget'),
+  })
+  .refine((v) => !v.startsOn || !v.dueOn || v.dueOn >= v.startsOn, { message: 'Videos can’t be due before the campaign starts.', path: ['dueOn'] });
 export type CampaignInput = z.input<typeof campaignSchema>;
 
 export const offerLineSchema = z.object({
@@ -83,7 +87,10 @@ export const returnInvoiceSchema = z.object({
 
 export const paymentSchema = z.object({
   invoiceId: z.string().uuid(),
-  paidOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick the date it was paid.'),
+  paidOn: z
+    .string()
+    .refine(isRealDate, 'Pick the date it was paid.')
+    .refine((d) => d <= todayIST(), 'The payment date can’t be in the future.'),
   reference: z
     .string()
     .trim()
@@ -92,8 +99,8 @@ export const paymentSchema = z.object({
     .regex(/^[A-Za-z0-9 -]+$/, 'A UTR is letters and numbers.'),
 });
 
-/** "50,000" or "₹50,000" to 50000. */
+/** "50,000" or "₹50,000" to 50000; null when empty or not a number. */
 export function parseRupees(value: string): number | null {
-  const digits = value.replace(/[^0-9]/g, '');
-  return digits ? Number(digits) : null;
+  const n = toRupees(value);
+  return Number.isFinite(n) ? n : null;
 }

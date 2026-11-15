@@ -63,9 +63,10 @@ describe('suggestNumber', () => {
 
 describe('campaign schemas', () => {
   it('reads rupees typed with commas and ₹', () => {
-    const r = campaignSchema.parse({ brandId: '11111111-1111-4111-8111-111111111111', name: 'Winter glow', creatorBudget: '₹1,50,000', brandFee: '' });
-    expect(r.creatorBudget).toBe(150000);
-    expect(r.brandFee).toBeNull();
+    const r = campaignSchema.parse({ brandId: '11111111-1111-4111-8111-111111111111', name: 'Winter glow', budget: '₹1,50,000' });
+    expect(r.budget).toBe(150000);
+    const none = campaignSchema.parse({ brandId: '11111111-1111-4111-8111-111111111111', name: 'Winter glow', budget: '' });
+    expect(none.budget).toBeNull();
   });
   it('needs a fee and at least one video per offer', () => {
     const base = { briefId: '11111111-1111-4111-8111-111111111111' };

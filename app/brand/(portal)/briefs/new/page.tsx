@@ -11,7 +11,7 @@ export default async function BrandCreateBriefPage({ searchParams }: { searchPar
   const brand = await requireBrand();
   const { campaign: campaignId } = await searchParams;
   const campaign = campaignId ? await getBrandCampaign(brand.id, campaignId) : null;
-  const open = campaign && campaign.status !== 'completed' && campaign.status !== 'cancelled' ? campaign : null;
+  const open = campaign && campaign.status !== 'completed' && campaign.status !== 'cancelled' && campaign.status !== 'paused' ? campaign : null;
 
   return (
     <BrandShell

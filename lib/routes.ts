@@ -35,6 +35,8 @@ export const ROUTES = {
     /** Migration 0057: an offer to answer, and a campaign's invoice. */
     offers: '/creator/offers',
     invoices: '/creator/invoices',
+    /** Every final video of theirs: brand, campaign, brief, link. */
+    videos: '/creator/videos',
   },
 
   admin: {
@@ -43,6 +45,8 @@ export const ROUTES = {
     campaigns: '/admin/campaigns',
     newCampaign: '/admin/campaigns/new',
     payments: '/admin/payments',
+    /** Every final video: brand, campaign, brief, link. */
+    videos: '/admin/videos',
     creators: '/admin/creators',
     brands: '/admin/brands',
     briefs: '/admin/briefs',
@@ -62,6 +66,7 @@ export const ROUTES = {
     home: '/brand/home',
     dashboard: '/brand/dashboard',
     campaigns: '/brand/campaigns',
+    videos: '/brand/videos',
     createBrief: '/brand/briefs/new',
     approvals: '/brand/approvals',
     settings: '/brand/settings',
@@ -72,7 +77,7 @@ export const ROUTES = {
  *  person is sent from any login or sign-up page. */
 export const HOME_FOR_ROLE = {
   admin: ROUTES.admin.dashboard,
-  brand: ROUTES.brand.home,
+  brand: ROUTES.brand.campaigns,
   creator: ROUTES.creator.dashboard,
 } as const;
 

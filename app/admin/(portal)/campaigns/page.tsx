@@ -59,9 +59,14 @@ export default async function CampaignsPage({ searchParams: sp }: { searchParams
       pageTitle="Campaigns"
       pageSub="Every brand’s campaigns. A campaign is complete once every video is approved and every creator is paid."
       actions={
-        <Button href={ROUTES.admin.newCampaign} size="small">
-          New campaign
-        </Button>
+        <>
+          <Button href={ROUTES.admin.videos} size="small" variant="secondary">
+            Final videos
+          </Button>
+          <Button href={ROUTES.admin.newCampaign} size="small">
+            New campaign
+          </Button>
+        </>
       }
     >
       {missing ? (

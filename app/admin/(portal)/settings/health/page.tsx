@@ -9,6 +9,7 @@ import { requireAdmin } from '@/lib/admin/guard';
 import { getSystemHealth, sourceLabel, type HealthCheck, type HealthStatus } from '@/lib/data/health';
 import { getJourneySteps } from '@/lib/health/journeys';
 import { probeAccess, probeServices } from '@/lib/health/probes';
+import { probeDataIntegrity } from '@/lib/health/integrity';
 import { formatDateTime } from '@/lib/utils';
 import styles from '@/components/admin/admin.module.css';
 import health from './health.module.css';
@@ -27,6 +28,7 @@ const HEADLINE: Record<HealthStatus, string> = {
 const SECTIONS: { group: HealthCheck['group']; title: string; sub: string }[] = [
   { group: 'Services', title: 'Services', sub: 'What every page and action depends on, checked live.' },
   { group: 'Access', title: 'Who can read what', sub: 'The database read as a visitor who isn’t logged in.' },
+  { group: 'Data', title: 'Data checks', sub: 'Records that contradict each other or break a rule. Each says what to do.' },
   { group: 'Security', title: 'Security settings', sub: 'The protections the security audits put in place.' },
   { group: 'Database', title: 'Database', sub: 'Reachable, and every migration applied.' },
   { group: 'Email', title: 'Email', sub: 'Sending, and what happened to the last week’s emails.' },
@@ -45,8 +47,8 @@ export default async function SystemHealthPage() {
   const session = await requireAdmin();
   if (session.role !== 'owner') notFound();
 
-  const [base, services, access, journeys] = await Promise.all([getSystemHealth(), probeServices(), probeAccess(), getJourneySteps()]);
-  const checks = [...services, ...access, ...base.checks.filter((c) => c.group !== 'Problems')];
+  const [base, services, access, journeys, data] = await Promise.all([getSystemHealth(), probeServices(), probeAccess(), getJourneySteps(), probeDataIntegrity()]);
+  const checks = [...services, ...access, ...data, ...base.checks.filter((c) => c.group !== 'Problems')];
   const overall = worst([...checks.map((c) => c.status), base.openErrors ? 'error' : base.openWarnings ? 'warning' : 'ok']);
   const labels = Object.fromEntries(base.events.map((e) => [e.source, sourceLabel(e.source)]));
   const failing = checks.filter((c) => c.status !== 'ok');

@@ -13,6 +13,7 @@ import { cx } from '@/lib/utils';
 import { ROUTES } from '@/lib/routes';
 import type { BrandApprovalView } from '@/lib/data/approvals';
 import type { ShortlistEntry } from '@/lib/journeyStage';
+import type { BrandCreatorProfile } from '@/lib/data/brandCreators';
 import type { BriefProgress } from '@/lib/nextStep';
 import { formatFollowers, samplePreview } from '@/lib/sampleLinks';
 import styles from './brand.module.css';
@@ -86,7 +87,7 @@ function SampleWork({ url, index }: { url: string; index: number }) {
  *  what they make, their Instagram and their sample work. No contact
  *  details or rates: BCN handles the creator. Their script and video in
  *  progress aren't here either; those come through Approvals. */
-function CreatorDetail({ creator }: { creator: ShortlistEntry }) {
+export function CreatorDetail({ creator }: { creator: BrandCreatorProfile }) {
   return (
     <div className={styles.creatorPreview}>
       {creator.verifiedInstagram && (

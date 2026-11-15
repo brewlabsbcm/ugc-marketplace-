@@ -34,6 +34,16 @@ export default async function CreatorCampaignPage({ params }: { params: Promise<
   return (
     <CreatorShell pageTitle={c.campaignName} pageSub={`${c.brandName} · ${c.lines.length} brief${c.lines.length === 1 ? '' : 's'} · ${inr(c.total)} for the campaign, one invoice at the end`} back={{ href: ROUTES.creator.briefs, label: 'My work' }}>
       <div className={styles.list}>
+        {c.campaignStatus === 'paused' && (
+          <p className={styles.card}>
+            <b>On hold.</b> BCN has paused this campaign. Hold off on new work and videos; you’ll get an email when it carries on. Nothing you’ve done is lost.
+          </p>
+        )}
+        {c.campaignStatus === 'cancelled' && (
+          <p className={styles.card}>
+            <b>Cancelled.</b> BCN closed this campaign.
+          </p>
+        )}
         <ol className={styles.stages}>
           {steps.map((s, i) => (
             <li key={s} className={i < stage ? styles.done : i === stage ? styles.now : undefined}>

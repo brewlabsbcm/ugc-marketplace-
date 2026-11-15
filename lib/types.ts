@@ -63,6 +63,7 @@ export type CampaignFinance = Tables['campaign_finance']['Row'];
 export type CampaignCreator = Tables['campaign_creators']['Row'];
 export type Deal = Tables['brief_creator_tracking']['Row'];
 export type DealOffer = Tables['deal_offers']['Row'];
+export type VideoComment = Tables['video_comments']['Row'];
 export type Invoice = Tables['invoices']['Row'];
 export type Payment = Tables['payments']['Row'];
 export type CampaignStats = Database['public']['Views']['campaign_stats']['Row'];

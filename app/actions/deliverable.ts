@@ -8,10 +8,13 @@ import { SESSION_ENDED_MESSAGE } from '@/lib/auth/messages';
 import { logBriefEvent } from '@/lib/activity';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { videoSubmittedUpdate } from '@/lib/teamUpdates';
+import { queueEmail } from '@/lib/email';
+import { brandVideoSubmittedEmail } from '@/lib/emails/brand';
 import { adminBriefLink, notifyTeam } from '@/lib/notifyTeam';
 import { ROUTES } from '@/lib/routes';
 import { isHttpUrl } from '@/lib/safeUrl';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
+import { campaignHoldMessage } from '@/lib/data/campaigns';
 
 export interface DeliverableActionResult {
   ok: boolean;
@@ -42,6 +45,10 @@ export async function submitDeliverable(
   if (!isHttpUrl(parsed.data)) return { ok: false, message: 'Paste the full link to your video, starting with https://' };
 
   const supabase = createClient();
+
+  const { data: where } = await createAdminClient().from('briefs').select('campaign_id').eq('id', briefId).maybeSingle();
+  const held = where?.campaign_id ? await campaignHoldMessage(where.campaign_id) : null;
+  if (held) return { ok: false, message: held };
 
   // How many videos this brief asks each creator for (a column creators can
   // read, migration 0046), so Video 3 can't be sent on a two-video brief.
@@ -94,6 +101,17 @@ export async function submitDeliverable(
     )
   );
 
+  // The brand sees it now and can comment; BCN's approval is the only gate.
+  if (about?.brand_id) {
+    const { data: brand } = await createAdminClient().from('brands').select('name, contact_email, status').eq('id', about.brand_id).maybeSingle();
+    if (brand?.contact_email && brand.status === 'active') {
+      const mail = brandVideoSubmittedEmail(brand.name, about.title ?? 'a campaign', creator.full_name, briefId);
+      queueEmail(brand.contact_email, mail.subject, mail.html, { context: { briefId, brandId: about.brand_id, creatorId: creator.id } });
+    }
+  }
+
   revalidatePath(ROUTES.creator.briefs);
+  revalidatePath(ROUTES.brand.campaigns);
+  revalidatePath(`/brand/briefs/${briefId}`);
   return { ok: true, message: 'Submitted.' };
 }

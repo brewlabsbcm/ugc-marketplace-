@@ -12,8 +12,8 @@ export default async function BrandPortalLayout({ children }: { children: ReactN
   const waiting = (await getBrandApprovals().catch(() => [])).filter((a) => a.status === 'pending').length;
 
   const nav: NavItem[] = [
-    { label: 'Home', href: ROUTES.brand.home, icon: 'home' },
     { label: 'Campaigns', href: ROUTES.brand.campaigns, icon: 'brief', under: ['/brand/campaigns', '/brand/briefs', '/brand/dashboard'] },
+    { label: 'Videos', href: ROUTES.brand.videos, icon: 'video' },
     { label: 'Approvals', href: ROUTES.brand.approvals, icon: 'approvals', badge: waiting },
     { label: 'Settings', href: ROUTES.brand.settings, icon: 'settings' },
   ];

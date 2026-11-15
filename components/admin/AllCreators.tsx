@@ -8,6 +8,7 @@ import { useUrlState } from '@/lib/useUrlState';
 import DataTable, { type Column } from '@/components/shared/DataTable';
 import SocialHandleList from '@/components/admin/SocialHandleList';
 import StatusPill from '@/components/shared/StatusPill';
+import Link from 'next/link';
 import Button from '@/components/shared/Button';
 import { languageLabel } from '@/lib/languages';
 import { formatDate } from '@/lib/utils';
@@ -136,7 +137,9 @@ export default function AllCreators({ rows, categories }: { rows: CreatorRow[]; 
       header: 'Creator',
       cell: (c) => (
         <span>
-          <span className={styles.name}>{c.full_name}</span>
+          <Link href={`${ROUTES.admin.creators}/${c.id}`} className={styles.name}>
+            {c.full_name}
+          </Link>
           <div className={styles.muted}>{[c.city, c.categories[0]?.label].filter(Boolean).join(' · ')}</div>
         </span>
       ),
@@ -153,7 +156,7 @@ export default function AllCreators({ rows, categories }: { rows: CreatorRow[]; 
       cell: (c) => (
         <div className={styles.actions}>
           <Button variant="ghost" size="small" href={`${ROUTES.admin.creators}/${c.id}`}>
-            History
+            Profile
           </Button>
           <Button variant="ghost" size="small" href={`${ROUTES.admin.creators}/${c.id}/edit`}>
             Edit

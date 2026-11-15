@@ -41,7 +41,7 @@ export type SocialPlatform =
   | 'website';
 
 /** Migration 0057. */
-export type CampaignStatus = 'draft' | 'requested' | 'live' | 'completed' | 'cancelled';
+export type CampaignStatus = 'draft' | 'requested' | 'live' | 'paused' | 'completed' | 'cancelled';
 export type OfferState = 'offered' | 'countered' | 'accepted' | 'declined' | 'withdrawn' | 'expired';
 export type OfferParty = 'bcn' | 'creator';
 export type OfferOutcome = 'accepted' | 'declined' | 'countered' | 'withdrawn' | 'expired' | 'superseded';
@@ -1123,6 +1123,8 @@ export interface Database {
           requested_at: string | null;
           completed_at: string | null;
           cancelled_at: string | null;
+          paused_at: string | null;
+          pause_reason: string | null;
           created_by: string;
           created_at: string;
           updated_at: string;
@@ -1139,6 +1141,8 @@ export interface Database {
           requested_at?: string | null;
           completed_at?: string | null;
           cancelled_at?: string | null;
+          paused_at?: string | null;
+          pause_reason?: string | null;
           created_by?: string;
           created_at?: string;
           updated_at?: string;
@@ -1154,6 +1158,8 @@ export interface Database {
           requested_at?: string | null;
           completed_at?: string | null;
           cancelled_at?: string | null;
+          paused_at?: string | null;
+          pause_reason?: string | null;
           updated_at?: string;
         };
         Relationships: [];
@@ -1162,6 +1168,28 @@ export interface Database {
         Row: { campaign_id: string; creator_budget: number | null; brand_fee: number | null; updated_at: string; updated_by: string | null };
         Insert: { campaign_id: string; creator_budget?: number | null; brand_fee?: number | null; updated_at?: string; updated_by?: string | null };
         Update: { creator_budget?: number | null; brand_fee?: number | null; updated_at?: string; updated_by?: string | null };
+        Relationships: [];
+      };
+      video_comments: {
+        Row: {
+          id: string;
+          deliverable_id: string;
+          brief_id: string;
+          author: 'brand' | 'bcn';
+          author_name: string;
+          body: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          deliverable_id: string;
+          brief_id: string;
+          author: 'brand' | 'bcn';
+          author_name: string;
+          body: string;
+          created_at?: string;
+        };
+        Update: Record<string, never>;
         Relationships: [];
       };
       deal_offers: {
@@ -1345,6 +1373,7 @@ export interface Database {
         Returns: { allowed: boolean; retry_after_seconds: number }[];
       };
       creator_can_invoice: { Args: { p_campaign: string; p_creator: string }; Returns: boolean };
+      accept_deal: { Args: { p_brief: string; p_creator: string; p_offer: string; p_withdraw: string | null; p_actor: string }; Returns: undefined };
       campaign_blockers: {
         Args: { p_campaign: string };
         Returns: { open_offers: number; unpaid_creators: number; unapproved_videos: number }[];

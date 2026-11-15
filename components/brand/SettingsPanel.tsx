@@ -1,13 +1,10 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import FormField from '@/components/shared/FormField';
 import Button from '@/components/shared/Button';
 import { toast } from '@/lib/toast';
-import ConfirmDialog from '@/components/shared/ConfirmDialog';
-import { setBrandPassword, deactivateBrandAccount } from '@/app/actions/brand-settings';
-import { ROUTES } from '@/lib/routes';
+import { setBrandPassword } from '@/app/actions/brand-settings';
 import styles from './brand.module.css';
 
 function PasswordSection() {
@@ -51,55 +48,10 @@ function PasswordSection() {
   );
 }
 
-function DeactivateSection() {
-  const router = useRouter();
-  const [error, setError] = useState('');
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [isPending, startTransition] = useTransition();
-
-  const deactivate = () => {
-    setError('');
-    startTransition(async () => {
-      const result = await deactivateBrandAccount();
-      if (!result.ok) {
-        setConfirmOpen(false);
-        setError(result.message);
-      } else {
-        router.push(`${ROUTES.login}?reason=inactive`);
-      }
-    });
-  };
-
-  return (
-    <div className={styles.section}>
-      <p className={styles.sectionTitle}>Deactivate account</p>
-      <p className={`${styles.groupHint} u-mb-3`}>
-        Signs you out and ends access to every brief. Contact BCN if you want back in later.
-      </p>
-      {error && <p className={styles.authNoteError}>{error}</p>}
-      <Button variant="danger" size="small" disabled={isPending} onClick={() => setConfirmOpen(true)}>
-        {isPending ? 'Deactivating' : 'Deactivate account'}
-      </Button>
-
-      <ConfirmDialog
-        open={confirmOpen}
-        title="Deactivate your account?"
-        message="You'll be logged out straight away and lose access to every brief here. You can't turn it back on yourself: write to brew@blackcoffee.media if you change your mind."
-        confirmLabel="Deactivate"
-        danger
-        isPending={isPending}
-        onConfirm={deactivate}
-        onCancel={() => setConfirmOpen(false)}
-      />
-    </div>
-  );
-}
-
 export default function SettingsPanel() {
   return (
     <div>
       <PasswordSection />
-      <DeactivateSection />
     </div>
   );
 }

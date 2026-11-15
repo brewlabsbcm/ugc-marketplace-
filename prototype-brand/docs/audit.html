@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit · BCN brand side</title>
+<link rel="stylesheet" href="docs.css">
+</head>
+<body class="doc">
+<div class="doc-wrap">
+
+  <header class="doc-head">
+    <p class="eyebrow">Audit · brand portal</p>
+    <h1 class="display">What is wrong or unclear today, and what changes.</h1>
+    <p class="lead">Checked on the live brand portal with the [TEST] brand account, and in the code. The first four were your corrections on 15 November; the rest are what I found while going through it.</p>
+  </header>
+
+  <section class="doc-sec" id="found">
+    <h2 class="h1">What I found</h2>
+    <div class="tbl-scroll"><table class="tbl">
+      <thead><tr><th>Where</th><th>Today</th><th>New</th></tr></thead>
+      <tbody>
+        <tr><td>Settings</td><td>A brand can deactivate itself (fixed in code today: the button and the server action are gone)</td><td>Only BCN adds or removes a brand</td></tr>
+        <tr><td>Campaigns</td><td>An “All briefs” button next to Request a campaign (removed in code today)</td><td>A brand reaches a brief through its campaign</td></tr>
+        <tr><td>New brief form</td><td>Estimated pay per creator (removed in code today) and Max budget</td><td>No pay per creator. Total budget: see Questions</td></tr>
+        <tr><td>Brief page</td><td>Showed “Pay per creator” to the brand (removed in code today)</td><td>No money on any brand page</td></tr>
+        <tr><td>Navigation</td><td>Home, Campaigns, Approvals, Settings, with a Briefs list reachable too</td><td>Campaigns, Approvals, Settings</td></tr>
+        <tr><td>Home</td><td>A second overview that repeated Campaigns</td><td>Gone; “Needs you” sits on top of Campaigns</td></tr>
+        <tr><td>Creator approval</td><td>Every shortlisted creator was sent for approval</td><td>BCN chooses per creator: send for approval, or start directly</td></tr>
+        <tr><td>Videos</td><td>A tab called “Scripts and videos” mixing creator and BCN steps</td><td>A Videos list: creator, status, one button</td></tr>
+        <tr><td>Names</td><td>“Brief”, “request” and “campaign” used for the same thing</td><td>Campaign contains briefs. A brand requests a campaign.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="doc-sec" id="security">
+    <h2 class="h1">Security: what is enforced</h2>
+    <ol class="steps-list">
+      <li><div>A brand only ever reads its own campaigns, briefs and creators, filtered on the server from its login, never from anything the browser sends.</div></li>
+      <li><div>Fees, budgets, the brand fee and margins are held in tables brand logins can’t read at all. Showing none of them on a page is a second layer, not the only one.</div></li>
+      <li><div>A brand can only add a brief to a campaign of its own, and the database refuses anything else.</div></li>
+      <li><div>A brand can’t change its own status, so it can’t lock itself out or back in. That is BCN’s.</div></li>
+      <li><div>Comments and approvals pass through BCN, so a creator never receives a message straight from a brand.</div></li>
+    </ol>
+  </section>
+
+  <section class="doc-sec" id="method">
+    <h2 class="h1">How this was checked</h2>
+    <p class="lead">Every brand page was opened as the [TEST] brand on a local copy of the live app, at desktop width. Today’s screenshots are from that run. The new views are real HTML at phone and desktop width; the data is made up and nothing is saved.</p>
+  </section>
+
+</div>
+</body>
+</html>

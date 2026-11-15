@@ -122,7 +122,7 @@ export default function ShortlistPicker({
     confirm(
       {
         title: `Add ${selectedCreators.length} creator${selectedCreators.length === 1 ? '' : 's'} to this brief?`,
-        message: `${selectedCreators.map((c) => c.full_name).join(', ')}. Each is emailed that they've been shortlisted, and this brief appears in their My work.`,
+        message: `${selectedCreators.map((c) => c.full_name).join(', ')}. They are shortlisted, not told yet. Send offers from the campaign (Briefs, Add creators): each joins the brief when they accept.`,
         confirmLabel: `Add and email ${selectedCreators.length === 1 ? 'them' : `all ${selectedCreators.length}`}`,
       },
       () => {
@@ -172,7 +172,7 @@ export default function ShortlistPicker({
     confirm(
       {
         title: `Add ${creator.full_name} to this brief?`,
-        message: `${creator.full_name} is emailed that they've been shortlisted, and this brief appears in their My work.`,
+        message: `${creator.full_name} is shortlisted, not told yet. Send them an offer from the campaign (Briefs, Add creators): they join the brief when they accept.`,
         confirmLabel: 'Add and email them',
       },
       () => add(creator)
@@ -197,8 +197,8 @@ export default function ShortlistPicker({
         title: `Mark ${entry.fullName} as ${DECISION_LABEL[decision].toLowerCase()}?`,
         message:
           decision === 'accepted'
-            ? 'They see this brief in My work and their journey carries on.'
-            : 'Only accepted creators see the brief in My work, so it leaves theirs. Their records on it are kept.',
+            ? 'A creator joins the brief by accepting an offer, so this can’t be set by hand. Send an offer from the campaign.'
+            : 'Only creators who accepted an offer see the brief in My work. Their records on it are kept.',
         confirmLabel: `Mark ${DECISION_LABEL[decision].toLowerCase()}`,
         danger: decision === 'rejected',
       },
