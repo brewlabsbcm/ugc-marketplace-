@@ -48,5 +48,5 @@ prototype/           the 13 November audit and design prototype (open prototype/
 - [RULES.md](./RULES.md): what every change must follow.
 - [DECISIONS.md](./DECISIONS.md): why things are the way they are, newest at the bottom.
 - [DESIGN_GUIDE.md](./DESIGN_GUIDE.md): tokens and components.
-- [SITEMAP.md](./SITEMAP.md): every route, and who can reach it.
+- [SITEMAP.md](./SITEMAP.md): every route and who can reach it.
 - [supabase/README.md](./supabase/README.md): setting up a database and running migrations.
