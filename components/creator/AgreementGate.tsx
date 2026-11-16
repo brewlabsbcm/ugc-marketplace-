@@ -30,7 +30,7 @@ function Block({ block }: { block: AgreementBlock }) {
 }
 
 /** Full-page gate rendered instead of any creator dashboard content until
- *  the current agreement version is accepted — see app/creator/agreement/page.tsx
+ *  the current agreement version is accepted, see app/creator/agreement/page.tsx
  *  and the guard added to dashboard/briefs/profile/settings. */
 export default function AgreementGate({ version }: { version: number }) {
   const router = useRouter();

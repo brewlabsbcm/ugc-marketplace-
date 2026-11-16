@@ -31,7 +31,7 @@ describe('sceneForExpansion', () => {
   it('eases scale in with expansion squared, not linearly', () => {
     const mid = sceneForExpansion(0.5);
     const linearMid = 0.52 + (2.3 - 0.52) * 0.5;
-    // expansion^2 at 0.5 is 0.25, well short of the linear midpoint —
+    // expansion^2 at 0.5 is 0.25, well short of the linear midpoint:
     // cards should still read as noticeably smaller than a plain lerp
     // would have them at the halfway point of the reveal.
     expect(mid.scale).toBeLessThan(linearMid);

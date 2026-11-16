@@ -180,7 +180,7 @@ export function CreatorRow({
 }
 
 /**
- * Title and message only — the same "basic details" admin's own BriefForm
+ * Title and message only, the same "basic details" admin's own BriefForm
  * edits, deliberately without its shortlist picker or creator journey.
  * app/actions/brand-portal.ts's updateBriefAsBrand is the real boundary
  * (RLS + a guard trigger, migration 0020), this is just the matching UI.

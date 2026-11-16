@@ -1,5 +1,5 @@
 /**
- * Signed admin session cookie. Deliberately independent of Supabase Auth —
+ * Signed admin session cookie. Deliberately independent of Supabase Auth:
  * admins never get an `auth.users` row, so this can't piggyback on
  * `supabase.auth.getUser()`. Verification is pure signature + expiry, no
  * network call, so the same code runs in edge middleware and in Node.

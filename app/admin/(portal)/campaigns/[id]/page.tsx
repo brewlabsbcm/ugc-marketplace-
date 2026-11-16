@@ -204,7 +204,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
                   </>
                 ),
               },
-              { header: 'Placed', cell: ({ b }) => `${b.placed}${b.brief.videos_wanted ? ` of ${b.brief.videos_wanted}` : ''} videos` },
+              { header: 'Placed', cell: ({ b }) => `${b.placed}${b.brief.videos_wanted ? ` of ${b.brief.videos_wanted}` : ''} video${(b.brief.videos_wanted ?? b.placed) === 1 ? '' : 's'}` },
               { header: 'Committed', cell: ({ b }) => <span className={styles.money}>{inr(b.committed)}</span> },
               {
                 header: 'Offers',

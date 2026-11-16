@@ -1,6 +1,6 @@
 import styles from './BrandAvatar.module.css';
 
-/** No brand-logo upload exists in this app — this is the stand-in brand
+/** No brand-logo upload exists in this app, this is the stand-in brand
  *  mark for opportunity cards: first letter(s) of the brand name on a
  *  deterministic accent tint, so the same brand always renders the same
  *  color without needing a real image asset. */

@@ -19,12 +19,12 @@ export interface BrandApprovalView {
 }
 
 /**
- * RLS (migration 0035) scopes `brief_approvals` to the brand's own briefs —
+ * RLS (migration 0035) scopes `brief_approvals` to the brand's own briefs:
  * that's the real boundary. `creators.full_name` has no brand-read RLS
  * policy at all (same reasoning as getShortlist's enrichment queries in
  * lib/data/brief.ts), so once the RLS-scoped query above has already
  * decided which rows this brand may see, looking up display names for
- * exactly those creator_ids via the service role is safe — it's not how
+ * exactly those creator_ids via the service role is safe, it's not how
  * the brand got access, just how their names get filled in.
  */
 export const getBrandApprovals = cache(async (): Promise<BrandApprovalView[]> => {

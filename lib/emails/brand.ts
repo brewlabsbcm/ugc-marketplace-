@@ -8,7 +8,7 @@ function wrap(name: string, bodyHtml: string, ctaHtml = ''): string {
 }
 
 /** Sent the moment a brand self-serve-signs-up (app/actions/brand-auth.ts:
- *  brandSignUp) — the account itself is already active, same as a creator's
+ *  brandSignUp), the account itself is already active, same as a creator's
  *  approval email, but there's no password yet (same shape as creators: no
  *  password at signup, a link sets one up afterward). `setupLink` is a
  *  Supabase recovery link generated server-side, same mechanism as

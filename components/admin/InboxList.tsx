@@ -10,7 +10,7 @@ import styles from './admin.module.css';
  * Admin's Inbox: every item waiting on BCN, overdue first, then oldest
  * (ranked in lib/inbox.ts). Filter by area or brand; each row opens the
  * exact brief and tab where it's dealt with, so nothing is acted on from
- * here by accident — the steps themselves still ask first.
+ * here by accident, the steps themselves still ask first.
  */
 export default function InboxList({ items }: { items: RankedInboxItem[] }) {
   const [group, setGroup] = useState('all');

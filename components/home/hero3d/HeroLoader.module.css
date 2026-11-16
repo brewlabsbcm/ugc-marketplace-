@@ -1,5 +1,5 @@
 /* Just the loader's chrome, floating over the scene. The loader page is in
-   HeroRing, under the cards — so the deal is the loading visual. */
+   HeroRing, under the cards, so the deal is the loading visual. */
 .overlay {
   position: fixed;
   inset: 0;

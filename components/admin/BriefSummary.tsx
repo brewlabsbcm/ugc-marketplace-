@@ -56,6 +56,7 @@ export default function BriefSummary({
     if (due && waiting && !e.journey.completedAt && (!nextDue || due < nextDue)) nextDue = due;
   }
   const working = shortlist.filter((e) => e.decision === 'accepted').length;
+  const unpriced = shortlist.some((e) => e.decision === 'accepted' && payFor(e, briefPay) === null);
   const phase = campaignPhase(brief, { accepted: working, paid: who.done });
 
   return (
@@ -70,9 +71,13 @@ export default function BriefSummary({
             {productNeeded && ' · product shipped'}
             {' · '}
             {briefPay !== null ? (
-              `${formatINR(briefPay)} a video`
+              `${formatINR(briefPay)} a video to start`
+            ) : unpriced ? (
+              <span className={styles.queueError}>a confirmed creator has no fee agreed</span>
+            ) : working > 0 ? (
+              `${formatINR(pay)} agreed in all`
             ) : (
-              <span className={styles.queueError}>creator pay not set (Brief tab)</span>
+              'no fees agreed yet'
             )}
           </span>
         </span>

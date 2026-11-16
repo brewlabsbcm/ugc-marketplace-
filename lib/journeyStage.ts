@@ -4,13 +4,13 @@ import type { Tone } from '@/components/shared/StatusPill';
 import type { TrackerFields } from '@/lib/tracker';
 
 /**
- * Pure shapes and functions for "where is this creator right now" —
+ * Pure shapes and functions for "where is this creator right now":
  * deliberately its own module with zero server-only imports (no Supabase
  * client, nothing from lib/supabase/*). lib/data/brief.ts has both this
  * logic AND the actual data-fetching functions (which import `server-only`
  * transitively); a 'use client' component importing even one real value
  * from that file pulls its whole module graph into the client bundle,
- * which is exactly what broke CreatorJourney.tsx and BrandShortlist.tsx —
+ * which is exactly what broke CreatorJourney.tsx and BrandShortlist.tsx:
  * both need deriveJourneyStage/deriveChecklist as real functions, not just
  * the types. Import from here, not from lib/data/brief, in client code.
  */
@@ -85,7 +85,7 @@ export function videoSummary(d: CreatorDeliverables): VideoSummary {
   };
 }
 
-/** The part of the campaign lifecycle that happens outside the platform —
+/** The part of the campaign lifecycle that happens outside the platform:
  *  commercials, MOU, shipping. Admin just records that it happened; see the
  *  2026-09-09 entry in DECISIONS.md. */
 export interface CreatorJourney {
@@ -115,7 +115,7 @@ export interface CreatorJourney {
   shippedAt: string | null;
   deliveredAt: string | null;
   completedAt: string | null;
-  /** A tracker only — no amount, no method, nothing resembling the removed
+  /** A tracker only, no amount, no method, nothing resembling the removed
    *  payout-details feature (migration 0018). Admin stamps this once a
    *  creator has actually been paid outside the platform, same as every
    *  other externally-happening stage here. The real last milestone. */
@@ -141,11 +141,11 @@ export interface ShortlistEntry {
   decidedAt: string | null;
   deliverables: CreatorDeliverables;
   journey: CreatorJourney;
-  /** Admin-only, same reasoning as `rateBand` — null on a brand's own read
+  /** Admin-only, same reasoning as `rateBand`, null on a brand's own read
    *  of this shortlist (see getShortlist's `includePricing` gate). */
   shippingAddress: ShippingAddress | null;
   /** Every "sent to brand for approval" request raised from this creator's
-   *  journey rows, newest first — admin-only (same gate as above); the
+   *  journey rows, newest first, admin-only (same gate as above); the
    *  brand's own equivalent view is the dedicated Approvals tab, not this
    *  shortlist. */
   approvals: BriefApproval[];
@@ -161,7 +161,7 @@ export interface ShortlistEntry {
  * from the furthest-completed stage, in plain words for whoever is
  * reading: the creator (`forCreator`) or the brand (the default). No BCN
  * vocabulary (MOU, commercials, "finalized", "admin review") reaches
- * either. Pure and presentation-facing — the caller supplies whether the
+ * either. Pure and presentation-facing, the caller supplies whether the
  * brief itself has been shared, since that lives on the brief, not the
  * shortlist row. Admin tracks the same fields through deriveChecklist and
  * its own journey rows, not this.
@@ -185,7 +185,7 @@ export function deriveJourneyStage(
     // Some approved, the rest not sent yet.
     return forCreator ? `${videos.approved} of ${videos.expected} videos approved` : 'Creator is shooting';
   }
-  // A script has no review state of its own — admin shares it straight to
+  // A script has no review state of its own, admin shares it straight to
   // the creator, so its mere existence means the creator is clear to shoot.
   if (deliverables.scripts.length > 0) return forCreator ? 'Script ready to shoot' : 'Creator is shooting';
 
@@ -211,7 +211,7 @@ export function deriveJourneyStage(
 }
 
 /** A `deriveJourneyStage` result has no DB status value of its own for
- *  `StatusPill` to infer a tone from (it's a free-text sentence) — this
+ *  `StatusPill` to infer a tone from (it's a free-text sentence), this
  *  maps it to one directly, passed via `StatusPill`'s `tone` prop. */
 export function stageTone(stage: string): Tone {
   if (stage === 'Changes requested' || stage === 'Not selected') return 'danger';
@@ -229,15 +229,15 @@ export function stageTone(stage: string): Tone {
 
 /**
  * The compact "Shortlisted ✓ Brand Approved ✓ Commercials & MOU Agreed ✓
- * ..." row — same underlying fields as deriveJourneyStage, walked as seven
+ * ..." row, same underlying fields as deriveJourneyStage, walked as seven
  * discrete milestones in real chronological order instead of one collapsed
  * sentence. The first not-done step is "current"; everything after it is
  * just pending, not yet worth a state of its own.
  *
- * Commercials and MOU are one combined milestone, not two — agreeing
+ * Commercials and MOU are one combined milestone, not two, agreeing
  * commercials is what triggers sending the MOU in the first place, so
  * they're one beat in the real workflow, not two independent ones.
- * "Finalized" (`journey.finalizedAt`) isn't its own milestone here — once
+ * "Finalized" (`journey.finalizedAt`) isn't its own milestone here, once
  * commercials and the MOU are both in, the creator is finalized in every
  * way this checklist cares about; admin can still record the explicit
  * finalize timestamp elsewhere, it just isn't a separate visible step.
@@ -248,8 +248,8 @@ export function stageTone(stage: string): Tone {
  * original order and the separate "Brand approved" step, which is real
  * signal for them (see deriveJourneyStage's forCreator note).
  *
- * "Deliverables agreement" done-ness is the same fact for everyone —
- * admin's commercials/MOU tracking — just labeled differently for the
+ * "Deliverables agreement" done-ness is the same fact for everyone:
+ * admin's commercials/MOU tracking, just labeled differently for the
  * creator. An earlier version gated this behind a creator on-platform
  * acknowledgment step; reverted (migration 0033) since the real Creator
  * Agreement and the MOU process already cover that ground.

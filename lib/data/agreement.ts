@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { CURRENT_AGREEMENT_VERSION } from '@/lib/agreement';
 
-/** RLS scopes this to the caller's own creator row — see migration 0023. */
+/** RLS scopes this to the caller's own creator row, see migration 0023. */
 export async function hasAcceptedCurrentAgreement(creatorId: string): Promise<boolean> {
   const supabase = createClient();
   const { data, error } = await supabase

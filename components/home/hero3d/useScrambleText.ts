@@ -7,7 +7,7 @@ const RESOLVE_MS = 700;
 
 /**
  * Decodes `target` from random characters into itself, left to right, once
- * `active` goes true — a small flourish on the loader's caption, not a
+ * `active` goes true, a small flourish on the loader's caption, not a
  * perpetual flicker. Spaces resolve immediately (never show as noise), and
  * once every character is solved it just returns `target` verbatim.
  */

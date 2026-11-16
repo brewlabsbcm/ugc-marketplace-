@@ -294,7 +294,7 @@
 /* ---- Briefs ------------------------------------------------------------- */
 
 /* Background/border/radius come from the global `.glass` class this is
-   always paired with in the TSX (MyBriefs.tsx) — only the tone-accent left
+   always paired with in the TSX (MyBriefs.tsx), only the tone-accent left
    border and layout are this class's own. */
 .briefCard {
   border-left: 3px solid var(--bcm-line);

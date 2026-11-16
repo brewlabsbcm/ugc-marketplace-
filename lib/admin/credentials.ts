@@ -3,7 +3,7 @@ import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
 /**
  * The two people allowed through the admin login. The addresses aren't
- * secret; the passwords are — those live only as scrypt hashes in env vars,
+ * secret; the passwords are, those live only as scrypt hashes in env vars,
  * generated with `npm run admin:hash-password`. Nothing here ever holds a
  * plaintext password.
  *
@@ -21,7 +21,7 @@ const ADMIN_ACCOUNTS = [
   },
 ] as const;
 
-/** For notifying admin by email (e.g. a new brand inquiry) — reuses the
+/** For notifying admin by email (e.g. a new brand inquiry), reuses the
  *  same two real addresses rather than a separately-configured list. */
 export const ADMIN_EMAILS: readonly string[] = ADMIN_ACCOUNTS.map((a) => a.email);
 

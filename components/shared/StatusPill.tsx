@@ -30,7 +30,7 @@ const LABEL: Record<string, string> = {
 /**
  * `status` is the usual DB enum value, tone/label inferred from it. Pass
  * `tone`/`label` explicitly instead when the thing being shown isn't a real
- * status value — e.g. a free-text journey-stage sentence (see
+ * status value, e.g. a free-text journey-stage sentence (see
  * lib/journeyStage.ts's `stageTone`) that has no entry in STATUS_TONE.
  */
 export default function StatusPill({

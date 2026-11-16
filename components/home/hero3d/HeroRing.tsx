@@ -14,7 +14,7 @@ import styles from './HeroRing.module.css';
 const TWO_PI = Math.PI * 2;
 const SLOT_ANGLES = Array.from({ length: SLOT_COUNT }, (_, k) => (k * TWO_PI) / SLOT_COUNT);
 
-/** Radians/ms. Slow, deliberate — purely ambient once settled. */
+/** Radians/ms. Slow, deliberate, purely ambient once settled. */
 const AUTO_SPIN_RATE = 0.00012;
 /** ms for the spin speed to ease most of the way between moving and
  *  stopped. Hovering the ring stops it, so a reel can be picked without
@@ -24,7 +24,7 @@ const SPIN_EASE_MS = 420;
  *  counts as hovering the carousel. */
 const HOVER_GAP_PX = 60;
 /** While the page is scrolling (and this long after), hover isn't
- *  re-evaluated — the ring sliding out from under a still cursor isn't
+ *  re-evaluated, the ring sliding out from under a still cursor isn't
  *  the visitor moving off it, and shouldn't speed it back up. */
 const SCROLL_HOVER_HOLD_MS = 250;
 /** Wheel events closer together than this are one gesture; a gesture's
@@ -36,7 +36,7 @@ const WHEEL_SIDEWAYS_RATIO = 1.5;
 const DRAG_SENSITIVITY = 0.0062;
 /** Radians per horizontal wheel-delta unit (trackpad sideways swipe). */
 const WHEEL_SENSITIVITY = 0.0035;
-/** px of horizontal movement before a press becomes a drag — below this
+/** px of horizontal movement before a press becomes a drag, below this
  *  it's still a click on the card. */
 const DRAG_THRESHOLD = 6;
 const SPRING_STIFFNESS = 90;
@@ -58,7 +58,7 @@ const CARD_HALF_WIDTH = 135;
 /**
  * Every card faces inward, toward the ring's centre (yaw = its own angle),
  * so the cards a viewer actually sees are the ones around the far centre
- * (angle 0) — from outside-and-above during the loader, and from inside
+ * (angle 0), from outside-and-above during the loader, and from inside
  * the ring once expanded. Past about 90° from there a card shows its back
  * (hidden by backface-visibility) or is behind the camera outright.
  * "Facing the camera" is therefore measured from 0, not from π. Whether a
@@ -66,7 +66,7 @@ const CARD_HALF_WIDTH = 135;
  */
 const FACING_WINDOW = (88 * Math.PI) / 180;
 
-/** Swap zone: the back of the cylinder relative to the viewer, around π —
+/** Swap zone: the back of the cylinder relative to the viewer, around π:
  *  behind the camera once expanded, back-facing before that. Nobody can
  *  see a card there, so that's where it changes reel. */
 const BACK_ZONE = (TWO_PI / SLOT_COUNT) * 0.5;
@@ -129,7 +129,7 @@ function HeroRing({
   /** Until true, rotation stays at zero (reelPose's deal-order math needs
    *  each card at its bare resting angle) and input is ignored. */
   entranceDone: boolean;
-  /** The loader's page — sits under the ring, never over it, so the deal
+  /** The loader's page, sits under the ring, never over it, so the deal
    *  is visible on it; fades out at handoff while the ring keeps moving on
    *  top. */
   backdropVisible: boolean;
@@ -302,7 +302,7 @@ function HeroRing({
             openSlot = tween.slot;
           }
         } else {
-          // Ease the speed toward its target rather than switching — the
+          // Ease the speed toward its target rather than switching, the
           // ring glides to a stop and back up, never jerks. Reduced motion
           // keeps it still; it only turns when someone turns it.
           const targetFactor = frozen.current || reducedMotion || hoveringRing.current ? 0 : 1;
@@ -314,7 +314,7 @@ function HeroRing({
           visibleAngle.current += angleVelocity.current * (dt / 1000);
 
           // Infinite spin without unbounded numbers: shift both by a whole
-          // turn together — the spring's displacement is unchanged.
+          // turn together, the spring's displacement is unchanged.
           if (Math.abs(visibleAngle.current) > TWO_PI) {
             const turns = Math.trunc(visibleAngle.current / TWO_PI) * TWO_PI;
             visibleAngle.current -= turns;

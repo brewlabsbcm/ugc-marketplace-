@@ -112,7 +112,7 @@ export interface BriefTrackerSummary {
 export interface BriefRow extends Brief {
   shortlist_count: number;
   /** Of the accepted creators: video approved, some deliverable in review
-   *  (with admin or the brand), or nothing outstanding on either side —
+   *  (with admin or the brand), or nothing outstanding on either side:
    *  i.e. the creator hasn't submitted yet, or was rejected and hasn't
    *  resubmitted. Lets BriefList show progress without opening the brief. */
   accepted_count: number;
@@ -261,7 +261,7 @@ export interface BriefWithBrand extends BriefRow {
   waitingApplications: number;
 }
 
-/** Every brief across every brand — the flat "Campaigns" list, so admin
+/** Every brief across every brand, the flat "Campaigns" list, so admin
  *  doesn't have to open each brand to see what's active where. */
 export async function getAllBriefs(): Promise<BriefWithBrand[]> {
   const supabase = createAdminClient();
@@ -298,15 +298,15 @@ export async function getAllBriefs(): Promise<BriefWithBrand[]> {
 // imports) and are re-exported here for every existing server-side `import
 // type {...} from '@/lib/data/brief'` call site. Re-exporting the two real
 // functions (deriveJourneyStage/deriveChecklist) would NOT make them safe
-// for a 'use client' component to import from here — importing any real
+// for a 'use client' component to import from here, importing any real
 // value from this file still pulls in this module's own server-only
 // imports (createAdminClient, etc.) at bundle time. Client components must
-// import those two directly from '@/lib/journeyStage' instead — see
+// import those two directly from '@/lib/journeyStage' instead, see
 // CreatorJourney.tsx and BrandShortlist.tsx.
 export type { CreatorDeliverables, CreatorJourney, ShortlistEntry } from '@/lib/journeyStage';
 export { deriveJourneyStage, deriveChecklist } from '@/lib/journeyStage';
 
-/** Only the safe fields, at the query itself — never phone/email/city, for
+/** Only the safe fields, at the query itself, never phone/email/city, for
  *  either the admin or the brand's own read of a shortlist. */
 async function getInstagramHandlesByCreator(
   supabase: SupabaseClient<Database>,
@@ -326,7 +326,7 @@ async function getInstagramHandlesByCreator(
 }
 
 /** Admin-only (see `includePricing`'s gate in getShortlist below, which
- *  also controls this) — a brand never has a reason to see where a creator
+ *  also controls this), a brand never has a reason to see where a creator
  *  lives, only admin arranging a shipment does. */
 async function getShippingAddressByCreator(
   supabase: SupabaseClient<Database>,
@@ -340,7 +340,7 @@ async function getShippingAddressByCreator(
   return byCreator;
 }
 
-/** Admin-only (same gate as getShippingAddressByCreator above) — every
+/** Admin-only (same gate as getShippingAddressByCreator above), every
  *  "send to brand for approval" request raised for this brief, grouped by
  *  creator, newest first. */
 async function getApprovalsByCreator(
@@ -363,7 +363,7 @@ async function getApprovalsByCreator(
   return byCreator;
 }
 
-/** A creator's portfolio — the fallback when there's no Instagram to show,
+/** A creator's portfolio, the fallback when there's no Instagram to show,
  *  and useful alongside it either way. */
 async function getSampleLinksByCreator(
   supabase: SupabaseClient<Database>,
@@ -382,11 +382,11 @@ async function getSampleLinksByCreator(
 }
 
 /**
- * Deliverables, keyed by which client fetches them — unlike the other
+ * Deliverables, keyed by which client fetches them, unlike the other
  * enrichment helpers above, this one is deliberately NOT escalated to the
  * service-role client. Whether a brand sees a `pending_admin` deliverable
  * at all is the actual business rule (admin reviews first), not an RLS gap
- * to route around — so this always queries through whichever client
+ * to route around, so this always queries through whichever client
  * `getShortlist` was given, admin or the brand's own RLS-bound session.
  */
 async function getDeliverablesByCreator(
@@ -404,21 +404,21 @@ async function getDeliverablesByCreator(
 
 /**
  * `authClient` (RLS-bound for a brand, admin for the admin surface) is what
- * decides which brief_creators rows the caller is allowed to see at all —
+ * decides which brief_creators rows the caller is allowed to see at all:
  * that's the real authorization boundary. Once that query returns a set of
  * creator_ids, fetching their display details always goes through the
  * service-role client: creators/creator_categories/creator_social_profiles
  * have no RLS policy granting a brand read access at all (only a creator
  * can read their own row), so running the enrichment queries through a
- * brand's own session silently returns nothing — not an error, just a
+ * brand's own session silently returns nothing, not an error, just a
  * blank name. Escalating only this part is safe because the creator_ids
  * being looked up already passed the RLS-scoped authorization query above.
  *
- * `includePricing` gates `creators.rate_band` — a creator's self-declared
+ * `includePricing` gates `creators.rate_band`, a creator's self-declared
  * asking rate, admin-only information. `getBrief` (admin) leaves it on;
  * `getBrandDashboard` (brand) turns it off. The column is still fetched
  * from Postgres either way (a single static `.select()` string keeps
- * Supabase's typed query builder happy) — what actually keeps price out of
+ * Supabase's typed query builder happy), what actually keeps price out of
  * a brand session is that `rateBand` is only ever placed on the returned
  * `ShortlistEntry` when this is true, so the real value never crosses into
  * the response a brand's client components receive.
@@ -462,7 +462,7 @@ async function getShortlist(
     getInstagramHandlesByCreator(admin, creatorIds),
     getSampleLinksByCreator(admin, creatorIds),
     getDeliverablesByCreator(authClient, briefId, videosNeeded),
-    // Same admin-only gate as rateBand below — a brand's own dashboard read
+    // Same admin-only gate as rateBand below, a brand's own dashboard read
     // (includePricing = false) never needs a creator's address or the
     // internal approvals-sent-so-far list (the brand's own Approvals tab
     // reads brief_approvals directly, scoped by its own RLS).
@@ -517,7 +517,7 @@ async function getShortlist(
   });
 }
 
-/** Empty array means "open to all categories" — same convention the RLS
+/** Empty array means "open to all categories", same convention the RLS
  *  policies use (migration 0032): no rows in brief_target_categories for a
  *  brief, no restriction. */
 export async function getBriefTargetCategoryIds(
@@ -580,7 +580,7 @@ export interface AdminApplicationRow {
 }
 
 /** Every pending self-serve application (migration 0025) to one specific
- *  brief — lives inside that brief's own Actions tab (BriefActions.tsx)
+ *  brief, lives inside that brief's own Actions tab (BriefActions.tsx)
  *  now, next to the shortlist it feeds into, rather than on a separate
  *  cross-brief /admin/approvals page admin had to cross-reference against
  *  whichever brief each row belonged to. */

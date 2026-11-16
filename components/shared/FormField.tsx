@@ -12,7 +12,7 @@ interface FormFieldProps extends InputHTMLAttributes<HTMLInputElement> {
  * Labeled text input with inline error text. Every `type="password"` field
  * in the app goes through this one component, so the show/hide toggle
  * below is added here once rather than at each of the ~9 call sites
- * (creator/admin/brand login, Settings, admin's BrandForm, etc.) — see the
+ * (creator/admin/brand login, Settings, admin's BrandForm, etc.), see the
  * 2026-09-21 entry in DECISIONS.md.
  *
  * **Must forward its ref.** Callers spread `register()` onto this component,
@@ -51,7 +51,7 @@ const FormField = forwardRef<HTMLInputElement, FormFieldProps>(function FormFiel
             onClick={() => setRevealed((r) => !r)}
             // Keeps focus on the input through the click (rather than
             // moving it to the button first) without removing the button
-            // from tab order — a screen reader / keyboard user can still
+            // from tab order, a screen reader / keyboard user can still
             // reach and activate it normally.
             onMouseDown={(e) => e.preventDefault()}
             aria-label={revealed ? 'Hide password' : 'Show password'}

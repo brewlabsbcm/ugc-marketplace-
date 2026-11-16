@@ -9,7 +9,7 @@ export interface Step {
 }
 
 /**
- * Purely presentational — draws whatever steps/states it's given. Mapping a
+ * Purely presentational, draws whatever steps/states it's given. Mapping a
  * real deliverable's status/revision onto step states is the caller's job
  * (see CreatorJourney), so this stays reusable for any future step-based
  * flow without carrying deliverable-specific logic.

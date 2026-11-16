@@ -10,7 +10,7 @@ function slotAngle(k: number): number {
 }
 
 /** Same "distance from front, walking one direction" measure reelPose
- *  uses internally — recomputed here so tests can predict its exact
+ *  uses internally, recomputed here so tests can predict its exact
  *  numbers rather than just re-deriving the implementation. */
 function around(angle: number): number {
   return normalizeAngle(angle - FRONT_ANGLE);
@@ -194,8 +194,8 @@ describe('reelPose: the deal (formation animates 0 to 1)', () => {
 
   it('pulls the radius in slightly for a not-yet-dealt card, proportional to its order', () => {
     // A late-order card (large `around`) at formation = 0 should sit
-    // strictly closer in than scene.radius — the "reads as one stack"
-    // flatten — while the very first card in the order (around ~ 0)
+    // strictly closer in than scene.radius, the "reads as one stack"
+    // flatten, while the very first card in the order (around ~ 0)
     // should barely be pulled in at all.
     const lateAngle = FRONT_ANGLE + Math.PI * 1.5; // large `around`
     const earlyAngle = FRONT_ANGLE + 0.01; // tiny `around`

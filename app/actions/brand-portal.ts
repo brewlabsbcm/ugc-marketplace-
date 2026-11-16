@@ -26,7 +26,7 @@ export interface BrandPortalResult {
   message: string;
 }
 
-// submitDecision (brand accept/reject per creator) was removed — brands no
+// submitDecision (brand accept/reject per creator) was removed, brands no
 // longer approve shortlisted creators at all. Admin's own shortlist action
 // (addCreatorsToBrief, app/actions/brief.ts) inserts every creator already
 // `decision: 'accepted'`; the only remaining way to change it is admin's
@@ -40,10 +40,10 @@ const briefEditSchema = z.object({
 export type BrandBriefEditInput = z.infer<typeof briefEditSchema>;
 
 /**
- * A brand's edit surface for its own brief — title and message only, the
+ * A brand's edit surface for its own brief, title and message only, the
  * same "basic details" admin's BriefForm exposes, deliberately not the
  * whole form: no creatorIds here, so there's no way for a brand to touch
- * the shortlist through this action. Runs under the brand's own session —
+ * the shortlist through this action. Runs under the brand's own session:
  * migration 0020's RLS policy is the real boundary on which brief this can
  * reach, and its guard trigger
  * (guard_brief_brand_edit) blocks every column but title/message even on a
@@ -76,7 +76,7 @@ export type BrandBriefCreateInput = BriefRequestInput;
 
 /**
  * A brand requesting a new brief of its own, rather than receiving one from
- * admin. Inserted under the brand's own session — RLS ("brand submits own
+ * admin. Inserted under the brand's own session, RLS ("brand submits own
  * brief for review", migration 0026) is what actually forces
  * origin='brand'/review_status='pending'/open_for_applications=false/
  * shared_at=null on the row, not this schema; a crafted request past this
@@ -117,7 +117,7 @@ async function announceSent(
 
 /**
  * A brand creating a brief: saved as a draft (BCN doesn't see it) or sent
- * to BCN for review. Inserted under the brand's own session — RLS ("brand
+ * to BCN for review. Inserted under the brand's own session, RLS ("brand
  * submits own brief for review", migrations 0026/0043) only lets a brand
  * insert its own brief as a draft or pending, never approved or open.
  */

@@ -1,6 +1,6 @@
 # Sitemap
 
-Every route in the app, as it is on 14 November 2026. Route constants live in [`lib/routes.ts`](./lib/routes.ts); keep this file in step with it.
+Every route in the app, as it is on 16 November 2026. Route constants live in [`lib/routes.ts`](./lib/routes.ts); keep this file in step with it.
 
 ```
 /                                Landing, creator view              public
@@ -26,26 +26,30 @@ Every route in the app, as it is on 14 November 2026. Route constants live in [`
 ├── /agreement                   Creator agreement                  approved creator
 ├── /waiting                     Application in review              applicant
 └── (portal)                     Sidebar or tab bar
-    ├── /dashboard               Home: what to do next
-    ├── /opportunities           Find work (open briefs, applied)
-    ├── /opportunities/[id]      One brief
-    ├── /briefs                  Campaigns, one row each
-    ├── /briefs/[id]             One campaign: steps, agreement, video, payment, messages
-    ├── /earnings                Pay per campaign, invoices to send
-    ├── /profile                 Profile (with Verify with Instagram), ?tab=bank, ?tab=address
+    ├── /dashboard               Home: offers waiting, what to do next, Get ready
+    ├── /opportunities           Find work (open briefs, applied), /[id] one brief
+    ├── /briefs                  My work: campaigns, one row each, /[id] one brief's steps
+    ├── /offers                  Offers to accept, suggest a fee on, or decline
+    ├── /campaigns/[id]          One campaign: stages, each brief, agreement, invoice
+    ├── /videos                  My final videos: brand, campaign, brief, link
+    ├── /earnings                Pay per campaign
+    ├── /invoices                One invoice per campaign, made from their details
+    ├── /profile                 Profile (Verify with Instagram), ?tab=bank (bank, tax), ?tab=address
     └── /settings                Password, close account
 
 /brand
 ├── /signup                      Brand sign-up                      signed out only
 ├── /create-password             First password                     brand
 └── (portal)
-    ├── /home                    What needs you
-    ├── /dashboard               Briefs, one row each, ?show=
-    ├── /briefs/[id]             One brief: summary, ?tab=creators|videos|messages
-    ├── /briefs/new              New brief
+    ├── /campaigns               Campaigns, one row each (replaces Home and Briefs)
+    ├── /campaigns/[id]          One campaign: its briefs, ?tab=videos
+    ├── /videos                  Final videos: campaign, brief, link
+    ├── /briefs/[id]             One brief: ?tab=creators|videos (watch and comment)|messages
+    ├── /briefs/new              Request a campaign, or ?campaign= to add a brief
     ├── /briefs/[id]/edit        Edit a draft or pending brief
-    ├── /approvals               Scripts and videos to sign off
-    └── /settings                Password, turn off account
+    ├── /approvals               Creators BCN sent for approval
+    ├── /settings                Password, emails
+    ├── /home, /dashboard        Old addresses, go to /campaigns
 
 /admin
 ├── /set-password                Staff invite link                  from the link
@@ -53,15 +57,16 @@ Every route in the app, as it is on 14 November 2026. Route constants live in [`
     ├── /dashboard
     ├── /inbox                   Everything waiting on BCN
     ├── /creators                Applications, ?tab=all for everyone (filters in the address)
-    ├── /creators/[id]           One creator's history
-    ├── /creators/[id]/edit
+    ├── /creators/[id]           One creator's profile and history, /edit
+    ├── /campaigns               Campaigns (Live), ?tab=requested|completed|all
+    ├── /campaigns/new, /[id], /[id]/edit   A campaign: ?tab=briefs|creators|videos|payments
+    ├── /videos                  Final videos: brand, campaign, brief, link
+    ├── /payments                To pay, ?tab=returned|paid|reports, /export (CSV)
     ├── /brands, /brands/new, /brands/[id]
-    ├── /brands/[id]/briefs/[briefId]   A brief: ?tab=creators|timeline|messages|brief
-    ├── /briefs                  Active briefs, ?tab=
-    ├── /briefs/requests         Brand requests
-    ├── /briefs/new
+    ├── /brands/[id]/briefs/[briefId]   A brief: ?tab=creators|activity|messages|brief
+    ├── /briefs, /briefs/requests, /briefs/new   Older lists, kept for old links
     ├── /leads                   Enquiries from /brands
-    ├── /finance                 Payments: to pay, paid, by campaign
+    ├── /finance                 Older payments view
     ├── /settings                Account and team (team: owners)
     ├── /settings/lists          Categories, styles, languages, equipment
     └── /settings/health         System health (owners)

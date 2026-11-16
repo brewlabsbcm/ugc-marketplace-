@@ -8,19 +8,26 @@ import { getPayoutDetails } from '@/lib/data/payout';
 import { getShippingAddress } from '@/lib/data/address';
 import { getInstagramByCreator } from '@/lib/data/instagram';
 import { instagramEnabled } from '@/lib/instagram';
+import Button from '@/components/shared/Button';
+import { getMyOffers } from '@/lib/data/creatorMoney';
+import { ROUTES } from '@/lib/routes';
+import { formatDate } from '@/lib/utils';
+import offerStyles from '@/components/creator/Offers.module.css';
 
 export const metadata = { title: 'Home · blackcoffee network' };
 
 /** An approved creator's home: what to do next. */
 export default async function CreatorDashboardPage() {
   const creator = await requireCreator();
-  const [briefs, opportunities, payout, address, instagram] = await Promise.all([
+  const [briefs, opportunities, payout, address, instagram, { offers }] = await Promise.all([
     getMyBriefs(),
     getOpportunities(),
     getPayoutDetails(),
     getShippingAddress(),
     getInstagramByCreator([creator.id]),
+    getMyOffers(creator.id),
   ]);
+  const waiting = offers.filter((o) => o.state === 'offered');
   const openToApply = opportunities.filter((o) => !o.applicationStatus).length;
 
   return (
@@ -34,6 +41,28 @@ export default async function CreatorDashboardPage() {
           instagramAvailable: instagramEnabled(),
         }}
       />
+      {waiting.length > 0 && (
+        <section className={`${offerStyles.card} ${offerStyles.spaced}`} aria-label="Offers waiting for you">
+          <div className={offerStyles.eyebrow}>
+            {waiting.length === 1 ? 'An offer is waiting for you' : `${waiting.length} offers are waiting for you`}
+          </div>
+          <ul className={offerStyles.checklist}>
+            {waiting.map((o) => (
+              <li key={o.briefId}>
+                <span>
+                  <b>{o.brandName}</b> · {o.briefTitle}: ₹{(o.videos * o.feePerVideo).toLocaleString('en-IN')}
+                  {o.expiresAt ? `, answer by ${formatDate(o.expiresAt)}` : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className={offerStyles.actions}>
+            <Button href={ROUTES.creator.offers} size="small">
+              See the offer{waiting.length === 1 ? '' : 's'}
+            </Button>
+          </div>
+        </section>
+      )}
       <DashboardOverview briefs={briefs} openToApply={openToApply} />
     </CreatorShell>
   );

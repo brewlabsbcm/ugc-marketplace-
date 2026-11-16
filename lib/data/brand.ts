@@ -2,13 +2,13 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import type { Brand } from '@/lib/types';
 
 /** Admin-side brand account reads. Service role, gated by the admin
- *  session cookie at the call site — same pattern as lib/data/admin.ts. */
+ *  session cookie at the call site, same pattern as lib/data/admin.ts. */
 
 export interface BrandRow extends Brand {
   brief_count: number;
   pending_count: number;
   /** Deliverables awaiting admin review (`pending_admin`) on this brand's
-   *  briefs — separate from `pending_count`, which is shortlist decisions. */
+   *  briefs, separate from `pending_count`, which is shortlist decisions. */
   awaiting_review_count: number;
   last_sign_in_at: string | null;
 }

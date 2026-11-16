@@ -8,7 +8,7 @@ import type { ActionResult } from '@/app/actions/auth';
 
 /**
  * Called directly from a click handler (see components/creator/AgreementGate.tsx),
- * not a <form action> — doesn't redirect itself, same reason loginWithPassword
+ * not a <form action>, doesn't redirect itself, same reason loginWithPassword
  * doesn't: a server action ending in redirect() breaks when invoked as a plain
  * function. The caller navigates to the dashboard on ok:true.
  */
@@ -23,7 +23,7 @@ export async function acceptAgreement(): Promise<ActionResult> {
   });
 
   // A unique-violation here means this version was already accepted (e.g. a
-  // double click) — not a real failure, just treat it as success.
+  // double click), not a real failure, just treat it as success.
   if (error && error.code !== '23505') {
     return { ok: false, message: 'We couldn’t record your acceptance. Try again.' };
   }

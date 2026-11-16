@@ -1,4 +1,4 @@
-/* Absolute, not fixed — fills the hero section and scrolls away with it.
+/* Absolute, not fixed, fills the hero section and scrolls away with it.
    HeroRing's loop drives three things here: the clip (whole hero during
    the loader, the rounded frame once the ring has opened), and the ring's
    centre (--ring-x/--ring-y), which the camera's perspective origin
@@ -21,7 +21,7 @@
   cursor: grabbing;
 }
 
-/* The loader's page. Under the ring, never over it — the deal plays out on
+/* The loader's page. Under the ring, never over it, the deal plays out on
    top of it, then it fades while the cards keep moving. */
 .loaderPage {
   position: absolute;
@@ -38,10 +38,10 @@
   width: 0;
   height: 0;
   transform-style: preserve-3d;
-  /* Camera only: anchor, tilt, roll. The ring's spin is NOT applied here —
+  /* Camera only: anchor, tilt, roll. The ring's spin is NOT applied here:
      it's already in every card's pose (angle = slot + rotation). Rotating
      this element too would turn each card by twice the spin, while the
-     visibility/video logic assumes once — the two drift apart as the
+     visibility/video logic assumes once, the two drift apart as the
      spin accumulates and cards end up hidden exactly where they should
      show. translateY is outermost so it cancels the far side's vertical
      drift as tilt flattens (see sceneForExpansion's anchorY). */
@@ -62,7 +62,7 @@
   background: var(--lp-field-hi);
   will-change: transform;
   backface-visibility: hidden;
-  /* Hidden until the ring's first frame poses it — otherwise the 16 cards
+  /* Hidden until the ring's first frame poses it, otherwise the 16 cards
      paint as an unpositioned stack before JS runs. */
   opacity: 0;
 }

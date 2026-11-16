@@ -9,10 +9,10 @@ import HeroRing from './HeroRing';
 import { pickSource, type Reel } from './reels';
 import { firstSeenReels } from './assignReels';
 
-const FORMATION_DURATION = 2.6; // seconds, linear — reelPose eases each card itself
+const FORMATION_DURATION = 2.6; // seconds, linear, reelPose eases each card itself
 const EXPANSION_DURATION = 1.9; // seconds
 const EXPANSION_EASE: [number, number, number, number] = [0.5, 0, 0.15, 1];
-/** Header, frame and headline start this far into the 1.9s expansion —
+/** Header, frame and headline start this far into the 1.9s expansion:
  *  overlapping it, not waiting for it. */
 const CHROME_DELAY = 1.05;
 /** Absolute ceiling on the entrance. Nobody is ever stuck on the loader. */
@@ -36,7 +36,7 @@ function loadCover(url: string, done: () => void): () => void {
 }
 
 /**
- * Video preview preload — fetches the actual bytes. A detached <video>'s
+ * Video preview preload, fetches the actual bytes. A detached <video>'s
  * `loadeddata` event is unreliable (browsers deprioritise media that
  * isn't on the page, so it can simply never fire); a fetch always
  * settles, counts real bytes, and leaves the file in the HTTP cache so
@@ -52,7 +52,7 @@ function loadPreview(url: string, done: () => void): () => void {
   return () => controller.abort();
 }
 
-/** Calls `done` exactly once — on load, on error, or after a timeout. */
+/** Calls `done` exactly once, on load, on error, or after a timeout. */
 function once(timeoutMs: number, start: (done: () => void) => () => void, onDone: () => void): () => void {
   let fired = false;
   const done = () => {
@@ -72,7 +72,7 @@ function once(timeoutMs: number, start: (done: () => void) => () => void, onDone
 /**
  * Owns the two motion values that drive the whole scene and the gates
  * between them. The loader (HeroLoader) and the wall (HeroRing) are two
- * views of this same state — nothing is handed off or remounted.
+ * views of this same state, nothing is handed off or remounted.
  */
 export default function HeroScene({
   reels,
@@ -83,9 +83,9 @@ export default function HeroScene({
   reels: Reel[];
   /** The box the settled ring is framed in (see HeroRing). */
   frameRef: RefObject<HTMLDivElement | null>;
-  /** Fires the instant the loader clears — the brand word's flight. */
+  /** Fires the instant the loader clears, the brand word's flight. */
   onLoaderCleared: () => void;
-  /** Fires CHROME_DELAY into the expansion — header, frame, headline. */
+  /** Fires CHROME_DELAY into the expansion, header, frame, headline. */
   onChromeReady: () => void;
 }) {
   const formation = useMotionValue(0);
@@ -107,7 +107,7 @@ export default function HeroScene({
       setScrollLocked(false);
 
       // Same tick, on purpose: the loader page fades, the brand word flies,
-      // and the ring opens all at once — overlapped, never queued.
+      // and the ring opens all at once, overlapped, never queued.
       setLoaderVisible(false);
       setEntranceDone(true);
       onLoaderCleared();

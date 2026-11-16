@@ -83,7 +83,7 @@ export async function getBrandCampaigns(brandId: string): Promise<{ campaigns: B
   return {
     missing: false,
     campaigns: campaigns
-      // A campaign with no briefs yet has nothing for the brand to see.
+      // A campaign BCN has set up shows straight away, even before its first brief.
       .map((c) => {
         const own = (briefs ?? []).filter((b) => b.campaign_id === c.id).map(briefView);
         const creatorIds = new Set((deals ?? []).filter((d) => own.some((b) => b.id === d.brief_id)).map((d) => d.creator_id));
@@ -99,7 +99,7 @@ export async function getBrandCampaigns(brandId: string): Promise<{ campaigns: B
           videosApproved: own.reduce((s, b) => s + Math.min(b.videosApproved, b.videosWanted || b.videosApproved), 0),
         };
       })
-      .filter((c) => c.briefs.length > 0),
+      .filter((c) => c.briefs.length > 0 || c.status !== 'draft'),
   };
 }
 

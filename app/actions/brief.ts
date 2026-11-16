@@ -1,5 +1,6 @@
 'use server';
 
+import { httpUrl } from '@/lib/safeUrl';
 import { deadlineProblem } from '@/lib/dates';
 import { dealState } from '@/lib/data/dealState';
 import { notifyIfReadyToInvoice } from '@/lib/data/creatorMoney';
@@ -28,7 +29,7 @@ export interface BriefActionResult {
   message: string;
 }
 
-/** BCN's own price per creator, in whole rupees — the only price creators
+/** BCN's own price per creator, in whole rupees, the only price creators
  *  see. Not the brand's price (`estimated_pay`/`max_budget`), which stays as
  *  the brand sent it. Lives in `brief_pricing` (migration 0041). */
 const creatorPaySchema = z
@@ -54,7 +55,7 @@ async function saveCreatorPay(briefId: string, creatorPay: number | null): Promi
   return error ? 'Could not save the creator pay.' : null;
 }
 
-/** Shortlist is deliberately not part of this — creating/editing a brief's
+/** Shortlist is deliberately not part of this, creating/editing a brief's
  *  own fields and curating who's on it are now two separate tabs (Brief vs.
  *  Actions), so they're two separate server actions too (see
  *  addToShortlist below). A brief can exist with nobody shortlisted yet. */
@@ -63,7 +64,7 @@ const briefInputSchema = z
     title: z.string().trim().min(2, 'Title is required.').max(120),
     message: z.string().trim().max(4000),
     creatorPay: creatorPaySchema,
-    // Empty array means open to every category — same convention the RLS
+    // Empty array means open to every category, same convention the RLS
     // policies use (migration 0032).
     targetCategoryIds: z.array(z.string().uuid()).default([]),
   })
@@ -92,7 +93,7 @@ function detailColumns(
 
 /**
  * Puts creators on a brief without touching anyone already on it. Only
- * inserts rows that don't exist yet — never delete-and-reinsert, which
+ * inserts rows that don't exist yet, never delete-and-reinsert, which
  * would wipe every existing creator's journey on the brief (rate,
  * agreement, shipping, completion, payment all live on this row). Emails
  * only the ones newly added. Returns how many were new.
@@ -161,7 +162,7 @@ async function creatorNames(admin: ReturnType<typeof createAdminClient>, ids: st
   return new Map((data ?? []).map((c) => [c.id, c.full_name]));
 }
 
-/** Empty array = open to every category (delete-all, insert nothing) —
+/** Empty array = open to every category (delete-all, insert nothing):
  *  same convention as getBriefTargetCategoryIds and the RLS policies that
  *  actually enforce this (migration 0032). */
 async function replaceTargetCategories(briefId: string, categoryIds: string[]) {
@@ -482,6 +483,13 @@ export async function removeFromShortlist(
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
+  // Removing the row deletes their deal, offers, agreement and videos with it. Not once there is work or an offer out.
+  const { data: deal } = await createAdminClient().from('brief_creator_tracking').select('offer_state').eq('brief_id', briefId).eq('creator_id', creatorId).maybeSingle();
+  if (deal?.offer_state === 'accepted') return { ok: false, message: 'This creator has agreed to work on the brief, so they can’t be removed. Pause or complete the campaign instead.' };
+  if (deal?.offer_state === 'offered' || deal?.offer_state === 'countered') return { ok: false, message: 'They have an offer out. Withdraw it first (Campaign, Briefs, Offer), then remove them.' };
+  const { count: videos } = await createAdminClient().from('deliverables').select('id', { count: 'exact', head: true }).eq('brief_id', briefId).eq('creator_id', creatorId);
+  if (videos) return { ok: false, message: 'They have already sent work on this brief, so they can’t be removed.' };
+
   const admin = createAdminClient();
   const names = await creatorNames(admin, [creatorId]);
   const { error } = await admin.from('brief_creators').delete().eq('brief_id', briefId).eq('creator_id', creatorId);
@@ -498,6 +506,12 @@ export async function deleteBrief(briefId: string, brandId: string): Promise<Bri
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const admin = createAdminClient();
+  // Deleting a brief deletes everything under it. Not once a creator has agreed, an offer is out, or any work has been sent.
+  const [{ count: engaged }, { count: work }] = await Promise.all([
+    admin.from('brief_creator_tracking').select('creator_id', { count: 'exact', head: true }).eq('brief_id', briefId).in('offer_state', ['offered', 'countered', 'accepted']),
+    admin.from('deliverables').select('id', { count: 'exact', head: true }).eq('brief_id', briefId),
+  ]);
+  if (engaged || work) return { ok: false, message: 'Creators have an offer, agreed work or sent videos on this brief, so it can’t be deleted. If nothing is agreed, cancel the campaign instead.' };
   const { error } = await admin.from('briefs').delete().eq('id', briefId);
   if (error) return { ok: false, message: 'Could not delete this brief.' };
 
@@ -505,7 +519,7 @@ export async function deleteBrief(briefId: string, brandId: string): Promise<Bri
   return { ok: true, message: 'Deleted.' };
 }
 
-/** Admin can override a brand's own accept/reject call — the service-role
+/** Admin can override a brand's own accept/reject call, the service-role
  *  client bypasses the trigger that otherwise blocks anyone but the owning
  *  brand or an admin session from touching a decision. */
 export async function adminSetDecision(
@@ -544,7 +558,7 @@ export async function adminSetDecision(
 
 /**
  * Admin accepting a creator's self-serve application (from the Opportunities
- * tab, migration 0025) — this reuses the exact same `addCreatorsToBrief` path
+ * tab, migration 0025), this reuses the exact same `addCreatorsToBrief` path
  * admin's add-by-name search goes through, so everything past
  * this point (brand decision, MOU, shipping, deliverables, payment) is the
  * existing, unmodified journey. The application row itself is just marked
@@ -797,10 +811,11 @@ export async function adminReviewDeliverable(
   };
 }
 
-const scriptContentSchema = z.string().trim().min(1, 'Write the script first.').max(4000);
+/** The script is a link (Google Doc, Notion, Drive), never pasted text: the screen says so, so the action holds to it. */
+const scriptContentSchema = httpUrl('Paste a full link to the script, starting with https://').refine((v) => v.length <= 1000, 'That link is too long.');
 
 /**
- * Admin writing (or updating) the script for one creator on one brief —
+ * Admin writing (or updating) the script for one creator on one brief:
  * the creator never authors this, only reads it (see migration 0016 and the
  * 2026-09-14 correction in DECISIONS.md). Shared straight to `approved`:
  * there's no review step for a script, sharing it IS the action. Upserts on
@@ -830,7 +845,7 @@ export async function shareScript(
   return { ok: true, message: 'Shared.' };
 }
 
-/** One script for several creators on a brief, usually everyone on it —
+/** One script for several creators on a brief, usually everyone on it:
  *  the same link shared to each, each emailed on first share. */
 export async function shareScriptToMany(
   briefId: string,

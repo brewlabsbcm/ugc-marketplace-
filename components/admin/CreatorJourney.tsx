@@ -43,9 +43,9 @@ const SHIPPING_LABEL: Record<ShippingStatus, string> = {
 
 /**
  * Maps the deliverable's real status/revision/rejected_by onto step states
- * — the tracker itself has no idea what any of this means, this is the one
+ *, the tracker itself has no idea what any of this means, this is the one
  * place that translates the DB's state machine into a visual sequence.
- * "Admin review" shows as current the moment a video is submitted — the
+ * "Admin review" shows as current the moment a video is submitted, the
  * in-between "Mark as under review" claim-step this used to distinguish
  * (`admin_review_started_at`) never gated anything beyond its own button
  * text, so it's gone; see DeliverableReview.tsx.
@@ -90,7 +90,7 @@ function statusText(d: Deliverable): string {
   }
 }
 
-/** An icon in front of every stage name — purely a scanning aid, same
+/** An icon in front of every stage name, purely a scanning aid, same
  *  pattern Payment's label already used on its own; pulled out once here
  *  instead of repeating the inline style per row. */
 function StageLabel({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
@@ -104,7 +104,7 @@ function StageLabel({ icon: Icon, children }: { icon: LucideIcon; children: Reac
 
 type RowStatus = 'done' | 'current' | 'pending';
 
-/** ✓ / → / ○ — the same done/current/pending tone tokens the collapsed
+/** ✓ / → / ○, the same done/current/pending tone tokens the collapsed
  *  overview's ChecklistRow already uses (status-success/warning/ash-dim),
  *  so this detailed view reads as the same visual language, not a second
  *  system next to it. */
@@ -124,14 +124,14 @@ function RowIcon({ status }: { status: RowStatus }) {
 }
 
 /**
- * One stage, one row. Opens by default only when it's the current stage —
+ * One stage, one row. Opens by default only when it's the current stage:
  * every other row starts collapsed to a one-line summary, and re-collapses
  * automatically the moment its own status turns 'done' (handing focus to
  * whichever stage becomes current next). Fully clickable regardless of
- * status, so going back to edit an already-done stage — e.g. updating a
- * tracking link after marking shipped — still works exactly as before;
+ * status, so going back to edit an already-done stage, e.g. updating a
+ * tracking link after marking shipped, still works exactly as before;
  * this only changes what's open by default, not what's reachable. Video
- * used to be hard-locked here until a script existed — removed, admin can
+ * used to be hard-locked here until a script existed, removed, admin can
  * always open and review it regardless of script state (the creator-side
  * gate on actually submitting one, in DeliverableSection.tsx, is untouched).
  */
@@ -173,16 +173,16 @@ interface StageProps {
 }
 
 /**
- * The "Send to brand for approval" affordance — admin shares a link/
+ * The "Send to brand for approval" affordance, admin shares a link/
  * details for this specific stage, the brand sees it in their own
  * Approvals tab and approves or requests changes with a note. Only wired
  * up on Script and Video now (the two stages a brand actually has real
- * creative feedback to give on) — it used to be offered on every stage
+ * creative feedback to give on), it used to be offered on every stage
  * (Commercials, MOU, Finalize, Shipping, Completed, Payment too), which
  * was mostly internal bookkeeping with no real brand decision attached;
  * removed from those. Genuinely new (migration 0035), not a revival of
  * the brand deliverable review or shortlist accept/reject removed
- * earlier — both stay gone.
+ * earlier, both stay gone.
  */
 function SendApprovalControl({
   briefId,
@@ -620,13 +620,13 @@ function MouFields({ briefId, creatorId, brandId, journey }: StageProps) {
 /**
  * The agreement. There's no rate to agree: the creator is paid the brief's
  * creator pay. Finalizing happens on its own when the agreement is signed
- * (app/actions/journey.ts). Originally: Commercials, MOU, and Finalize merged into one stage — three fields that
+ * (app/actions/journey.ts). Originally: Commercials, MOU, and Finalize merged into one stage, three fields that
  * used to be three separate collapsible rows (and three separate
  * "current" slots to walk through one at a time). They're one real-world
  * event (agree the deal, send/sign the paperwork, confirm the creator is
  * locked in), so admin doesn't have to open/close three rows to get
  * through what is, in practice, always done as one sitting. No "send to
- * brand for approval" here on purpose — that control now lives only on
+ * brand for approval" here on purpose, that control now lives only on
  * Script and Video, the two stages a brand actually has real creative
  * feedback to give on; Commercials/MOU/Finalize are internal bookkeeping
  * admin and the creator settle between themselves, with no real brand
@@ -939,7 +939,7 @@ function PaymentFields({
   return (
     <>
       <p className={`${styles.journeyStatusText} u-mt-0`}>
-        Pay: {pay !== null ? <strong>{formatINR(pay)}</strong> : 'not set (add the creator pay on the Brief tab)'}
+        Pay: {pay !== null ? <strong>{formatINR(pay)}</strong> : 'no fee agreed yet (set it on the campaign, Briefs)'}
       </p>
 
       <p className={`${styles.groupLabel} u-mt-3`}>
@@ -1038,8 +1038,8 @@ function PaymentFields({
  * actually needs to act on next is open by default; every other row is
  * collapsed to its one-line summary.
  * `firstIncomplete` finds that row the same way deriveChecklist already
- * does for the overview above it — first not-done, not-locked stage in
- * order — nothing here changes what any action does, only what's open when
+ * does for the overview above it, first not-done, not-locked stage in
+ * order, nothing here changes what any action does, only what's open when
  * this first renders.
  */
 export default function CreatorJourneyDetail({
@@ -1095,7 +1095,7 @@ export default function CreatorJourneyDetail({
     payment: Boolean(journey.paymentCompletedAt),
   };
 
-  // Payment is deliberately not part of this sequence — it runs on its own
+  // Payment is deliberately not part of this sequence, it runs on its own
   // 15-day cycle and isn't gated behind Completed (a creator can be paid
   // before the work itself wraps up), so it gets its own status below
   // instead of competing for the single "current" slot the other stages

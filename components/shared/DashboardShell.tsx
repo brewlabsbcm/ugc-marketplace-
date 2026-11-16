@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import {
   Activity,
   BadgeCheck,
@@ -66,6 +66,14 @@ export interface NavItem {
   under?: string[];
   within?: string[];
   except?: string[];
+  /**
+   * Pages inside this section, shown under it only while the section is open
+   * (its link was followed). Used only where a section has several pages of
+   * its own. A child is highlighted when its path matches and every query
+   * value in its address is the current one; a child with no query is the
+   * section's default page.
+   */
+  children?: { label: string; href: string; badge?: number }[];
 }
 
 /** A labeled section of nav items. */
@@ -87,6 +95,16 @@ function isActive(item: NavItem, pathname: string): boolean {
     item.under?.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)) ||
       item.within?.some((part) => pathname.includes(part))
   );
+}
+
+/** Is this sub-page the one showing? Same path, and every query value in its own address is the current one. */
+function isChildActive(child: { href: string }, siblings: { href: string }[], pathname: string, params: URLSearchParams): boolean {
+  const [path, query = ''] = child.href.split('?');
+  if (pathname !== path) return false;
+  const wanted = new URLSearchParams(query);
+  if ([...wanted.keys()].length > 0) return [...wanted.entries()].every(([k, v]) => params.get(k) === v);
+  // The default page: none of its siblings on the same path claims the current query.
+  return !siblings.some((s) => s !== child && s.href.split('?')[0] === path && s.href.includes('?') && isChildActive(s, [], pathname, params));
 }
 
 /**
@@ -127,6 +145,7 @@ export default function DashboardShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  const search = useSearchParams();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
@@ -157,12 +176,13 @@ export default function DashboardShell({
   const renderLink = (item: NavItem) => {
     const Icon = item.icon ? ICONS[item.icon] : null;
     const active = isActive(item, pathname);
-    return (
+    const link = (
       <Link
         key={item.href}
         href={item.href}
         className={cx(styles.link, active && styles.linkActive)}
-        aria-current={active ? 'page' : undefined}
+        aria-current={active && !item.children ? 'page' : undefined}
+        aria-expanded={item.children ? active : undefined}
       >
         {Icon && <Icon size={17} strokeWidth={1.8} aria-hidden="true" className={styles.linkIcon} />}
         <span className={styles.linkLabel}>{item.label}</span>
@@ -172,6 +192,26 @@ export default function DashboardShell({
           </span>
         )}
       </Link>
+    );
+    // A section with its own pages opens them under it, only while you're in it.
+    if (!item.children || !active) return link;
+    return (
+      <div key={item.href} className={styles.section}>
+        {link}
+        <ul className={styles.subnav} aria-label={`${item.label} pages`}>
+          {item.children.map((child) => {
+            const current = isChildActive(child, item.children!, pathname, search);
+            return (
+              <li key={child.href}>
+                <Link href={child.href} className={cx(styles.subLink, current && styles.subLinkActive)} aria-current={current ? 'page' : undefined}>
+                  <span>{child.label}</span>
+                  {Boolean(child.badge) && <span className={styles.badge}>{child.badge}</span>}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     );
   };
 

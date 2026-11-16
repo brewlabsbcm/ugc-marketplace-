@@ -111,7 +111,7 @@
 }
 
 /* ApprovalsQueue's rows are top-level cards, not nested inside a briefCard
-   like BrandShortlist's — paired with the global `.glass` class there, so
+   like BrandShortlist's, paired with the global `.glass` class there, so
    this clears .creatorRow's plain background/border/radius in favor of it.
    Must be defined after .creatorRow for that override to win. */
 .approvalCard {

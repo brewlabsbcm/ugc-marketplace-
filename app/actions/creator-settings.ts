@@ -18,14 +18,14 @@ export interface SettingsActionResult {
 const passwordSchema = z.string().min(8, 'At least 8 characters.');
 
 /**
- * Sets (or changes) a creator's password — used for the mandatory first-time
+ * Sets (or changes) a creator's password, used for the mandatory first-time
  * setup right after signup, a forgot-password reset, and a voluntary change
  * from Settings; all three are the same operation. Runs under the creator's
- * own session — `supabase.auth.updateUser` only ever touches the caller's
+ * own session, `supabase.auth.updateUser` only ever touches the caller's
  * own identity, there's no path to anyone else's account here.
  *
  * Stamping `password_set_at` is what the rest of the app uses to know a
- * creator has ever set a password at all — every creator-facing page redirects
+ * creator has ever set a password at all, every creator-facing page redirects
  * to /creator/create-password until this has run once (see migration 0017).
  */
 export async function setCreatorPassword(newPassword: string): Promise<SettingsActionResult> {
@@ -73,7 +73,7 @@ export async function deactivateAccount(): Promise<SettingsActionResult> {
   await setLoginBlocked(admin, creator.auth_user_id, true);
 
   // Signs the session out server-side; the caller does the actual
-  // navigation client-side — an action ending in redirect() breaks when
+  // navigation client-side, an action ending in redirect() breaks when
   // called as a plain function rather than a <form action>, and this one
   // needs a confirm() dialog first, so it can't be a plain form action.
   const supabase = createClient();

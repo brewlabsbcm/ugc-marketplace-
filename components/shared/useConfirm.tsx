@@ -12,8 +12,8 @@ export interface ConfirmOptions {
 }
 
 /**
- * Every step that is a real decision — anything that emails someone,
- * changes what someone else sees, or can't easily be taken back — asks
+ * Every step that is a real decision, anything that emails someone,
+ * changes what someone else sees, or can't easily be taken back, asks
  * first, across the admin, brand and creator portals. Plain edits (saving
  * a profile, a brief's wording) don't.
  *

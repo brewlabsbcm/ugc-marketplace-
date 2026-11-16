@@ -18,7 +18,7 @@ const OTP_TYPES = new Set<string>(['recovery', 'invite', 'magiclink', 'signup', 
  * current projects (PKCE), verified here via `exchangeCodeForSession` so
  * login works without needing that dashboard template edited at all. Only
  * the older implicit-flow default (session in a URL fragment, which never
- * reaches a server route at all) can't be handled here — that one genuinely
+ * reaches a server route at all) can't be handled here, that one genuinely
  * needs the template changed, since no server code can read a fragment.
  */
 export async function GET(request: NextRequest) {
@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
   }
 
   // Supabase's own hosted verify step can fail before ever reaching this
-  // route, appending its own error/error_description instead of a token —
+  // route, appending its own error/error_description instead of a token:
   // that's a real "link expired/used" case, not a "we got nothing" case.
   const upstreamError = searchParams.get('error_description') ?? searchParams.get('error');
   return NextResponse.redirect(

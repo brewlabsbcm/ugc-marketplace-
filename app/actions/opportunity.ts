@@ -16,7 +16,7 @@ import type { Database } from '@/lib/database.types';
 /**
  * Creator applying to a brief admin has marked open (migration 0025). RLS
  * ("creator applies to open briefs") re-checks both that the brief is
- * actually open and that this creator is approved — this app-level check is
+ * actually open and that this creator is approved, this app-level check is
  * just for a clean error message, not the real boundary.
  */
 export async function applyToOpportunity(briefId: string, message?: string, suggestion?: { fee: number | string; reason: string }): Promise<ActionResult> {

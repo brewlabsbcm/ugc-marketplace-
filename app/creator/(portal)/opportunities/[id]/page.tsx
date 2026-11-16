@@ -10,7 +10,7 @@ export default async function OpportunityDetailPage({ params: paramsPromise }: {
   const params = await paramsPromise;
   await requireCreator();
 
-  // getOpportunityDetail is RLS-scoped the same way the list is — a brief
+  // getOpportunityDetail is RLS-scoped the same way the list is, a brief
   // that isn't open_for_applications AND review_status='approved' comes
   // back null here regardless of why, so an unapproved brand brief 404s
   // instead of leaking that it exists.

@@ -23,7 +23,7 @@ const followersOf = (c?: CreatorRow) => Math.max(0, ...(c?.social_profiles.map((
  * Who applied to THIS brief through Find work, waiting for BCN, at the top
  * of the brief's Actions tab. Compare them (sort by followers, filter by
  * city, language, rate band), preview their work, then add or decline one
- * or several at once — every one of those asks first.
+ * or several at once, every one of those asks first.
  */
 export default function BriefApplicationsList({
   briefId,

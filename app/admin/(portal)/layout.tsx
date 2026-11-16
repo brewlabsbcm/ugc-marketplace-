@@ -20,18 +20,63 @@ export default async function AdminPortalLayout({ children }: { children: ReactN
   const nav: NavEntry[] = [
     { label: 'Home', href: ROUTES.admin.dashboard, icon: 'dashboard' },
     { label: 'To do', href: ROUTES.admin.inbox, icon: 'inbox' },
-    { label: 'Campaigns', href: ROUTES.admin.campaigns, icon: 'brief', under: [ROUTES.admin.campaigns, ROUTES.admin.briefs, ROUTES.admin.videos], within: ['/briefs/'] },
-    { label: 'Creators', href: ROUTES.admin.creators, icon: 'users', under: [ROUTES.admin.creators] },
-    { label: 'Brands', href: ROUTES.admin.brands, icon: 'store', under: [ROUTES.admin.brands, ROUTES.admin.leads], except: ['/briefs/'] },
-    { label: 'Payments', href: ROUTES.admin.payments, icon: 'earnings', under: [ROUTES.admin.payments, ROUTES.admin.finance] },
+    {
+      label: 'Campaigns',
+      href: ROUTES.admin.campaigns,
+      icon: 'brief',
+      under: [ROUTES.admin.campaigns, ROUTES.admin.briefs, ROUTES.admin.videos],
+      within: ['/briefs/'],
+      children: [
+        { label: 'Live', href: ROUTES.admin.campaigns },
+        { label: 'Requested by brands', href: `${ROUTES.admin.campaigns}?tab=requested` },
+        { label: 'Completed', href: `${ROUTES.admin.campaigns}?tab=completed` },
+        { label: 'Final videos', href: ROUTES.admin.videos },
+      ],
+    },
+    {
+      label: 'Creators',
+      href: ROUTES.admin.creators,
+      icon: 'users',
+      under: [ROUTES.admin.creators],
+      children: [
+        { label: 'Applications', href: ROUTES.admin.creators },
+        { label: 'All creators', href: `${ROUTES.admin.creators}?tab=all` },
+      ],
+    },
+    {
+      label: 'Brands',
+      href: ROUTES.admin.brands,
+      icon: 'store',
+      under: [ROUTES.admin.brands, ROUTES.admin.leads],
+      except: ['/briefs/'],
+      children: [
+        { label: 'All brands', href: ROUTES.admin.brands },
+        { label: 'Leads', href: ROUTES.admin.leads },
+      ],
+    },
+    {
+      label: 'Payments',
+      href: ROUTES.admin.payments,
+      icon: 'earnings',
+      under: [ROUTES.admin.payments, ROUTES.admin.finance],
+      children: [
+        { label: 'To pay', href: ROUTES.admin.payments },
+        { label: 'Sent back', href: `${ROUTES.admin.payments}?tab=returned` },
+        { label: 'Paid', href: `${ROUTES.admin.payments}?tab=paid` },
+        { label: 'Reports', href: `${ROUTES.admin.payments}?tab=reports` },
+      ],
+    },
     {
       label: 'Settings',
       href: ROUTES.admin.settings,
       icon: 'settings',
       under: [ROUTES.admin.settings],
-      except: session.role === 'owner' ? [ROUTES.admin.health] : undefined,
+      children: [
+        { label: 'Account and team', href: ROUTES.admin.settings },
+        { label: 'Lists', href: ROUTES.admin.lists },
+        ...(session.role === 'owner' ? [{ label: 'System health', href: ROUTES.admin.health }] : []),
+      ],
     },
-    ...(session.role === 'owner' ? [{ label: 'System health', href: ROUTES.admin.health, icon: 'health' as const }] : []),
   ];
 
   return (

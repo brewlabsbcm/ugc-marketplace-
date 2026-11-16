@@ -47,7 +47,7 @@ export interface JourneyActionResult {
 }
 
 /**
- * The campaign-lifecycle stages that happen outside the platform —
+ * The campaign-lifecycle stages that happen outside the platform:
  * commercials, MOU, shipping, finalization. Every action here just stamps a
  * field on brief_creators via the service role; there's no brand-facing
  * counterpart because these are things admin records happened (an email
@@ -356,7 +356,7 @@ export async function undoCreatorCompleted(
 }
 
 /**
- * The real final step — admin recording that a creator has actually been
+ * The real final step, admin recording that a creator has actually been
  * paid outside the platform. A tracker only: no amount, no method, nothing
  * that resembles the payout-details feature removed in migration 0018.
  */

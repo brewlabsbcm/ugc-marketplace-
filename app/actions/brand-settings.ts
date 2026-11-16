@@ -14,7 +14,7 @@ const passwordSchema = z.string().min(8, 'At least 8 characters.');
 
 /**
  * Lets a brand change the password admin originally set for it. Runs under
- * the brand's own session — `supabase.auth.updateUser` only ever touches the
+ * the brand's own session, `supabase.auth.updateUser` only ever touches the
  * caller's own identity, there's no path to anyone else's account here.
  */
 export async function setBrandPassword(newPassword: string): Promise<BrandSettingsResult> {

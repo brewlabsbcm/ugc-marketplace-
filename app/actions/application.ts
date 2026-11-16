@@ -21,7 +21,7 @@ export interface SubmitResult {
   message: string;
 }
 
-// 5 submissions per 10 minutes per IP — generous enough to cover someone
+// 5 submissions per 10 minutes per IP, generous enough to cover someone
 // fixing validation errors and resubmitting a few times, tight enough to
 // stop a script from spamming account creation. See lib/rate-limit.ts for
 // why this is a real but imperfect stop-gap on Vercel's serverless runtime.
@@ -29,11 +29,11 @@ const RATE_LIMIT = 5;
 const RATE_LIMIT_WINDOW_SECONDS = 600;
 
 /**
- * The whole application submit. No session is established here anymore —
+ * The whole application submit. No session is established here anymore:
  * an applicant isn't logged in at any point while `applied`/`in_review`; the
  * account only becomes reachable once admin approves (app/actions/review.ts
  * emails a one-time link that establishes their first session). Every write
- * below goes through the service-role client because of that — there's no
+ * below goes through the service-role client because of that, there's no
  * creator session left to authenticate an RLS-bound write with, the way the
  * old magic-link-then-insert version relied on. See the 2026-09-16 entry in
  * DECISIONS.md for why the old auto-login-on-apply approach was dropped.
@@ -82,7 +82,7 @@ export async function submitApplication(input: CreatorApplication): Promise<Subm
 
   // Deletes the auth user, which cascades to the creators row and
   // everything under it (creator_categories, creator_social_profiles,
-  // creator_sample_links all reference creators.id with on delete cascade —
+  // creator_sample_links all reference creators.id with on delete cascade:
   // migrations 0001, 0006). One call cleans up whatever partial state
   // exists, regardless of which step failed.
   const rollback = () => admin.auth.admin.deleteUser(created.user.id);
@@ -103,7 +103,7 @@ export async function submitApplication(input: CreatorApplication): Promise<Subm
       languages: application.languages,
       equipment: application.equipment,
       turnaround: application.turnaround,
-      // No longer collected at application — a creator's rate is set later
+      // No longer collected at application, a creator's rate is set later
       // (profile, or admin edit), not asked upfront. See migration 0013.
       rate_band: null,
       status: 'applied',

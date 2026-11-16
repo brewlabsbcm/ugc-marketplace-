@@ -11,7 +11,7 @@ import headerStyles from '../LandingHeader.module.css';
 import styles from './HeroLoader.module.css';
 
 /**
- * The loader's UI chrome — brand word, skip button, counter, caption. The
+ * The loader's UI chrome, brand word, skip button, counter, caption. The
  * loader page itself lives in HeroRing, under the cards. The brand word is
  * only mounted while the loader is up: the moment it unmounts, the
  * header's wordmark (same layoutId, see LandingHeader) mounts in the same
@@ -34,7 +34,7 @@ export default function HeroLoader({
   return (
     <div className={styles.overlay}>
       {/* Same bar layout and wordmark as the header, so the brand word sits
-          exactly where the header's will — the flight is a clean handoff. */}
+          exactly where the header's will, the flight is a clean handoff. */}
       {visible && (
         <div className={headerStyles.bar}>
           <div className={cx(landing.shell, headerStyles.inner)}>

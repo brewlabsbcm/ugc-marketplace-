@@ -2,55 +2,101 @@
 
 The standing rules for this codebase. They apply to every change, by anyone, including anything an AI agent writes. A change that breaks one of these is wrong even if it works and even if it looks fine.
 
-This file used to be the Phase 1 rebuild brief. The tasks in it shipped; what is left is the part that does not expire. What was built and why is in [PROJECT_REPORT.md (archived)](./docs/archive/PROJECT_REPORT.md), and why each choice was made is in [DECISIONS.md](./DECISIONS.md).
+What was built and why is in [DECISIONS.md](./DECISIONS.md). The pages and routes that exist today are in [SITEMAP.md](./SITEMAP.md). What is still open is in [docs/REBUILD_STATUS.md](./docs/REBUILD_STATUS.md).
 
 ---
 
 ## What this product is
 
-A Black Coffee Media managed UGC network. BCM owns and manages the creator roster, vets every applicant, and brings creators paid work directly. Admin is BCM, and admin is the operator, not an approval button.
+BCN (blackcoffee network) is a managed UGC network run by Blackcoffee Media. BCN owns the creator roster, vets every applicant and brings creators paid work. Admin is BCN, and admin is the operator, not an approval button.
 
-**BCN sits between brands and creators.** Brands have accounts: they send briefs, follow their campaigns and sign off scripts and videos. Creators have accounts: they apply, find work and deliver it. They never deal with each other directly; every brief, shortlist, agreement and payment goes through BCN. Anything that bypasses BCN (creator-to-brand messaging, brands picking creators without BCN, brand self checkout) is out of scope unless DECISIONS.md says otherwise.
+**BCN sits between brands and creators.** Brands have accounts: they request campaigns, follow them, watch the videos and comment. Creators have accounts: they apply, find work, take offers and deliver. They never deal with each other. Every brief, shortlist, agreement, offer and payment goes through BCN.
 
-If a feature only makes sense in a marketplace, it does not belong here. That model was deleted deliberately; see the 2026-08-19 entry in DECISIONS.md.
+**What each side may see:**
+
+- A brand never sees what a creator is paid, what a campaign is budgeted at, or anything BCN keeps for itself. No fee, rate, budget, margin or payout appears in any brand screen, email or query.
+- A creator never sees what the brand pays, another creator's pay, or the brand's side of any thread.
+- BCN approval is the only gate on a video. A brand sees a video as soon as it is sent and can comment, but does not approve it.
+
+The shape of the data is brand, then campaign, then briefs, then a deal per creator on each brief. Money lives on the deal (videos times fee per video); everything else that shows pay reads from it, and nothing keeps a second copy by hand.
+
+If a feature only makes sense in a marketplace, it does not belong here (DECISIONS.md, 2026-08-19).
+
+---
+
+## Rules live in the database and the action, not on the screen
+
+This is the rule most changes get wrong. A disabled button is a hint. The rule has to hold when someone ignores the screen.
+
+- **Every rule is enforced where the data is written**: a constraint, a trigger or a function in a migration, and again in the server action that does the work. The UI then mirrors the rule so people are not surprised by a refusal. If a rule exists only as a hidden or disabled button, it is not a rule.
+- **A state change goes through one path.** A campaign's status, a deal's offer state and a payment's state each have a defined set of moves, held by the database. A move that is not on the list is refused, whoever asks.
+- **Try the illegal path before calling a feature done.** Complete a campaign with no briefs. Remove a creator who has an agreed deal. Pay with a future date. Send an empty message. Open another account's link. Use the back button after an action. If it works, the feature is not finished.
+- **Retire the old flow when you replace it.** Two ways to do the same thing leave the data out of step. Remove the old screen, action and column use in the same change, or leave a clear redirect.
+- **Check the whole journey, not one page.** For anything that crosses roles, walk it as each person in turn through the real screens, follow every emailed link, and look at what each side sees afterwards.
+
+---
+
+## Input is strict
+
+- **Parse, never clean.** If a value is wrong, refuse it and say what is wrong. Do not strip, round or guess to make it pass. "dscsc" is not a budget and a past date is not a deadline.
+- **Money** is a plain amount in rupees, with optional commas and at most two decimals. Nothing else is accepted.
+- **Dates** must be real dates. A deadline cannot be in the past (unless it is unchanged). A payment date cannot be in the future.
+- **Links** must be full `http(s)` links wherever the screen asks for a link. Never accept pasted text in a link field.
+- **Text** has a length limit on the screen, in the schema and in the column.
+- **Validation is Zod, defined once in `lib/schemas/`** and imported by both the form and the server action so they cannot drift.
+- **Sign-up checks the live account list.** An email that already belongs to a creator, brand or admin is refused as it is typed and again on submit.
 
 ---
 
 ## Code
 
-- **No mock data, no seeded demo records, no localStorage auth, no in-memory mutation.** Everything is real and persisted. This is production.
+- **No mock data, no seeded demo records, no localStorage auth, no in-memory mutation.** Everything is real and persisted. This is production, and the database that local development talks to is the production one.
+- **Test records are named `[TEST]`** and are cleaned up when the work is done. Never edit or delete a real record to test with.
 - **No over engineering.** No abstraction until the same thing exists in three places. No config flags for features that do not exist.
-- **Delete dead code, do not comment it out.** If it has no caller, it goes.
+- **Delete dead code, do not comment it out.** If it has no caller, it goes. The same goes for tables and columns nothing reads: list them and remove them on purpose.
 - **Server Components by default.** `'use client'` only where there is state, an effect, or an event handler.
-- **All types live in `lib/types.ts`**, aliased off `lib/database.types.ts`, which is generated from the schema by `npm run types:db`. Never hand-write a type that duplicates a table.
+- **Types come from the schema.** `lib/database.types.ts` is generated by `npm run types:db`; `lib/types.ts` aliases it. Do not hand-write a type that duplicates a table.
 - **All routes are constants in `lib/routes.ts`.** No hardcoded path strings in JSX.
-- **Validation is Zod, defined once in `lib/schemas/`**, imported by both the form and the server action so they cannot drift.
+- **A `'use server'` file exports only actions.** Server-only helpers live in `lib/`, where they cannot be called from the browser.
 - **No `any`, no `@ts-ignore`** without a comment explaining why.
-- **Typecheck and build must pass on every commit.** Not just at the end of a task.
+- **Typecheck, tests and build must pass on every commit.** Not just at the end of a task.
 
 ### Authorization
 
-**Row Level Security in Postgres is the security boundary. Not React, not middleware.**
+**Row Level Security in Postgres is the security boundary for creators and brands. Not React, not middleware.**
 
-RLS is enabled on every table and no table has a permissive default. A creator's query returns only their own row because the database refuses the rest, which is why server-side reads do not filter by id defensively. Redirects and middleware are convenience, so a signed-out visitor gets a login page instead of an empty screen. Adding a check in React is not a substitute for a policy.
+RLS is enabled on every table and no table has a permissive default. A creator's query returns only their own rows because the database refuses the rest. Redirects and middleware are convenience, so a signed-out visitor gets a login page instead of an empty screen. A check in React is not a substitute for a policy.
 
-The service role bypasses RLS entirely. It is used in exactly two places, and `lib/supabase/admin.ts` imports `server-only` so reaching for it from a client component is a build error. Keep it that way.
+The admin portal is different: it signs in with its own signed session cookie and reads and writes through the service role, which bypasses RLS. That makes the server code the boundary there. So:
 
-`creator_payout_details` holds financial and identity data and gets the strictest treatment in the project: owning creator and service role only, admins deliberately absent from its policies, numbers masked to their last four digits before they leave the server, never returned by a public route, never logged.
+- Every admin action and every admin page checks the admin session first, before any query.
+- The service role is created only by `lib/supabase/admin.ts`, which imports `server-only`, so using it from a client component is a build error. Keep it that way.
+- When a creator or brand needs data from a BCN-only table (offers, fees, invoices, comments), a server function reads it with the service role and returns only what that person may see, scoped by their session. The browser never gets a broad query.
+- Brand screens never select a money column. Remove it in the query, not on the screen.
+
+`creator_payout_details` holds financial and identity data. It is read only by server code, shown to the owning creator and to BCN when paying, never to a brand, never returned by a public route and never logged. Account numbers are masked wherever the full number is not needed.
+
+Login attempts are rate limited per address, in the database.
 
 ---
 
 ## Design
 
-- **No emojis.** Anywhere, in any component, in any copy. Every icon comes from `lucide-react`.
+- **No emojis.** Anywhere, in any component, in any copy.
+- **Icons are few.** Use words for actions. Platforms (Instagram, YouTube, WhatsApp, Google Drive) get their real logo, not a generic icon. `lucide-react` is what the remaining icons use; do not add new ones where a word will do.
 - **No em dashes.** Anywhere: copy, comments, page titles, docs. Use a comma, a full stop, or a colon.
 - **No dashed or dotted borders.**
-- **No pill or oval selectors with outline borders.** Every pick-from-a-set uses `components/shared/OptionTile.tsx`. Do not build a second selector; if a new picker needs a shape it does not have, change that component.
-- **Every colour, size, spacing and duration comes from `styles/tokens.css` or `styles/typography.css`.** Never type a raw hex or a raw px into a component. Spacing comes off the `--space-1` to `--space-8` ladder; if the value you want is not on it, take the nearest step rather than inventing a number.
+- **No pill or oval selectors with outline borders.** Every pick-from-a-set uses `components/shared/OptionTile.tsx`. If a new picker needs a shape it does not have, change that component.
+- **Every colour, size, spacing and duration comes from `styles/tokens.css` or `styles/typography.css`.** Never type a raw hex or a raw px into a component. Spacing comes off the `--space-1` to `--space-8` ladder.
+- **Lists show 10 at a time.** A row is a clean summary; the detail opens in a panel, not inline.
+- **Every action says what happened**, through `lib/toast.ts`. Anything that sends an email, spends money or cannot be undone asks first in a dialog that says what will happen.
+- **Every page works at 390px wide.** No sideways scrolling except inside a table or tab strip that is meant to scroll.
+- **A page you navigate into has a way back.** The sidebar may open a section's own pages under it, only while that section is open, and only where it has several pages.
+- **Emails are branded and say what to do next.** Every link in an email is followed in testing.
 - **Languages render in their own script**, never transliterated into English, using the `--font-indic` stack. Urdu is right to left, and `dir="rtl"` goes on the label element itself, never on its container.
 - **Do not redesign or restyle anything you were not asked to change.**
 
-Full token reference and component contracts: [DESIGN_GUIDE.md](./DESIGN_GUIDE.md).
+Token reference and component contracts: [DESIGN_GUIDE.md](./DESIGN_GUIDE.md).
 
 ---
 
@@ -60,33 +106,26 @@ Full token reference and component contracts: [DESIGN_GUIDE.md](./DESIGN_GUIDE.m
 - **Motion must have a reason:** reveal, feedback, or orientation. No decoration-only movement.
 - **Nothing blocks interaction. No scroll jacking.**
 - **Kill every GSAP timeline and ScrollTrigger on unmount.**
-- **Reveals do not get per-element tuning.** One distance (`--reveal-y`), one duration (`--duration-slow`), one easing (`--ease-out-soft`), one threshold, one root margin, all shared from `lib/animation/gsapConfig.ts`. Per-element timing is what makes two things at the same height on screen land at visibly different speeds.
-- The expressive motion library in `components/motion/*` is reserved for the narrative and the waiting screen. Everyday portal UI stays on plain reveals and CSS transitions.
+- **Reveals do not get per-element tuning.** One distance, one duration, one easing, one threshold, all shared from `lib/animation/gsapConfig.ts`.
+- The expressive motion library in `components/motion/*` is for the public narrative and the waiting screen. Everyday portal UI stays on plain reveals and CSS transitions.
 
 ---
 
 ## Copy
 
-- **Public copy** reads as the standard, not an option among many: short, assertive, one confident claim per section, no filler.
-- **The creator funnel is the deliberate exception.** The `/become-a-creator` narrative and the application run in Hinglish, original lines only, never reproduced film quotes.
-- **Roast lines are never aimed at ability or worth**, are always paired with a live next action, and are **never** used for a rejected application. A rejected creator gets plain, respectful copy. That boundary is the one rule that cannot bend.
-- **Say plainly why sensitive data is collected.** The payout tab explains that BCM pays creators directly and needs the details before a first payout, rather than presenting bare fields.
-- **No licensed or copyrighted meme content is committed.** `content/memes.ts` ships every slot empty and falls back to a typographic caption. That is real legal exposure for a commercial product, not a nicety.
+- **Say what happened and what is next.** Short, plain, one claim per section. No filler, no promises the product does not keep.
+- **Never reproduce film quotes, and commit no licensed or copyrighted meme content.** `content/memes.ts` ships every slot empty and falls back to a typographic caption.
+- **A rejected creator gets plain, respectful copy**, never a joke.
+- **Say plainly why sensitive data is collected.** The bank details tab explains that BCN pays creators directly and needs the details before a first payment.
 
 ---
 
 ## Process
 
-- **Work on a branch, never on `main`. One pull request per task.**
 - **Make targeted edits.** Do not rewrite a whole file when a small edit will do.
-- **Adding a dependency** requires an entry in DECISIONS.md and agreement from both developers.
-- **Changing the schema** means: write a migration, run it, `npm run types:db`, then update the Zod schema, then the UI, then the server action. In that order. The schema is the source of truth and everything else is derived.
-- **Docs describe what exists today.** No aspirational language, no "will be". If a change makes a doc wrong, fixing the doc is part of the change.
-
-### Ownership
-
-| Area | Owner |
-|---|---|
-| Public surface, home, become a creator, creator portal | Dhruv |
-| Admin, Supabase schema, `lib/data/*` | Nupur |
-| `styles/tokens.css`, `styles/typography.css`, `components/shared/*`, `lib/types.ts`, `lib/routes.ts` | Shared. Message the other person before editing. |
+- **Adding a dependency** needs an entry in DECISIONS.md.
+- **Changing the schema** means: write a migration that is safe to run twice, run it, `npm run types:db`, then update the Zod schema, then the UI, then the server action, in that order. The schema is the source of truth and everything else is derived. A migration that updates a guarded table must say how it passes the guard.
+- **Migrations are run by hand in the Supabase SQL editor.** Say so in the change, and test them against a copy before they touch the live database.
+- **Code that needs a migration must not ship ahead of it.** If it must, the code has to cope with the column or function missing.
+- **Docs describe what exists today.** No aspirational language, no "will be". If a change makes a doc wrong, fixing the doc is part of the change. SITEMAP.md lists the routes; DECISIONS.md gets an entry for every decision that changes how the product works.
+- **Push to `main` only when typecheck, tests and the production build pass.** `main` deploys.

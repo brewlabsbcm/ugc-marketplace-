@@ -3,7 +3,7 @@ import { httpUrl } from '@/lib/safeUrl';
 import { isRealDate } from '@/lib/dates';
 import { SOCIAL_PLATFORMS } from '@/lib/schemas/creator';
 
-/** Shared by admin's brief form and a brand's own create-brief form — same
+/** Shared by admin's brief form and a brand's own create-brief form, same
  *  fields either way, since an approved brand-submitted brief is meant to
  *  behave identically to an admin-created one from that point on. */
 

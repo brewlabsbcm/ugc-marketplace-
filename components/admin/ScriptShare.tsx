@@ -9,7 +9,7 @@ import type { Deliverable } from '@/lib/types';
 import styles from './admin.module.css';
 import { toast } from '@/lib/toast';
 
-/** Admin writes/updates the script a creator will shoot against — the
+/** Admin writes/updates the script a creator will shoot against, the
  *  creator only ever reads this (see ScriptView and migration 0016). The
  *  link can be previewed here before it's shared, as the creator will see it. */
 export default function ScriptShare({

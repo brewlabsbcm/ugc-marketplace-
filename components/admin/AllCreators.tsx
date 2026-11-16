@@ -37,10 +37,10 @@ const LOGIN_LABEL: Record<Exclude<LoginFilter, 'all'>, string> = {
   no_email: 'No email',
 };
 
-/** Approved and rejected creators together, one filterable list — replaces
+/** Approved and rejected creators together, one filterable list, replaces
  *  the separate Approved/Rejected pages (ApprovedCreators.tsx and
- *  ArchivedCreators.tsx, since deleted — this merged view is the only one
- *  left). Applications (applied/in_review) stay their own page — reviewing
+ *  ArchivedCreators.tsx, since deleted, this merged view is the only one
+ *  left). Applications (applied/in_review) stay their own page, reviewing
  *  a new applicant is a different task from browsing who's already on the
  *  roster. */
 export default function AllCreators({ rows, categories }: { rows: CreatorRow[]; categories: Category[] }) {

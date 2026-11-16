@@ -21,7 +21,7 @@ function SubmitButton({ blocked }: { blocked: boolean }) {
   );
 }
 
-/** No password here, on purpose — same shape as a creator's own signup
+/** No password here, on purpose, same shape as a creator's own signup
  *  (app/actions/application.ts): the account is created without one, and
  *  a recovery link is emailed to set it up afterward (app/brand/
  *  create-password). */

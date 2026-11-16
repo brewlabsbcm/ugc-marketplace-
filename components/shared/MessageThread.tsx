@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import Button from './Button';
 import { toast } from '@/lib/toast';
 import { cx, formatDateTime } from '@/lib/utils';
@@ -33,6 +34,7 @@ export default function MessageThread({
   emptyText: string;
   unavailable?: string;
 }) {
+  const router = useRouter();
   const [draft, setDraft] = useState('');
   const [isPending, startTransition] = useTransition();
 
@@ -42,7 +44,10 @@ export default function MessageThread({
     const body = draft;
     startTransition(async () => {
       const result = await toast.action(() => onSend(body));
-      if (result?.ok) setDraft('');
+      if (result?.ok) {
+        setDraft('');
+        router.refresh(); // show the message that was just sent
+      }
     });
   };
 

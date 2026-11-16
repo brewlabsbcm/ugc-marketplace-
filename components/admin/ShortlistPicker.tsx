@@ -35,7 +35,7 @@ function searchText(c: CreatorRow): string {
 
 /**
  * Shortlisting by name: type a name, @handle, email or city, pick a match
- * (click, or arrows and Enter), confirm, and they're on the brief —
+ * (click, or arrows and Enter), confirm, and they're on the brief:
  * emailed, with their journey started below. Adding, removing and changing
  * a decision all ask first (useConfirm), since each one reaches the
  * creator.

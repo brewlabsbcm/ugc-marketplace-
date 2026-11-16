@@ -15,13 +15,13 @@ import { createAdminClient } from '@/lib/supabase/admin';
  * possibly cold instance, so its Map is "per warm instance," not "per IP,
  * globally." It still meaningfully slows down a single scripted attacker
  * hitting one warm path repeatedly, but a determined attacker distributing
- * requests across many cold starts can exceed it — which is exactly what
+ * requests across many cold starts can exceed it, which is exactly what
  * the Upstash path fixes once configured.
  */
 
 const buckets = new Map<string, { count: number; resetAt: number }>();
 
-// Sized for occasional cleanup, not correctness — without this the map
+// Sized for occasional cleanup, not correctness, without this the map
 // would grow forever on a long-lived warm instance.
 const MAX_TRACKED_KEYS = 5000;
 
@@ -76,7 +76,7 @@ function getUpstashLimiter(limit: number, windowSeconds: number): Ratelimit | nu
       redis,
       limiter: Ratelimit.fixedWindow(limit, `${windowSeconds} s`),
       // Every call site already namespaces its own key (e.g.
-      // "login:admin:<ip>") — this prefix just keeps this app's entries
+      // "login:admin:<ip>"), this prefix just keeps this app's entries
       // from colliding with anything else that might share the database.
       prefix: 'oddice-rl',
     });
@@ -87,7 +87,7 @@ function getUpstashLimiter(limit: number, windowSeconds: number): Ratelimit | nu
 
 /**
  * `key` should already combine the caller identity (IP) with the action
- * being limited (e.g. `apply:203.0.113.4`) — one bucket per action per
+ * being limited (e.g. `apply:203.0.113.4`), one bucket per action per
  * identity, not a single global counter.
  */
 export async function checkRateLimit(key: string, limit: number, windowSeconds: number): Promise<RateLimitResult> {
@@ -101,7 +101,7 @@ export async function checkRateLimit(key: string, limit: number, windowSeconds: 
       retryAfterSeconds: result.success ? 0 : Math.max(0, Math.ceil((result.reset - Date.now()) / 1000)),
     };
   } catch {
-    // Upstash unreachable for this call — fail over to the in-memory
+    // Upstash unreachable for this call, fail over to the in-memory
     // limiter rather than either extreme: not "fail open" (no limiting at
     // all) and not "fail closed" (blocking every request because Redis had
     // one bad moment).
@@ -126,7 +126,7 @@ async function databaseRateLimit(key: string, limit: number, windowSeconds: numb
 
 /**
  * Best-effort caller IP from the headers Vercel/most proxies set. Never
- * trust this for anything security-critical beyond rate limiting itself —
+ * trust this for anything security-critical beyond rate limiting itself:
  * `x-forwarded-for` is attacker-suppliable on a request that doesn't go
  * through a proxy that overwrites it, which is a real gap on some hosts,
  * but Vercel's edge network sets it itself for traffic that reaches this

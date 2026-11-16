@@ -35,6 +35,11 @@ describe('the campaign form', () => {
     expect(campaignSchema.parse({ ...base, budget: '₹50,000' }).budget).toBe(50000);
     expect(campaignSchema.parse({ ...base, budget: '' }).budget).toBeNull();
   });
+  it('treats a blank start or due date as not set, not as an empty string the database would refuse', () => {
+    const r = campaignSchema.parse({ ...base, startsOn: '', dueOn: '', budget: '' });
+    expect(r.startsOn).toBeUndefined();
+    expect(r.dueOn).toBeUndefined();
+  });
   it('refuses a due date before the start date, and dates that do not exist', () => {
     expect(campaignSchema.safeParse({ ...base, startsOn: '2026-12-10', dueOn: '2026-12-01' }).success).toBe(false);
     expect(campaignSchema.safeParse({ ...base, dueOn: '2026-02-31' }).success).toBe(false);

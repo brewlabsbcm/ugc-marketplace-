@@ -5,7 +5,7 @@ import type { Database } from '@/lib/database.types';
 
 /**
  * BCN-side reads. Admins have no Supabase session (see lib/admin/session.ts),
- * so there's no RLS to lean on here — the service-role client bypasses it
+ * so there's no RLS to lean on here, the service-role client bypasses it
  * entirely, and the admin session cookie (checked by middleware and by each
  * caller) is what actually gates access to these functions.
  */
@@ -43,8 +43,8 @@ function toCreatorRow(row: object, categories: CreatorCategoryTag[]): CreatorRow
  * creator_categories -> categories is embedded from creator_categories
  * itself, one hop, rather than nested two hops under creators. Two flat
  * queries merged in code, not because a one-hop embed avoids the type-level
- * SelectQueryError below — it doesn't, this hand-maintained database.types.ts
- * has no Relationships metadata for any table, so every embed here hits it —
+ * SelectQueryError below, it doesn't, this hand-maintained database.types.ts
+ * has no Relationships metadata for any table, so every embed here hits it:
  * but because a real two-hop nested embed can silently return the wrong
  * shape at runtime too, not just fail to typecheck, and that's a much worse
  * class of bug to chase. The intersection cast below is the same trick the
@@ -124,7 +124,7 @@ export interface CreatorContact {
 }
 
 /** Small shared lookup for the journey-status emails (app/actions/brief.ts,
- *  journey.ts, brand-portal.ts) — each of those only has a creatorId on
+ *  journey.ts, brand-portal.ts), each of those only has a creatorId on
  *  hand, not the email/name needed to send anything. Takes the caller's own
  *  admin client rather than making a new one, since every call site already
  *  has one open for the write it just made. */

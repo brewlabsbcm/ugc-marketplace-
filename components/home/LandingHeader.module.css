@@ -1,4 +1,4 @@
-/* Layout only — shared by the real header and the hero loader's brand
+/* Layout only, shared by the real header and the hero loader's brand
    word, so the loader's word sits exactly where the header's will. */
 .bar {
   position: fixed;

@@ -1,5 +1,5 @@
 /* Same shape as the per-role auth forms (components/creator/creator.module.css,
-   components/brand/brand.module.css, components/admin/admin.module.css) —
+   components/brand/brand.module.css, components/admin/admin.module.css):
    copied rather than imported since this form isn't scoped to any one role. */
 
 .authForm {

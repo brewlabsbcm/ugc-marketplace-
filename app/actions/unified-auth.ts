@@ -92,7 +92,7 @@ export async function unifiedSignIn(_prev: ActionResult | null, formData: FormDa
   }
 
   // Signed in to Supabase but neither table has a matching row for this
-  // user — shouldn't happen, but fail closed rather than leave an
+  // user, shouldn't happen, but fail closed rather than leave an
   // authenticated session with nowhere valid to land.
   await supabase.auth.signOut();
   return invalid;

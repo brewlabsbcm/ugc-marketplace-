@@ -4,7 +4,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import Button from './Button';
 import styles from './ConfirmDialog.module.css';
 
-/** A real confirm dialog instead of the browser's window.confirm() — used
+/** A real confirm dialog instead of the browser's window.confirm(), used
  *  wherever an action needs an explicit "are you sure" with room for actual
  *  warning copy (e.g. deactivating a creator's account). Most callers go
  *  through `useConfirm` (./useConfirm.tsx).

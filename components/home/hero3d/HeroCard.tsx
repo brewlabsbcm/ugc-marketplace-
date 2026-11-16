@@ -3,7 +3,7 @@ import type { Reel } from './reels';
 import styles from './HeroRing.module.css';
 
 /**
- * One card's markup. Deliberately static/declarative — position, depth,
+ * One card's markup. Deliberately static/declarative, position, depth,
  * opacity and visibility are written imperatively onto these same DOM
  * nodes by HeroRing's own animation loop (see its cardRefs/videoRefs),
  * not re-rendered through React every frame. Re-posing up to 16 of these

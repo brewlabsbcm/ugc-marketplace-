@@ -30,15 +30,15 @@ const signUpSchema = z.object({
 const passwordSchema = z.string().min(8, 'At least 8 characters.');
 
 /**
- * Self-serve signup — no admin account-creation step at all, replacing the
+ * Self-serve signup, no admin account-creation step at all, replacing the
  * old "fill out a lead form, wait for a human to type your login into
  * BrandForm.tsx" path with an instantly-active account. Same shape as a
- * creator's own signup: no password is set here — `createUser` is called
- * without one, exactly like a creator application — a recovery link is
+ * creator's own signup: no password is set here, `createUser` is called
+ * without one, exactly like a creator application, a recovery link is
  * emailed instead, and the account isn't actually usable until that link
  * is used to set a password (app/brand/create-password). The real gate in
  * this product is, and stays, brief review (updateBrief in
- * app/actions/brief.ts) — a self-serve account on its own can't put
+ * app/actions/brief.ts), a self-serve account on its own can't put
  * anything in front of a creator, so there's no quality-control reason to
  * also gate account creation behind a human.
  */
@@ -116,10 +116,10 @@ export async function brandSignUp(_prev: BrandAuthResult | null, formData: FormD
 }
 
 /**
- * Sets (or changes) a brand's password — the mandatory first-time setup
+ * Sets (or changes) a brand's password, the mandatory first-time setup
  * right after self-serve signup, reached via the emailed recovery link
  * (same mechanism as a creator's app/actions/creator-settings.ts:
- * setCreatorPassword). Runs under the brand's own session —
+ * setCreatorPassword). Runs under the brand's own session:
  * `supabase.auth.updateUser` only ever touches the caller's own identity.
  */
 export async function setBrandPassword(newPassword: string): Promise<BrandAuthResult> {

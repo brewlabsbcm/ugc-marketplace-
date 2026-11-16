@@ -24,11 +24,11 @@ export interface DeliverableActionResult {
 const contentSchema = z.string().trim().min(1, 'Write something first.').max(4000);
 
 /**
- * A creator only ever submits a video — the script is admin's to write and
+ * A creator only ever submits a video, the script is admin's to write and
  * share (see app/actions/brief.ts's shareScript, and migration 0016).
  * Runs under the creator's own Supabase session, not the service role.
  * First submission is an insert; every resubmission after a rejection is
- * an update — RLS and guard_deliverable_transition (migration 0016) decide
+ * an update, RLS and guard_deliverable_transition (migration 0016) decide
  * whether either is actually allowed, this just attempts the right one.
  */
 export async function submitDeliverable(

@@ -139,11 +139,11 @@ html.lenis body {
 }
 
 /* ---- Glass surface (creator + brand portals only) -----------------------
-   One recipe for every "raised" surface in those two portals — sidebar,
-   stat tiles, brief/campaign cards — instead of a flat solid fill. Needs an
+   One recipe for every "raised" surface in those two portals, sidebar,
+   stat tiles, brief/campaign cards, instead of a flat solid fill. Needs an
    ambient glow behind it to actually read as glass (see DashboardShell's
    `glass` prop, which adds that glow); used bare, it still looks fine as a
-   plain translucent card. Admin keeps its original flat look — this class
+   plain translucent card. Admin keeps its original flat look, this class
    is opt-in per component, not global. */
 .glass {
   /* From the surface tokens, so it follows the light/dark switch. */

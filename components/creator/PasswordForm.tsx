@@ -8,7 +8,7 @@ import { setCreatorPassword } from '@/app/actions/creator-settings';
 import { ROUTES } from '@/lib/routes';
 import styles from './creator.module.css';
 
-/** Shared by the two forced/standalone password screens — first-time
+/** Shared by the two forced/standalone password screens, first-time
  *  creation right after signup, and a forgot-password reset. Both are the
  *  same operation (setCreatorPassword) with different copy around them. */
 export default function PasswordForm({ submitLabel }: { submitLabel: string }) {
@@ -29,7 +29,7 @@ export default function PasswordForm({ submitLabel }: { submitLabel: string }) {
       if (!result.ok) setError(result.message);
       // Both call sites of this form (create-password, reset-password) are
       // now reachable only by an approved creator (see the status guard on
-      // each page), so briefs is always the right landing spot — no need
+      // each page), so briefs is always the right landing spot, no need
       // to route back through the dashboard's own status gate first.
       else router.push(ROUTES.creator.briefs);
     });

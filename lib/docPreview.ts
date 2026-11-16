@@ -57,7 +57,7 @@ export function findDocLinks(text: string): DocLink[] {
   for (const line of text.split('\n')) {
     for (const match of line.matchAll(/https?:\/\/[^\s<>"')]+/g)) {
       const url = match[0].replace(/[.,;]+$/, '');
-      const before = line.slice(0, match.index).replace(/[\s:–—-]+$/, '').trim();
+      const before = line.slice(0, match.index).replace(/[\s:–, -]+$/, '').trim();
       const embedded = documentEmbed(url);
       let host: string;
       try {

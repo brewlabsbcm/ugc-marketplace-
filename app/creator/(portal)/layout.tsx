@@ -9,9 +9,38 @@ import { ROUTES } from '@/lib/routes';
 const NAV: NavItem[] = [
   { label: 'Home', href: ROUTES.creator.dashboard, icon: 'home' },
   { label: 'Find work', href: ROUTES.creator.opportunities, icon: 'search', under: [ROUTES.creator.opportunities] },
-  { label: 'My work', href: ROUTES.creator.briefs, icon: 'campaigns', under: [ROUTES.creator.briefs, ROUTES.creator.offers, ROUTES.creator.videos] },
-  { label: 'Earnings', href: ROUTES.creator.earnings, icon: 'earnings', under: [ROUTES.creator.earnings, ROUTES.creator.invoices] },
-  { label: 'Profile', href: ROUTES.creator.profile, icon: 'profile' },
+  {
+    label: 'My work',
+    href: ROUTES.creator.briefs,
+    icon: 'campaigns',
+    under: [ROUTES.creator.briefs, ROUTES.creator.offers, ROUTES.creator.videos],
+    children: [
+      { label: 'Campaigns', href: ROUTES.creator.briefs },
+      { label: 'Offers', href: ROUTES.creator.offers },
+      { label: 'My videos', href: ROUTES.creator.videos },
+    ],
+  },
+  {
+    label: 'Earnings',
+    href: ROUTES.creator.earnings,
+    icon: 'earnings',
+    under: [ROUTES.creator.earnings, ROUTES.creator.invoices],
+    children: [
+      { label: 'Earnings', href: ROUTES.creator.earnings },
+      { label: 'Invoices', href: ROUTES.creator.invoices },
+    ],
+  },
+  {
+    label: 'Profile',
+    href: ROUTES.creator.profile,
+    icon: 'profile',
+    under: [ROUTES.creator.profile],
+    children: [
+      { label: 'Profile', href: ROUTES.creator.profile },
+      { label: 'Payment and tax', href: `${ROUTES.creator.profile}?tab=bank` },
+      { label: 'Shipping address', href: `${ROUTES.creator.profile}?tab=address` },
+    ],
+  },
 ];
 
 /** Account settings live under the menu, not the phone tab bar. */

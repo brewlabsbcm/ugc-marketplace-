@@ -18,7 +18,7 @@ export interface AdminCreatorEditResult {
 
 /**
  * Admin's edit surface for a creator's own row. Categories are handled
- * separately from the rest of the row — they live in creator_categories,
+ * separately from the rest of the row, they live in creator_categories,
  * not creators.category_id (that column stays the creator's own pick,
  * untouched here). Replace-all on save, same pattern as brief_creators.
  */

@@ -183,7 +183,7 @@ export function PayPanel({
             <Button variant="secondary" onClick={() => setMode(mode === 'pay' ? 'return' : 'pay')}>
               {mode === 'pay' ? 'Send back instead' : 'Pay instead'}
             </Button>
-            <Button onClick={submit} disabled={isPending || (mode === 'pay' ? utr.trim().length < 4 : reason.trim().length < 5)}>
+            <Button onClick={submit} disabled={isPending || (mode === 'pay' ? utr.trim().length < 4 || !paidOn || paidOn > todayIST() : reason.trim().length < 5)}>
               {isPending ? 'Saving' : mode === 'pay' ? 'Mark as paid' : 'Send back'}
             </Button>
           </>

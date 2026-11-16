@@ -23,7 +23,7 @@ function revalidateBrief(brandId: string, briefId: string) {
 }
 
 /**
- * Admin's "Send to brand for approval" — available from any stage of a
+ * Admin's "Send to brand for approval", available from any stage of a
  * creator's journey (see CreatorJourney.tsx). `stageLabel` is just that
  * row's own label, stored as plain text for display; link/details are
  * whatever admin wants the brand to look at.
@@ -70,7 +70,7 @@ export async function sendBriefApprovalRequest(
 }
 
 /**
- * Brand's response — RLS (migration 0035) plus the guard trigger is the
+ * Brand's response, RLS (migration 0035) plus the guard trigger is the
  * real boundary: a brand's session can only reach its own briefs' rows,
  * and can only ever move a `pending` row to approved/changes_requested,
  * never edit what admin sent.

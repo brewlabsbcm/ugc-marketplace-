@@ -20,7 +20,7 @@ const STATUS_TEXT: Record<Deliverable['status'], string> = {
 };
 
 /**
- * Video only — the only deliverable admin still reviews (see migration
+ * Video only, the only deliverable admin still reviews (see migration
  * 0016; the script is admin-authored via ScriptShare, nothing to review).
  *
  * BCN's approval is final (16 Nov 2026): Approve finishes the video and
@@ -38,7 +38,7 @@ export default function DeliverableReview({
   deliverable: Deliverable | null;
   brandId: string;
   briefId: string;
-  /** Fires after a successful approve/reject — lets a flat list (the
+  /** Fires after a successful approve/reject, lets a flat list (the
    *  action-required queue) drop the row without a full refetch. */
   onReviewed?: () => void;
   /** The brand's note when it asked for changes, ready to pass on. */

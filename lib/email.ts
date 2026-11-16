@@ -27,7 +27,7 @@ function getClient(): Resend | null {
 
 /**
  * Fire-and-forget transactional email. Without RESEND_API_KEY set, this is a
- * no-op that just logs — lets the surrounding action (application submit,
+ * no-op that just logs, lets the surrounding action (application submit,
  * admin review) succeed and ship well before a Resend account/domain exists,
  * same fallback shape as lib/rate-limit.ts's Upstash gate.
  *

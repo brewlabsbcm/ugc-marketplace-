@@ -21,11 +21,11 @@ interface OpportunityRow {
 
 /**
  * Briefs admin has marked open for applications and approved (migrations
- * 0025/0026/0029) — minus whichever ones this creator has already applied
+ * 0025/0026/0029), minus whichever ones this creator has already applied
  * to or is already shortlisted on, those live under Projects, not
  * Opportunities. Runs under the creator's own session; the "creator reads
  * open briefs" RLS policy (now requiring both open_for_applications and
- * review_status='approved') is what actually scopes the `briefs` read —
+ * review_status='approved') is what actually scopes the `briefs` read:
  * this file never has to re-check either flag itself.
  */
 export interface OpportunityView {
@@ -107,7 +107,7 @@ export async function getOpportunities(): Promise<OpportunityView[]> {
 
 /**
  * A single opportunity's full detail, for the "View details / Apply"
- * sub-page. Same RLS scoping as the list above — a creator hitting this
+ * sub-page. Same RLS scoping as the list above, a creator hitting this
  * URL directly for a brief that isn't open+approved (or isn't theirs to
  * see at all) gets nothing back, not a permission error, which the page
  * turns into a 404 rather than leaking that the brief exists.

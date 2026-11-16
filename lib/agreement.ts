@@ -1,5 +1,5 @@
 /**
- * Bump this to force every creator to re-accept — a new acceptance row is
+ * Bump this to force every creator to re-accept, a new acceptance row is
  * required per version (see supabase/migrations/0023). Bumped to 2 when the
  * placeholder text below was replaced with the real Creator Agreement
  * (effective 1 October 2026), since that's a material change anyone who

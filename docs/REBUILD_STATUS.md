@@ -3,6 +3,7 @@
 The build of the two signed-off prototypes (`prototype-admin`, `prototype-creator`, 14 November 2026). Order: database, admin, creator, emails and toasts, then the brand portal. Each step keeps the live app working.
 
 ## Before anything ships (16 Nov)
+- [ ] Run `0061_pay_follows_the_deal.sql` (safe to run twice). Until it runs, the older brief screens and a creator's own My work card still say the pay is not set.
 - [ ] Run `0059_video_comments.sql`, then `0060_campaign_control.sql`, in the Supabase SQL editor, in that order. Both are additive and safe to run twice. The app code needs them: accepting an offer uses a function from 0060, comments use the table from 0059.
 - [ ] The campaign "hcbszbcj" (made as a test on live, completed with no work): reopen it, then cancel it.
 - [ ] 12 agreed deals on the ARKs campaign have no fee: Campaigns, ARKs, Briefs, Set fee on each. 90 approved creators have no login: they can't be offered work until invited.

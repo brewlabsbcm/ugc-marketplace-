@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import Button from '@/components/shared/Button';
 import { sendBriefMessageAsBrand } from '@/app/actions/brand-portal';
 import type { BriefMessage } from '@/lib/data/operations';
@@ -14,6 +15,7 @@ import { toast } from '@/lib/toast';
 export default function BrandBriefThread({ briefId, messages }: { briefId: string; messages: BriefMessage[] }) {
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
+  const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
   const send = () => {
@@ -24,6 +26,7 @@ export default function BrandBriefThread({ briefId, messages }: { briefId: strin
       if (!result.ok) setError(result.message);
       else {
         setDraft('');
+        router.refresh(); // show the message that was just sent
       }
     });
   };

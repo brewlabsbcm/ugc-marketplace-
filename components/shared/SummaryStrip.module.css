@@ -29,7 +29,7 @@
   font-weight: 600;
   line-height: 1.25;
   color: var(--bcm-crema);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums;
   overflow-wrap: anywhere;
 }
 

@@ -25,7 +25,7 @@ import { toast } from '@/lib/toast';
 
 /**
  * Archive (approved -> rejected) and restore (rejected -> approved) used to
- * be a single click on the list — no confirmation — on the now-deleted
+ * be a single click on the list, no confirmation, on the now-deleted
  * ApprovedCreators.tsx/ArchivedCreators.tsx pages. Both status flips now
  * live only here, gated behind the same ConfirmDialog pattern creator-side
  * account deactivation already uses (components/creator/SettingsPanel.tsx),
@@ -42,7 +42,7 @@ function StatusActionSection({ creatorId, status }: { creatorId: string; status:
   if (status !== 'approved' && status !== 'rejected') return null;
 
   const target = status === 'approved' ? 'rejected' : 'approved';
-  // Both outcomes land on the same merged list now — the dedicated
+  // Both outcomes land on the same merged list now, the dedicated
   // Approved/Archived pages were replaced by this filterable one and are
   // gone (see lib/routes.ts).
   const destination = `${ROUTES.admin.creators}?tab=all`;

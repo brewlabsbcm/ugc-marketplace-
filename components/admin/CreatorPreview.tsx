@@ -52,7 +52,7 @@ function Sample({ url, index }: { url: string; index: number }) {
 /**
  * A creator's profile in a side panel, so BCN can judge them without
  * leaving the brief: socials with follower counts (each opens the real
- * profile — Instagram doesn't allow a profile to be shown inside another
+ * profile, Instagram doesn't allow a profile to be shown inside another
  * site), their message if they applied, and their sample work playing in
  * place (video files, YouTube, Instagram posts and reels, Drive, Vimeo;
  * anything else is a link). `actions` is the footer, e.g. Add to shortlist.

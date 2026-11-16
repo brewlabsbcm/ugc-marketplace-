@@ -3,7 +3,7 @@ import StatusPill from '@/components/shared/StatusPill';
 import DocPreview from '@/components/shared/DocPreview';
 import styles from './creator.module.css';
 
-/** Read-only — the creator never writes a script, only reads the one BCN
+/** Read-only, the creator never writes a script, only reads the one BCN
  *  shares (see migration 0016). A Google Doc, Drive file or PDF shows right
  *  here (DocPreview), so they don't have to leave their campaign to read it. */
 export default function ScriptView({ content, label = 'Script' }: { content: string | null; label?: string }) {

@@ -6,7 +6,7 @@ import Button from '@/components/shared/Button';
 import { setBrandPassword } from '@/app/actions/brand-auth';
 import styles from './brand.module.css';
 
-/** The mandatory first-time password setup right after self-serve signup —
+/** The mandatory first-time password setup right after self-serve signup:
  *  same shape as components/creator/PasswordForm.tsx, kept as its own
  *  small copy per this codebase's per-role convention rather than a
  *  shared component. */

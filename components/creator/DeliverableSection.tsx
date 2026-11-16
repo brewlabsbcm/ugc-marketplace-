@@ -27,7 +27,7 @@ const STATUS_TONE: Record<Deliverable['status'], 'success' | 'warning' | 'danger
   rejected: 'danger',
 };
 
-/** Video only now — the creator never submits a script (see ScriptView and
+/** Video only now, the creator never submits a script (see ScriptView and
  *  migration 0016). One of these per video when a campaign asks for
  *  several (Video 1, Video 2; migration 0050), each sent and reviewed on
  *  its own. */

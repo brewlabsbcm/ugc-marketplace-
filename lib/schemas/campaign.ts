@@ -20,12 +20,13 @@ const rupees = (label: string, min = 0, minMessage = `${label} can't be negative
 
 const optionalRupees = (label: string) => z.preprocess((v) => (v === '' || v === null || v === undefined ? null : v), rupees(label).nullable());
 
+/** A real calendar date, or left blank (which reads as "not set"). */
 const isoDate = z
   .string()
   .trim()
   .refine((d) => d === '' || isRealDate(d), 'Pick a real date.')
-  .optional()
-  .or(z.literal('').transform(() => undefined));
+  .transform((d) => d || undefined)
+  .optional();
 
 export const campaignSchema = z
   .object({

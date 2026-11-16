@@ -11,12 +11,12 @@ import type { Deliverable, BriefDecision } from '@/lib/types';
 
 /**
  * The creator's own view of the briefs they're accepted on. Runs under
- * their real Supabase session — RLS on briefs/brief_creators/deliverables
+ * their real Supabase session, RLS on briefs/brief_creators/deliverables
  * (migration 0009) is what actually scopes this to their own rows.
  *
  * `brands.name` is the one field with no creator-facing RLS policy at all
- * (only a brand can read its own row), so — same reasoning as
- * getBrandDashboard() escalating to read a creator's name — that one lookup
+ * (only a brand can read its own row), so, same reasoning as
+ * getBrandDashboard() escalating to read a creator's name, that one lookup
  * goes through the service-role client once the RLS-scoped query above has
  * already proven which briefs this creator is actually accepted on.
  */

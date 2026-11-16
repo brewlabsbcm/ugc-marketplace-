@@ -31,7 +31,7 @@ const reviewSchema = z.object({
  * check. `guard_creator_review_fields()` (migration 0004) still refuses this
  * write from anything that isn't `auth.role() = 'service_role'` or an
  * `is_admin()` session, so a compromised session cookie alone doesn't grant
- * a Postgres write path — it still has to come through this service-role
+ * a Postgres write path, it still has to come through this service-role
  * client. `stamp_creator_review` sets `reviewed_at`/`reviewed_by` itself
  * whenever status changes; no need to set them here.
  *

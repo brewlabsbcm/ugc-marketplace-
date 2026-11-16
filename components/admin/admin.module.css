@@ -104,7 +104,7 @@
 
 /* One aligned action bar (BriefForm's "Brief details" card): the main
    cluster (Save/Back) on the left, Delete held apart on the
-   right by justify-content + a divider — not a new visual language, same
+   right by justify-content + a divider, not a new visual language, same
    flex/gap tokens .actions already uses, just grouped instead of one flat
    row. */
 .ctaBar {
@@ -332,7 +332,7 @@
   margin-bottom: var(--space-4);
 }
 
-/* Concise, noticeable heads-up — same warning tokens .pendingBadge already
+/* Concise, noticeable heads-up, same warning tokens .pendingBadge already
    uses, boxed the way .feedbackBox (creator.module.css) boxes a danger
    note, just for a caution rather than an error. */
 .warningBox {
