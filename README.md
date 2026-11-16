@@ -1,6 +1,6 @@
 # blackcoffee network
 
-The platform behind BCN's managed UGC network: creators apply and deliver work, brands send briefs and sign off videos, and the BCN team runs everything in between.
+The platform behind BCN's managed UGC network: creators apply and deliver work, brands send briefs and sign off videos and the BCN team runs everything in between.
 
 Next.js 15 (App Router, server actions) · Supabase (Postgres with row-level security, Auth, Storage) · Resend (email) · Slack (team updates) · Vercel.
 
