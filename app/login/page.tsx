@@ -22,7 +22,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <AuthPageShell
       title="Log in"
-      sub="One login for creators, brands and the BCN team."
       footer={
         <>
           New here? <Link href={ROUTES.becomeCreatorApply}>Apply as a creator</Link> or{' '}

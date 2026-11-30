@@ -310,6 +310,74 @@ $$;
 revoke all on function public.drop_creator(uuid, uuid, integer, text, text) from public, anon, authenticated;
 grant execute on function public.drop_creator(uuid, uuid, integer, text, text) to service_role;
 
+-- ---------------------------------------------------------------------------
+-- Accepting an application. A creator applied at the brief's budget, or at a
+-- price of their own: BCN saying yes is the agreement, with no second round.
+-- One step, all of it or none: the deal, the offer it came from (theirs), and
+-- the application answered. The fees must add up to what they asked for;
+-- any other amount is a counter-offer, sent the usual way.
+-- ---------------------------------------------------------------------------
+create or replace function public.accept_application(p_application uuid, p_videos integer, p_fee_video integer, p_statics integer, p_fee_static integer, p_actor text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  a brief_applications%rowtype;
+  br briefs%rowtype;
+  v_price integer;
+  v_offer uuid;
+  v_theirs boolean;
+begin
+  select * into a from brief_applications where id = p_application for update;
+  if not found or a.status <> 'pending' then
+    raise exception 'This application has already been answered.' using errcode = 'check_violation';
+  end if;
+  select * into br from briefs where id = a.brief_id;
+  if br.review_status <> 'approved' then
+    raise exception 'Accept the brief first.' using errcode = 'check_violation';
+  end if;
+  if br.deadline is not null and br.deadline < public.today_ist() then
+    raise exception 'This brief''s deadline has passed. Change it first.' using errcode = 'check_violation';
+  end if;
+  if not exists (select 1 from creators c where c.id = a.creator_id and c.status = 'approved' and c.left_at is null) then
+    raise exception 'This creator is no longer on the roster.' using errcode = 'check_violation';
+  end if;
+  v_price := coalesce(a.suggested_fee, (select creator_pay from brief_pricing where brief_id = a.brief_id));
+  if v_price is null then
+    raise exception 'There is no price to accept. Send an offer instead.' using errcode = 'check_violation';
+  end if;
+  if coalesce(p_videos, 0) + coalesce(p_statics, 0) < 1 then
+    raise exception 'Add a video or a static.' using errcode = 'check_violation';
+  end if;
+  if (p_videos > 0 and coalesce(p_fee_video, 0) < 1) or (p_statics > 0 and coalesce(p_fee_static, 0) < 1) then
+    raise exception 'Set a fee for each kind.' using errcode = 'check_violation';
+  end if;
+  if p_videos::bigint * coalesce(p_fee_video, 0) + p_statics::bigint * coalesce(p_fee_static, 0) <> v_price then
+    raise exception 'That adds up to %, not the % they asked for. Send it as an offer instead.', p_videos::bigint * coalesce(p_fee_video, 0) + p_statics::bigint * coalesce(p_fee_static, 0), v_price using errcode = 'check_violation';
+  end if;
+  v_theirs := a.suggested_fee is not null and length(trim(coalesce(a.fee_reason, ''))) >= 10;
+
+  insert into brief_creators (brief_id, creator_id) values (a.brief_id, a.creator_id) on conflict do nothing;
+  -- Takes a slot like any offer (guard_slots), and is agreed straight after.
+  insert into brief_creator_tracking (brief_id, creator_id, videos, rate_per_video, statics, rate_per_static, offer_state, offer_final, offer_sent_at, offer_expires_at, accepted_at, updated_by, updated_at)
+  values (a.brief_id, a.creator_id, p_videos, case when p_videos > 0 then p_fee_video else 0 end, p_statics, case when p_statics > 0 then p_fee_static end, 'offered', false, now(), now() + interval '48 hours', null, p_actor, now())
+  on conflict (brief_id, creator_id) do update set
+    videos = excluded.videos, rate_per_video = excluded.rate_per_video, statics = excluded.statics, rate_per_static = excluded.rate_per_static,
+    offer_state = 'offered', offer_final = false, offer_sent_at = now(), offer_expires_at = excluded.offer_expires_at, accepted_at = null, updated_by = p_actor, updated_at = now();
+  update deal_offers set outcome = 'superseded', decided_at = now() where brief_id = a.brief_id and creator_id = a.creator_id and outcome is null;
+  insert into deal_offers (brief_id, creator_id, from_party, videos, fee_per_video, statics, fee_per_static, reason, created_by)
+  values (a.brief_id, a.creator_id, case when v_theirs then 'creator' else 'bcn' end, p_videos, case when p_videos > 0 then p_fee_video else 0 end, p_statics, case when p_statics > 0 then p_fee_static else 0 end, case when v_theirs then a.fee_reason end, p_actor)
+  returning id into v_offer;
+
+  perform public.accept_deal(a.brief_id, a.creator_id, v_offer, null, p_actor);
+  update brief_applications set status = 'shortlisted', decided_at = now() where id = p_application;
+end;
+$$;
+revoke all on function public.accept_application(uuid, integer, integer, integer, integer, text) from public, anon, authenticated;
+grant execute on function public.accept_application(uuid, integer, integer, integer, integer, text) to service_role;
+
 -- Same function as 0062; a dropped creator sends no more work.
 create or replace function public.guard_deliverable_deal()
 returns trigger

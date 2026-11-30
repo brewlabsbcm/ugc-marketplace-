@@ -73,6 +73,7 @@
 }
 
 .pitchHeading {
+  text-wrap: balance;
   font-family: var(--lp-font-display);
   font-size: var(--lp-title-md);
   line-height: 1;
@@ -169,7 +170,86 @@
   text-underline-offset: 0.25em;
 }
 
+/* The wall of real work behind the heading. */
+.pitchWall {
+  position: sticky;
+  overflow: hidden;
+  isolation: isolate;
+  min-height: min(640px, calc(100svh - 68px - 2 * var(--space-6)));
+}
+
+.pitchWall > :not(.wall) {
+  position: relative;
+  z-index: 2;
+}
+
+.wall {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+}
+
+/* Fades the stills into the frame, so the heading reads on any of them. */
+.wall::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to top, var(--lp-canvas) 34%, color-mix(in srgb, var(--lp-canvas) 85%, transparent) 50%, color-mix(in srgb, var(--lp-canvas) 35%, transparent) 72%, color-mix(in srgb, var(--lp-canvas) 10%, transparent) 100%);
+}
+
+.wallCol {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  animation: drift 70s linear infinite;
+}
+
+.wallCol[data-col='1'] {
+  animation-direction: reverse;
+  animation-duration: 85s;
+}
+
+.wallCol[data-col='2'] {
+  animation-duration: 95s;
+}
+
+.wallCol img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  object-fit: cover;
+  border-radius: var(--lp-radius-card);
+}
+
+@keyframes drift {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(calc(-50% - var(--space-1)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wallCol {
+    animation: none;
+  }
+}
+
 @media (max-width: 960px) {
+  .pitchWall {
+    min-height: 0;
+  }
+
+  .wall {
+    display: none;
+  }
+
   .body,
   .bodyWide {
     grid-template-columns: minmax(0, 1fr);

@@ -12,11 +12,11 @@ import { parseRupees } from '@/lib/schemas/campaign';
 import { briefWork, workText, workTotal, type PaidWork } from '@/lib/pieces';
 import type { BriefView, RosterCreator } from '@/lib/data/campaigns';
 import SlotBar from './SlotBar';
+import { CreatorName } from './OfferOne';
 import styles from './campaigns.module.css';
 
 const PER_PAGE = 10;
 const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
-const kfmt = (n: number | null) => (n == null ? '' : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 100) / 10}K` : String(n));
 
 /** Videos, statics and a fee for each kind, as typed. */
 interface Line {
@@ -266,8 +266,8 @@ export default function AddCreators({
             return (
               <li key={c.id} className={styles.pickItem}>
                 <div>
-                  <span className={styles.name}>{c.name}</span>
-                  <span className={styles.meta}>{[c.instagram ? `@${c.instagram}` : null, c.followers != null ? kfmt(c.followers) : null, c.city, c.rateBand ? `usually ${c.rateBand}` : null].filter(Boolean).join(' · ')}</span>
+                  <CreatorName creator={c} message={applied ? [applied.feeReason, applied.message].filter(Boolean).join(' · ') || null : undefined} />
+                  {c.rateBand && <span className={styles.meta}>Usually {c.rateBand}</span>}
                   {applied && <span className={styles.meta}>Applied{applied.suggestedFee != null ? `, asks ${inr(applied.suggestedFee)}` : ''}</span>}
                   {!blocked && reviewBy.get(c.id)?.status === 'approved' && <span className={styles.meta}>Approved by the brand</span>}
                 </div>

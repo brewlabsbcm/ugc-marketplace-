@@ -853,3 +853,12 @@ Signed off by Dhruv from the admin and creator prototypes (`prototype-admin`, `p
 - Owners can drop a creator who agreed, recording what is owed (zero included) and why. They can't send work or invoice; an amount above zero must be marked paid before the campaign can close.
 - A script link on the brief is shared with each creator when their agreement is accepted, unless they already have one.
 - A brief BCN creates must say how many creators and what each makes.
+
+## 2026-11-30: Applicants, reminders, login
+- An applicant is answered on the brief: Accept (at the price they applied at, their own or the budget), Counter (an offer of BCN's own), or Turn down. Accepting agrees them at once, with no offer to answer (`accept_application` in migration 0063, one step). The fees for videos and statics must add up to their price; any other amount goes as an offer.
+- A creator's name on a brief or in Add creators opens their profile and sample work in a panel.
+- Turned-down applicants are emailed once, including when a brief is closed with them waiting or its campaign ends.
+- Reminders, from the daily job (needs CRON_SECRET in Vercel): an offer closing within a day (once per offer), an agreement unsigned after 3 days (every 3 days, 3 at most), work due tomorrow (once) and overdue (every 3 days, 3 at most). The email log is the record that stops repeats.
+- Login and the other account pages show stills of real work made on BCN instead of bullet points.
+- Parked by Dhruv: TDS, new admin roles (Team can record payments but not see bank details), bulk invites for creators with no login, agreed deals with no fee.
+

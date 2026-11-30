@@ -127,6 +127,36 @@ export const droppedEmail = (fullName: string, name: string, amount: number) =>
 export const settlementPaidEmail = (fullName: string, name: string, amount: number, paidOn: string, reference: string) =>
   campaignStep(fullName, `Payment sent: ₹${amount.toLocaleString('en-IN')}`, `BCN has paid ₹${amount.toLocaleString('en-IN')} for ${campaign(name)} on ${escapeHtml(paidOn)}, UTR ${escapeHtml(reference)}.`, 'Bank transfers can take up to a day to show.');
 
+/** BCN went with other creators. Sent once per application, never with a reason. */
+export function applicationDeclinedEmail(fullName: string, briefTitle: string) {
+  return {
+    subject: `About your application for ${briefTitle}`,
+    html: wrap(
+      fullName,
+      `<p style="margin:0 0 12px;">Thank you for applying to ${campaign(briefTitle)}. BCN has gone with other creators for this one.</p>
+       <p style="margin:0;">New briefs are posted under Find work.</p>`,
+      emailButton('Find work', `${configuredSiteOrigin()}${ROUTES.creator.opportunities}`)
+    ),
+  };
+}
+
+/** Reminders, sent by the daily job (lib/data/reminders.ts). Each subject is unique per kind, so a reminder is sent once. */
+export const offerClosingEmail = (fullName: string, briefTitle: string, closes: string) => ({
+  subject: `Reminder: your offer for ${briefTitle} closes soon`,
+  html: wrap(fullName, `<p style="margin:0;">Your offer for ${campaign(briefTitle)} closes ${escapeHtml(closes)}. Accept it, suggest a different fee or decline before then.</p>`, offerButton()),
+});
+
+export const agreementReminderEmail = (fullName: string, briefTitle: string) =>
+  campaignStep(fullName, `Reminder: sign your agreement for ${briefTitle}`, `Your agreement for ${campaign(briefTitle)} is waiting for your signature.`, 'Log in, open My work, sign it and send back the signed copy. Your script follows once BCN accepts it.');
+
+export const workDueEmail = (fullName: string, briefTitle: string, due: string, overdue: boolean) =>
+  campaignStep(
+    fullName,
+    overdue ? `Your work for ${briefTitle} is overdue` : `Your work for ${briefTitle} is due tomorrow`,
+    overdue ? `Your work for ${campaign(briefTitle)} was due on ${escapeHtml(due)}.` : `Your work for ${campaign(briefTitle)} is due on ${escapeHtml(due)}.`,
+    overdue ? 'Send it as soon as you can, or reply to tell BCN when it will be ready.' : 'Log in to send it.'
+  );
+
 export const campaignCompletedEmail = (fullName: string, briefTitle: string) =>
   campaignStep(
     fullName,

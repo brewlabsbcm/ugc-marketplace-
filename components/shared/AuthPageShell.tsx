@@ -5,6 +5,7 @@ import LandingRoot from '@/components/home/LandingRoot';
 import ThemeToggle from '@/components/home/ThemeToggle';
 import Wordmark from '@/components/home/Wordmark';
 import { ROUTES } from '@/lib/routes';
+import { loadReels } from '@/components/home/hero3d/loadReels';
 import { cx } from '@/lib/utils';
 import styles from './AuthPageShell.module.css';
 
@@ -15,11 +16,7 @@ const PITCH: Record<AuthAudience, { eyebrow: string; heading: string; points: st
   everyone: {
     eyebrow: 'blackcoffee network',
     heading: 'Every campaign, in one place.',
-    points: [
-      'Creators: briefs, scripts, videos and payments.',
-      'Brands: campaigns, creators and videos.',
-      'One login. We take you to the right place.',
-    ],
+    points: [],
   },
   creator: {
     eyebrow: 'For creators',
@@ -68,6 +65,9 @@ export default function AuthPageShell({
   children: ReactNode;
 }) {
   const pitch = PITCH[audience];
+  // Stills of real work made on BCN, in three columns that drift (public/media/reels).
+  const posters = loadReels().flatMap((r) => (r.poster ? [r.poster] : []));
+  const columns = posters.length >= 6 ? [0, 1, 2].map((c) => posters.filter((_, i) => i % 3 === c)) : [];
   return (
     <LandingRoot>
       <div className={styles.page}>
@@ -85,9 +85,22 @@ export default function AuthPageShell({
         </header>
 
         <div className={cx(styles.body, wide && styles.bodyWide)}>
-          <aside className={styles.pitch} aria-label={pitch.eyebrow}>
+          <aside className={cx(styles.pitch, columns.length > 0 && styles.pitchWall)} aria-label={pitch.eyebrow}>
+            {columns.length > 0 && (
+              <div className={styles.wall} aria-hidden="true">
+                {columns.map((col, c) => (
+                  <div key={c} className={styles.wallCol} data-col={c}>
+                    {[...col, ...col].map((src, i) => (
+                      // eslint-disable-next-line @next/next/no-img-element -- decorative stills, already compressed
+                      <img key={`${src}-${i}`} src={src} alt="" loading={i < 2 ? 'eager' : 'lazy'} decoding="async" />
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
             <p className={styles.eyebrow}>{pitch.eyebrow}</p>
             <p className={styles.pitchHeading}>{pitch.heading}</p>
+            {pitch.points.length > 0 && (
             <ul className={styles.points}>
               {pitch.points.map((point) => (
                 <li key={point}>
@@ -98,6 +111,7 @@ export default function AuthPageShell({
                 </li>
               ))}
             </ul>
+            )}
           </aside>
 
           <main className={styles.main}>

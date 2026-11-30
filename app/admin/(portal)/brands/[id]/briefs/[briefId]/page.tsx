@@ -86,7 +86,7 @@ export default async function EditBriefPage({
       badge: needsUs + countered,
       content: (
         <Fragment key="creators">
-        {view && <BriefOffers view={view} addHref={addHref} canAct={canAct} />}
+        {view && <BriefOffers view={view} canAct={canAct} />}
         <CampaignSheet
           briefId={brief.id}
           brandId={brand.id}
@@ -108,7 +108,7 @@ export default async function EditBriefPage({
             key: 'applicants' as const,
             label: `Applicants (${view.applicants.length})`,
             badge: view.applicants.length,
-            content: <BriefApplicants key="applicants" view={view} addHref={addHref} canAct={canAct} />,
+            content: <BriefApplicants key="applicants" view={view} canAct={canAct} />,
           },
         ]
       : []),

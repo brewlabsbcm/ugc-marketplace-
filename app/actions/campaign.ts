@@ -11,7 +11,7 @@ import { NEEDS_0057, expireStaleOffers } from '@/lib/data/campaigns';
 import { getStaffMember } from '@/lib/admin/staff';
 import { offerWork, paidWork, workSum } from '@/lib/pieces';
 import { queueEmail } from '@/lib/email';
-import { offerEmail, offerAnsweredEmail, invoiceReturnedEmail, invoicePaidEmail, campaignPausedEmail, campaignResumedEmail, droppedEmail, settlementPaidEmail } from '@/lib/emails/creator';
+import { offerEmail, offerAnsweredEmail, invoiceReturnedEmail, invoicePaidEmail, campaignPausedEmail, campaignResumedEmail, droppedEmail, settlementPaidEmail, applicationDeclinedEmail } from '@/lib/emails/creator';
 import { brandCreatorApprovalEmail } from '@/lib/emails/brand';
 import { brandBriefReviewedEmail } from '@/lib/emails/brief';
 import { z } from 'zod';
@@ -62,6 +62,7 @@ async function closeBriefsToApply(admin: ReturnType<typeof createAdminClient>, c
   revalidatePath(ROUTES.creator.opportunities);
 }
 
+const NEEDS_0063 = 'This needs migration 0063. Apply it in the Supabase SQL Editor first.';
 const NEEDS_0062 = 'Statics need migration 0062. Apply it in the Supabase SQL Editor first.';
 const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 
@@ -69,6 +70,24 @@ const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 async function ownerProblem(email: string | undefined): Promise<string | null> {
   if (!email) return null;
   return (await getStaffMember(email)) ? null : 'Pick someone on the BCN team to run it.';
+}
+
+/** Applicants turned down, one email each: the database closes a finished campaign's applications quietly. */
+async function tellApplicants(admin: ReturnType<typeof createAdminClient>, briefId: string, title: string, creatorIds: string[]) {
+  for (const id of [...new Set(creatorIds)]) {
+    const contact = await getCreatorContact(admin, id);
+    if (!contact?.email) continue;
+    const mail = applicationDeclinedEmail(contact.fullName, title);
+    queueEmail(contact.email, mail.subject, mail.html, { context: { briefId, creatorId: id } });
+  }
+}
+
+/** Who is still waiting on an application in a campaign, before it closes: told once it has. */
+async function waitingApplicants(admin: ReturnType<typeof createAdminClient>, campaignId: string) {
+  const { data: briefs } = await admin.from('briefs').select('id, title').eq('campaign_id', campaignId);
+  if (!briefs?.length) return [];
+  const { data } = await admin.from('brief_applications').select('brief_id, creator_id').eq('status', 'pending').in('brief_id', briefs.map((b) => b.id));
+  return (data ?? []).map((a) => ({ ...a, title: briefs.find((b) => b.id === a.brief_id)?.title ?? 'a brief' }));
 }
 
 /** A database rule's own sentence ("Can't complete yet. ..."), else a fallback. */
@@ -198,9 +217,12 @@ export async function completeCampaign(campaignId: string): Promise<ActionResult
     return { ok: false, message: `Can't complete yet: ${parts.join(', ')}.` };
   }
 
+  const waiting = await waitingApplicants(admin, campaignId);
   const { error } = await admin.from('campaigns').update({ status: 'completed' }).eq('id', campaignId);
   if (error) return { ok: false, message: ruleMessage(error, 'Could not complete the campaign.') };
   await closeBriefsToApply(admin, campaignId);
+  await admin.from('brief_applications').update({ status: 'declined', decided_at: new Date().toISOString() }).eq('status', 'pending').in('brief_id', [...new Set(waiting.map((w) => w.brief_id))]);
+  for (const w of waiting) await tellApplicants(admin, w.brief_id, w.title, [w.creator_id]);
   revalidateCampaign(campaignId);
   return { ok: true, message: 'Campaign completed.' };
 }
@@ -276,12 +298,13 @@ export async function cancelCampaign(campaignId: string): Promise<ActionResult> 
 
   const open = found.deals.filter((d) => ['offered', 'countered'].includes(d.offer_state));
   const now = new Date().toISOString();
+  const waiting = await waitingApplicants(found.admin, campaignId);
   const { error } = await found.admin.from('campaigns').update({ status: 'cancelled' }).eq('id', campaignId);
   if (error) return { ok: false, message: ruleMessage(error, 'Could not cancel the campaign.') };
   await closeBriefsToApply(found.admin, campaignId);
   // A request still waiting for review is answered with it, and the brand told.
-  const { data: waiting } = await found.admin.from('briefs').update({ review_status: 'declined' }).eq('campaign_id', campaignId).eq('origin', 'brand').eq('review_status', 'pending').select('id, title, brand_id');
-  for (const b of waiting ?? []) {
+  const { data: requests } = await found.admin.from('briefs').update({ review_status: 'declined' }).eq('campaign_id', campaignId).eq('origin', 'brand').eq('review_status', 'pending').select('id, title, brand_id');
+  for (const b of requests ?? []) {
     const { data: brand } = await found.admin.from('brands').select('name, contact_email').eq('id', b.brand_id).maybeSingle();
     if (!brand?.contact_email) continue;
     const mail = brandBriefReviewedEmail(brand.name, b.title, 'declined');
@@ -293,6 +316,8 @@ export async function cancelCampaign(campaignId: string): Promise<ActionResult> 
     await found.admin.from('deal_offers').update({ outcome: 'withdrawn', decided_at: now }).eq('brief_id', d.brief_id).eq('creator_id', d.creator_id).is('outcome', null);
   }
   await tellCreators(found.admin, open.map((d) => d.creator_id), (n) => offerAnsweredEmail(n, { brief: found.campaign.name, outcome: 'withdrawn', work: { videos: 0, statics: 0, feePerVideo: 0, feePerStatic: 0 }, final: false }));
+  if (waiting.length) await found.admin.from('brief_applications').update({ status: 'declined', decided_at: now }).eq('status', 'pending').in('brief_id', [...new Set(waiting.map((w) => w.brief_id))]);
+  for (const w of waiting) await tellApplicants(found.admin, w.brief_id, w.title, [w.creator_id]);
   revalidateCampaign(campaignId);
   return { ok: true, message: 'Campaign cancelled.' };
 }
@@ -477,17 +502,19 @@ export async function closeBriefToApply(briefId: string, declineWaiting: boolean
   if (error) return failed('campaign', 'Could not close it.', error);
   let declined = 0;
   if (declineWaiting) {
-    const { data, error: declineError } = await admin.from('brief_applications').update({ status: 'declined', decided_at: new Date().toISOString() }).eq('brief_id', briefId).eq('status', 'pending').select('id');
+    const { data, error: declineError } = await admin.from('brief_applications').update({ status: 'declined', decided_at: new Date().toISOString() }).eq('brief_id', briefId).eq('status', 'pending').select('id, creator_id');
     if (declineError) return failed('campaign', 'Closed, but the waiting applications could not be turned down.', declineError);
     declined = data?.length ?? 0;
+    const { data: about } = await admin.from('briefs').select('title').eq('id', briefId).maybeSingle();
+    await tellApplicants(admin, briefId, about?.title ?? 'a brief', (data ?? []).map((a) => a.creator_id));
   }
   await logBriefEvent({ briefId, actor: session.email, summary: declineWaiting ? `Closed it to applications and turned down ${declined} waiting` : 'Closed it to applications' });
   revalidateCampaign(brief.campaign_id);
   revalidatePath(ROUTES.creator.opportunities);
-  return { ok: true, message: declineWaiting ? `Closed. ${declined} waiting applicant${declined === 1 ? '' : 's'} turned down.` : 'Closed. No new applications. Waiting applicants stay for you to answer.' };
+  return { ok: true, message: declineWaiting ? `Closed. ${declined} waiting applicant${declined === 1 ? ' is' : 's are'} turned down and emailed.` : 'Closed. No new applications. Waiting applicants stay for you to answer.' };
 }
 
-/** Turns one applicant down. They see "Not this time" in Find work; nobody is emailed. */
+/** Turns one applicant down. They see "Not selected" in Find work, and are emailed once. */
 export async function declineApplication(applicationId: string): Promise<ActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
@@ -495,11 +522,12 @@ export async function declineApplication(applicationId: string): Promise<ActionR
   const { data: app, error } = await admin.from('brief_applications').update({ status: 'declined', decided_at: new Date().toISOString() }).eq('id', applicationId).eq('status', 'pending').select('brief_id, creator_id').maybeSingle();
   if (error) return failed('campaign', 'Could not turn this application down.', error);
   if (!app) return { ok: false, message: 'That application has already been answered.' };
-  const [{ data: brief }, { data: creator }] = await Promise.all([admin.from('briefs').select('campaign_id').eq('id', app.brief_id).maybeSingle(), admin.from('creators').select('full_name').eq('id', app.creator_id).maybeSingle()]);
+  const [{ data: brief }, { data: creator }] = await Promise.all([admin.from('briefs').select('campaign_id, title').eq('id', app.brief_id).maybeSingle(), admin.from('creators').select('full_name').eq('id', app.creator_id).maybeSingle()]);
   await logBriefEvent({ briefId: app.brief_id, creatorId: app.creator_id, actor: session.email, summary: `Turned down ${creator?.full_name ?? 'a creator'}'s application` });
+  await tellApplicants(admin, app.brief_id, brief?.title ?? 'a brief', [app.creator_id]);
   if (brief) revalidateCampaign(brief.campaign_id);
   revalidatePath(ROUTES.creator.opportunities);
-  return { ok: true, message: 'Turned down. They see "Not this time" in Find work.' };
+  return { ok: true, message: 'Turned down. They are emailed.' };
 }
 
 const askBrandSchema = z.object({
@@ -759,11 +787,55 @@ export async function fillBrief(input: z.input<typeof fillBriefSchema>): Promise
   return { ok: true, message: done.join(' ') };
 }
 
+const acceptApplicationSchema = z.object({
+  applicationId: z.string().uuid(),
+  videos: z.coerce.number().int().min(0).max(20),
+  feePerVideo: z.coerce.number().int().min(0).max(10_000_000).default(0),
+  statics: z.coerce.number().int().min(0).max(20).default(0),
+  feePerStatic: z.coerce.number().int().min(0).max(10_000_000).default(0),
+});
+
+/**
+ * Yes to an application, at the price the creator applied at (their own, or
+ * the budget): they are agreed straight away, with no offer to answer. The
+ * fees for each kind must add up to that price; any other amount is an offer.
+ */
+export async function acceptApplication(input: z.input<typeof acceptApplicationSchema>): Promise<ActionResult> {
+  const session = await getAdminSession();
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  const parsed = acceptApplicationSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: 'Check the videos, statics and fees.' };
+  const v = parsed.data;
+
+  const admin = createAdminClient();
+  const { data: app } = await admin.from('brief_applications').select('brief_id, creator_id').eq('id', v.applicationId).maybeSingle();
+  if (!app) return { ok: false, message: 'That application no longer exists.' };
+  const { data: brief } = await admin.from('briefs').select('title, campaign_id').eq('id', app.brief_id).maybeSingle();
+  // The same checks as an offer, before the database's own.
+  const { data: invoiced } = await admin.from('invoices').select('id').eq('campaign_id', brief?.campaign_id ?? '').eq('creator_id', app.creator_id).in('status', ['sent', 'approved', 'paid']).limit(1);
+  if (invoiced?.length) return { ok: false, message: 'They have already invoiced this campaign, so new work can’t be added to it.' };
+
+  const { error } = await admin.rpc('accept_application', { p_application: v.applicationId, p_videos: v.videos, p_fee_video: v.feePerVideo, p_statics: v.statics, p_fee_static: v.feePerStatic, p_actor: session.email });
+  if (error) {
+    if (error.code === '23514') return { ok: false, message: error.message };
+    if (error.code === 'PGRST202' || isMissingSchema(error)) return { ok: false, message: NEEDS_0063 };
+    return failed('campaign', 'Could not accept this application.', error);
+  }
+  const work = { videos: v.videos, statics: v.statics, feePerVideo: v.feePerVideo, feePerStatic: v.feePerStatic };
+  const contact = await getCreatorContact(admin, app.creator_id);
+  if (contact?.email) {
+    const mail = offerAnsweredEmail(contact.fullName, { brief: brief?.title ?? 'a brief', outcome: 'accepted', work, final: false });
+    queueEmail(contact.email, mail.subject, mail.html, { context: { briefId: app.brief_id, creatorId: app.creator_id } });
+  }
+  await logBriefEvent({ briefId: app.brief_id, creatorId: app.creator_id, actor: session.email, summary: `Accepted ${contact?.fullName ?? 'a creator'}'s application at ${workSum(work)}` });
+  if (brief) revalidateCampaign(brief.campaign_id);
+  revalidatePath(ROUTES.creator.opportunities);
+  return { ok: true, message: `Accepted. ${contact?.fullName ?? 'They'} ${contact ? 'is' : 'are'} emailed, and their agreement is next.` };
+}
+
 // ---------------------------------------------------------------------------
 // Dropping a creator (migration 0063)
 // ---------------------------------------------------------------------------
-
-const NEEDS_0063 = 'This needs migration 0063. Apply it in the Supabase SQL Editor first.';
 
 /**
  * Takes a creator who agreed off a campaign, recording what BCN owes them

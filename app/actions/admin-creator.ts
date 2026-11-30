@@ -10,6 +10,13 @@ import { getAdminSession } from '@/lib/admin/guard';
 import { adminCreatorEditSchema, type AdminCreatorEditInput } from '@/lib/schemas/creator';
 import { ROUTES } from '@/lib/routes';
 import { emailTakenAdminMessage, findEmailUse } from '@/lib/emailUse';
+import { getCreatorForEdit, type CreatorRow } from '@/lib/data/admin';
+
+/** A creator's profile for the side panel on a brief. Admins only. */
+export async function previewCreator(creatorId: string): Promise<CreatorRow | null> {
+  if (!(await getAdminSession())) return null;
+  return getCreatorForEdit(creatorId);
+}
 
 export interface AdminCreatorEditResult {
   ok: boolean;

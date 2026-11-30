@@ -1400,6 +1400,7 @@ export interface Database {
         Returns: { allowed: boolean; retry_after_seconds: number }[];
       };
       creator_can_invoice: { Args: { p_campaign: string; p_creator: string }; Returns: boolean };
+      accept_application: { Args: { p_application: string; p_videos: number; p_fee_video: number; p_statics: number; p_fee_static: number; p_actor: string }; Returns: undefined };
       brief_slot_holders: { Args: { p_brief: string }; Returns: { creator_id: string; agreed: boolean }[] };
       drop_creator: { Args: { p_campaign: string; p_creator: string; p_amount: number; p_reason: string; p_actor: string }; Returns: undefined };
       accept_deal: { Args: { p_brief: string; p_creator: string; p_offer: string; p_withdraw: string | null; p_actor: string }; Returns: undefined };
