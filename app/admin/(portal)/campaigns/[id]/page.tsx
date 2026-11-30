@@ -9,21 +9,23 @@ import Tabs from '@/components/shared/Tabs';
 import FinalVideos from '@/components/shared/FinalVideos';
 import { getFinalVideos } from '@/lib/data/videos';
 import InvoiceDocument from '@/components/shared/InvoiceDocument';
-import BriefDeals from '@/components/admin/campaigns/BriefDeals';
+import { SlotMeter } from '@/components/admin/campaigns/SlotBar';
+import { DropCreator, SettlementPanel } from '@/components/admin/campaigns/DropCreator';
 import { CancelButton, CompleteButton, MakeLiveButton, PauseButton, PayPanel, ReopenButton, ResumeButton } from '@/components/admin/campaigns/CampaignActions';
 import { requireAdmin } from '@/lib/admin/guard';
-import { NEEDS_0057, getCampaign, getRosterLite, toInvoiceDocument, withoutPaymentDetails, type PersonView } from '@/lib/data/campaigns';
+import { NEEDS_0057, getCampaign, toInvoiceDocument, withoutPaymentDetails, type PersonView } from '@/lib/data/campaigns';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { decryptPayoutValue } from '@/lib/payoutCrypto';
 import { campaignStage, inr } from '@/lib/campaignStage';
 import { formatDate } from '@/lib/utils';
 import { briefWork, workSum, workText } from '@/lib/pieces';
-import { ROUTES } from '@/lib/routes';
+import { slotsText } from '@/lib/slots';
+import { addCreatorsPath, adminBriefPath, ROUTES } from '@/lib/routes';
 import styles from '@/components/admin/campaigns/campaigns.module.css';
 
 export const metadata = { title: 'Campaign · blackcoffee network' };
 
-type Tab = 'overview' | 'briefs' | 'creators' | 'videos' | 'payments';
+type Tab = 'overview' | 'creators' | 'videos' | 'payments';
 const THIRTY_DAYS = 30 * 24 * 3_600_000;
 
 /**
@@ -43,14 +45,15 @@ export default async function CampaignPage({ params, searchParams }: { params: P
     );
   if (!detail) notFound();
 
-  const { campaign: c, brand, stats, blockers, briefs, people } = detail;
-  const tab: Tab = (['overview', 'briefs', 'creators', 'videos', 'payments'] as const).find((t) => t === sp.tab) ?? 'overview';
+  const { campaign: c, brand, stats, blockers, briefs, people, budget } = detail;
+  const tab: Tab = (['overview', 'creators', 'videos', 'payments'] as const).find((t) => t === sp.tab) ?? 'overview';
   const base = `${ROUTES.admin.campaigns}/${c.id}`;
   const stage = campaignStage(c, stats);
   const live = c.status === 'live';
-  const ready = blockers.open_offers + blockers.unapproved_videos + blockers.unpaid_creators === 0 && people.some((p) => p.total > 0);
-  const roster = tab === 'briefs' ? await getRosterLite() : [];
-  const briefHref = (briefId: string) => `${ROUTES.admin.brands}/${brand.id}/briefs/${briefId}`;
+  const ready = blockers.open_offers + blockers.unapproved_videos + blockers.unpaid_creators === 0 && people.some((p) => p.total > 0 || p.dropped);
+  const briefHref = (briefId: string) => adminBriefPath(brand.id, briefId);
+  const unfinished = briefs.find((b) => b.unfinished);
+  const offered = stats?.offered ?? detail.offered;
   const s = stats;
 
   // Payments tab: bank changes in the last 30 days are flagged before paying.
@@ -95,7 +98,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
               Add brief
             </Button>
           )}
-          {['draft', 'requested', 'live', 'paused'].includes(c.status) && !(s?.creators ?? 0) && <CancelButton campaignId={c.id} />}
+          {['draft', 'requested', 'live', 'paused'].includes(c.status) && !people.some((p) => p.total > 0 || p.dropped) && <CancelButton campaignId={c.id} />}
         </>
       }
     >
@@ -182,11 +185,19 @@ export default async function CampaignPage({ params, searchParams }: { params: P
         </>
       )}
 
+      {unfinished && (
+        <div className={styles.gate}>
+          <b>{unfinished.brief.title}: add creators</b>
+          <Button href={addCreatorsPath(c.id, unfinished.brief.id)} size="small">
+            Continue
+          </Button>
+        </div>
+      )}
+
       <Tabs
         label="Campaign"
         tabs={[
           { label: 'Overview', href: base, active: tab === 'overview' },
-          { label: 'Briefs', href: `${base}?tab=briefs`, active: tab === 'briefs', count: briefs.length, hot: briefs.some((b) => b.deals.some((d) => d.state === 'countered')) },
           { label: 'Creators', href: `${base}?tab=creators`, active: tab === 'creators', count: people.length },
           { label: 'Approved work', href: `${base}?tab=videos`, active: tab === 'videos', count: s?.videos_approved || undefined },
           { label: 'Payments', href: `${base}?tab=payments`, active: tab === 'payments', hot: people.some((p) => p.invoice?.status === 'sent') },
@@ -198,10 +209,19 @@ export default async function CampaignPage({ params, searchParams }: { params: P
           <SummaryStrip
             items={[
               { label: 'Creators', value: s?.creators ? String(s.creators) : 'None yet' },
-              { label: 'Offers waiting', value: s?.open_offers ? String(s.open_offers) : 'None', hot: Boolean(s?.open_offers) },
               { label: 'Deliverables approved', value: s?.videos_needed ? `${s.videos_approved} of ${s.videos_needed}` : 'None yet' },
-              { label: 'Agreed with creators', value: inr(s?.committed ?? 0) },
-              { label: 'Paid to creators', value: inr(s?.paid_amount ?? 0) },
+              ...(budget !== null
+                ? [
+                    { label: 'Creator budget', value: inr(budget) },
+                    { label: 'Agreed', value: inr(s?.committed ?? 0) },
+                    { label: 'Offered', value: inr(offered) },
+                    { label: budget - (s?.committed ?? 0) - offered < 0 ? 'Over budget' : 'Left', value: inr(Math.abs(budget - (s?.committed ?? 0) - offered)), hot: budget - (s?.committed ?? 0) - offered < 0 },
+                  ]
+                : [
+                    { label: 'Agreed', value: inr(s?.committed ?? 0) },
+                    { label: 'Offered', value: inr(offered) },
+                  ]),
+              { label: 'Paid', value: inr(s?.paid_amount ?? 0) },
             ]}
           />
           <h2 className={styles.briefTitle}>Briefs</h2>
@@ -214,34 +234,41 @@ export default async function CampaignPage({ params, searchParams }: { params: P
                 header: 'Brief',
                 cell: ({ b }) => (
                   <>
-                    <Link className={styles.name} href={`${base}?tab=briefs#brief-${b.brief.id}`}>
+                    <Link className={styles.name} href={briefHref(b.brief.id)}>
                       {b.brief.title}
                     </Link>
-                    <span className={styles.meta}>{[workText(briefWork(b.brief)) + ' per creator', b.brief.deadline ? `due ${formatDate(b.brief.deadline)}` : null, b.brief.open_for_applications ? 'open to apply' : null].filter(Boolean).join(' · ')}</span>
+                    <span className={styles.meta}>{[workText(briefWork(b.brief)) + ' per creator', b.brief.deadline ? `due ${formatDate(b.brief.deadline)}` : null].filter(Boolean).join(' · ')}</span>
                   </>
                 ),
               },
-              { header: 'Creators', cell: ({ b }) => (b.brief.creators_needed ? `${b.agreed} of ${b.brief.creators_needed} agreed` : b.agreed ? `${b.agreed} agreed` : 'None yet') },
+              {
+                header: 'Creators',
+                cell: ({ b }) => (
+                  <>
+                    <SlotMeter slots={b.slots} />
+                    <span className={styles.meta}>{slotsText(b.slots)}</span>
+                  </>
+                ),
+              },
+              { header: 'Applicants', cell: ({ b }) => (b.applicants.length ? String(b.applicants.length) : b.brief.open_for_applications ? 'None yet' : 'Closed') },
               { header: 'Agreed', cell: ({ b }) => <span className={styles.money}>{inr(b.committed)}</span> },
               {
-                header: 'Offers',
+                header: 'Action',
                 cell: ({ b }) => {
                   const asked = b.deals.filter((d) => d.state === 'countered').length;
-                  const out = b.deals.filter((d) => d.state === 'offered').length;
-                  return asked ? <StatusPill status="countered" tone="warning" label={`${asked} to answer`} /> : out ? `${out} waiting` : 'None';
+                  if (b.brief.review_status !== 'approved') return b.brief.review_status === 'declined' ? 'Declined' : <Button href={briefHref(b.brief.id)} size="small">Review request</Button>;
+                  if (b.unfinished) return <Button href={addCreatorsPath(c.id, b.brief.id)} size="small">Add creators</Button>;
+                  return (
+                    <Button href={briefHref(b.brief.id)} size="small" variant={asked ? 'primary' : 'secondary'}>
+                      {asked ? `Answer ${asked}` : 'Open'}
+                    </Button>
+                  );
                 },
               },
             ]}
           />
         </>
       )}
-
-      {tab === 'briefs' &&
-        (briefs.length ? (
-          briefs.map((b) => <BriefDeals key={b.brief.id} view={b} roster={roster} briefHref={briefHref(b.brief.id)} campaignLive={live} />)
-        ) : (
-          <p className={styles.notice}>No briefs yet.</p>
-        ))}
 
       {tab === 'creators' && (
         <DataTable<PersonView & { id: string }>
@@ -269,9 +296,24 @@ export default async function CampaignPage({ params, searchParams }: { params: P
                   </span>
                 )),
             },
-            { header: 'Agreement', cell: (p) => (p.agreement?.signed_at ? <StatusPill status="approved" label="Signed" /> : p.total ? <StatusPill status="pending" label="Not signed" /> : 'None') },
-            { header: 'Deliverables', cell: (p) => (p.videos ? `${p.approved} of ${p.videos} approved` : 'None') },
-            { header: 'Total', cell: (p) => (p.total ? <span className={styles.money}>{inr(p.total)}</span> : <span className={styles.meta}>Not agreed</span>) },
+            { header: 'Agreement', cell: (p) => (p.dropped ? <StatusPill status="rejected" label="Dropped" /> : p.agreement?.signed_at ? <StatusPill status="approved" label="Signed" /> : p.total ? <StatusPill status="pending" label="Not signed" /> : 'None') },
+            { header: 'Deliverables', cell: (p) => (p.dropped ? 'None' : p.videos ? `${p.approved} of ${p.videos} approved` : 'None') },
+            {
+              header: 'Total',
+              cell: (p) =>
+                p.dropped ? <span className={styles.meta}>{p.dropped.amount ? `${inr(p.dropped.amount)} owed` : 'Nothing owed'}</span> : p.total ? <span className={styles.money}>{inr(p.total)}</span> : <span className={styles.meta}>Not agreed</span>,
+            },
+            ...(owner && (c.status === 'live' || c.status === 'paused')
+              ? [
+                  {
+                    header: 'Action',
+                    cell: (p: PersonView) =>
+                      !p.dropped && p.total > 0 && !(p.invoice && ['sent', 'approved', 'paid'].includes(p.invoice.status)) ? (
+                        <DropCreator campaignId={c.id} creatorId={p.creator.id} name={p.creator.name} total={inr(p.total)} />
+                      ) : null,
+                  },
+                ]
+              : []),
           ]}
         />
       )}
@@ -282,16 +324,18 @@ export default async function CampaignPage({ params, searchParams }: { params: P
         <>
           <DataTable<PersonView & { id: string }>
             caption="Payments for this campaign"
-            rows={people.filter((p) => p.total > 0).map((p) => ({ ...p, id: p.creator.id }))}
+            rows={people.filter((p) => p.total > 0 || (p.dropped && p.dropped.amount > 0)).map((p) => ({ ...p, id: p.creator.id }))}
             empty={<p className={styles.empty}>No payments yet.</p>}
             columns={[
               { header: 'Creator', cell: (p) => <span className={styles.name}>{p.creator.name}</span> },
-              { header: 'For', cell: (p) => p.lines.filter((l) => l.state === 'accepted').map((l) => <span key={l.briefId} className={styles.meta}>{`${workText(l.work)}, ${l.title}`}</span>) },
-              { header: 'Amount', cell: (p) => <span className={styles.money}>{inr(p.invoice?.total ?? p.total)}</span> },
+              { header: 'For', cell: (p) => p.dropped ? <span className={styles.meta}>Dropped, settlement</span> : p.lines.filter((l) => l.state === 'accepted').map((l) => <span key={l.briefId} className={styles.meta}>{`${workText(l.work)}, ${l.title}`}</span>) },
+              { header: 'Amount', cell: (p) => <span className={styles.money}>{inr(p.dropped ? p.dropped.amount : (p.invoice?.total ?? p.total))}</span> },
               {
                 header: 'Status',
                 cell: (p) =>
-                  p.payment ? (
+                  p.dropped ? (
+                    p.dropped.paidOn ? <StatusPill status="approved" label={`Paid ${formatDate(p.dropped.paidOn)}`} /> : <StatusPill status="pending" tone="warning" label="To pay" />
+                  ) : p.payment ? (
                     <StatusPill status="approved" label={`Paid ${formatDate(p.payment.paid_on)}`} />
                   ) : p.invoice?.status === 'sent' ? (
                     <StatusPill status="pending" tone="warning" label={`Invoice ${p.invoice.number} to check`} />
@@ -306,7 +350,9 @@ export default async function CampaignPage({ params, searchParams }: { params: P
               {
                 header: '',
                 cell: (p) =>
-                  p.invoice?.status === 'sent' ? (
+                  p.dropped ? (
+                    p.dropped.paidOn ? null : <SettlementPanel campaignId={c.id} creatorId={p.creator.id} name={p.creator.name} amount={inr(p.dropped.amount)} />
+                  ) : p.invoice?.status === 'sent' ? (
                     <PayPanel
                       invoiceId={p.invoice.id}
                       label="Check and pay"

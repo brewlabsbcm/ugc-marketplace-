@@ -18,13 +18,14 @@ export interface CampaignFormValues {
   ownerEmail: string;
   startsOn: string;
   dueOn: string;
+  budget: string;
 }
 
 /**
  * New campaign, or editing one: the brand, a name, who at BCN runs it and the
- * deadline. Every brief in it is due on or before that deadline. There is no
- * budget: every creator is paid their own deal. Briefs are added on the
- * campaign's own page afterwards.
+ * deadline. Every brief in it is due on or before that deadline. The budget
+ * is BCN's own, for creators across the whole campaign, and optional. Briefs
+ * are added on the campaign's own page afterwards.
  */
 export default function CampaignForm({
   brands,
@@ -48,6 +49,7 @@ export default function CampaignForm({
     ownerEmail: initial?.ownerEmail ?? sessionEmail,
     startsOn: initial?.startsOn ?? '',
     dueOn: initial?.dueOn ?? '',
+    budget: initial?.budget ?? '',
   });
   const set = (k: keyof CampaignFormValues) => (e: { target: { value: string } }) => setV((cur) => ({ ...cur, [k]: e.target.value }));
 
@@ -94,6 +96,9 @@ export default function CampaignForm({
       <div className={styles.fieldRow}>
         <SelectField label="Run by" value={v.ownerEmail} onChange={set('ownerEmail')} disabled={isPending} options={staff.map((s) => ({ value: s.email, label: s.name }))} />
         <FormField label="Deadline" type="date" min={v.startsOn > todayIST() ? v.startsOn : todayIST()} value={v.dueOn} onChange={set('dueOn')} disabled={isPending} />
+      </div>
+      <div className={styles.fieldRow}>
+        <FormField label="Creator budget (₹, optional)" inputMode="numeric" value={v.budget} onChange={set('budget')} disabled={isPending} placeholder="e.g. 1,20,000" />
       </div>
       {error && (
         <p role="alert" className={styles.error}>

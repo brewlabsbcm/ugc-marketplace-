@@ -100,6 +100,12 @@ export function isPathForRole(path: string, role: AccountRole): boolean {
   return path.startsWith(prefix);
 }
 
+/** A brief's creators step, in admin. */
+export const addCreatorsPath = (campaignId: string, briefId: string) => `${ROUTES.admin.campaigns}/${campaignId}/briefs/${briefId}/creators`;
+
+/** A brief's own page, in admin. */
+export const adminBriefPath = (brandId: string, briefId: string) => `${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`;
+
 /** A brand's campaign page. */
 export const brandCampaignPath = (campaignId: string) => `/brand/campaigns/${campaignId}`;
 

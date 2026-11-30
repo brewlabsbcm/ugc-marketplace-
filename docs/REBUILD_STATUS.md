@@ -3,10 +3,11 @@
 The build of the two signed-off prototypes (`prototype-admin`, `prototype-creator`, 14 November 2026). Order: database, admin, creator, emails and toasts, then the brand portal. Each step keeps the live app working.
 
 ## Before anything ships (30 Nov)
-- [ ] Run `0061_pay_follows_the_deal.sql` if it has not run, then `0062_rules_dates_and_statics.sql`, in the Supabase SQL editor, before deploying. Both are safe to run twice.
+- [x] `0061_pay_follows_the_deal.sql` and `0062_rules_dates_and_statics.sql` are on the live database (Dhruv, 30 Nov). Don't run 0062 again after 0063.
+- [ ] Run `0063_slots_and_drops.sql`. Until it runs the app works, but slots are only held on screen, dropping a creator says it needs 0063, and a script for the whole brief can't be saved.
 - [ ] Run the read-only checks at the end of 0062 and fix any rows they return.
 - [ ] Click through offer, accept, submit, approve, invoice and pay with the [TEST] accounts, once with videos only and once with statics.
-- [ ] Decide the open questions in `prototype-journey` (Rules and decisions).
+- [x] Open questions in `prototype-journey` decided (30 Nov): all as recommended, and built.
 
 ## Before anything ships (16 Nov)
 - [ ] Run `0061_pay_follows_the_deal.sql` (safe to run twice). Until it runs, the older brief screens and a creator's own My work card still say the pay is not set.

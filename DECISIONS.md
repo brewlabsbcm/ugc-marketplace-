@@ -844,5 +844,12 @@ Signed off by Dhruv from the admin and creator prototypes (`prototype-admin`, `p
 - BCN can decline a brand's request, with a reason. Cancelling a requested campaign answers its request. A request is reviewed on the brief, not made live past it.
 - `/admin/finance` redirects to Payments. It was a second payments page with its own sums.
 - Pages don't explain themselves: subtitles that described the page are removed.
-- The brief journey rework (brief, then creators, with slots) is a prototype only: `prototype-journey`. Nothing of it is in the app.
 
+## 2026-11-30: Brief journey, slots, dropping a creator
+- A brief has two steps: the brief, then its creators (`/admin/campaigns/[id]/briefs/[briefId]/creators`). Saving the first opens the second. Left half way, the campaign shows Continue. The side-panel picker is gone.
+- Slots (migration 0063, `lib/slots.ts`): one per creator the brief asks for. An agreed creator, an open offer or a profile with the brand holds one. Any number can apply; an offer needs a free slot. The last one agreed closes applications. Waiting applicants stay until BCN closes the brief. Briefs with no number have no limit.
+- Offers and applicants live on the brief's own page, not the campaign's. The campaign lists its briefs with their slots; its Briefs tab is gone.
+- One optional budget per campaign, for creators, seen only by BCN (`campaign_finance.creator_budget`): budget, agreed, offered, left. Going over warns, it does not block. Rows copied from a brand's old max budget are ignored.
+- Owners can drop a creator who agreed, recording what is owed (zero included) and why. They can't send work or invoice; an amount above zero must be marked paid before the campaign can close.
+- A script link on the brief is shared with each creator when their agreement is accepted, unless they already have one.
+- A brief BCN creates must say how many creators and what each makes.

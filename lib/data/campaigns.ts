@@ -2,11 +2,11 @@ import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
 import { paidWork, workTotal, type PaidWork } from '@/lib/pieces';
+import { countSlots, type Slots } from '@/lib/slots';
 import type {
   Brief,
   Campaign,
   CampaignCreator,
-  CampaignFinance,
   CampaignStats,
   CampaignStatus,
   Deal,
@@ -140,6 +140,8 @@ export interface DealView {
   work: PaidWork;
   /** How many pieces that is, and how many are approved. */
   pieces: number;
+  /** BCN dropped them from the campaign (migration 0063): no slot, no pay from this deal. */
+  dropped: boolean;
   total: number;
   approvedVideos: number;
   /** The offer waiting for an answer, if any (the latest one with no outcome). */
@@ -185,8 +187,11 @@ export interface BriefView {
   shortlisted: CreatorCard[];
   /** Applied through Find work and still waiting on BCN. */
   applicants: Applicant[];
-  /** Creators who have agreed to work on it (the slots filled). */
+  /** Creators who have agreed to work on it. */
   agreed: number;
+  slots: Slots;
+  /** Accepted, on a live campaign, and nobody asked, offered or invited to apply yet: the next step is adding creators. */
+  unfinished: boolean;
   placed: number;
   committed: number;
 }
@@ -198,6 +203,8 @@ export interface PersonView {
   videos: number;
   approved: number;
   agreement: CampaignCreator | null;
+  /** Dropped by BCN, with what is owed and whether it is paid. */
+  dropped: { at: string; amount: number; reason: string | null; paidOn: string | null; reference: string | null } | null;
   invoice: Invoice | null;
   payment: Payment | null;
 }
@@ -205,7 +212,10 @@ export interface PersonView {
 export interface CampaignDetail {
   campaign: Campaign;
   brand: { id: string; name: string };
-  finance: CampaignFinance | null;
+  /** BCN's budget for creators on this campaign, when it has set one. */
+  budget: number | null;
+  /** Out in offers still waiting for an answer. */
+  offered: number;
   stats: CampaignStats | null;
   blockers: { open_offers: number; unpaid_creators: number; unapproved_videos: number };
   briefs: BriefView[];
@@ -293,6 +303,7 @@ export async function getCampaign(id: string): Promise<{ detail: CampaignDetail 
   const price = new Map((pricing ?? []).map((p) => [p.brief_id, p]));
   const unknown = (cid: string): CreatorCard => ({ id: cid, name: 'Unknown creator', city: null, instagram: null, followers: null });
 
+  const droppedRow = new Map((agreements ?? []).filter((a) => a.dropped_at).map((a) => [a.creator_id, a]));
   const briefViews: BriefView[] = briefs.map((b) => {
     const dealsHere = dealRows
       .filter((d) => d.brief_id === b.id)
@@ -306,6 +317,7 @@ export async function getCampaign(id: string): Promise<{ detail: CampaignDetail 
           creator: cards.get(deal.creator_id) ?? unknown(deal.creator_id),
           work,
           pieces: work.videos + work.statics,
+          dropped: droppedRow.has(deal.creator_id),
           total: workTotal(work),
           approvedVideos: approvedCount.get(k) ?? 0,
           open: [...history].reverse().find((o) => o.outcome === null) ?? null,
@@ -314,7 +326,8 @@ export async function getCampaign(id: string): Promise<{ detail: CampaignDetail 
       });
     const withDeal = new Set(dealsHere.map((d) => d.deal.creator_id));
     const liveDeal = new Set(dealsHere.filter((d) => ['offered', 'countered', 'accepted'].includes(d.state)).map((d) => d.deal.creator_id));
-    const accepted = dealsHere.filter((d) => d.state === 'accepted');
+    const accepted = dealsHere.filter((d) => d.state === 'accepted' && !d.dropped);
+    const openOffers = dealsHere.filter((d) => (d.state === 'offered' || d.state === 'countered') && !d.dropped);
     const seenReview = new Set<string>();
     const reviews: BrandReview[] = [];
     for (const r of creatorReviews ?? []) {
@@ -323,16 +336,21 @@ export async function getCampaign(id: string): Promise<{ detail: CampaignDetail 
       if (liveDeal.has(r.creator_id)) continue;
       reviews.push({ creator: cards.get(r.creator_id) ?? unknown(r.creator_id), status: r.status, details: r.details, brandNote: r.brand_note, sentAt: r.created_at, respondedAt: r.responded_at });
     }
+    const applicants = applicationRows
+      .filter((a) => a.brief_id === b.id && !liveDeal.has(a.creator_id))
+      .map((a) => ({ applicationId: a.id, creator: cards.get(a.creator_id) ?? unknown(a.creator_id), suggestedFee: a.suggested_fee ?? null, feeReason: a.fee_reason ?? null, message: a.message, appliedAt: a.applied_at }));
+    // A profile the brand is looking at, or has approved, holds a slot until it's offered. Not once there has been a deal.
+    const withBrand = reviews.filter((r) => r.status !== 'changes_requested' && !withDeal.has(r.creator.id)).length;
     return {
       brief: b,
       budget: price.get(b.id)?.creator_pay ?? null,
       negotiable: price.get(b.id)?.negotiable ?? true,
       deals: dealsHere,
       reviews,
-      applicants: applicationRows
-        .filter((a) => a.brief_id === b.id && !liveDeal.has(a.creator_id))
-        .map((a) => ({ applicationId: a.id, creator: cards.get(a.creator_id) ?? unknown(a.creator_id), suggestedFee: a.suggested_fee ?? null, feeReason: a.fee_reason ?? null, message: a.message, appliedAt: a.applied_at })),
+      applicants,
       agreed: accepted.length,
+      slots: countSlots(b.creators_needed, { agreed: accepted.length, offered: openOffers.length, withBrand }),
+      unfinished: campaign.status === 'live' && b.review_status === 'approved' && !b.open_for_applications && dealsHere.length === 0 && reviews.length === 0 && applicants.length === 0,
       shortlisted: (onBriefs ?? [])
         .filter((r) => r.brief_id === b.id && r.decision !== 'rejected' && !withDeal.has(r.creator_id))
         .map((r) => cards.get(r.creator_id) ?? unknown(r.creator_id)),
@@ -353,11 +371,15 @@ export async function getCampaign(id: string): Promise<{ detail: CampaignDetail 
         videos: 0,
         approved: 0,
         agreement: (agreements ?? []).find((a) => a.creator_id === d.creator.id) ?? null,
+        dropped: (() => {
+          const r = droppedRow.get(d.creator.id);
+          return r ? { at: r.dropped_at!, amount: r.settlement_amount ?? 0, reason: r.drop_reason ?? null, paidOn: r.settlement_paid_on ?? null, reference: r.settlement_reference ?? null } : null;
+        })(),
         invoice: (invoices ?? []).find((i) => i.creator_id === d.creator.id && i.status !== 'returned') ?? (invoices ?? []).find((i) => i.creator_id === d.creator.id) ?? null,
         payment: null,
       };
       p.lines.push({ briefId: bv.brief.id, title: bv.brief.title, state: d.state, work: d.work, approved: Math.min(d.approvedVideos, d.pieces) });
-      if (d.state === 'accepted') {
+      if (d.state === 'accepted' && !d.dropped) {
         p.total += d.total;
         p.videos += d.pieces;
         p.approved += Math.min(d.approvedVideos, d.pieces);
@@ -371,7 +393,9 @@ export async function getCampaign(id: string): Promise<{ detail: CampaignDetail 
     detail: {
       campaign,
       brand: brand ?? { id: campaign.brand_id, name: 'Unknown brand' },
-      finance: finance ?? null,
+      // Rows copied from a brand's old max budget (0057) were never BCN's own number.
+      budget: finance && finance.updated_by !== 'migration 0057' ? finance.creator_budget : null,
+      offered: briefViews.reduce((s, b) => s + b.deals.filter((d) => (d.state === 'offered' || d.state === 'countered') && !d.dropped).reduce((x, d) => x + d.total, 0), 0),
       stats: statsMap.get(id) ?? null,
       blockers: (blockerRows as CampaignDetail['blockers'][] | null)?.[0] ?? { open_offers: 0, unpaid_creators: 0, unapproved_videos: 0 },
       briefs: briefViews,
@@ -387,17 +411,24 @@ export async function getBrandOptions(): Promise<{ id: string; name: string }[]>
   return data ?? [];
 }
 
+export interface RosterCreator extends CreatorCard {
+  rateBand: string | null;
+  category: string | null;
+  /** No login, no one to answer an offer: invite them first. */
+  hasLogin: boolean;
+}
+
 /** Approved creators for the offer picker: who, where, Instagram, usual fee. */
-export async function getRosterLite(): Promise<(CreatorCard & { rateBand: string | null; category: string | null })[]> {
+export async function getRosterLite(): Promise<RosterCreator[]> {
   const admin = createAdminClient();
-  const { data } = await admin.from('creators').select('id, full_name, city, rate_band, category_id').eq('status', 'approved').is('left_at', null).order('full_name').limit(1000);
+  const { data } = await admin.from('creators').select('id, full_name, city, rate_band, category_id, auth_user_id, email').eq('status', 'approved').is('left_at', null).order('full_name').limit(1000);
   const rows = data ?? [];
   const [cards, { data: cats }] = await Promise.all([
     getCreatorCards(rows.map((r) => r.id)),
     admin.from('categories').select('id, label'),
   ]);
   const catLabel = new Map((cats ?? []).map((c) => [c.id, c.label]));
-  return rows.map((r) => ({ ...(cards.get(r.id) ?? { id: r.id, name: r.full_name, city: r.city, instagram: null, followers: null }), rateBand: r.rate_band, category: r.category_id ? (catLabel.get(r.category_id) ?? null) : null }));
+  return rows.map((r) => ({ ...(cards.get(r.id) ?? { id: r.id, name: r.full_name, city: r.city, instagram: null, followers: null }), rateBand: r.rate_band, category: r.category_id ? (catLabel.get(r.category_id) ?? null) : null, hasLogin: Boolean(r.auth_user_id && r.email) }));
 }
 
 /** A type, not an interface: it is stored as JSON. `videos` and `fee_per_video` are the line's quantity and rate, statics too. */

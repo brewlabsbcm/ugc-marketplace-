@@ -43,7 +43,7 @@ export default async function CreatorCampaignsPage() {
                 <div className={styles.title}>{c.campaignName}</div>
                 <p className={styles.meta}>
                   {c.lines.length} brief{c.lines.length === 1 ? '' : 's'} · {inr(c.total)} ·{' '}
-                  <StatusPill status={c.payment ? 'approved' : 'pending'} tone={c.payment ? 'success' : approved >= videos ? 'info' : 'neutral'} label={c.payment ? 'Paid' : c.invoice && c.invoice.status !== 'returned' ? 'Invoice sent' : c.canInvoice ? 'Ready to invoice' : `${approved} of ${videos} approved`} />
+                  <StatusPill status={c.payment ? 'approved' : 'pending'} tone={c.payment ? 'success' : approved >= videos ? 'info' : 'neutral'} label={c.ended ? 'Ended' : c.payment ? 'Paid' : c.invoice && c.invoice.status !== 'returned' ? 'Invoice sent' : c.canInvoice ? 'Ready to invoice' : `${approved} of ${videos} approved`} />
                 </p>
               </Link>
             );

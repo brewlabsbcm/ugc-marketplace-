@@ -20,7 +20,7 @@ export default async function NewCampaignPage({ searchParams: sp }: { searchPara
     >
       <CampaignForm
         brands={brands}
-        staff={staff.map((s) => ({ email: s.email, name: s.name }))}
+        staff={staff.filter((s) => s.status !== 'deactivated').map((s) => ({ email: s.email, name: s.name }))}
         sessionEmail={session.email}
         initial={{ brandId: brands.some((b) => b.id === params.brand) ? params.brand : '' }}
       />

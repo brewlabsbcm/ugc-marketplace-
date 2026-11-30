@@ -35,7 +35,12 @@ export default async function CreatorCampaignPage({ params }: { params: Promise<
   return (
     <CreatorShell pageTitle={c.campaignName} pageSub={`${c.brandName} · ${inr(c.total)}`} back={{ href: ROUTES.creator.briefs, label: 'My work' }}>
       <div className={styles.list}>
-        {c.campaignStatus === 'paused' && (
+        {c.ended && (
+          <p className={styles.card}>
+            <b>Your work on this campaign has ended.</b> {c.ended.amount > 0 ? (c.ended.paidOn ? `${inr(c.ended.amount)} paid ${formatDate(c.ended.paidOn)}${c.ended.reference ? `, UTR ${c.ended.reference}` : ''}.` : `BCN will pay you ${inr(c.ended.amount)}. No invoice needed.`) : ''}
+          </p>
+        )}
+        {c.campaignStatus === 'paused' && !c.ended && (
           <p className={styles.card}>
             <b>On hold.</b> BCN has paused this campaign and will email you when it resumes.
           </p>
@@ -45,6 +50,8 @@ export default async function CreatorCampaignPage({ params }: { params: Promise<
             <b>Cancelled.</b> BCN closed this campaign.
           </p>
         )}
+        {!c.ended && (
+        <>
         <ol className={styles.stages}>
           {steps.map((s, i) => (
             <li key={s} className={i < stage ? styles.done : i === stage ? styles.now : undefined}>
@@ -93,6 +100,8 @@ export default async function CreatorCampaignPage({ params }: { params: Promise<
             </Button>
           </div>
         </article>
+        </>
+        )}
       </div>
     </CreatorShell>
   );

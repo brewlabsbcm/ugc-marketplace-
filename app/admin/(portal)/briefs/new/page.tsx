@@ -5,6 +5,7 @@ import { requireAdmin } from '@/lib/admin/guard';
 import { getBrands } from '@/lib/data/brand';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ROUTES } from '@/lib/routes';
+import styles from '@/components/admin/campaigns/campaigns.module.css';
 
 export const metadata = { title: 'New brief · blackcoffee network' };
 
@@ -29,6 +30,12 @@ export default async function NewBriefPage({ searchParams: searchParamsPromise }
       pageSub={campaign?.name}
       back={campaign ? { href: `${ROUTES.admin.campaigns}/${campaign.id}`, label: campaign.name } : undefined}
     >
+      {campaign && (
+        <nav className={styles.stepTabs} aria-label="Steps">
+          <span aria-current="step">Brief</span>
+          <span>Creators</span>
+        </nav>
+      )}
       <AdminNewBrief brands={brands.map((b) => ({ id: b.id, name: b.name }))} initialBrandId={initialBrandId} campaignId={campaign?.id} campaignDue={campaign?.due_on} />
     </AdminShell>
   );

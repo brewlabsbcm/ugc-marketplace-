@@ -18,6 +18,7 @@ import {
 } from '@/lib/emails/creator';
 import { checkAgreementFile, storeAgreementFile } from '@/lib/agreements';
 import { setAutoDueDate } from '@/lib/data/autoDue';
+import { shareBriefScript } from '@/lib/data/scripts';
 import { formatDate } from '@/lib/utils';
 import { isHttpUrl } from '@/lib/safeUrl';
 import { ROUTES } from '@/lib/routes';
@@ -195,11 +196,12 @@ export async function acceptSignedAgreement(
     .select('brief_id');
   if (error || !data?.length) return { ok: false, message: 'Could not accept the signed agreement.' };
   await finalizeIfNeeded(admin, briefId, creatorId);
+  const scripted = await shareBriefScript(briefId, creatorId, session.email);
 
   revalidateBrief(brandId, briefId);
   revalidatePath(ROUTES.creator.briefs);
   await logStep(createAdminClient(), briefId, creatorId, session.email, (n) => `Accepted ${n}'s signed agreement`);
-  return { ok: true, message: 'Signed agreement accepted.' };
+  return { ok: true, message: scripted ? 'Agreement accepted and the script shared.' : 'Agreement accepted.' };
 }
 
 /** Sends the signed copy back with a note (wrong page, unsigned, unreadable)
@@ -249,6 +251,7 @@ export async function receiveMou(briefId: string, creatorId: string, brandId: st
   if (error) return failed('journey', 'Could not record the agreement as signed.', error);
   if (!received?.length) return { ok: false, message: 'They haven’t agreed to this brief yet, or their agreement is already signed.' };
   await finalizeIfNeeded(admin, briefId, creatorId);
+  await shareBriefScript(briefId, creatorId, session.email);
   revalidateBrief(brandId, briefId);
   await logStep(createAdminClient(), briefId, creatorId, session.email, (n) => `Marked ${n}'s agreement as signed`);
   return { ok: true, message: 'Agreement recorded as signed.' };

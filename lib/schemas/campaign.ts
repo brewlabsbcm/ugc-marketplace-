@@ -33,6 +33,8 @@ export const campaignSchema = z
   ownerEmail: z.string().trim().email('Pick who at BCN runs it.').optional().or(z.literal('').transform(() => undefined)),
   startsOn: isoDate,
   dueOn: isoDate,
+  /** BCN only: what it can spend on creators across the campaign. Left blank, there is none. */
+  budget: z.union([z.literal('').transform(() => null), z.null(), z.undefined().transform(() => null), rupees('The budget', 1, 'The budget must be more than zero.')]),
   })
   .refine((v) => !v.startsOn || !v.dueOn || v.dueOn >= v.startsOn, { message: 'Videos can’t be due before the campaign starts.', path: ['dueOn'] });
 export type CampaignInput = z.input<typeof campaignSchema>;
@@ -113,6 +115,21 @@ export const paymentSchema = z.object({
     .min(4, 'Enter the UTR from the bank.')
     .max(64)
     .regex(/^[A-Za-z0-9 -]+$/, 'A UTR is letters and numbers.'),
+});
+
+export const dropCreatorSchema = z.object({
+  campaignId: z.string().uuid(),
+  creatorId: z.string().uuid(),
+  amount: rupees('The amount owed'),
+  reason: z.string().trim().min(5, 'Say why, for the record.').max(500, 'Keep the reason under 500 characters.'),
+});
+export type DropCreatorInput = z.input<typeof dropCreatorSchema>;
+
+export const settlementSchema = z.object({
+  campaignId: z.string().uuid(),
+  creatorId: z.string().uuid(),
+  paidOn: paymentSchema.shape.paidOn,
+  reference: paymentSchema.shape.reference,
 });
 
 /** "50,000" or "₹50,000" to 50000; null when empty or not a number. */

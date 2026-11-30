@@ -258,6 +258,8 @@ export interface Database {
           creators_needed: number | null;
           videos_needed: number | null;
           statics_needed: number | null;
+          /** Migration 0063; missing before it. */
+          script_link?: string | null;
           max_budget: number | null;
           owner_email: string | null;
           returned_at: string | null;
@@ -289,6 +291,7 @@ export interface Database {
           creators_needed?: number | null;
           videos_needed?: number | null;
           statics_needed?: number | null;
+          script_link?: string | null;
           max_budget?: number | null;
           owner_email?: string | null;
           returned_at?: string | null;
@@ -321,6 +324,7 @@ export interface Database {
           creators_needed?: number | null;
           videos_needed?: number | null;
           statics_needed?: number | null;
+          script_link?: string | null;
           max_budget?: number | null;
           owner_email?: string | null;
           returned_at?: string | null;
@@ -1249,6 +1253,11 @@ export interface Database {
           signed_feedback: string | null;
           dropped_at: string | null;
           settlement_amount: number | null;
+          /** Migration 0063; missing before it. */
+          dropped_by?: string | null;
+          drop_reason?: string | null;
+          settlement_paid_on?: string | null;
+          settlement_reference?: string | null;
           created_at: string;
         };
         Insert: {
@@ -1271,6 +1280,8 @@ export interface Database {
           signed_feedback?: string | null;
           dropped_at?: string | null;
           settlement_amount?: number | null;
+          settlement_paid_on?: string | null;
+          settlement_reference?: string | null;
         };
         Relationships: [];
       };
@@ -1370,6 +1381,8 @@ export interface Database {
           committed: number;
           creators_paid: number;
           paid_amount: number;
+          /** Out in open offers (migration 0063). */
+          offered?: number;
         };
         Relationships: [];
       };
@@ -1387,6 +1400,8 @@ export interface Database {
         Returns: { allowed: boolean; retry_after_seconds: number }[];
       };
       creator_can_invoice: { Args: { p_campaign: string; p_creator: string }; Returns: boolean };
+      brief_slot_holders: { Args: { p_brief: string }; Returns: { creator_id: string; agreed: boolean }[] };
+      drop_creator: { Args: { p_campaign: string; p_creator: string; p_amount: number; p_reason: string; p_actor: string }; Returns: undefined };
       accept_deal: { Args: { p_brief: string; p_creator: string; p_offer: string; p_withdraw: string | null; p_actor: string }; Returns: undefined };
       campaign_blockers: {
         Args: { p_campaign: string };

@@ -118,7 +118,7 @@ export default async function AdminHomePage() {
                       <StatusPill status={c.status} tone={st.tone} label={st.label} />
                     </span>
                     <span className={styles.meter}>
-                      <span>Videos</span>
+                      <span>Work</span>
                       <span className={styles.bar}>
                         <span style={{ width: pct(s?.videos_approved ?? 0, s?.videos_needed ?? 0) }} />
                       </span>
@@ -193,7 +193,6 @@ export default async function AdminHomePage() {
               </Link>
             ))}
           </div>
-          <p className={styles.footnote}>{INBOX_GROUPS.length} kinds of work feed To do. Each opens where it’s dealt with.</p>
         </aside>
       </div>
     </div>

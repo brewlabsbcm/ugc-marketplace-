@@ -55,7 +55,11 @@ export default async function CreatorInvoicesPage() {
                 {c.lines.map((l) => `${workText(l.work)}, ${l.title}`).join(' · ')} · {inr(c.total)}
               </p>
 
-              {c.payment ? (
+              {c.ended ? (
+                <p className={styles.waiting}>
+                  {c.ended.amount === 0 ? 'Your work on this campaign has ended.' : c.ended.paidOn ? `${inr(c.ended.amount)} paid ${formatDate(c.ended.paidOn)}${c.ended.reference ? ` · UTR ${c.ended.reference}` : ''}` : `BCN will pay you ${inr(c.ended.amount)}. No invoice needed.`}
+                </p>
+              ) : c.payment ? (
                 <p className={styles.waiting}>
                   Paid {formatDate(c.payment.paid_on)}
                   {c.payment.reference ? ` · UTR ${c.payment.reference}` : ''}
@@ -70,7 +74,7 @@ export default async function CreatorInvoicesPage() {
                 </p>
               )}
 
-              {!c.canInvoice && !c.payment && c.invoice?.status !== 'sent' && (
+              {!c.ended && !c.canInvoice && !c.payment && c.invoice?.status !== 'sent' && (
                 <>
                   <div className={styles.eyebrow}>Before you can invoice</div>
                   <ul className={styles.checklist}>

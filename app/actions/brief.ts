@@ -1,10 +1,9 @@
 'use server';
 
 import { failed } from '@/lib/health/events';
-import { httpUrl } from '@/lib/safeUrl';
+import { httpUrl, isHttpUrl } from '@/lib/safeUrl';
 import { briefDateProblem, deadlineProblem } from '@/lib/dates';
-import { dealWork, pieceName, pieceNumbered } from '@/lib/pieces';
-import { campaignHoldMessage } from '@/lib/data/campaigns';
+import { dealWork, pieceName } from '@/lib/pieces';
 import { notifyIfReadyToInvoice } from '@/lib/data/creatorMoney';
 import { ADMIN_SESSION_ENDED } from '@/lib/auth/messages';
 import { z } from 'zod';
@@ -13,11 +12,11 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
 import { getCreatorContact } from '@/lib/data/admin';
 import { queueEmail } from '@/lib/email';
-import { scriptSharedEmail, revisionRequestedEmail, videoApprovedEmail } from '@/lib/emails/creator';
+import { revisionRequestedEmail, videoApprovedEmail } from '@/lib/emails/creator';
+import { shareBriefScript, shareScriptFor } from '@/lib/data/scripts';
 import { brandBriefReviewedEmail, briefMessageToBrandEmail, briefReturnedEmail } from '@/lib/emails/brief';
 import { logBriefEvent } from '@/lib/activity';
 import { isMissingSchema, NEEDS_0042 } from '@/lib/data/schemaGuard';
-import { setAutoDueDate } from '@/lib/data/autoDue';
 import { getStaffMember } from '@/lib/admin/staff';
 import { briefDetailsSchema, briefRequestColumns, briefRequestSchema } from '@/lib/schemas/brief';
 import { checkReferenceFile, storeReferenceFile, MAX_REFERENCE_FILES } from '@/lib/briefReferences';
@@ -28,6 +27,10 @@ export interface BriefActionResult {
   message: string;
 }
 
+/** BCN's script for the whole brief, shared with each creator once they sign (migration 0063). */
+const scriptLinkSchema = z.string().trim().max(1000, 'That link is too long.').refine((v) => v === '' || isHttpUrl(v), 'Script: paste a full link, starting with https://').optional();
+const NEEDS_0063 = 'A script for the whole brief needs migration 0063. Apply it in the Supabase SQL Editor first.';
+
 /** The brief's own fields. Who works on it is chosen from the campaign. */
 const briefInputSchema = z
   .object({
@@ -37,22 +40,23 @@ const briefInputSchema = z
     // policies use (migration 0032).
     targetCategoryIds: z.array(z.string().uuid()).default([]),
   })
-  // How many creators and the content format are the brand's answers; this
-  // form doesn't ask or write them. The counts are what a new offer starts
-  // from: a creator who has agreed owes what their own deal says.
-  .merge(briefDetailsSchema.pick({ deliverables: true, deadline: true, requiredPlatform: true, videosNeeded: true, staticsNeeded: true }));
+  // The counts are what a new offer starts from: a creator who has agreed
+  // owes what their own deal says.
+  .merge(briefDetailsSchema.pick({ deliverables: true, deadline: true, requiredPlatform: true, creatorsNeeded: true, videosNeeded: true, staticsNeeded: true }))
+  .extend({ scriptLink: scriptLinkSchema });
 
 export type BriefFormInput = z.infer<typeof briefInputSchema>;
 
 /** `''`/empty-array reads as "not set". Only the columns admin's form
  *  owns; the brand's own answers are left as they are. */
 function detailColumns(
-  parsed: Pick<BriefFormInput, 'deliverables' | 'deadline' | 'requiredPlatform'> & { videosNeeded?: number | null; staticsNeeded?: number | null }
+  parsed: Pick<BriefFormInput, 'deliverables' | 'deadline' | 'requiredPlatform'> & { creatorsNeeded?: number | null; videosNeeded?: number | null; staticsNeeded?: number | null }
 ) {
   return {
     deliverables: parsed.deliverables || null,
     deadline: parsed.deadline || null,
     required_platform: parsed.requiredPlatform.length > 0 ? parsed.requiredPlatform : null,
+    ...(parsed.creatorsNeeded !== undefined ? { creators_needed: parsed.creatorsNeeded } : {}),
     ...(parsed.videosNeeded !== undefined ? { videos_needed: parsed.videosNeeded } : {}),
     ...(parsed.staticsNeeded !== undefined ? { statics_needed: parsed.staticsNeeded } : {}),
   };
@@ -83,8 +87,11 @@ async function replaceTargetCategories(briefId: string, categoryIds: string[]) {
 }
 
 const newBriefSchema = z
-  .object({ brandId: z.string().uuid('Pick the brand this brief is for.'), campaignId: z.string().uuid().optional() })
-  .merge(briefRequestSchema);
+  .object({ brandId: z.string().uuid('Pick the brand this brief is for.'), campaignId: z.string().uuid().optional(), scriptLink: scriptLinkSchema })
+  .merge(briefRequestSchema)
+  // BCN's own brief goes straight on to creators, so it has to say what it needs.
+  .refine((v) => v.creatorsNeeded !== null, { message: 'Set the number of creators.' })
+  .refine((v) => v.videosNeeded !== null || v.staticsNeeded !== null, { message: 'Set the videos or statics per creator.' });
 
 export type NewBriefInput = z.input<typeof newBriefSchema>;
 
@@ -95,14 +102,14 @@ export type NewBriefInput = z.input<typeof newBriefSchema>;
  * with the brand straight away (`shared_at`, the gate the brand's read
  * policy checks for BCN-made briefs, migration 0014).
  */
-export async function createBrief(input: NewBriefInput): Promise<BriefActionResult & { briefId?: string }> {
+export async function createBrief(input: NewBriefInput): Promise<BriefActionResult & { briefId?: string; campaignId?: string }> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const parsed = newBriefSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
-  const { brandId, campaignId, ...form } = parsed.data;
+  const { brandId, campaignId, scriptLink, ...form } = parsed.data;
   const admin = createAdminClient();
   const { data: campaign } = campaignId ? await admin.from('campaigns').select('brand_id, status, due_on, starts_on').eq('id', campaignId).maybeSingle() : { data: null };
   if (campaignId && !campaign) return { ok: false, message: 'That campaign no longer exists.' };
@@ -120,16 +127,18 @@ export async function createBrief(input: NewBriefInput): Promise<BriefActionResu
       created_by: session.email,
       shared_at: new Date().toISOString(),
       ...briefRequestColumns(form),
+      ...(scriptLink ? { script_link: scriptLink } : {}),
     })
-    .select('id')
+    .select('id, campaign_id')
     .single();
+  if (scriptLink && isMissingSchema(error)) return { ok: false, message: NEEDS_0063 };
   if (error || !data) return { ok: false, message: error?.code === '23514' ? error.message : 'Could not create the brief.' };
   await logBriefEvent({ briefId: data.id, actor: session.email, summary: 'Created this brief for the brand' });
 
   revalidatePath(ROUTES.admin.briefs);
   revalidatePath(`${ROUTES.admin.brands}/${brandId}`);
   if (campaignId) revalidatePath(`${ROUTES.admin.campaigns}/${campaignId}`);
-  return { ok: true, message: 'Created.', briefId: data.id };
+  return { ok: true, message: 'Brief saved. Add creators next.', briefId: data.id, campaignId: data.campaign_id };
 }
 
 /** A reference file (photo or PDF) BCN attaches to a brief, the admin
@@ -274,10 +283,17 @@ export async function updateBrief(
   const admin = createAdminClient();
   const { data: current } = await admin
     .from('briefs')
-    .select('title, origin, review_status, deadline, campaign_id')
+    .select('*')
     .eq('id', briefId)
     .maybeSingle();
   if (!current) return { ok: false, message: 'Brief not found.' };
+  if (current.review_status === 'approved' || intent === 'accept') {
+    // An accepted brief goes on to creators, so it has to say what it needs. Older ones without a number can stay as they are.
+    if (parsed.data.creatorsNeeded === null && (intent === 'accept' || current.creators_needed !== null)) return { ok: false, message: 'Set the number of creators.' };
+    if (parsed.data.videosNeeded === null && parsed.data.staticsNeeded === null && intent === 'accept') return { ok: false, message: 'Set the videos or statics per creator.' };
+  }
+  const scriptLink = parsed.data.scriptLink ?? '';
+  if (scriptLink && !('script_link' in current)) return { ok: false, message: NEEDS_0063 };
   const { data: campaign } = await admin.from('campaigns').select('status, due_on, starts_on').eq('id', current.campaign_id).maybeSingle();
   if (campaign && (campaign.status === 'completed' || campaign.status === 'cancelled')) return { ok: false, message: 'This campaign is closed, so its briefs can’t be edited.' };
   const late = deadlineProblem(parsed.data.deadline, 'Deadline', current.deadline) ?? (parsed.data.deadline === current.deadline ? null : briefDateProblem(parsed.data.deadline, campaign));
@@ -291,6 +307,7 @@ export async function updateBrief(
       title: parsed.data.title,
       message: parsed.data.message,
       ...detailColumns(parsed.data),
+      ...('script_link' in current ? { script_link: scriptLink || null } : {}),
       // Accepting a brand's request also shares it back with them: the
       // brand's read of its creators and their work needs `shared_at`
       // (migration 0014), which a brand's own brief starts without.
@@ -315,6 +332,11 @@ export async function updateBrief(
   }
 
   await logBriefEvent({ briefId, actor: session.email, summary: intent === 'accept' ? 'Accepted the request' : 'Edited the brief' });
+  // A script added later reaches whoever has already signed and has none.
+  if (scriptLink && scriptLink !== current.script_link) {
+    const { data: signed } = await admin.from('brief_creators').select('creator_id').eq('brief_id', briefId).eq('decision', 'accepted').not('mou_received_at', 'is', null);
+    for (const c of signed ?? []) await shareBriefScript(briefId, c.creator_id, session.email);
+  }
 
   revalidatePath(ROUTES.admin.briefs);
   revalidatePath(`${ROUTES.admin.brands}/${brandId}`);
@@ -598,80 +620,4 @@ export async function shareScriptToMany(
   return failed === 0
     ? { ok: true, message: `Script shared with ${done} creator${done === 1 ? '' : 's'}.` }
     : { ok: false, message: `Shared with ${done}, but ${failed} failed. Try those again.` };
-}
-
-async function shareScriptFor(
-  briefId: string,
-  creatorId: string,
-  content: string,
-  actor: string,
-  slot = 1
-): Promise<BriefActionResult> {
-  const admin = createAdminClient();
-  // A script goes to someone working on the brief, on a campaign that is running.
-  const [{ data: link }, { data: where }] = await Promise.all([
-    admin.from('brief_creators').select('decision').eq('brief_id', briefId).eq('creator_id', creatorId).maybeSingle(),
-    admin.from('briefs').select('campaign_id').eq('id', briefId).maybeSingle(),
-  ]);
-  if (link?.decision !== 'accepted') return { ok: false, message: 'They haven’t agreed to this brief yet.' };
-  const held = where?.campaign_id ? await campaignHoldMessage(where.campaign_id) : null;
-  if (held) return { ok: false, message: held };
-  // Every script they have, matched to the slot here rather than in the
-  // query, so this works before migration 0050 adds `slot` (all slot 1).
-  const { data: scripts, error: fetchError } = await admin
-    .from('deliverables')
-    .select('*')
-    .eq('brief_id', briefId)
-    .eq('creator_id', creatorId)
-    .eq('type', 'script');
-  if (fetchError) return failed('brief', 'Could not check the existing script.', fetchError);
-  const existing = (scripts ?? []).find((d) => (d.slot ?? 1) === slot) ?? null;
-  const firstScript = (scripts ?? []).length === 0;
-
-  if (existing) {
-    const { error } = await admin
-      .from('deliverables')
-      .update({ content: content, admin_decided_at: new Date().toISOString() })
-      .eq('id', existing.id);
-    if (error) return failed('brief', 'Could not update the script.', error);
-  } else {
-    const { error } = await admin.from('deliverables').insert({
-      brief_id: briefId,
-      creator_id: creatorId,
-      type: 'script',
-      content: content,
-      status: 'approved',
-      admin_decided_at: new Date().toISOString(),
-      ...(slot > 1 ? { slot } : {}),
-    });
-    if (isMissingSchema(error)) return { ok: false, message: 'A script per video needs migration 0050. Apply it in the Supabase SQL Editor first.' };
-    if (error) return failed('brief', 'Could not share the script.', error);
-  }
-
-  // Only their first script is worth an email; an edit, or a script for
-  // another of their videos, isn't a new "your script is ready" moment.
-  if (firstScript) {
-    const [contact, brief] = await Promise.all([
-      getCreatorContact(admin, creatorId),
-      admin.from('briefs').select('title').eq('id', briefId).maybeSingle(),
-    ]);
-    if (contact?.email) {
-      const { subject, html } = scriptSharedEmail(contact.fullName, brief.data?.title ?? 'your campaign');
-      queueEmail(contact.email, subject, html, { context: { briefId, creatorId } });
-    }
-
-    // No product to wait for: the clock starts with the script, unless BCN
-    // already set a due date (lib/data/autoDue.ts).
-    const { data: needs } = await admin.from('briefs').select('product_needed').eq('id', briefId).maybeSingle();
-    if (needs && !needs.product_needed) await setAutoDueDate(admin, briefId, creatorId, { onlyIfEmpty: true });
-  }
-
-  const names = await creatorNames(admin, [creatorId]);
-  await logBriefEvent({
-    briefId,
-    creatorId,
-    actor,
-    summary: `${existing ? 'Updated' : 'Shared'} the script${slot > 1 ? ` for ${pieceNumbered(slot)}` : ''} for ${names.get(creatorId) ?? 'a creator'}`,
-  });
-  return { ok: true, message: 'Shared.' };
 }

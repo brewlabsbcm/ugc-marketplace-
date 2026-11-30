@@ -85,7 +85,7 @@ export default function CreateBriefForm({
   campaignDue?: string | null;
   onCancel: () => void;
   /** With the brief's id (and, in admin, the brand picked), once saved. */
-  onDone: (briefId?: string, brandId?: string) => void;
+  onDone: (briefId?: string, brandId?: string, campaignId?: string) => void;
   /** In admin: the brands to pick from; with campaignId, the brief goes into that campaign and its brand is fixed. */
   admin?: { brands: { id: string; name: string }[]; initialBrandId?: string; campaignId?: string };
 }) {
@@ -103,6 +103,7 @@ export default function CreateBriefForm({
   const [productDetails, setProductDetails] = useState(existing?.productDetails ?? '');
   const [productUnits, setProductUnits] = useState(num(existing?.productUnits ?? null));
   const [productReturn, setProductReturn] = useState(existing?.productReturn ?? false);
+  const [scriptLink, setScriptLink] = useState('');
   const [links, setLinks] = useState<string[]>(existing?.referenceLinks ?? []);
   const [linkDraft, setLinkDraft] = useState('');
   const [savedFiles, setSavedFiles] = useState(existing?.files ?? []);
@@ -119,7 +120,7 @@ export default function CreateBriefForm({
   const draftValues = {
     brandId, title, message, deliverables, creatorsNeeded, videosNeeded, staticsNeeded,
     contentFormats: Array.from(contentFormats), deadline, requiredPlatforms: Array.from(requiredPlatforms),
-    productNeeded, productDetails, productUnits, productReturn, links,
+    productNeeded, productDetails, productUnits, productReturn, links, scriptLink,
   };
   const clearDraft = useDraft(
     admin ? `admin-brief-new${admin.campaignId ? `-${admin.campaignId}` : ''}` : existing ? `brief-${existing.id}` : 'brand-brief-new',
@@ -142,6 +143,7 @@ export default function CreateBriefForm({
       setProductUnits(d.productUnits ?? '');
       setProductReturn(Boolean(d.productReturn));
       setLinks(d.links ?? []);
+      setScriptLink(d.scriptLink ?? '');
     }
   );
   const dirty = title.trim() !== (existing?.title ?? '') || message.trim() !== (existing?.message ?? '');
@@ -178,7 +180,7 @@ export default function CreateBriefForm({
       let result;
       try {
         result = admin
-          ? await createBrief({ brandId, campaignId: admin.campaignId, ...input() })
+          ? await createBrief({ brandId, campaignId: admin.campaignId, scriptLink, ...input() })
           : existing
             ? await saveBrandBrief(existing.id, input(), send)
             : await submitBriefAsBrand(input(), send, campaignId);
@@ -204,23 +206,10 @@ export default function CreateBriefForm({
           return;
         }
       }
-      toast.success(admin ? 'Brief created' : send ? 'Brief sent to BCN' : 'Draft saved');
-      onDone(result.briefId, brandId || undefined);
+      toast.success(admin ? 'Brief saved' : send ? 'Brief sent to BCN' : 'Draft saved');
+      onDone(result.briefId, brandId || undefined, (result as { campaignId?: string }).campaignId);
     });
   };
-
-  const brandName = admin?.brands.find((b) => b.id === brandId)?.name;
-  const askCreate = () =>
-    !brandId || title.trim().length < 2
-      ? save(true) // shows what's missing without asking
-      : confirm(
-          {
-            title: `Create "${title.trim()}" for ${brandName}?`,
-            message: `${brandName} sees it in their portal. Creators don’t see it until you add them or open it to apply.`,
-            confirmLabel: 'Create brief',
-          },
-          () => save(true)
-        );
 
   const askSend = () =>
     title.trim().length < 2
@@ -271,7 +260,7 @@ export default function CreateBriefForm({
           <span>Update the brief below, then send it to BCN again.</span>
         </div>
       )}
-      {admin && (
+      {admin && !admin.campaignId && (
         <div className={`${styles.selectField} u-mb-4`}>
           <label className={styles.selectLabel} htmlFor="new-brief-brand">
             Brand
@@ -281,7 +270,7 @@ export default function CreateBriefForm({
             className={styles.select}
             value={brandId}
             onChange={(e) => setBrandId(e.target.value)}
-            disabled={isPending || Boolean(admin.campaignId)}
+            disabled={isPending}
           >
             <option value="">Pick the brand</option>
             {admin.brands.map((b) => (
@@ -303,7 +292,7 @@ export default function CreateBriefForm({
       </div>
 
       <label className={styles.filterLabel} htmlFor="new-brief-message">
-        What do you need?
+        {admin ? 'Brief' : 'What do you need?'}
       </label>
       <textarea
         id="new-brief-message"
@@ -426,7 +415,7 @@ export default function CreateBriefForm({
       <fieldset className={styles.formGroup} disabled={isPending}>
         <legend className={styles.formGroupTitle}>References (optional)</legend>
         <p className={`${styles.meta} u-mb-3`}>
-          Ads you like, your product page, a mood board, product photos. Up to {MAX_LINKS} links and {MAX_FILES} files.
+          Ads, product pages, mood boards or photos. Up to {MAX_LINKS} links and {MAX_FILES} files.
         </p>
 
         {links.length > 0 && (
@@ -503,6 +492,12 @@ export default function CreateBriefForm({
         )}
       </fieldset>
 
+      {admin && (
+        <div className="u-mt-4">
+          <FormField label="Script link (optional)" type="url" value={scriptLink} onChange={(e) => setScriptLink(e.target.value)} disabled={isPending} placeholder="Shared with each creator once they sign" />
+        </div>
+      )}
+
       <div className="u-maxw-xs u-mt-4">
         <FormField label="Deadline" type="date" min={todayIST()} max={campaignDue ?? undefined} value={deadline} onChange={(e) => setDeadline(e.target.value)} disabled={isPending} />
         {campaignDue && <p className={`${styles.meta} u-mt-2`}>The campaign is due {formatDate(campaignDue)}.</p>}
@@ -516,8 +511,8 @@ export default function CreateBriefForm({
 
       <div className={`${styles.actions} u-mt-4`}>
         {admin ? (
-          <Button variant="primary" size="small" disabled={isPending} onClick={askCreate}>
-            {isPending ? 'Creating' : 'Create brief'}
+          <Button variant="primary" size="small" disabled={isPending} onClick={() => save(true)}>
+            {isPending ? 'Saving' : 'Save and add creators'}
           </Button>
         ) : isDraft ? (
           <>

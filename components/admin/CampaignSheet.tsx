@@ -117,8 +117,6 @@ export default function CampaignSheet({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [notice, setNotice] = useState<{ ok: boolean; message: string } | null>(null);
 
-  // Creators with no agreed deal yet (offer not sent, or still waiting on an answer) are worked from the campaign page, not here.
-  const waiting = shortlist.filter((s) => s.decision === 'pending').length;
 
   const rows: SheetRow[] = useMemo(
     () =>
@@ -273,18 +271,7 @@ export default function CampaignSheet({
   return (
     <div>
       {confirmDialog}
-      <div className={styles.addBar}>
-        <Button variant="primary" size="small" href={`${campaignHref}?tab=briefs`}>
-          <Plus size={14} aria-hidden="true" /> Add creators
-        </Button>
-        {waiting > 0 && (
-          <span className={styles.muted}>
-            {waiting} {waiting === 1 ? 'creator has' : 'creators have'} not agreed yet.
-          </span>
-        )}
-      </div>
-
-      {rows.length === 0 && <p className={styles.sheetEmpty}>Nobody has agreed to this brief yet.</p>}
+      {rows.length > 0 && <h2 className={styles.sheetHeading}>Working</h2>}
 
       {rows.length > 0 && (
       <>

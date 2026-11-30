@@ -94,6 +94,7 @@ export default function BriefForm({
   brandAsk,
   returned = null,
   campaignDue = null,
+  nextHref,
 }: {
   brandId: string;
   briefId: string;
@@ -105,8 +106,10 @@ export default function BriefForm({
     requiredPlatform?: SocialPlatform[] | null;
     targetCategoryIds?: string[];
     /** What each creator is asked for, the start of every new offer. */
+    creatorsNeeded?: number | null;
     videosNeeded?: number | null;
     staticsNeeded?: number | null;
+    scriptLink?: string | null;
   };
   categories: Category[];
   origin: BriefOrigin;
@@ -120,6 +123,8 @@ export default function BriefForm({
   returned?: { note: string | null; at: string } | null;
   /** The campaign's deadline: the brief can't be due after it. */
   campaignDue?: string | null;
+  /** Where accepting goes next: the creators step. */
+  nextHref?: string;
 }) {
   const router = useRouter();
   const [title, setTitle] = useState(initialValues.title);
@@ -129,6 +134,8 @@ export default function BriefForm({
   const [videosNeeded, setVideosNeeded] = useState(
     initialValues.videosNeeded != null ? String(initialValues.videosNeeded) : ''
   );
+  const [creatorsNeeded, setCreatorsNeeded] = useState(initialValues.creatorsNeeded != null ? String(initialValues.creatorsNeeded) : '');
+  const [scriptLink, setScriptLink] = useState(initialValues.scriptLink ?? '');
   const [staticsNeeded, setStaticsNeeded] = useState(initialValues.staticsNeeded != null ? String(initialValues.staticsNeeded) : '');
   const [requiredPlatforms, setRequiredPlatforms] = useState<Set<SocialPlatform>>(
     new Set(initialValues.requiredPlatform ?? [])
@@ -173,6 +180,8 @@ export default function BriefForm({
       message,
       deliverables,
       deadline,
+      creatorsNeeded: parseWholeNumber(creatorsNeeded),
+      scriptLink,
       videosNeeded: parseWholeNumber(videosNeeded),
       staticsNeeded: parseWholeNumber(staticsNeeded),
       requiredPlatform: Array.from(requiredPlatforms),
@@ -187,6 +196,8 @@ export default function BriefForm({
       if (!result.ok) setError(result.message);
       else {
         setNotice(result.message);
+        if (intent === 'accept' && nextHref) router.push(nextHref);
+        else router.refresh();
       }
     });
   };
@@ -359,6 +370,9 @@ export default function BriefForm({
             />
             {campaignDue && <p className={`${styles.muted} u-mt-2 u-text-sm`}>The campaign is due {formatDate(campaignDue)}.</p>}
             <div className="u-mt-4">
+              <FormField label="Creators" type="number" inputMode="numeric" min={1} value={creatorsNeeded} onChange={(e) => setCreatorsNeeded(e.target.value)} disabled={isPending} />
+            </div>
+            <div className="u-mt-4">
               <FormField
                 label="Videos per creator"
                 type="number"
@@ -384,6 +398,9 @@ export default function BriefForm({
               onChange={(next) => setRequiredPlatforms(new Set(next as SocialPlatform[]))}
               disabled={isPending}
             />
+            <div className="u-mt-4">
+              <FormField label="Script link (optional)" type="url" value={scriptLink} onChange={(e) => setScriptLink(e.target.value)} disabled={isPending} placeholder="Shared with each creator once they sign" />
+            </div>
           </div>
         </div>
       </div>

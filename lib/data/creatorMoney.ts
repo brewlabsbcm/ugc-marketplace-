@@ -99,6 +99,8 @@ export interface MyCampaignMoney {
   invoice: Invoice | null;
   payment: Payment | null;
   canInvoice: boolean;
+  /** BCN ended their work on it (migration 0063): what they are owed, and whether it is paid. */
+  ended: { amount: number; paidOn: string | null; reference: string | null } | null;
   /** A ready-to-send invoice, built from today's details (only when nothing live exists). */
   draft: InvoiceDocumentData | null;
   sent: InvoiceDocumentData | null;
@@ -140,7 +142,7 @@ export async function getMyCampaignMoney(creator: { id: string; full_name: strin
   const [{ data: campaigns }, { data: brands }, { data: agreements }, { data: payments }] = await Promise.all([
     admin.from('campaigns').select('id, name, brand_id, status').in('id', campaignIds),
     admin.from('brands').select('id, name').in('id', [...new Set((briefs ?? []).map((b) => b.brand_id))]),
-    admin.from('campaign_creators').select('campaign_id, signed_at, agreement_sent_at').eq('creator_id', creator.id).in('campaign_id', campaignIds),
+    admin.from('campaign_creators').select('*').eq('creator_id', creator.id).in('campaign_id', campaignIds),
     admin.from('payments').select('*').in('invoice_id', (allInvoices ?? []).map((i) => i.id).concat('00000000-0000-0000-0000-000000000000')),
   ]);
   const readyIds = new Set<string>();
@@ -174,6 +176,8 @@ export async function getMyCampaignMoney(creator: { id: string; full_name: strin
       });
     const total = lines.reduce((s, l) => s + workTotal(l.work), 0);
     const billed = (briefs ?? []).filter((b) => b.campaign_id === cid).flatMap((b) => invoiceLines(deals.find((x) => x.brief_id === b.id)!, b));
+    const row = (agreements ?? []).find((a) => a.campaign_id === cid);
+    const ended = row?.dropped_at ? { amount: row.settlement_amount ?? 0, paidOn: row.settlement_paid_on ?? null, reference: row.settlement_reference ?? null } : null;
     const invoices = (allInvoices ?? []).filter((i) => i.campaign_id === cid);
     const live = invoices.find((i) => i.status !== 'returned') ?? null;
     const latest = live ?? invoices[0] ?? null;
@@ -211,7 +215,8 @@ export async function getMyCampaignMoney(creator: { id: string; full_name: strin
       agreementSent: Boolean((agreements ?? []).find((a) => a.campaign_id === cid)?.agreement_sent_at),
       invoice: latest,
       payment: latest ? ((payments ?? []).find((p) => p.invoice_id === latest.id) ?? null) : null,
-      canInvoice: readyIds.has(cid),
+      canInvoice: readyIds.has(cid) && !ended,
+      ended,
       draft: live ? null : { invoice: draftInvoice, campaignName: c?.name ?? 'Campaign', lines: billed, seller },
       sent: latest && !latest.legacy_file ? toInvoiceDocument(latest, c?.name ?? 'Campaign', (v) => (v ? String(decryptPayoutValue(v)) : null)) : null,
     };
@@ -249,6 +254,8 @@ export async function notifyIfReadyToInvoice(briefId: string, creatorId: string)
       admin.from('invoices').select('id').eq('campaign_id', campaignId).eq('creator_id', creatorId).neq('status', 'void').limit(1),
     ]);
     if (existing?.length) return;
+    const { data: own } = await admin.from('campaign_creators').select('dropped_at').eq('campaign_id', campaignId).eq('creator_id', creatorId).maybeSingle();
+    if (own?.dropped_at) return;
     const ids = (campaignBriefs ?? []).map((b) => b.id);
     const [{ data: deals }, { data: approved }] = await Promise.all([
       admin.from('brief_creator_tracking').select('*').eq('creator_id', creatorId).eq('offer_state', 'accepted').in('brief_id', ids),

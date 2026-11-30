@@ -59,7 +59,8 @@ Every route in the app, as it is on 16 November 2026. Route constants live in [`
     ├── /creators                Applications, ?tab=all for everyone (filters in the address)
     ├── /creators/[id]           One creator's profile and history, /edit
     ├── /campaigns               Campaigns (Live), ?tab=requested|completed|all
-    ├── /campaigns/new, /[id], /[id]/edit   A campaign: ?tab=briefs|creators|videos|payments
+    ├── /campaigns/new, /[id], /[id]/edit   A campaign: ?tab=creators|videos|payments
+    ├── /campaigns/[id]/briefs/[briefId]/creators   A brief's second step: fill its slots
     ├── /videos                  Final videos: brand, campaign, brief, link
     ├── /payments                To pay, ?tab=returned|paid|reports, /export (CSV)
     ├── /brands, /brands/new, /brands/[id]

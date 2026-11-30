@@ -13,8 +13,9 @@ export default async function EditCampaignPage({ params }: { params: Promise<{ i
   const session = await requireAdmin();
   const { id } = await params;
   const admin = createAdminClient();
-  const [{ data: c }, brands, { staff }] = await Promise.all([
+  const [{ data: c }, { data: finance }, brands, { staff }] = await Promise.all([
     admin.from('campaigns').select('*').eq('id', id).maybeSingle(),
+    admin.from('campaign_finance').select('creator_budget, updated_by').eq('campaign_id', id).maybeSingle(),
     getBrandOptions(),
     getStaffList(),
   ]);
@@ -25,7 +26,7 @@ export default async function EditCampaignPage({ params }: { params: Promise<{ i
       <CampaignForm
         campaignId={id}
         brands={brands}
-        staff={staff.map((s) => ({ email: s.email, name: s.name }))}
+        staff={staff.filter((s) => s.status !== 'deactivated').map((s) => ({ email: s.email, name: s.name }))}
         sessionEmail={session.email}
         initial={{
           brandId: c.brand_id,
@@ -33,6 +34,7 @@ export default async function EditCampaignPage({ params }: { params: Promise<{ i
           ownerEmail: c.owner_email ?? '',
           startsOn: c.starts_on ?? '',
           dueOn: c.due_on ?? '',
+          budget: finance?.creator_budget && finance.updated_by !== 'migration 0057' ? finance.creator_budget.toLocaleString('en-IN') : '',
         }}
       />
     </AdminShell>

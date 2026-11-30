@@ -15,6 +15,7 @@ export const PERMISSIONS: { label: string; roles: readonly AdminRole[] }[] = [
   { label: 'Send back invoices and record payments', roles: ['owner', 'team'] },
   { label: 'Lists used in forms', roles: ['owner', 'team'] },
   { label: 'Creator PAN and bank details', roles: ['owner'] },
+  { label: 'Drop a creator from a campaign', roles: ['owner'] },
   { label: 'System health', roles: ['owner'] },
   { label: 'Add admins and change roles', roles: ['owner'] },
 ];

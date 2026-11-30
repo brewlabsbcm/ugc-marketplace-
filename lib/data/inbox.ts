@@ -351,7 +351,7 @@ async function getNewcomerAndMoneyItems(): Promise<InboxItem[]> {
       briefId: b.id,
       brandId: b.brand_id,
       creatorId: d.creator_id,
-      href: `${ROUTES.admin.campaigns}/${b.campaign_id}?tab=briefs#brief-${b.id}`,
+      href: `${ROUTES.admin.brands}/${b.brand_id}/briefs/${b.id}?tab=creators`,
       since: d.updated_at,
       dueAt: d.offer_expires_at ?? undefined,
     });

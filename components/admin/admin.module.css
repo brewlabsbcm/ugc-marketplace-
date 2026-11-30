@@ -2146,3 +2146,9 @@ button.pickAdd:hover {
   text-decoration: underline;
   cursor: pointer;
 }
+
+.sheetHeading {
+  margin: var(--space-5) 0 var(--space-3);
+  font-size: var(--step-0);
+  font-weight: 600;
+}

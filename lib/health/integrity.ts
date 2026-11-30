@@ -33,7 +33,7 @@ export async function probeDataIntegrity(): Promise<HealthCheck[]> {
   const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
   const [campaigns, briefs, links, deals, offers, videos, approvals, invoices, payments, agreements, creators, brands, staff, pricing, offerMail] = await Promise.all([
     all('campaigns', 'id, status, due_on'),
-    all('briefs', 'id, campaign_id, review_status, open_for_applications, deadline'),
+    all('briefs', 'id, campaign_id, review_status, open_for_applications, deadline, creators_needed'),
     all('brief_creators', 'brief_id, creator_id, decision, mou_received_at'),
     all('brief_creator_tracking', '*'),
     all('deal_offers', 'brief_id, creator_id, outcome'),
@@ -41,7 +41,7 @@ export async function probeDataIntegrity(): Promise<HealthCheck[]> {
     all('brief_approvals', 'status, stage_label'),
     all('invoices', 'id, status, total, campaign_id, creator_id, sent_at'),
     all('payments', 'invoice_id, amount'),
-    all('campaign_creators', 'campaign_id, creator_id'),
+    all('campaign_creators', '*'),
     all('creators', 'id, email, status, auth_user_id'),
     all('brands', 'contact_email'),
     all('staff_accounts', 'email'),
@@ -57,7 +57,9 @@ export async function probeDataIntegrity(): Promise<HealthCheck[]> {
   if (!campaigns.length && !deals.length) return [];
 
   const briefCampaign = new Map(briefs.map((b) => [b.id as string, b.campaign_id as string]));
-  const accepted = deals.filter((t) => t.offer_state === 'accepted');
+  // A dropped creator's deal stays on record, but is nobody's work any more.
+  const dropped = new Set(agreements.filter((a) => a.dropped_at).map((a) => key(a.campaign_id, a.creator_id)));
+  const accepted = deals.filter((t) => t.offer_state === 'accepted' && !dropped.has(key(briefCampaign.get(t.brief_id) ?? '', t.creator_id)));
   const linkOf = new Map(links.map((l) => [key(l.brief_id, l.creator_id), l]));
   const dealOf = new Map(deals.map((t) => [key(t.brief_id, t.creator_id), t]));
   const today = new Date().toISOString().slice(0, 10);
@@ -133,6 +135,20 @@ export async function probeDataIntegrity(): Promise<HealthCheck[]> {
   check('old-video-approvals', 'Old brand video approvals still pending', approvals.filter((a) => a.status === 'pending' && /^video/i.test(a.stage_label)), 'warning', 'They close when BCN approves the video.');
   check('paid-no-payment', 'Invoices marked paid with no payment recorded', invoices.filter((i) => i.status === 'paid' && !payments.some((p) => p.invoice_id === i.id)), 'error', 'Money is off. Tell the developer.');
   check('payment-mismatch', 'Payments that differ from their invoice total', payments.filter((p) => invoices.find((i) => i.id === p.invoice_id)?.total !== p.amount), 'error', 'Money is off. Tell the developer.');
+  check(
+    'over-slots',
+    'Briefs with more creators agreed than they ask for',
+    briefs.filter((b) => b.creators_needed && accepted.filter((t) => t.brief_id === b.id).length > b.creators_needed),
+    'warning',
+    'Older briefs. Raise the number of creators on the brief.'
+  );
+  check(
+    'settlement-due',
+    'Dropped creators still owed money',
+    agreements.filter((a) => a.dropped_at && (a.settlement_amount ?? 0) > 0 && !a.settlement_paid_on),
+    'warning',
+    'Open the campaign, Payments, and record it. The campaign can’t close until then.'
+  );
   const dueOf = new Map(campaigns.filter((c) => c.status === 'live' || c.status === 'paused').map((c) => [c.id, c.due_on]));
   check(
     'brief-after-campaign',

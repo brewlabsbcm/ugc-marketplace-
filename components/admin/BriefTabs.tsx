@@ -3,12 +3,11 @@
 import { useState, type ReactNode } from 'react';
 import styles from './admin.module.css';
 
-export type BriefTab = 'creators' | 'brief' | 'timeline' | 'messages';
+export type BriefTab = 'creators' | 'applicants' | 'brief' | 'timeline' | 'messages';
 
 /**
- * A brief's jobs, one tab each, in this order: the creators on it (the
- * campaign sheet, with adding more inside it), its activity, messages with
- * the brand, and the brief itself. The tab is kept
+ * A brief's jobs, one tab each: its creators (offers, then the sheet of who is
+ * working), applicants, activity, messages and the brief itself. The tab is kept
  * in the address (?tab=), so a refresh or a shared link lands on it.
  */
 export default function BriefTabs({

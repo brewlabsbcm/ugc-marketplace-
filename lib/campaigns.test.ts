@@ -62,9 +62,13 @@ describe('suggestNumber', () => {
 });
 
 describe('campaign schemas', () => {
-  it('a campaign carries no budget: every creator is paid their own deal', () => {
-    const r = campaignSchema.parse({ brandId: '11111111-1111-4111-8111-111111111111', name: 'Winter glow', budget: '₹1,50,000' });
-    expect('budget' in r).toBe(false);
+  it('a campaign may have one budget for creators, and refuses anything that is not money', () => {
+    const base = { brandId: '11111111-1111-4111-8111-111111111111', name: 'Winter glow' };
+    expect(campaignSchema.parse({ ...base, budget: '₹1,50,000' }).budget).toBe(150000);
+    expect(campaignSchema.parse({ ...base, budget: '' }).budget).toBeNull();
+    expect(campaignSchema.parse(base).budget).toBeNull();
+    expect(campaignSchema.safeParse({ ...base, budget: 'dscsc' }).success).toBe(false);
+    expect(campaignSchema.safeParse({ ...base, budget: '0' }).success).toBe(false);
   });
   it('reads the fee to open a brief at, typed with commas and ₹, and refuses anything else', () => {
     const id = '11111111-1111-4111-8111-111111111111';

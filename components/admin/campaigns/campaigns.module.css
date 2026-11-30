@@ -208,83 +208,16 @@
   gap: var(--space-2);
 }
 
-.deals {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.deals th {
-  text-align: left;
-  padding: var(--space-2) var(--space-4);
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: var(--bcm-ash-dim);
-  border-bottom: 1px solid var(--bcm-line);
-  white-space: nowrap;
-}
-
-.deals td {
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--bcm-line);
-  font-size: var(--step--1);
-  vertical-align: middle;
-}
-
-.deals tr:first-child td {
-  border-top: 0;
-}
-
-.right {
-  text-align: right;
-  white-space: nowrap;
-}
-
-.countered td {
-  background: var(--bcm-accent-wash);
-}
-
 .money {
   font-weight: 600;
   white-space: nowrap;
   color: var(--bcm-crema);
 }
 
-.x {
-  color: var(--bcm-ash-dim);
-  margin: 0 0.3em;
-}
-
 .empty {
   padding: var(--space-4);
   color: var(--bcm-ash-dim);
   font-size: var(--step--1);
-}
-
-@media (max-width: 760px) {
-  .deals thead {
-    display: none;
-  }
-
-  .deals tr {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: var(--space-1) var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    border-top: 1px solid var(--bcm-line);
-  }
-
-  .deals td {
-    padding: 0;
-    border: 0;
-  }
-
-  .deals td:first-child {
-    grid-column: 1 / -1;
-  }
-
-  .right {
-    text-align: left;
-  }
 }
 
 /* panels */
@@ -427,31 +360,6 @@
   font-size: var(--step--1);
 }
 
-.picker {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.pickRow {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) 0;
-  border-top: 1px solid var(--bcm-line);
-  font-size: var(--step--1);
-}
-
-.pickRow:first-child {
-  border-top: 0;
-}
-
-.pickRow input[type='checkbox'] {
-  width: 1.1rem;
-  height: 1.1rem;
-  accent-color: var(--bcm-accent);
-}
-
 /* Videos and statics, each with its own fee, under the creator being offered. */
 .offerLine {
   grid-column: 2;
@@ -463,11 +371,6 @@
 
 .offerLine > span {
   grid-column: 1 / -1;
-}
-
-.pickRow .input {
-  min-width: 0;
-  width: 100%;
 }
 
 @media (max-width: 640px) {
@@ -628,12 +531,6 @@
   margin-bottom: var(--space-4);
 }
 
-.askNote {
-  display: grid;
-  gap: var(--space-1);
-  margin-bottom: var(--space-4);
-}
-
 .notice {
   margin: 0;
   padding: var(--space-3) var(--space-5);
@@ -670,39 +567,6 @@
 }
 
 /* Who fills a brief: BCN picks, open to apply, or both. */
-.fill {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--bcm-line);
-  background: var(--bcm-roast-hi);
-}
-
-.fillText {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-  max-width: 46rem;
-  font-size: var(--step--1);
-  color: var(--bcm-ash);
-}
-
-.fillText b {
-  color: var(--bcm-crema);
-}
-
-.fillLabel {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--bcm-accent);
-}
-
 .pasteBox {
   display: grid;
   gap: var(--space-2);
@@ -713,4 +577,217 @@
 .pasteBox summary {
   cursor: pointer;
   color: var(--bcm-accent);
+}
+
+/* a brief's slots: one box per creator it asks for */
+.slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.slot {
+  flex: 1 1 7rem;
+  min-width: 6.5rem;
+  min-height: 3.5rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--bcm-line-strong);
+  border-radius: var(--radius);
+  font-size: var(--step--1);
+  line-height: 1.35;
+  color: var(--bcm-ash-dim);
+}
+
+.slot b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--bcm-crema);
+}
+
+.slotAgreed {
+  border-color: var(--status-success);
+  background: var(--status-success-wash);
+  color: var(--status-success);
+}
+
+.slotOffer {
+  border-color: var(--status-info);
+  background: var(--status-info-wash);
+  color: var(--status-info);
+}
+
+.slotNew {
+  border-color: var(--bcm-accent);
+  background: var(--bcm-accent-wash);
+  color: var(--bcm-accent);
+}
+
+.slotMeter {
+  display: flex;
+  gap: 3px;
+  max-width: 9rem;
+  margin-bottom: var(--space-1);
+}
+
+.slotMeter i {
+  flex: 1;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--bcm-line-strong);
+}
+
+.slotMeter .slotAgreed {
+  background: var(--status-success);
+}
+
+.slotMeter .slotOffer {
+  background: var(--status-info);
+}
+
+.slotsCard {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  margin-bottom: var(--space-5);
+  border: 1px solid var(--bcm-line);
+  border-radius: var(--radius-lg);
+  background: var(--bcm-roast);
+}
+
+.slotsHead,
+.slotsFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.fillStack > section > .slotsHead {
+  margin-bottom: var(--space-3);
+}
+
+.slotsFoot {
+  font-size: var(--step--1);
+  color: var(--bcm-ash);
+}
+
+.runBy {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--step--1);
+  color: var(--bcm-ash-dim);
+}
+
+.tableTitle {
+  margin: var(--space-5) 0 var(--space-3);
+  font-size: var(--step-0);
+  font-weight: 600;
+}
+
+/* the creators step */
+.fillStack {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.fillStack > .fillStack,
+.fillStack section.fillStack {
+  gap: var(--space-3);
+}
+
+.fillStack .brief {
+  margin-bottom: 0;
+}
+
+.pickTools {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--bcm-line);
+}
+
+.pickList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pickItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--bcm-line);
+  font-size: var(--step--1);
+}
+
+.pickItem:first-child {
+  border-top: 0;
+}
+
+.pickItem .offerLine {
+  grid-column: 1 / -1;
+}
+
+.pickItem .input {
+  min-width: 0;
+  width: 100%;
+}
+
+.pickPager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--bcm-line);
+}
+
+/* The next step stays in reach at the bottom of the screen. */
+.fillBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--bcm-line-strong);
+  background: var(--bcm-black);
+}
+
+.stepTabs {
+  display: flex;
+  gap: var(--space-5);
+  margin-bottom: var(--space-5);
+  border-bottom: 1px solid var(--bcm-line);
+}
+
+.stepTabs > * {
+  padding: var(--space-2) 0 var(--space-3);
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--bcm-ash-dim);
+}
+
+.stepTabs [aria-current='step'] {
+  border-bottom-color: var(--bcm-accent);
+  color: var(--bcm-crema);
+  font-weight: 600;
+}
+
+.briefHead .modeRow,
+.pickTools .pasteBox {
+  margin: 0;
 }

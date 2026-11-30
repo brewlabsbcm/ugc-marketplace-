@@ -52,6 +52,7 @@ const MIGRATIONS: [string, string][] = [
   ['m0057', '0057 campaigns, offers, invoices'],
   ['m0060', '0060 campaign control'],
   ['m0062', '0062 dates, deal rules and statics'],
+  ['m0063', '0063 slots, dropping a creator, brief script'],
 ];
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -109,14 +110,16 @@ export async function getSystemHealth(): Promise<SystemHealth> {
     flags.m0053 = !m0053.error;
     const m0055 = await admin.from('creator_instagram').select('id, ig_app_user_id', { count: 'exact', head: true });
     flags.m0055 = !m0055.error;
-    const [m0057, m0060, m0062] = await Promise.all([
+    const [m0057, m0060, m0062, m0063] = await Promise.all([
       admin.from('campaigns').select('id', { count: 'exact', head: true }),
       admin.from('campaigns').select('paused_at', { count: 'exact', head: true }),
       admin.from('briefs').select('statics_needed', { count: 'exact', head: true }),
+      admin.from('briefs').select('script_link', { count: 'exact', head: true }),
     ]);
     flags.m0057 = !m0057.error;
     flags.m0060 = !m0060.error;
     flags.m0062 = !m0062.error;
+    flags.m0063 = !m0063.error;
     const missing = MIGRATIONS.filter(([k]) => !flags[k]).map(([, label]) => label);
     add({
       key: 'migrations',

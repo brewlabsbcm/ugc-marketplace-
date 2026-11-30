@@ -115,6 +115,18 @@ export const campaignPausedEmail = (fullName: string, name: string) =>
 export const campaignResumedEmail = (fullName: string, name: string) =>
   campaignStep(fullName, 'A campaign is back on', `${campaign(name)} carries on. Any offer deadline moved by the time it was on hold.`, 'Log in to pick up where you left off.');
 
+/** BCN ended a creator's work on a campaign: what happened and what they are owed. Never BCN's own reason. */
+export const droppedEmail = (fullName: string, name: string, amount: number) =>
+  campaignStep(
+    fullName,
+    'Your work on a campaign has ended',
+    `Your work on ${campaign(name)} has ended, and you don’t need to send anything more.`,
+    amount > 0 ? `BCN will pay you ₹${amount.toLocaleString('en-IN')} for it. You don’t need to send an invoice.` : 'Write to brew@blackcoffee.media if you have a question.'
+  );
+
+export const settlementPaidEmail = (fullName: string, name: string, amount: number, paidOn: string, reference: string) =>
+  campaignStep(fullName, `Payment sent: ₹${amount.toLocaleString('en-IN')}`, `BCN has paid ₹${amount.toLocaleString('en-IN')} for ${campaign(name)} on ${escapeHtml(paidOn)}, UTR ${escapeHtml(reference)}.`, 'Bank transfers can take up to a day to show.');
+
 export const campaignCompletedEmail = (fullName: string, briefTitle: string) =>
   campaignStep(
     fullName,
