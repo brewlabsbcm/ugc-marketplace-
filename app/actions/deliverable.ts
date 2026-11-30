@@ -1,5 +1,6 @@
 'use server';
 
+import { failed } from '@/lib/health/events';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
@@ -15,16 +16,17 @@ import { ROUTES } from '@/lib/routes';
 import { isHttpUrl } from '@/lib/safeUrl';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
 import { campaignHoldMessage } from '@/lib/data/campaigns';
+import { dealWork, pieceName, workSlots } from '@/lib/pieces';
 
 export interface DeliverableActionResult {
   ok: boolean;
   message: string;
 }
 
-const contentSchema = z.string().trim().min(1, 'Write something first.').max(4000);
+const contentSchema = z.string().trim().min(1, 'Paste a link first.').max(1000, 'That link is too long.');
 
 /**
- * A creator only ever submits a video, the script is admin's to write and
+ * A creator submits a video or a static, the script is admin's to write and
  * share (see app/actions/brief.ts's shareScript, and migration 0016).
  * Runs under the creator's own Supabase session, not the service role.
  * First submission is an insert; every resubmission after a rejection is
@@ -34,7 +36,7 @@ const contentSchema = z.string().trim().min(1, 'Write something first.').max(400
 export async function submitDeliverable(
   briefId: string,
   content: string,
-  /** Which of their videos this is (Video 1, Video 2, ...; migration 0050). */
+  /** Which piece this is: 1 to 20 are videos, 21 to 40 statics (lib/pieces.ts). */
   slot = 1
 ): Promise<DeliverableActionResult> {
   const creator = await getApprovedCreator();
@@ -42,7 +44,7 @@ export async function submitDeliverable(
 
   const parsed = contentSchema.safeParse(content);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
-  if (!isHttpUrl(parsed.data)) return { ok: false, message: 'Paste the full link to your video, starting with https://' };
+  if (!isHttpUrl(parsed.data)) return { ok: false, message: 'Paste the full link, starting with https://' };
 
   const supabase = createClient();
 
@@ -50,11 +52,18 @@ export async function submitDeliverable(
   const held = where?.campaign_id ? await campaignHoldMessage(where.campaign_id) : null;
   if (held) return { ok: false, message: held };
 
-  // How many videos this brief asks each creator for (a column creators can
-  // read, migration 0046), so Video 3 can't be sent on a two-video brief.
-  const { data: brief } = await supabase.from('briefs').select('videos_needed').eq('id', briefId).maybeSingle();
-  const slots = Math.max(1, brief?.videos_needed ?? 1);
-  if (!Number.isInteger(slot) || slot < 1 || slot > slots) return { ok: false, message: 'That video is not part of this campaign.' };
+  // What this creator agreed to make, not what the brief asks for on average:
+  // three videos on a two-video brief is three upload boxes. The deal is
+  // BCN's table, so it's read for them, their own row only.
+  const [{ data: brief }, { data: deal }] = await Promise.all([
+    createAdminClient().from('briefs').select('*').eq('id', briefId).maybeSingle(),
+    createAdminClient().from('brief_creator_tracking').select('*').eq('brief_id', briefId).eq('creator_id', creator.id).maybeSingle(),
+  ]);
+  if (deal && deal.offer_state !== 'accepted') return { ok: false, message: 'You have no agreed work on this brief.' };
+  const work = dealWork(deal, brief ?? { videos_needed: 1 });
+  if (!Number.isInteger(slot) || !workSlots(work).includes(slot)) return { ok: false, message: 'That is not part of what you agreed to make.' };
+  const label = pieceName(slot, work);
+  const what = label === 'Video' || label === 'Static' ? `their ${label.toLowerCase()}` : label;
 
   // Every video they've sent, matched to the slot here rather than in the
   // query, so this works before migration 0050 adds `slot` (all slot 1).
@@ -64,12 +73,12 @@ export async function submitDeliverable(
     .eq('brief_id', briefId)
     .eq('creator_id', creator.id)
     .eq('type', 'video');
-  if (fetchError) return { ok: false, message: 'Could not check the existing submission.' };
+  if (fetchError) return failed('video', 'Could not check the existing submission.', fetchError);
   const existing = (sent ?? []).find((d) => (d.slot ?? 1) === slot) ?? null;
 
   if (existing) {
     const { error } = await supabase.from('deliverables').update({ content: parsed.data }).eq('id', existing.id);
-    if (error) return { ok: false, message: 'We couldn’t send the new link. Refresh the page: this video may already be with BCN.' };
+    if (error) return failed('video', 'We couldn’t send the new link. Refresh the page: it may already be with BCN.', error);
   } else {
     const { error } = await supabase.from('deliverables').insert({
       brief_id: briefId,
@@ -78,15 +87,16 @@ export async function submitDeliverable(
       content: parsed.data,
       ...(slot > 1 ? { slot } : {}),
     });
-    if (isMissingSchema(error)) return { ok: false, message: 'BCN is still setting up more than one video. Try again soon.' };
-    if (error) return { ok: false, message: 'The script needs to be shared first.' };
+    if (isMissingSchema(error)) return { ok: false, message: 'BCN is still setting this up. Try again soon.' };
+    if (error?.code === '42501') return { ok: false, message: 'BCN shares your script first. The upload opens once they do.' };
+    if (error) return failed('video', error.code === '23514' ? error.message : 'We couldn’t send that. Try again.', error);
   }
 
   await logBriefEvent({
     briefId,
     creatorId: creator.id,
     actor: creator.full_name,
-    summary: `${creator.full_name} ${existing ? 'sent a new link for' : 'submitted'} ${slots > 1 ? `Video ${slot}` : 'their video'}`,
+    summary: `${creator.full_name} ${existing ? 'sent a new link for' : 'submitted'} ${what}`,
   });
 
   // The team hears about every video to review (Slack).
@@ -95,7 +105,7 @@ export async function submitDeliverable(
     videoSubmittedUpdate(
       creator.full_name,
       about?.title ?? 'a campaign',
-      slots > 1 ? `Video ${slot}` : 'their video',
+      what,
       Boolean(existing),
       await adminBriefLink(about?.brand_id, briefId)
     )
@@ -113,5 +123,5 @@ export async function submitDeliverable(
   revalidatePath(ROUTES.creator.briefs);
   revalidatePath(ROUTES.brand.campaigns);
   revalidatePath(`/brand/briefs/${briefId}`);
-  return { ok: true, message: 'Submitted.' };
+  return { ok: true, message: 'Sent to BCN for review.' };
 }

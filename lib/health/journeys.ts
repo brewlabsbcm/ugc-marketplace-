@@ -259,17 +259,80 @@ export async function getJourneySteps(): Promise<JourneyStep[]> {
     href: ROUTES.admin.briefs,
   });
 
-  const toPay = (links.data ?? []).filter((l) => l.completed_at && !l.payment_completed_at);
+  // ---- Offers, applications and invoices (campaigns, migration 0057) ---------
+  const [waitingApps, dealRows, sentInvoices, openOnLive] = await Promise.all([
+    admin.from('brief_applications').select('applied_at').eq('status', 'pending'),
+    admin.from('brief_creator_tracking').select('brief_id, creator_id, offer_state, offer_sent_at, updated_at, offer_expires_at'),
+    admin.from('invoices').select('sent_at').eq('status', 'sent'),
+    admin.from('brief_creators').select('brief_id, creator_id, decision').eq('decision', 'pending'),
+  ]);
+  const now = Date.now();
+  const deals = dealRows.data ?? [];
+
   add({
-    key: 'to-pay',
+    key: 'brief-applicants',
+    from: 'Creator',
+    to: 'BCN',
+    label: 'Applicants to answer',
+    detail: 'Creators applied to an open brief and are waiting for an offer or a no.',
+    count: waitingApps.data?.length ?? 0,
+    oldestAt: oldest(waitingApps.data?.map((a) => a.applied_at) ?? []),
+    limitDays: 3,
+    href: ROUTES.admin.campaigns,
+  });
+
+  const counters = deals.filter((d) => d.offer_state === 'countered');
+  add({
+    key: 'counters',
+    from: 'Creator',
+    to: 'BCN',
+    label: 'Fee suggestions to answer',
+    detail: 'A creator suggested a different fee on an offer and is waiting.',
+    count: counters.length,
+    oldestAt: oldest(counters.map((d) => d.updated_at)),
+    limitDays: 1,
+    href: ROUTES.admin.campaigns,
+  });
+
+  const open = deals.filter((d) => d.offer_state === 'offered' && (!d.offer_expires_at || Date.parse(d.offer_expires_at) > now));
+  add({
+    key: 'offers-out',
     from: 'BCN',
     to: 'Creator',
-    label: 'Creators to pay',
-    detail: 'Campaign complete, payment not marked as sent.',
-    count: toPay.length,
-    oldestAt: oldest(toPay.map((l) => l.completed_at)),
-    limitDays: 14,
-    href: ROUTES.admin.briefs,
+    label: 'Offers waiting for an answer',
+    detail: 'Offers sent to creators who haven’t accepted, suggested a fee or declined yet.',
+    count: open.length,
+    oldestAt: oldest(open.map((d) => d.offer_sent_at)),
+    limitDays: 2,
+    href: ROUTES.admin.campaigns,
+  });
+
+  const hasDeal = new Set(deals.filter((d) => ['offered', 'countered', 'accepted'].includes(d.offer_state)).map((d) => `${d.brief_id}:${d.creator_id}`));
+  const shortlistedOnly = (openOnLive.data ?? []).filter((l) => !hasDeal.has(`${l.brief_id}:${l.creator_id}`));
+  add({
+    key: 'shortlisted-no-offer',
+    from: 'BCN',
+    to: 'Creator',
+    label: 'Creators on a brief with no offer',
+    detail: 'Added to a brief earlier but never sent an offer, so they have not been told anything.',
+    count: shortlistedOnly.length,
+    oldestAt: null,
+    limitDays: 2,
+    href: ROUTES.admin.campaigns,
+    // No timestamp on these rows: any at all is worth a look.
+    ...(shortlistedOnly.length ? { oldestAt: new Date(now - 3 * 2 * DAY).toISOString() } : {}),
+  });
+
+  add({
+    key: 'invoices-to-check',
+    from: 'Creator',
+    to: 'BCN',
+    label: 'Invoices to check and pay',
+    detail: 'A creator sent their invoice for a finished campaign.',
+    count: sentInvoices.data?.length ?? 0,
+    oldestAt: oldest(sentInvoices.data?.map((i) => i.sent_at) ?? []),
+    limitDays: 5,
+    href: ROUTES.admin.payments,
   });
 
   return steps;

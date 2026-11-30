@@ -18,7 +18,6 @@ export default async function BrandCampaignsPage() {
   return (
     <BrandShell
       pageTitle="Campaigns"
-      pageSub="Every campaign you have with BCN. Open one to see its briefs, creators and videos."
       actions={
         <Button href={ROUTES.brand.createBrief} size="small">
           Request a campaign
@@ -28,7 +27,7 @@ export default async function BrandCampaignsPage() {
       {campaigns.length === 0 ? (
         <section className={styles.empty}>
           <p className={styles.emptyTitle}>No campaigns yet</p>
-          <p className={styles.muted}>Tell BCN what you need. We review it, pick creators and keep you posted here.</p>
+          <p className={styles.muted}>No campaigns yet.</p>
           <Button href={ROUTES.brand.createBrief}>Request a campaign</Button>
         </section>
       ) : (

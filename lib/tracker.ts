@@ -1,4 +1,5 @@
-import { owesVideo, slotOf, videoSummary, type ShortlistEntry } from '@/lib/journeyStage';
+import { owesVideo, slotOf, videoSummary, type ShortlistEntry, pieceLabel, piecesNoun } from '@/lib/journeyStage';
+import { paidWork, workTotal } from '@/lib/pieces';
 import type { BriefApproval, Deliverable } from '@/lib/types';
 
 /**
@@ -35,6 +36,12 @@ export interface TrackerFields {
    *  back (migration 0051). */
   productReturnedAt: string | null;
   note: string | null;
+  /** The deal this creator accepted: videos and fee per video (campaign offers). The one source of what they are paid. */
+  dealVideos?: number | null;
+  dealFee?: number | null;
+  dealStatics?: number | null;
+  dealStaticFee?: number | null;
+  dealState?: string | null;
 }
 
 export const EMPTY_TRACKING: TrackerFields = {
@@ -74,7 +81,7 @@ export type NextStep =
   | 'complete'
   | 'pay';
 
-export const QUICK_STEPS: ReadonlySet<NextStep> = new Set(['confirm', 'delivered', 'complete', 'pay']);
+export const QUICK_STEPS: ReadonlySet<NextStep> = new Set(['delivered', 'complete']);
 
 export const NEXT_LABEL: Record<NextStep, string> = {
   confirm: 'Confirm',
@@ -86,7 +93,7 @@ export const NEXT_LABEL: Record<NextStep, string> = {
   review: 'Review video',
   brand_changes: 'Send changes',
   complete: 'Mark done',
-  pay: 'Mark paid',
+  pay: 'Check and pay',
 };
 
 export type StageKey =
@@ -157,9 +164,6 @@ export function brandVerdictFor(approvals: BriefApproval[], video: Deliverable):
   return latest;
 }
 
-/** The approval label for a video: "Video 2", or "Video" when it's the only one. */
-export const videoStageLabel = (slot: number, expected: number) => (expected > 1 ? `Video ${slot}` : 'Video');
-
 export function trackerStage(entry: Entry, productNeeded: boolean): TrackerStage {
   const { decision, journey: j, deliverables: d } = entry;
   const warnings: string[] = [];
@@ -190,7 +194,7 @@ export function trackerStage(entry: Entry, productNeeded: boolean): TrackerStage
   if (videos.submitted > 0) {
     // Each video is reviewed on its own (migration 0050). The row shows the
     // most urgent: BCN's moves first, then the brand's, then the creator's.
-    const name = (v: Deliverable) => (videos.expected > 1 ? `Video ${slotOf(v)}` : 'the video');
+    const name = (v: Deliverable) => (videos.expected > 1 ? pieceLabel(d, slotOf(v)) : `the ${pieceLabel(d, slotOf(v)).toLowerCase()}`);
     // A video BCN approved waits on the brand (`pending_brand`), whose
     // approval is final. One still with BCN (`pending_admin`) may also have
     // been sent to the brand by hand before that was automatic.
@@ -203,11 +207,11 @@ export function trackerStage(entry: Entry, productNeeded: boolean): TrackerStage
     const toReview = verdicts.find((x) => x.v.status === 'pending_admin' && x.verdict === null);
     if (toReview) return stage('review', `Review ${name(toReview.v)}`, 'bcn', 'review');
     const withBrand = verdicts.find((x) => x.v.status === 'pending_brand' || x.verdict === 'pending');
-    if (withBrand) return stage('brand', `${videos.expected > 1 ? `Video ${slotOf(withBrand.v)} with` : 'With'} brand for approval`, 'brand');
+    if (withBrand) return stage('brand', `${videos.expected > 1 ? `${pieceLabel(d, slotOf(withBrand.v))} with` : 'With'} brand for approval`, 'brand');
     const reshoot = d.videos.find((v) => v.status === 'rejected');
-    if (reshoot) return stage('reshoot', videos.expected > 1 ? `Reshoot Video ${slotOf(reshoot)}` : 'Reshoot', 'creator');
-    if (videos.allApproved) return stage('approved', videos.expected > 1 ? 'Videos approved' : 'Video approved', 'bcn', 'complete');
-    return stage('shooting', `${videos.approved} of ${videos.expected} videos approved, shooting the rest`, 'creator');
+    if (reshoot) return stage('reshoot', videos.expected > 1 ? `Reshoot ${pieceLabel(d, slotOf(reshoot))}` : 'Reshoot', 'creator');
+    if (videos.allApproved) return stage('approved', videos.expected > 1 ? `All ${piecesNoun(d)} approved` : `${pieceLabel(d, slotOf(d.videos[0]))} approved`, 'bcn', 'complete');
+    return stage('shooting', `${videos.approved} of ${videos.expected} ${piecesNoun(d)} approved, shooting the rest`, 'creator');
   }
 
   if (!pastAgreement && !agreementDone) {
@@ -223,15 +227,21 @@ export function trackerStage(entry: Entry, productNeeded: boolean): TrackerStage
 }
 
 /**
- * What this creator is paid: the brief's creator pay (BCN's price per
- * creator, the one shown in Find work). A creator who already had a total
- * recorded as a plain number before that (the Mastersheet import stored
- * "6000") keeps it.
+ * What this creator is paid: their agreed deal (videos and statics, times their fees).
+ * Older records fall back to a total stored as a plain number (the
+ * Mastersheet import stored "6000"), then to the brief's creator pay.
  */
-export function payFor(entry: { journey: { commercialRate: string | null } }, briefPay: number | null): number | null {
+export function payFor(entry: { journey: { commercialRate: string | null }; tracking?: TrackerFields | null }, briefPay: number | null): number | null {
+  // The agreed deal is the truth: videos times fee per video.
+  const t = entry.tracking;
+  if (t?.dealState === 'accepted') {
+    const total = workTotal(paidWork({ videos: t.dealVideos ?? null, rate_per_video: t.dealFee ?? null, statics: t.dealStatics, rate_per_static: t.dealStaticFee }));
+    if (total > 0) return total;
+  }
   const recorded = entry.journey.commercialRate?.replace(/[₹,\s]/g, '');
   if (recorded && /^\d+$/.test(recorded)) return Number(recorded);
-  return briefPay;
+  // A creator on a campaign deal with no fee recorded has no pay yet: the brief's starting fee for applicants is not what they were offered.
+  return t?.dealState ? null : briefPay;
 }
 
 /** "Total Product Cost": the MRPs added up, or null with none entered. */

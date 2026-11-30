@@ -4,7 +4,7 @@ import { campaignStage } from './campaignStage';
 vi.mock('server-only', () => ({}));
 const { effectiveState } = await import('./data/campaigns');
 const { suggestNumber } = await import('./data/creatorMoney');
-import { answerCounterSchema, campaignSchema, invoiceNumberSchema, paymentSchema, sendOffersSchema, suggestFeeSchema } from './schemas/campaign';
+import { answerCounterSchema, campaignSchema, invoiceNumberSchema, openToApplySchema, paymentSchema, sendOffersSchema, suggestFeeSchema } from './schemas/campaign';
 import { invoiceDetailsSchema } from './schemas/payout';
 import type { CampaignStats } from './types';
 
@@ -62,11 +62,16 @@ describe('suggestNumber', () => {
 });
 
 describe('campaign schemas', () => {
-  it('reads rupees typed with commas and ₹', () => {
+  it('a campaign carries no budget: every creator is paid their own deal', () => {
     const r = campaignSchema.parse({ brandId: '11111111-1111-4111-8111-111111111111', name: 'Winter glow', budget: '₹1,50,000' });
-    expect(r.budget).toBe(150000);
-    const none = campaignSchema.parse({ brandId: '11111111-1111-4111-8111-111111111111', name: 'Winter glow', budget: '' });
-    expect(none.budget).toBeNull();
+    expect('budget' in r).toBe(false);
+  });
+  it('reads the fee to open a brief at, typed with commas and ₹, and refuses anything else', () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    expect(openToApplySchema.parse({ briefId: id, budget: '₹7,500', negotiable: true }).budget).toBe(7500);
+    expect(openToApplySchema.safeParse({ briefId: id, budget: 'dscsc', negotiable: true }).success).toBe(false);
+    expect(openToApplySchema.safeParse({ briefId: id, budget: '0', negotiable: false }).success).toBe(false);
+    expect(openToApplySchema.safeParse({ briefId: id, budget: '5000' }).success).toBe(false);
   });
   it('needs a fee and at least one video per offer', () => {
     const base = { briefId: '11111111-1111-4111-8111-111111111111' };

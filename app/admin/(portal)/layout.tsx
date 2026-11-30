@@ -30,7 +30,7 @@ export default async function AdminPortalLayout({ children }: { children: ReactN
         { label: 'Live', href: ROUTES.admin.campaigns },
         { label: 'Requested by brands', href: `${ROUTES.admin.campaigns}?tab=requested` },
         { label: 'Completed', href: `${ROUTES.admin.campaigns}?tab=completed` },
-        { label: 'Final videos', href: ROUTES.admin.videos },
+        { label: 'Approved work', href: ROUTES.admin.videos },
       ],
     },
     {
@@ -58,7 +58,7 @@ export default async function AdminPortalLayout({ children }: { children: ReactN
       label: 'Payments',
       href: ROUTES.admin.payments,
       icon: 'earnings',
-      under: [ROUTES.admin.payments, ROUTES.admin.finance],
+      under: [ROUTES.admin.payments],
       children: [
         { label: 'To pay', href: ROUTES.admin.payments },
         { label: 'Sent back', href: `${ROUTES.admin.payments}?tab=returned` },
@@ -72,7 +72,8 @@ export default async function AdminPortalLayout({ children }: { children: ReactN
       icon: 'settings',
       under: [ROUTES.admin.settings],
       children: [
-        { label: 'Account and team', href: ROUTES.admin.settings },
+        { label: 'Account', href: ROUTES.admin.settings },
+        ...(session.role === 'owner' ? [{ label: 'Team and roles', href: ROUTES.admin.team }] : []),
         { label: 'Lists', href: ROUTES.admin.lists },
         ...(session.role === 'owner' ? [{ label: 'System health', href: ROUTES.admin.health }] : []),
       ],

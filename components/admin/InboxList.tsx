@@ -35,7 +35,7 @@ export default function InboxList({ items }: { items: RankedInboxItem[] }) {
     return (
       <div className={styles.queueEmpty}>
         <p className={styles.name}>Nothing needs you right now.</p>
-        <p className={styles.muted}>Applications, leads, requests, offers, agreements, scripts, videos and invoices are all caught up.</p>
+        <p className={styles.muted}>Nothing to do.</p>
       </div>
     );
   }

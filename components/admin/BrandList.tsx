@@ -119,7 +119,7 @@ export default function BrandList({ brands, briefs }: { brands: BrandRow[]; brie
         </Button>
       </div>
       <div className={styles.tableScroll}>
-        <DataTable columns={columns} rows={active} emptyLabel="No brands yet. Add one, then start its first brief." />
+        <DataTable columns={columns} rows={active} emptyLabel="No brands yet." />
       </div>
       {inactive.length > 0 && (
         <details className={styles.editDetails}>

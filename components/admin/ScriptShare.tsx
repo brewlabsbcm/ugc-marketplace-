@@ -53,7 +53,7 @@ export default function ScriptShare({
       {content.trim() && (
         <DocPreview
           content={content}
-          hint="This is what the creator sees. If it asks you to sign in or request access, share the Doc as “anyone with the link can view”."
+          hint="If it asks you to sign in, share the doc as “anyone with the link can view”."
         />
       )}
       {error && <p className={styles.queueError}>{error}</p>}
@@ -63,12 +63,12 @@ export default function ScriptShare({
             script
               ? {
                   title: 'Update the script?',
-                  message: 'The creator sees the new link in place of the old one on their campaign.',
+                  message: 'The creator sees the new link.',
                   confirmLabel: 'Update script',
                 }
               : {
                   title: 'Share the script with the creator?',
-                  message: 'The creator is emailed that their script is ready and can start shooting.',
+                  message: 'The creator is emailed.',
                   confirmLabel: 'Share and email them',
                 },
             submit

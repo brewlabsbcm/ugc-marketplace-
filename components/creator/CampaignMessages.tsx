@@ -31,7 +31,7 @@ export default function CampaignMessages({
         onSend={(body) => sendCreatorMessage(briefId, body)}
         placeholder="Ask BCN about this campaign"
         sendLabel="Send to BCN"
-        emptyText="Questions about the brief, the product or payment? Write to BCN here. The brand doesn’t see these messages."
+        emptyText="Only BCN sees these messages."
         unavailable={available ? undefined : 'Messages aren’t switched on yet. Write to brew@blackcoffee.media instead.'}
       />
     </details>

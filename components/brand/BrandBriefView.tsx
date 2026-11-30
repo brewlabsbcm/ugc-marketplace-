@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { ExternalLink } from 'lucide-react';
 import Button from '@/components/shared/Button';
 import { BriefEditForm, CreatorRow, Fact, ProjectSteps, formatRupees, plural } from './BrandBriefParts';
 import BrandBriefThread from './BrandBriefThread';
@@ -12,6 +11,7 @@ import { PLATFORM_LABELS } from '@/lib/options';
 import { brandBriefPath, ROUTES } from '@/lib/routes';
 import { formatDate } from '@/lib/utils';
 import { safeHref } from '@/lib/safeUrl';
+import { briefWork, workText } from '@/lib/pieces';
 import type { BriefProgress } from '@/lib/nextStep';
 import type { BrandDashboardBrief } from '@/lib/data/brief';
 import type { BrandApprovalView } from '@/lib/data/approvals';
@@ -60,8 +60,8 @@ export default function BrandBriefView({
           {banner}
           <p className={styles.empty}>
             {brief.review_status === 'pending'
-              ? 'Creators appear here once BCN accepts this brief and picks them.'
-              : 'BCN is picking creators for this brief. They appear here once confirmed.'}
+              ? 'No creators yet.'
+              : 'BCN is finding creators.'}
           </p>
         </>
       );
@@ -143,11 +143,10 @@ export default function BrandBriefView({
             {brief.message && <p className={styles.message}>{brief.message}</p>}
             <dl className={styles.facts}>
               <Fact label="Creators">{brief.creators_needed}</Fact>
-              <Fact label="Videos per creator">{brief.videos_needed}</Fact>
+              <Fact label="Each creator makes">{workText(briefWork(brief))}</Fact>
               <Fact label="Deadline">{brief.deadline && formatDate(brief.deadline)}</Fact>
               <Fact label="Content format">{formats}</Fact>
               <Fact label="Platforms">{platforms}</Fact>
-              <Fact label="Budget">{brief.max_budget !== null && formatRupees(brief.max_budget)}</Fact>
               <Fact label="Product">{product}</Fact>
               <Fact label="Other deliverables">{brief.deliverables}</Fact>
             </dl>

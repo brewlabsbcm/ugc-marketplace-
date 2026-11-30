@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { Video, Lock } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import Button from '@/components/shared/Button';
 import StatusPill from '@/components/shared/StatusPill';
 import { submitDeliverable } from '@/app/actions/deliverable';
@@ -11,11 +11,12 @@ import type { VideoVersion } from '@/lib/data/deliverable';
 import { formatDate } from '@/lib/utils';
 import styles from './creator.module.css';
 import { safeHref } from '@/lib/safeUrl';
+import { isStaticSlot } from '@/lib/pieces';
 import { toast } from '@/lib/toast';
 
 const STATUS_LABEL: Record<Deliverable['status'], string> = {
   pending_admin: 'Waiting on BCN review',
-  pending_brand: 'With the brand for approval',
+  pending_brand: 'Waiting on BCN review',
   approved: 'Approved',
   rejected: 'Changes requested',
 };
@@ -27,10 +28,8 @@ const STATUS_TONE: Record<Deliverable['status'], 'success' | 'warning' | 'danger
   rejected: 'danger',
 };
 
-/** Video only now, the creator never submits a script (see ScriptView and
- *  migration 0016). One of these per video when a campaign asks for
- *  several (Video 1, Video 2; migration 0050), each sent and reviewed on
- *  its own. */
+/** One video or static the creator owes, sent and reviewed on its own. The
+ *  creator never submits a script (see ScriptView). */
 export default function DeliverableSection({
   briefId,
   deliverable,
@@ -42,7 +41,7 @@ export default function DeliverableSection({
 }: {
   briefId: string;
   deliverable: Deliverable | null;
-  /** Which of their videos this box is for. */
+  /** Which piece this box is for (lib/pieces.ts). */
   slot?: number;
   /** "Video", or "Video 2" when there are several. */
   label?: string;
@@ -86,7 +85,6 @@ export default function DeliverableSection({
     <div className={styles.deliverableBlock}>
       <div className={styles.deliverableHead}>
         <span className={styles.groupLabel}>
-          <Video size={14} aria-hidden="true" />
           {label}
         </span>
         {deliverable && (
@@ -109,7 +107,7 @@ export default function DeliverableSection({
             rows={2}
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder="Paste your video link (Drive, unlisted YouTube or similar). A link only, not the file."
+            placeholder={isStaticSlot(slot) ? 'Paste a link to the image (Drive or similar)' : 'Paste a link to the video (Drive, or YouTube unlisted)'}
             disabled={isPending}
           />
           {error && <span className={styles.fieldError}>{error}</span>}
@@ -120,16 +118,15 @@ export default function DeliverableSection({
             onClick={() =>
               confirm(
                 {
-                  title: deliverable ? 'Send your new video link?' : 'Submit your video link?',
-                  message:
-                    'BCN reviews the video at this link. Check it opens for anyone with the link (Drive sharing on, or YouTube unlisted) before you send.',
+                  title: deliverable ? `Send the new ${label}?` : `Send ${label} to BCN?`,
+                  message: 'Check that anyone with the link can open it.',
                   confirmLabel: 'Send to BCN',
                 },
                 submit
               )
             }
           >
-            {isPending ? 'Sending' : deliverable ? 'Send new video link' : 'Submit video link'}
+            {isPending ? 'Sending' : deliverable ? 'Send new link' : 'Send to BCN'}
           </Button>
         </div>
       )}

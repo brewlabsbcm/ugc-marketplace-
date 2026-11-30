@@ -9,10 +9,11 @@ import { acceptOffer, declineOffer, suggestFee } from '@/app/actions/offer';
 import { toast } from '@/lib/toast';
 import { formatDate, formatDateTime } from '@/lib/utils';
 import type { MyOffer } from '@/lib/data/creatorMoney';
+import { parseRupees } from '@/lib/schemas/campaign';
+import { offerWork, workSum, workText, workTotal } from '@/lib/pieces';
 import styles from './Offers.module.css';
 
 const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
-const FORMAT: Record<string, string> = { reel: 'Reel', story: 'Story', static_post: 'Static post', youtube_short: 'YouTube Short', long_form_video: 'Long video', other: 'Video' };
 
 /**
  * One offer: the amount, what it's for, when to answer by, and three
@@ -27,9 +28,11 @@ export default function OfferCard({ offer }: { offer: MyOffer }) {
   const [confirm, dialog] = useConfirm();
   const [suggesting, setSuggesting] = useState(false);
   const [fee, setFee] = useState('');
+  const [staticFee, setStaticFee] = useState('');
   const [reason, setReason] = useState('');
-  const total = offer.videos * offer.feePerVideo;
-  const unit = (FORMAT[offer.formats[0] ?? ''] ?? 'video').toLowerCase();
+  const total = workTotal(offer.work);
+  const asked = { ...offer.work, feePerVideo: parseRupees(fee) ?? 0, feePerStatic: parseRupees(staticFee) ?? 0 };
+  const askReady = (!asked.videos || asked.feePerVideo > 0) && (!asked.statics || asked.feePerStatic > 0);
   const waitingOnBcn = offer.state === 'countered';
   const mine = [...offer.history].reverse().find((o) => o.from_party === 'creator' && o.outcome === null);
   const canSuggest = offer.negotiable && !offer.final && !waitingOnBcn;
@@ -50,18 +53,17 @@ export default function OfferCard({ offer }: { offer: MyOffer }) {
       </div>
       <h2 className={styles.title}>{offer.briefTitle}</h2>
       <p className={styles.meta}>
-        {offer.videos} {unit}
-        {offer.videos === 1 ? '' : 's'}
-        {offer.deadline ? ` · videos due ${formatDate(offer.deadline)}` : ''}
+        {workText(offer.work)}
+        {offer.deadline ? ` · due ${formatDate(offer.deadline)}` : ''}
         {offer.product ? ` · product: ${offer.product}` : ''}
       </p>
 
       {waitingOnBcn && mine ? (
         <>
           <div className={styles.eyebrow}>You suggested</div>
-          <div className={styles.amount}>{inr(mine.videos * mine.fee_per_video)}</div>
+          <div className={styles.amount}>{inr(workTotal(offerWork(mine)))}</div>
           <p className={styles.meta}>
-            {mine.videos} × {inr(mine.fee_per_video)} · BCN offered {inr(total)}
+            {workSum(offerWork(mine))} · BCN offered {inr(total)}
           </p>
           <p className={styles.waiting}>With BCN{offer.expiresAt ? ` · they answer by ${formatDateTime(offer.expiresAt)}` : ''}. You’ll get an email.</p>
           <div className={styles.actions}>
@@ -74,9 +76,7 @@ export default function OfferCard({ offer }: { offer: MyOffer }) {
         <>
           <div className={styles.eyebrow}>{offer.final ? 'BCN’s final offer' : 'Offer'}</div>
           <div className={styles.amount}>{inr(total)}</div>
-          <p className={styles.meta}>
-            {offer.videos} × {inr(offer.feePerVideo)}
-          </p>
+          <p className={styles.meta}>{workSum(offer.work)}</p>
           {offer.expiresAt && <p className={styles.deadline}>Answer by {formatDateTime(offer.expiresAt)}</p>}
 
           {!suggesting ? (
@@ -85,7 +85,7 @@ export default function OfferCard({ offer }: { offer: MyOffer }) {
                 disabled={isPending}
                 onClick={() =>
                   confirm(
-                    { title: `Accept ${inr(total)}?`, message: 'Your campaign agreement comes next. BCN then shares the script and ships the product.', confirmLabel: 'Accept' },
+                    { title: `Accept ${inr(total)}?`, message: 'Your campaign agreement comes next.', confirmLabel: 'Accept' },
                     () => run(() => acceptOffer(offer.briefId))
                   )
                 }
@@ -100,45 +100,52 @@ export default function OfferCard({ offer }: { offer: MyOffer }) {
               <Button
                 variant="ghost"
                 disabled={isPending}
-                onClick={() => confirm({ title: 'Decline this offer?', message: 'BCN is told. There’s no penalty, and it doesn’t affect future offers.', confirmLabel: 'Decline' }, () => run(() => declineOffer(offer.briefId)))}
+                onClick={() => confirm({ title: 'Decline this offer?', message: 'BCN is told. It does not affect future offers.', confirmLabel: 'Decline' }, () => run(() => declineOffer(offer.briefId)))}
               >
                 Decline
               </Button>
             </div>
           ) : (
             <div className={styles.suggest}>
+              {offer.work.videos > 0 && (
+                <label className={styles.field}>
+                  <span>Your fee per video (₹)</span>
+                  <input inputMode="numeric" value={fee} onChange={(e) => setFee(e.target.value)} />
+                </label>
+              )}
+              {offer.work.statics > 0 && (
+                <label className={styles.field}>
+                  <span>Your fee per static (₹)</span>
+                  <input inputMode="numeric" value={staticFee} onChange={(e) => setStaticFee(e.target.value)} />
+                </label>
+              )}
+              {askReady && <p className={styles.meta}>{inr(workTotal(asked))} in all</p>}
               <label className={styles.field}>
-                <span>Your fee per {unit}</span>
-                <input inputMode="numeric" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="₹" />
-              </label>
-              <label className={styles.field}>
-                <span>Why (BCN reads this)</span>
+                <span>Reason</span>
                 <textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Two looks means two shoot days, and I add subtitles." />
               </label>
               <div className={styles.actions}>
-                <Button disabled={isPending || !Number(fee.replace(/[^0-9]/g, '')) || reason.trim().length < 10} onClick={() => run(() => suggestFee({ briefId: offer.briefId, feePerVideo: fee, reason }))}>
+                <Button disabled={isPending || !askReady || reason.trim().length < 10} onClick={() => run(() => suggestFee({ briefId: offer.briefId, ...(asked.videos ? { feePerVideo: fee } : {}), ...(asked.statics ? { feePerStatic: staticFee } : {}), reason }))}>
                   Send to BCN
                 </Button>
                 <Button variant="ghost" onClick={() => setSuggesting(false)}>
                   Cancel
                 </Button>
               </div>
-              <p className={styles.meta}>BCN can accept, suggest another fee, or keep theirs as final. You can always still accept or decline.</p>
             </div>
           )}
-          {!offer.negotiable && <p className={styles.meta}>This brief has a fixed fee: accept or decline.</p>}
-          {offer.final && <p className={styles.meta}>This is final, so there’s no further counter-offer.</p>}
+          {!offer.negotiable && !offer.final && <p className={styles.meta}>The fee is fixed.</p>}
         </>
       )}
 
       {offer.history.length > 1 && (
         <details className={styles.history}>
-          <summary>How it went</summary>
+          <summary>Earlier offers</summary>
           <ul>
             {offer.history.map((o) => (
               <li key={o.id}>
                 <StatusPill status={o.from_party === 'bcn' ? 'accepted' : 'pending'} tone={o.from_party === 'bcn' ? 'neutral' : 'info'} label={o.from_party === 'bcn' ? (o.is_final ? 'BCN, final' : 'BCN') : 'You'} />{' '}
-                {o.videos} × {inr(o.fee_per_video)} · {formatDate(o.created_at)}
+                {inr(workTotal(offerWork(o)))} · {formatDate(o.created_at)}
                 {o.reason && <q>{o.reason}</q>}
               </li>
             ))}

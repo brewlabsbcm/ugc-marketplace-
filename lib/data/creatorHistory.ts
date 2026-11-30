@@ -1,8 +1,10 @@
 import 'server-only';
+import { dealWork } from '@/lib/pieces';
+import type { Brief } from '@/lib/types';
 import { readablePayout } from '@/lib/payoutCrypto';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCreatorForEdit, type CreatorRow } from '@/lib/data/admin';
-import { getCreatorPayByBrief } from '@/lib/data/pricing';
+import { getAgreedPayByBrief, getCreatorPayByBrief } from '@/lib/data/pricing';
 import { getVideoDueDates, isMissingSchema } from '@/lib/data/schemaGuard';
 import { deriveJourneyStage, groupDeliverables } from '@/lib/journeyStage';
 import { parseWholeNumber } from '@/lib/schemas/brief';
@@ -85,11 +87,12 @@ export async function getCreatorHistory(
   if (videos.error) throw videos.error;
 
   const briefIds = Array.from(new Set([...links.data.map((l) => l.brief_id), ...apps.data.map((a) => a.brief_id)]));
-  const [{ data: briefs }, payByBrief, dueDates, emailRows] = await Promise.all([
+  const [{ data: briefs }, payByBrief, agreedPay, dueDates, emailRows] = await Promise.all([
     briefIds.length
-      ? admin.from('briefs').select('id, title, brand_id, videos_needed').in('id', briefIds)
-      : Promise.resolve({ data: [] as { id: string; title: string; brand_id: string; videos_needed: number | null }[] }),
+      ? admin.from('briefs').select('*').in('id', briefIds)
+      : Promise.resolve({ data: [] as Brief[] }),
     getCreatorPayByBrief(admin, briefIds),
+    getAgreedPayByBrief(admin, creatorId, briefIds),
     getVideoDueDates(admin, briefIds),
     creator.email
       ? admin
@@ -100,6 +103,8 @@ export async function getCreatorHistory(
           .limit(60)
       : Promise.resolve({ data: [] as { id: string; subject: string; created_at: string; delivered: boolean }[], error: null }),
   ]);
+  const { data: dealRows } = await admin.from('brief_creator_tracking').select('*').eq('creator_id', creatorId).eq('offer_state', 'accepted');
+  const dealByBrief = new Map((dealRows ?? []).map((d) => [d.brief_id, d]));
   const brandIds = Array.from(new Set((briefs ?? []).map((b) => b.brand_id)));
   const { data: brands } = brandIds.length
     ? await admin.from('brands').select('id, name').in('id', brandIds)
@@ -112,7 +117,7 @@ export async function getCreatorHistory(
 
   const campaigns: CreatorCampaign[] = links.data.map((l) => {
     const brief = briefById.get(l.brief_id);
-    const deliverables = groupDeliverables(rowsByBrief.get(l.brief_id) ?? [], brief?.videos_needed ?? null);
+    const deliverables = groupDeliverables(rowsByBrief.get(l.brief_id) ?? [], dealWork(dealByBrief.get(l.brief_id), brief ?? { videos_needed: null }));
     const recorded = l.commercial_rate ? parseWholeNumber(l.commercial_rate) : null;
     const journey = {
       commercialRate: l.commercial_rate,
@@ -145,7 +150,7 @@ export async function getCreatorHistory(
       videoDueDate: journey.videoDueDate,
       // The latest video they sent on this campaign.
       videoSubmittedAt: deliverables.videos.map((v) => v.submitted_at).sort().at(-1) ?? null,
-      pay: recorded ?? payByBrief.get(l.brief_id) ?? null,
+      pay: agreedPay.get(l.brief_id) ?? recorded ?? payByBrief.get(l.brief_id) ?? null,
       completedAt: l.completed_at,
       paymentCompletedAt: l.payment_completed_at,
     };

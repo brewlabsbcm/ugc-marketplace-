@@ -2,7 +2,7 @@
 
 import { todayIST } from '@/lib/dates';
 import { useEffect, useState, useTransition, type ReactNode } from 'react';
-import { BadgeCheck, Check, BadgeIndianRupee, FileSignature, Package, FileText, Video, CheckCircle2, type LucideIcon } from 'lucide-react';
+import { Check, BadgeIndianRupee, FileSignature, Package, FileText, Video, CheckCircle2, type LucideIcon } from 'lucide-react';
 import Button from '@/components/shared/Button';
 import StepTracker, { type Step } from '@/components/shared/StepTracker';
 import DeliverableReview from './DeliverableReview';
@@ -16,16 +16,15 @@ import {
   updateShipping,
   markCreatorCompleted,
   undoCreatorCompleted,
-  markPaymentComplete,
   setVideoDueDate,
 } from '@/app/actions/journey';
 import { sendBriefApprovalRequest } from '@/app/actions/approvals';
-import { saveInvoiceLink } from '@/app/actions/tracker';
 import { useConfirm } from '@/components/shared/useConfirm';
 import StatusPill from '@/components/shared/StatusPill';
 import FilePreview from '@/components/shared/FilePreview';
 import { ProductReturn, ProductsEditor } from './CreatorDetailsFields';
-import { slotOf, videoFor, videoSummary, type ShortlistEntry, type CreatorJourney as Journey } from '@/lib/journeyStage';
+import { slotOf, videoFor, videoSummary, type ShortlistEntry, type CreatorJourney as Journey, pieceLabel, pieceSlots } from '@/lib/journeyStage';
+import { isStaticSlot } from '@/lib/pieces';
 import { brandVerdictFor } from '@/lib/tracker';
 import type { BriefApproval, Deliverable, ShippingStatus } from '@/lib/types';
 import { formatDate, formatINR } from '@/lib/utils';
@@ -424,14 +423,14 @@ function MouFields({ briefId, creatorId, brandId, journey }: StageProps) {
                 ? {
                     title: 'Replace the agreement with this link?',
                     message:
-                      'The link replaces what you sent before. The creator is emailed to read and sign it, and any signed copy of the old one is cleared.',
+                      'This replaces the earlier agreement and clears any signed copy. The creator is emailed.',
                     confirmLabel: 'Replace and email them',
                   }
                 : {
                     title: 'Mark the agreement as sent?',
                     message: link.trim()
-                      ? 'The creator is emailed the agreement link to sign.'
-                      : 'The creator is emailed that their agreement is ready to sign. Add the link first if they need it.',
+                      ? 'The creator is emailed.'
+                      : 'The creator is emailed.',
                     confirmLabel: 'Mark sent and email them',
                   },
               () => run(() => sendMou(briefId, creatorId, brandId, link), () => setEditing(false))
@@ -508,7 +507,7 @@ function MouFields({ briefId, creatorId, brandId, journey }: StageProps) {
                 <div className={styles.actions}>
                   <input
                     className={`${styles.filterSelect} u-flex-1`}
-                    placeholder="What needs fixing? The creator sees this."
+                    placeholder="What needs fixing?"
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
                     disabled={isPending}
@@ -552,7 +551,7 @@ function MouFields({ briefId, creatorId, brandId, journey }: StageProps) {
                       confirm(
                         {
                           title: 'Accept the signed copy?',
-                          message: "The agreement is done, and the creator's script unlocks for them once it's shared.",
+                          message: "The creator can see their script once it is shared.",
                           confirmLabel: 'Accept signed copy',
                         },
                         () => run(() => acceptSignedAgreement(briefId, creatorId, brandId))
@@ -582,14 +581,14 @@ function MouFields({ briefId, creatorId, brandId, journey }: StageProps) {
                   confirm(
                     {
                       title: 'Mark the agreement as signed?',
-                      message: 'Only for an agreement signed outside the platform. It counts as signed and accepted from now.',
+                      message: 'For an agreement signed outside the platform.',
                       confirmLabel: 'Mark received',
                     },
                     () => run(() => receiveMou(briefId, creatorId, brandId))
                   )
                 }
               >
-                Mark received (signed elsewhere)
+                Mark signed elsewhere
               </Button>
             </div>
           )}
@@ -711,7 +710,7 @@ function ShippingFields({
                 message:
                   status === 'shipped'
                     ? `The creator is emailed that their product is on its way${tracking.trim() ? ', with the tracking link' : ''}.`
-                    : 'The creator sees the new shipping status on their campaign. They are not emailed.',
+                    : 'The creator sees the new status.',
                 confirmLabel: status === 'shipped' ? 'Update and email them' : 'Update shipping',
               },
               save
@@ -774,7 +773,7 @@ function VideoDueDate({ briefId, creatorId, brandId, journey }: StageProps) {
             confirm(
               {
                 title: date ? `Set the video due date to ${date}?` : 'Clear the video due date?',
-                message: 'The creator sees it on their campaign. They are not emailed.',
+                message: 'The creator sees the new date.',
                 confirmLabel: date ? 'Set due date' : 'Clear it',
               },
               save
@@ -848,7 +847,7 @@ function CompleteFields({ briefId, creatorId, brandId, journey }: StageProps) {
                   confirm(
                     {
                       title: 'Undo marking this creator completed?',
-                      message: 'They go back to where they were before. They are not emailed again.',
+                      message: 'They go back to where they were.',
                       confirmLabel: 'Undo',
                     },
                     () =>
@@ -875,7 +874,7 @@ function CompleteFields({ briefId, creatorId, brandId, journey }: StageProps) {
             confirm(
               {
                 title: 'Mark this creator as completed?',
-                message: "The creator is emailed that the campaign is complete and that payment follows within 15 days of their invoice.",
+                message: "The creator is emailed that their work is complete.",
                 confirmLabel: 'Mark completed and email them',
               },
               complete
@@ -892,141 +891,29 @@ function CompleteFields({ briefId, creatorId, brandId, journey }: StageProps) {
 }
 
 /**
- * Paying the creator: what they're owed, their invoice and "Mark payment
- * done", in one place. Owners see and add the invoice link; the internal
- * team, who don't see payment details, sees only whether it has come in.
+ * Paying the creator: what they're owed and where it stands. The invoice is
+ * made by the platform from their saved details and paid from the campaign's
+ * Payments tab (check it, pay it, record the UTR), so this step only points
+ * there. Nothing is entered by hand here.
  */
-function PaymentFields({
-  briefId,
-  creatorId,
-  brandId,
-  journey,
-  pay,
-  tracking,
-  canSeePayments,
-}: StageProps & { pay: number | null; tracking: ShortlistEntry['tracking']; canSeePayments: boolean }) {
-  const [invoice, setInvoice] = useState(tracking?.invoiceLink ?? '');
-  const [editing, setEditing] = useState(!tracking?.invoiceLink);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [isPending, startTransition] = useTransition();
-  const [confirm, confirmDialog] = useConfirm();
-  const invoiceIn = Boolean(tracking?.invoiceReceivedAt);
-
-  const markPaid = () => {
-    setError('');
-    startTransition(async () => {
-      const result = await toast.action(() => markPaymentComplete(briefId, creatorId, brandId));
-      if (!result) return;
-      if (!result.ok) setError(result.message);
-    });
-  };
-
-  const saveInvoice = () => {
-    setError('');
-    setNotice('');
-    startTransition(async () => {
-      const result = await toast.action(() => saveInvoiceLink(briefId, creatorId, brandId, invoice));
-      if (!result) return;
-      if (!result.ok) setError(result.message);
-      else {
-        setNotice(result.message);
-        setEditing(!invoice.trim());
-      }
-    });
-  };
-
+function PaymentFields({ journey, pay, paymentsHref }: StageProps & { pay: number | null; tracking: ShortlistEntry['tracking']; canSeePayments: boolean; paymentsHref: string }) {
   return (
     <>
       <p className={`${styles.journeyStatusText} u-mt-0`}>
         Pay: {pay !== null ? <strong>{formatINR(pay)}</strong> : 'no fee agreed yet (set it on the campaign, Briefs)'}
       </p>
-
-      <p className={`${styles.groupLabel} u-mt-3`}>
-        Invoice
+      <p className={`${styles.journeyStatusText} u-mt-2`}>
+        {journey.paymentCompletedAt
+          ? `Paid ${formatDate(journey.paymentCompletedAt)}.`
+          : 'Invoices and payments are on the campaign.'}
       </p>
-      {canSeePayments ? (
-        <>
-          {tracking?.invoiceLink && !editing ? (
-            <p className={`${styles.journeyStatusText} u-mt-0`}>
-              Received {formatDate(tracking.invoiceReceivedAt!)} ·{' '}
-              <a
-                href={linkedCopy(tracking.invoiceLink) ? safeHref(tracking.invoiceLink) : agreementHref(briefId, creatorId, 'invoice')}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={styles.socialLink}
-              >
-                open invoice
-              </a>{' '}
-              ·{' '}
-              <button type="button" className={styles.socialLink} onClick={() => setEditing(true)}>
-                change
-              </button>
-            </p>
-          ) : (
-            <div className={styles.actions}>
-              <input
-                className={`${styles.filterSelect} u-flex-1`}
-                placeholder="Paste the link to their invoice (Drive, PDF)"
-                value={invoice}
-                onChange={(e) => setInvoice(e.target.value)}
-                disabled={isPending}
-                aria-label="Invoice link"
-              />
-              <Button
-                variant="secondary"
-                size="small"
-                disabled={isPending || invoice.trim() === (tracking?.invoiceLink ?? '')}
-                onClick={() =>
-                  confirm(
-                    {
-                      title: invoice.trim() ? 'Save this invoice link?' : 'Remove the invoice link?',
-                      message: 'Only owners see it. The creator is not emailed.',
-                      confirmLabel: invoice.trim() ? 'Save invoice' : 'Remove it',
-                    },
-                    saveInvoice
-                  )
-                }
-              >
-                {isPending ? 'Saving' : 'Save'}
-              </Button>
-            </div>
-          )}
-        </>
-      ) : (
-        <p className={`${styles.journeyStatusText} u-mt-0`}>
-          {invoiceIn ? `Received ${formatDate(tracking!.invoiceReceivedAt!)}` : 'Not in yet'}
-        </p>
-      )}
-
-      <div className="u-mt-3">
-        {journey.paymentCompletedAt ? (
-          <p className={`${styles.journeyStatusText} u-mt-0`}>
-            Paid {formatDate(journey.paymentCompletedAt)}
-          </p>
-        ) : (
-          <Button
-            variant="primary"
-            size="small"
-            disabled={isPending}
-            onClick={() =>
-              confirm(
-                {
-                  title: `Mark payment as done${pay !== null ? ` (${formatINR(pay)})` : ''}?`,
-                  message: `${invoiceIn ? 'Their invoice is in.' : 'No invoice from them yet.'} Only once the money has actually been sent. The creator is emailed that they have been paid.`,
-                  confirmLabel: 'Mark paid and email them',
-                },
-                markPaid
-              )
-            }
-          >
-            Mark payment done
+      {!journey.paymentCompletedAt && (
+        <div className="u-mt-3">
+          <Button variant="primary" size="small" href={paymentsHref}>
+            Open Payments
           </Button>
-        )}
-      </div>
-      {error && <p className={styles.queueError}>{error}</p>}
-      {notice && !error && <p className={styles.authNoteOk}>{notice}</p>}
-      {confirmDialog}
+        </div>
+      )}
     </>
   );
 }
@@ -1055,6 +942,7 @@ export default function CreatorJourneyDetail({
   pay,
   tracking,
   canSeePayments,
+  paymentsHref,
 }: StageProps & {
   deliverables: ShortlistEntry['deliverables'];
   shippingAddress: ShortlistEntry['shippingAddress'];
@@ -1069,11 +957,13 @@ export default function CreatorJourneyDetail({
   tracking: ShortlistEntry['tracking'];
   /** Owners: the invoice link itself, not just whether it came in. */
   canSeePayments: boolean;
+  /** The campaign's Payments tab, where the invoice is checked and paid. */
+  paymentsHref: string;
 }) {
   const scriptShared = deliverables.scripts.length > 0;
   const videos = videoSummary(deliverables);
-  const slots = Array.from({ length: videos.expected }, (_, i) => i + 1);
-  const many = videos.expected > 1;
+  const slots = pieceSlots(deliverables);
+  const many = slots.length > 1;
   // The brand's "changes" note on one video, to pass on to the creator.
   const brandNoteFor = (video: Deliverable | null) => {
     if (!video) return null;
@@ -1085,12 +975,8 @@ export default function CreatorJourneyDetail({
     agreement: Boolean(journey.mouReceivedAt || journey.finalizedAt),
     shipping: !productNeeded || journey.shippingStatus !== 'not_shipped',
     script: scriptShared,
-    // Videos: every one through BCN's review (with the brand or approved).
-    video: slots.every((n) => {
-      const v = videoFor(deliverables, n);
-      return v?.status === 'pending_brand' || v?.status === 'approved';
-    }),
-    brand: videos.allApproved,
+    // BCN's approval is the only gate.
+    video: videos.allApproved,
     complete: Boolean(journey.completedAt),
     payment: Boolean(journey.paymentCompletedAt),
   };
@@ -1105,7 +991,6 @@ export default function CreatorJourneyDetail({
     { key: 'shipping' },
     { key: 'script' },
     { key: 'video', locked: !scriptShared },
-    { key: 'brand', locked: videos.submitted === 0 },
     { key: 'complete' },
   ];
 
@@ -1129,9 +1014,9 @@ export default function CreatorJourneyDetail({
   const approvalProps = { briefId, creatorId, brandId, approvals };
 
   const agreementSummary = journey.finalizedAt
-    ? `Finalized ${formatDate(journey.finalizedAt)}`
+    ? `Signed ${formatDate(journey.finalizedAt)}`
     : journey.mouReceivedAt
-      ? `MOU signed ${formatDate(journey.mouReceivedAt)}`
+      ? `Signed ${formatDate(journey.mouReceivedAt)}`
       : journey.signedMouUploadedAt
         ? `Signed copy uploaded ${formatDate(journey.signedMouUploadedAt)} · check it`
         : journey.mouSentAt
@@ -1175,12 +1060,12 @@ export default function CreatorJourneyDetail({
       >
         {many && (
           <p className={`${styles.muted} u-mt-0`}>
-            One script for each video, or just Video 1&rsquo;s: it&rsquo;s used for every video without its own.
+            Video 1&rsquo;s script covers everything without its own.
           </p>
         )}
         {slots.map((slot) => (
           <div key={slot} className={many ? styles.slotBlock : undefined}>
-            {many && <p className={styles.groupLabel}>Video {slot} script{slot > 1 ? ' (optional)' : ''}</p>}
+            {many && <p className={styles.groupLabel}>{pieceLabel(deliverables, slot)}{slot > slots[0] ? ' (optional)' : ''}</p>}
             <ScriptShare
               script={deliverables.scripts.find((d) => slotOf(d) === slot) ?? null}
               slot={slot}
@@ -1194,7 +1079,7 @@ export default function CreatorJourneyDetail({
       </JourneyRow>
 
       <JourneyRow
-        label={<StageLabel icon={Video}>{many ? 'Videos' : 'Video'}</StageLabel>}
+        label={<StageLabel icon={Video}>Deliverables</StageLabel>}
         status={status.video}
         summary={
           many
@@ -1209,41 +1094,9 @@ export default function CreatorJourneyDetail({
           const video = videoFor(deliverables, slot);
           return (
             <div key={slot} className={many ? styles.slotBlock : undefined}>
-              {many && <p className={styles.groupLabel}>Video {slot}</p>}
+              {(many || isStaticSlot(slot)) && <p className={styles.groupLabel}>{pieceLabel(deliverables, slot)}</p>}
               <VideoFields deliverable={video} brandId={brandId} briefId={briefId} brandNote={brandNoteFor(video)} />
             </div>
-          );
-        })}
-      </JourneyRow>
-
-      <JourneyRow
-        label={<StageLabel icon={BadgeCheck}>Brand approval</StageLabel>}
-        status={status.brand}
-        summary={
-          videos.allApproved
-            ? `${many ? 'All videos' : 'Video'} approved by the brand`
-            : videos.submitted > 0
-              ? `${videos.approved} of ${videos.expected} approved`
-              : undefined
-        }
-      >
-        <p className={`${styles.muted} u-mt-0`}>
-          The brand has the final say on every video. Approving one in Videos sends it to their Approvals.
-        </p>
-        {slots.map((slot) => {
-          const video = videoFor(deliverables, slot);
-          const verdict = video ? brandVerdictFor(approvals, video) : null;
-          return (
-            <p key={slot} className={styles.journeyStatusText}>
-              {many && <strong>Video {slot}: </strong>}
-              {!video || video.status === 'pending_admin' || video.status === 'rejected'
-                ? 'Not sent yet. BCN reviews it first.'
-                : video.status === 'approved'
-                  ? `Approved${video.brand_decided_at ? ` ${formatDate(video.brand_decided_at)}` : ''}.`
-                  : verdict?.status === 'changes_requested'
-                    ? `The brand asked for changes${verdict.brand_note ? `: “${verdict.brand_note}”` : ''}. Pass it on with Ask for reshoot in Videos.`
-                    : `With the brand${verdict ? ` since ${formatDate(verdict.created_at)}` : ''}.`}
-            </p>
           );
         })}
       </JourneyRow>
@@ -1267,7 +1120,7 @@ export default function CreatorJourneyDetail({
               : undefined
         }
       >
-        <PaymentFields {...props} pay={pay} tracking={tracking} canSeePayments={canSeePayments} />
+        <PaymentFields {...props} pay={pay} tracking={tracking} canSeePayments={canSeePayments} paymentsHref={paymentsHref} />
       </JourneyRow>
     </div>
   );

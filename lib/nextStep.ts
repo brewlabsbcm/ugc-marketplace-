@@ -1,5 +1,5 @@
 import type { BriefReviewStatus } from '@/lib/database.types';
-import { slotOf, videoFor, videoSummary, type ShortlistEntry } from '@/lib/journeyStage';
+import { pieceLabel, pieceSlots, slotOf, videoFor, videoSummary, type ShortlistEntry } from '@/lib/journeyStage';
 
 /**
  * "What do I do now?" for the creator and brand portals, worked out from
@@ -26,7 +26,7 @@ export function creatorNextStep({ journey, deliverables }: CreatorCampaign): Nex
   const videos = videoSummary(deliverables);
   const many = videos.expected > 1;
   // The first video slot with nothing sent yet.
-  const nextSlot = Array.from({ length: videos.expected }, (_, i) => i + 1).find((n) => !videoFor(deliverables, n));
+  const nextSlot = pieceSlots(deliverables).find((n) => !videoFor(deliverables, n));
 
   if (journey.paymentCompletedAt) {
     return { title: 'All done', detail: 'This campaign is complete and paid.', needsYou: false };
@@ -34,7 +34,7 @@ export function creatorNextStep({ journey, deliverables }: CreatorCampaign): Nex
   if (journey.completedAt) {
     return {
       title: 'Campaign complete',
-      detail: 'Your video is approved. Payment is processed within 15 days of your invoice to BCN.',
+      detail: 'Your work is approved. BCN pays within 15 days of your invoice.',
       needsYou: false,
     };
   }
@@ -49,7 +49,7 @@ export function creatorNextStep({ journey, deliverables }: CreatorCampaign): Nex
     if (journey.signedMouUploadedAt) {
       return {
         title: 'BCN is checking your signed agreement',
-        detail: 'Nothing to do. Your script appears here once BCN accepts it.',
+        detail: 'Your script appears here once BCN accepts it.',
         needsYou: false,
       };
     }
@@ -62,7 +62,7 @@ export function creatorNextStep({ journey, deliverables }: CreatorCampaign): Nex
     }
     return {
       title: 'Sign and upload your agreement',
-      detail: 'Read the agreement, sign it, then send back the signed copy (a file or a link). Your script unlocks once BCN accepts it.',
+      detail: 'Read it, sign it and send back the signed copy.',
       needsYou: true,
     };
   }
@@ -70,31 +70,31 @@ export function creatorNextStep({ journey, deliverables }: CreatorCampaign): Nex
   if (reshoot) {
     return {
       title: 'Make the changes and resubmit',
-      detail: `BCN asked for changes on ${many ? `Video ${slotOf(reshoot)}` : 'your video'}. Read the note, then send a new link.`,
+      detail: `BCN asked for changes on ${many ? pieceLabel(deliverables, slotOf(reshoot)) : `your ${pieceLabel(deliverables, slotOf(reshoot)).toLowerCase()}`}. Read the note, then send a new link.`,
       needsYou: true,
     };
   }
   if (videos.allApproved) {
     return {
-      title: many ? 'Videos approved' : 'Video approved',
-      detail: 'Nothing to do. BCN will close the campaign and start your payment.',
+      title: many ? 'All your work is approved' : `${pieceLabel(deliverables, slotOf(deliverables.videos[0]))} approved`,
+      detail: 'Your invoice is made for you. Check and send it under Earnings, Invoices.',
       needsYou: false,
     };
   }
   if (deliverables.scripts.length > 0 && nextSlot) {
     return {
-      title: many ? `Shoot and submit Video ${nextSlot}` : 'Shoot and submit your video',
+      title: many ? `Make and send ${pieceLabel(deliverables, nextSlot)}` : `Make and send your ${pieceLabel(deliverables, nextSlot).toLowerCase()}`,
       detail:
         journey.shippingStatus === 'not_shipped'
-          ? `Your script is ready. If this campaign has a product, shoot once it reaches you. Then upload the video (Drive, or YouTube unlisted) and paste the link here.${many ? ` This campaign needs ${videos.expected} videos, each sent on its own.` : ''}`
-          : `Your script is ready. Shoot the video, upload it (Drive, or YouTube unlisted) and paste the link here.${many ? ` This campaign needs ${videos.expected} videos, each sent on its own.` : ''}`,
+          ? `Your script is ready. If there is a product, start once it reaches you. Upload your work (Drive, or YouTube unlisted) and paste the link here.${many ? ` You have ${videos.expected} to send, each on its own.` : ''}`
+          : `Your script is ready. Upload your work (Drive, or YouTube unlisted) and paste the link here.${many ? ` You have ${videos.expected} to send, each on its own.` : ''}`,
       needsYou: true,
     };
   }
   if (videos.submitted > 0) {
     return {
-      title: many ? 'Videos in review' : 'Video in review',
-      detail: `BCN is reviewing your ${many ? 'videos' : 'video'}. The result will show here.`,
+      title: many ? 'Your work is in review' : `${pieceLabel(deliverables, slotOf(deliverables.videos[0]))} in review`,
+      detail: 'BCN is reviewing it. You get an email with the result.',
       needsYou: false,
     };
   }

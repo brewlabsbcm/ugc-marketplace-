@@ -2,6 +2,7 @@ import { escapeHtml } from './escape';
 import { emailButton, emailLayout } from './layout';
 import { configuredSiteOrigin } from '@/lib/siteUrl';
 import { ROUTES } from '@/lib/routes';
+import { workSum, workText, workTotal, type PaidWork } from '@/lib/pieces';
 
 /**
  * Emails to creators only tell them something happened and send them to
@@ -91,22 +92,17 @@ export const scriptSharedEmail = (fullName: string, briefTitle: string) =>
     'Log in to read it, shoot your video and upload it.'
   );
 
-/** Video only: a script is never a review item. */
-export const revisionRequestedEmail = (fullName: string, briefTitle: string) =>
+/** `what` is "video", "static", "Video 2" or "Static 1". */
+export const revisionRequestedEmail = (fullName: string, briefTitle: string, what = 'video') =>
   campaignStep(
     fullName,
-    'Changes requested on your video',
-    `Changes have been requested on your video for ${campaign(briefTitle)}.`,
-    'Log in to see what to change and upload the new version.'
+    `Changes requested on your ${what}`,
+    `BCN has asked for changes on your ${what} for ${campaign(briefTitle)}.`,
+    'Log in to read the note and send the new version.'
   );
 
-export const videoApprovedEmail = (fullName: string, briefTitle: string) =>
-  campaignStep(
-    fullName,
-    'Your video is approved',
-    `Your video for ${campaign(briefTitle)} is approved. Nice work.`,
-    'Log in to see what’s next.'
-  );
+export const videoApprovedEmail = (fullName: string, briefTitle: string, what = 'video') =>
+  campaignStep(fullName, `Your ${what} is approved`, `Your ${what} for ${campaign(briefTitle)} is approved.`, 'Log in to see what’s next.');
 
 export const campaignPausedEmail = (fullName: string, name: string) =>
   campaignStep(
@@ -147,12 +143,12 @@ const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 const offerButton = () => emailButton('See the offer', `${configuredSiteOrigin()}${ROUTES.creator.offers}`);
 
 /** BCN offers a creator videos at a fee, with a deadline. */
-export function offerEmail(fullName: string, o: { brand: string; brief: string; videos: number; feePerVideo: number; answerBy: string; negotiable: boolean }) {
+export function offerEmail(fullName: string, o: { brand: string; brief: string; work: PaidWork; answerBy: string; negotiable: boolean }) {
   return {
-    subject: `An offer from ${o.brand}: ${inr(o.videos * o.feePerVideo)}`,
+    subject: `An offer for ${o.brand}: ${inr(workTotal(o.work))}`,
     html: wrap(
       fullName,
-      `<p style="margin:0 0 12px;">${escapeHtml(o.brand)} would like ${o.videos} video${o.videos === 1 ? '' : 's'} from you for ${campaign(o.brief)}: ${inr(o.feePerVideo)} each, ${inr(o.videos * o.feePerVideo)} in all.</p>
+      `<p style="margin:0 0 12px;">BCN would like ${workText(o.work)} from you for ${campaign(o.brief)} by ${escapeHtml(o.brand)}: ${inr(workTotal(o.work))} in all (${workSum(o.work)}).</p>
        <p style="margin:0;">Answer by ${escapeHtml(o.answerBy)}. ${o.negotiable ? 'You can accept, decline, or suggest a different fee with a reason.' : 'The fee is fixed: accept or decline.'}</p>`,
       offerButton()
     ),
@@ -160,11 +156,11 @@ export function offerEmail(fullName: string, o: { brand: string; brief: string; 
 }
 
 /** BCN's answer to a fee the creator suggested. */
-export function offerAnsweredEmail(fullName: string, o: { brief: string; outcome: 'accepted' | 'countered' | 'kept' | 'withdrawn'; videos: number; feePerVideo: number; final: boolean }) {
-  const total = inr(o.videos * o.feePerVideo);
+export function offerAnsweredEmail(fullName: string, o: { brief: string; outcome: 'accepted' | 'countered' | 'kept' | 'withdrawn'; work: PaidWork; final: boolean }) {
+  const total = inr(workTotal(o.work));
   const what = {
     accepted: `BCN accepted your fee for ${campaign(o.brief)}: ${total}.`,
-    countered: `BCN answered your fee for ${campaign(o.brief)} with ${inr(o.feePerVideo)} a video, ${total} in all${o.final ? '. This is their final offer' : ''}.`,
+    countered: `BCN answered your fee for ${campaign(o.brief)} with ${total}${o.final ? ', as its final offer' : ''} (${workSum(o.work)}).`,
     kept: `BCN is keeping its offer for ${campaign(o.brief)} at ${total}, as its final offer.`,
     withdrawn: `BCN has withdrawn its offer for ${campaign(o.brief)}. Thanks for your time.`,
   }[o.outcome];
@@ -180,16 +176,16 @@ export function offerAnsweredEmail(fullName: string, o: { brief: string; outcome
 export function readyToInvoiceEmail(fullName: string, campaignName: string, total: number, detailsComplete = true) {
   const origin = configuredSiteOrigin();
   return {
-    subject: detailsComplete ? `You can invoice for ${campaignName}` : `All your videos for ${campaignName} are approved`,
+    subject: detailsComplete ? `You can invoice for ${campaignName}` : `All your work for ${campaignName} is approved`,
     html: detailsComplete
       ? wrap(
           fullName,
-          `<p style="margin:0;">All your videos for ${campaign(campaignName)} are approved. Your invoice for ${inr(total)} is made and ready to check and send.</p>`,
+          `<p style="margin:0;">All your work for ${campaign(campaignName)} is approved. Your invoice for ${inr(total)} is made and ready to check and send.</p>`,
           emailButton('Check and send', `${origin}${ROUTES.creator.invoices}`)
         )
       : wrap(
           fullName,
-          `<p style="margin:0 0 12px;">All your videos for ${campaign(campaignName)} are approved. Your invoice will be for ${inr(total)}.</p>
+          `<p style="margin:0 0 12px;">All your work for ${campaign(campaignName)} is approved. Your invoice will be for ${inr(total)}.</p>
            <p style="margin:0;">Before you can send it, add your bank account, legal name, PAN and billing address under Payment and tax.</p>`,
           emailButton('Add your details', `${origin}${ROUTES.creator.profile}?tab=bank`)
         ),

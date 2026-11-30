@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import AdminShell from '@/components/admin/AdminShell';
 import AdminNewBrief from '@/components/admin/AdminNewBrief';
 import { requireAdmin } from '@/lib/admin/guard';
@@ -16,18 +17,19 @@ export default async function NewBriefPage({ searchParams: searchParamsPromise }
   const brands = (await getBrands()).filter((b) => b.status === 'active').sort((a, b) => a.name.localeCompare(b.name));
   // ?campaign= (Add a brief, on a campaign): the brief goes into it, for its brand.
   const { data: campaign } = searchParams.campaign
-    ? await createAdminClient().from('campaigns').select('id, name, brand_id').eq('id', searchParams.campaign).maybeSingle()
+    ? await createAdminClient().from('campaigns').select('id, name, brand_id, due_on, status').eq('id', searchParams.campaign).maybeSingle()
     : { data: null };
+  if (campaign && (campaign.status === 'completed' || campaign.status === 'cancelled')) redirect(`${ROUTES.admin.campaigns}/${campaign.id}`);
   const wanted = campaign?.brand_id ?? searchParams.brand;
   const initialBrandId = brands.some((b) => b.id === wanted) ? wanted : undefined;
 
   return (
     <AdminShell
-      pageTitle={campaign ? `New brief for ${campaign.name}` : 'New brief'}
-      pageSub={campaign ? 'One kind of video. Each creator gets their own offer (videos and fee) from the brief.' : 'The same form a brand fills in. It goes straight to Briefs, Active; add creators from the brief.'}
+      pageTitle="New brief"
+      pageSub={campaign?.name}
       back={campaign ? { href: `${ROUTES.admin.campaigns}/${campaign.id}`, label: campaign.name } : undefined}
     >
-      <AdminNewBrief brands={brands.map((b) => ({ id: b.id, name: b.name }))} initialBrandId={initialBrandId} campaignId={campaign?.id} />
+      <AdminNewBrief brands={brands.map((b) => ({ id: b.id, name: b.name }))} initialBrandId={initialBrandId} campaignId={campaign?.id} campaignDue={campaign?.due_on} />
     </AdminShell>
   );
 }

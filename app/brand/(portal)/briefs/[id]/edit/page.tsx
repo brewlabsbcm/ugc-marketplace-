@@ -30,9 +30,9 @@ export default async function BrandEditBriefPage({ params: paramsPromise }: { pa
       pageSub={
         b.review_status === 'draft'
           ? b.returned_at
-            ? 'BCN sent this back with questions. Update it, then send it again.'
-            : 'Not sent yet. Save as often as you like, then send it to BCN.'
-          : 'BCN is reviewing this brief. You can change it until they accept it.'
+            ? 'BCN sent this back with questions.'
+            : 'Not sent yet.'
+          : 'BCN is reviewing this brief.'
       }
     >
       <CreateBriefPanel
@@ -46,8 +46,7 @@ export default async function BrandEditBriefPage({ params: paramsPromise }: { pa
           deliverables: b.deliverables,
           creatorsNeeded: b.creators_needed,
           videosNeeded: b.videos_needed,
-          maxBudget: b.max_budget,
-          estimatedPay: b.estimated_pay,
+          staticsNeeded: b.statics_needed ?? null,
           contentFormat: b.content_format,
           deadline: b.deadline,
           requiredPlatform: b.required_platform,

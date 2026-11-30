@@ -43,7 +43,7 @@ export default function CreatorQueue({ rows }: { rows: CreatorRow[] }) {
           }
         : {
             title: `Reject ${chosen.length} application${chosen.length === 1 ? '' : 's'}?`,
-            message: 'They aren’t emailed. Their login is turned off.',
+            message: 'Their login is turned off. They are not emailed.',
             confirmLabel: `Reject ${chosen.length}`,
             danger: true,
           },
@@ -160,7 +160,7 @@ export default function CreatorQueue({ rows }: { rows: CreatorRow[] }) {
         rows={visible}
         expandedId={expandedId}
         onToggleExpand={(id) => setExpandedId(expandedId === id ? null : id)}
-        emptyLabel="No applications waiting. New applicants show up here as soon as they apply."
+        emptyLabel="No applications waiting."
         renderExpanded={(c) => (
           <div className={styles.expandBody}>
             <div>

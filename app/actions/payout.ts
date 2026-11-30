@@ -1,5 +1,6 @@
 'use server';
 
+import { failed } from '@/lib/health/events';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { getApprovedCreator } from '@/lib/auth/current';
@@ -39,7 +40,7 @@ export async function upsertPayoutDetails(input: PayoutDetailsInput): Promise<Ac
   // Before migration 0057 there's no bank_changed_at column: save without it.
   if (error && isMissingSchema(error)) ({ error } = await supabase.from('creator_payout_details').upsert(row, { onConflict: 'creator_id' }));
 
-  if (error) return { ok: false, message: 'We couldn’t save your bank details. Check them and try again.' };
+  if (error) return failed('payout', 'We couldn’t save your bank details. Check them and try again.', error);
 
   revalidatePath(ROUTES.creator.profile);
   return { ok: true, message: 'Bank details saved.' };
@@ -69,7 +70,7 @@ export async function saveInvoiceDetails(input: InvoiceDetailsInput): Promise<Ac
     })
     .eq('creator_id', creator.id)
     .select('id');
-  if (error) return { ok: false, message: 'We couldn’t save these details. Check them and try again.' };
+  if (error) return failed('payout', 'We couldn’t save these details. Check them and try again.', error);
   if (!data?.length) return { ok: false, message: 'Save your bank account first, then these.' };
 
   revalidatePath(ROUTES.creator.profile);

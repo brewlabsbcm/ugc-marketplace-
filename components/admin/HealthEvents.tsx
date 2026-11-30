@@ -29,7 +29,7 @@ export default function HealthEvents({ events, labels }: { events: SystemEventRo
         </Button>
       </div>
       {shown.length === 0 ? (
-        <p className={styles.muted}>Nothing open. Server errors, page crashes and failed emails show up here as they happen.</p>
+        <p className={styles.muted}>No open problems.</p>
       ) : (
         <div className={styles.historyTable}>
           {shown.map((e) => (
@@ -66,7 +66,7 @@ export default function HealthEvents({ events, labels }: { events: SystemEventRo
                         confirm(
                           {
                             title: 'Mark this as resolved?',
-                            message: 'It leaves the open list. If it happens again, it shows up as a new problem.',
+                            message: 'If it happens again it opens as a new problem.',
                             confirmLabel: 'Mark resolved',
                           },
                           () =>

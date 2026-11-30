@@ -18,7 +18,7 @@ export default async function AdminBrandsPage() {
   const newLeads = leads.filter((l) => l.status === 'new').length;
 
   return (
-    <AdminShell pageTitle="Brands" pageSub="Every brand, with its campaigns and what each one needs.">
+    <AdminShell pageTitle="Brands">
       <SectionTabs
         label="Brands"
         tabs={[

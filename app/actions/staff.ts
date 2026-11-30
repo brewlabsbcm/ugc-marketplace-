@@ -7,7 +7,7 @@ import { revalidatePath } from 'next/cache';
 import { getOwnerSession } from '@/lib/admin/guard';
 import { hashPassword, isAllowedAdminEmail } from '@/lib/admin/credentials';
 import { createStaffInviteToken, verifyStaffInviteToken } from '@/lib/admin/session';
-import { ROLE_LABEL } from '@/lib/admin/staff';
+import { ROLE_LABEL } from '@/lib/admin/roles';
 import { staffInviteEmail } from '@/lib/emails/admin';
 import { sendEmail } from '@/lib/email';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -45,7 +45,7 @@ export async function addStaffMember(input: z.input<typeof addSchema>): Promise<
   const parsed = addSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const { name, email, role } = parsed.data;
-  if (isAllowedAdminEmail(email)) return { ok: false, message: 'That person is already a built-in owner.' };
+  if (isAllowedAdminEmail(email)) return { ok: false, message: 'They are already an owner.' };
   const inUse = await findEmailUse(email);
   if (inUse) {
     return {
@@ -60,7 +60,7 @@ export async function addStaffMember(input: z.input<typeof addSchema>): Promise<
     return { ok: false, message: error.code === '23505' ? 'That email is already on the team.' : 'Could not add them.' };
   }
   const sent = await sendInvite(email, name, role, 'new', session.name);
-  revalidatePath(ROUTES.admin.settings);
+  revalidatePath(ROUTES.admin.team);
   return {
     ok: true,
     message: sent ? `Added. ${name} has an email to set a password.` : 'Added, but the email failed. Use Resend invite.',
@@ -93,10 +93,10 @@ export async function updateStaffMember(id: string, change: z.input<typeof updat
   const admin = createAdminClient();
   const { data: row } = await admin.from('staff_accounts').select('email').eq('id', id).maybeSingle();
   if (!row) return { ok: false, message: 'Not found.' };
-  if (row.email === session.email) return { ok: false, message: "You can't change your own access." };
+  if (row.email === session.email) return { ok: false, message: 'You can’t change your own access.' };
   const { error } = await admin.from('staff_accounts').update(parsed.data).eq('id', id);
   if (error) return { ok: false, message: 'Could not save that.' };
-  revalidatePath(ROUTES.admin.settings);
+  revalidatePath(ROUTES.admin.team);
   return { ok: true, message: 'Saved.' };
 }
 

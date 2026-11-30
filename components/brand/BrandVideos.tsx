@@ -9,6 +9,7 @@ import { VideoInPlace } from './BrandApprovals';
 import { safeHref } from '@/lib/safeUrl';
 import { formatDate } from '@/lib/utils';
 import { toast } from '@/lib/toast';
+import { isStaticSlot, pieceNumbered } from '@/lib/pieces';
 import type { BrandVideoView, BrandVideoStatus } from '@/lib/data/videos';
 import styles from './brand.module.css';
 
@@ -38,7 +39,7 @@ function VideoCard({ video }: { video: BrandVideoView }) {
       <div className={styles.approvalHead}>
         <span className={styles.name}>
           {video.creatorName}
-          {video.slot > 1 ? ` · Video ${video.slot}` : ''}
+          {video.slot > 1 ? ` · ${pieceNumbered(video.slot)}` : ''}
         </span>
         <StatusPill status={video.status} tone={status.tone} label={status.label} />
       </div>
@@ -46,7 +47,7 @@ function VideoCard({ video }: { video: BrandVideoView }) {
       <VideoInPlace url={video.link} />
       {safeHref(video.link) && (
         <a href={safeHref(video.link)} target="_blank" rel="noopener noreferrer" className={styles.link}>
-          Open the video &rarr;
+          Open {isStaticSlot(video.slot) ? 'the static' : 'the video'}
         </a>
       )}
 
@@ -70,7 +71,7 @@ function VideoCard({ video }: { video: BrandVideoView }) {
           className={styles.textarea}
           rows={2}
           maxLength={1000}
-          placeholder="Add a comment on this video. BCN passes it to the creator."
+          placeholder="Add a comment for BCN"
           value={body}
           onChange={(e) => setBody(e.target.value)}
           disabled={isPending}
@@ -92,7 +93,7 @@ function VideoCard({ video }: { video: BrandVideoView }) {
  */
 export default function BrandVideos({ videos }: { videos: BrandVideoView[] }) {
   if (videos.length === 0) {
-    return <p className={styles.empty}>Videos show here as soon as a creator sends one. You can watch it and leave comments; BCN checks and approves it.</p>;
+    return <p className={styles.empty}>Nothing sent yet.</p>;
   }
   return (
     <ul className={styles.videoList}>

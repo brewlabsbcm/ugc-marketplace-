@@ -434,7 +434,7 @@
 
 .pickRow {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 5.5rem 7rem;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-2) 0;
@@ -452,6 +452,19 @@
   accent-color: var(--bcm-accent);
 }
 
+/* Videos and statics, each with its own fee, under the creator being offered. */
+.offerLine {
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) 4.5rem minmax(0, 1fr);
+  align-items: end;
+  gap: var(--space-2) var(--space-3);
+}
+
+.offerLine > span {
+  grid-column: 1 / -1;
+}
+
 .pickRow .input {
   min-width: 0;
   width: 100%;
@@ -462,12 +475,8 @@
     grid-template-columns: 1fr;
   }
 
-  .pickRow {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .pickRow > :nth-child(n + 3) {
-    grid-column: 2;
+  .offerLine {
+    grid-template-columns: 1fr 1fr;
   }
 }
 
@@ -658,4 +667,50 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+}
+
+/* Who fills a brief: BCN picks, open to apply, or both. */
+.fill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--bcm-line);
+  background: var(--bcm-roast-hi);
+}
+
+.fillText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 46rem;
+  font-size: var(--step--1);
+  color: var(--bcm-ash);
+}
+
+.fillText b {
+  color: var(--bcm-crema);
+}
+
+.fillLabel {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--bcm-accent);
+}
+
+.pasteBox {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  font-size: var(--step--1);
+}
+
+.pasteBox summary {
+  cursor: pointer;
+  color: var(--bcm-accent);
 }

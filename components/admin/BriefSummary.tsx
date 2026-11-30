@@ -4,37 +4,25 @@ import { owesVideo, type ShortlistEntry } from '@/lib/journeyStage';
 import { campaignPhase, overdueDays, payFor, productCost, trackerStage, WHO_LABEL, type Who } from '@/lib/tracker';
 import type { Brief } from '@/lib/types';
 import { formatDate, formatINR } from '@/lib/utils';
+import { briefWork, workText } from '@/lib/pieces';
 import styles from './admin.module.css';
-
-const FLOW: { step: string; who: Who }[] = [
-  { step: 'Confirm creator', who: 'bcn' },
-  { step: 'Agreement signed', who: 'creator' },
-  { step: 'Ship the product', who: 'bcn' },
-  { step: 'Share the script', who: 'bcn' },
-  { step: 'Creator shoots', who: 'creator' },
-  { step: 'Review the video', who: 'bcn' },
-  { step: 'Brand approves', who: 'brand' },
-  { step: 'Mark done', who: 'bcn' },
-  { step: 'Pay the creator', who: 'bcn' },
-];
 
 /**
  * The brief at a glance, above its tabs: where the campaign stands, how many
  * creators are waiting on whom, the next due date, and the money (rate x
- * videos and product MRPs added up, and what's been paid). Plus a short
- * "how a campaign moves" guide for anyone new to the team.
+ * videos and product MRPs added up, and what's been paid).
  */
 export default function BriefSummary({
   brief,
   shortlist,
-  admins,
+  staff,
   briefPay,
 }: {
   brief: Brief;
   shortlist: ShortlistEntry[];
   /** The brief's creator pay: what each creator on it is paid. */
   briefPay: number | null;
-  admins: readonly string[];
+  staff: { email: string; name: string }[];
 }) {
   const productNeeded = brief.product_needed === true;
   const who: Record<Who, number> = { bcn: 0, creator: 0, brand: 0, done: 0, out: 0 };
@@ -67,13 +55,13 @@ export default function BriefSummary({
           <span className={styles.muted}>
             {working} creator{working === 1 ? '' : 's'} confirmed
             {brief.creators_needed !== null && ` of ${brief.creators_needed} needed`}
-            {brief.videos_needed !== null && ` · ${brief.videos_needed} video${brief.videos_needed === 1 ? '' : 's'} each`}
+            {` · ${workText(briefWork(brief))} each`}
             {productNeeded && ' · product shipped'}
             {' · '}
             {briefPay !== null ? (
-              `${formatINR(briefPay)} a video to start`
+              `${formatINR(briefPay)} budget per creator`
             ) : unpriced ? (
-              <span className={styles.queueError}>a confirmed creator has no fee agreed</span>
+              <span className={styles.queueError}>a creator has no fee set</span>
             ) : working > 0 ? (
               `${formatINR(pay)} agreed in all`
             ) : (
@@ -82,8 +70,8 @@ export default function BriefSummary({
           </span>
         </span>
         <span className={`${styles.filterBar} u-mb-0`}>
-          <span className={styles.muted}>Owner</span>
-          <BriefOwnerSelect briefId={brief.id} brandId={brief.brand_id} owner={brief.owner_email} admins={admins} />
+          <span className={styles.muted}>Run by</span>
+          <BriefOwnerSelect briefId={brief.id} brandId={brief.brand_id} owner={brief.owner_email} staff={staff} />
         </span>
       </div>
 
@@ -121,23 +109,6 @@ export default function BriefSummary({
         )}
       </div>
 
-      <details className={styles.flowGuide}>
-        <summary>How a campaign moves</summary>
-        <ol className={styles.flowList}>
-          {FLOW.filter((f) => productNeeded || f.step !== 'Ship the product').map((f) => (
-            <li key={f.step}>
-              <span className={styles.whoDot} data-who={f.who} aria-hidden="true" />
-              {f.step}
-            </li>
-          ))}
-        </ol>
-        <p className={styles.muted}>
-          Each creator is a row on the Creators tab. Its stage is worked out from what has happened, so there&rsquo;s no
-          status to type. The coloured dot says who the next move is with. Rows with a filled button need us, and the button does the
-          next step. Marking a product delivered sets the video due date from the creator&rsquo;s turnaround. When the
-          brand approves a video, it&rsquo;s approved for the creator too.
-        </p>
-      </details>
     </div>
   );
 }

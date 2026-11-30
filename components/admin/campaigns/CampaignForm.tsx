@@ -18,13 +18,13 @@ export interface CampaignFormValues {
   ownerEmail: string;
   startsOn: string;
   dueOn: string;
-  budget: string;
 }
 
 /**
- * New campaign, or editing one: the brand, a name, who at BCN runs it, the
- * dates, and BCN's two money numbers (budget for creators, what the brand
- * pays). Briefs are added on the campaign's own page afterwards.
+ * New campaign, or editing one: the brand, a name, who at BCN runs it and the
+ * deadline. Every brief in it is due on or before that deadline. There is no
+ * budget: every creator is paid their own deal. Briefs are added on the
+ * campaign's own page afterwards.
  */
 export default function CampaignForm({
   brands,
@@ -48,7 +48,6 @@ export default function CampaignForm({
     ownerEmail: initial?.ownerEmail ?? sessionEmail,
     startsOn: initial?.startsOn ?? '',
     dueOn: initial?.dueOn ?? '',
-    budget: initial?.budget ?? '',
   });
   const set = (k: keyof CampaignFormValues) => (e: { target: { value: string } }) => setV((cur) => ({ ...cur, [k]: e.target.value }));
 
@@ -94,12 +93,8 @@ export default function CampaignForm({
       </div>
       <div className={styles.fieldRow}>
         <SelectField label="Run by" value={v.ownerEmail} onChange={set('ownerEmail')} disabled={isPending} options={staff.map((s) => ({ value: s.email, label: s.name }))} />
-        <FormField label="Videos needed by" type="date" min={v.startsOn > todayIST() ? v.startsOn : todayIST()} value={v.dueOn} onChange={set('dueOn')} disabled={isPending} />
+        <FormField label="Deadline" type="date" min={v.startsOn > todayIST() ? v.startsOn : todayIST()} value={v.dueOn} onChange={set('dueOn')} disabled={isPending} />
       </div>
-      <div className={styles.fieldRow}>
-        <FormField label="Budget (BCN only, optional)" inputMode="numeric" value={v.budget} onChange={set('budget')} disabled={isPending} placeholder="₹" />
-      </div>
-      <p className={styles.hint}>The brand sees the campaign’s name and dates, never any money.</p>
       {error && (
         <p role="alert" className={styles.error}>
           {error}

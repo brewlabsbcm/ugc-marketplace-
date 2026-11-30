@@ -2,7 +2,8 @@ import Link from 'next/link';
 import DataTable, { type Column } from '@/components/shared/DataTable';
 import Button from '@/components/shared/Button';
 import { ageLabel } from '@/lib/inbox';
-import { formatDate, formatINR } from '@/lib/utils';
+import { formatDate } from '@/lib/utils';
+import { briefWork, workText } from '@/lib/pieces';
 import type { BriefWithBrand, ReturnedBrief } from '@/lib/data/brief';
 import { ROUTES } from '@/lib/routes';
 import styles from './admin.module.css';
@@ -10,17 +11,11 @@ import styles from './admin.module.css';
 const daysSince = (iso: string) => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000));
 const briefHref = (b: { brand_id: string; id: string }) => `${ROUTES.admin.brands}/${b.brand_id}/briefs/${b.id}?tab=brief`;
 
-/** "5 creators × 2 videos · product · up to ₹1,50,000": the request's size. */
+/** "5 creators · 2 videos and 1 static each · product": the request's size. */
 function askedFor(b: BriefWithBrand): string {
-  const size =
-    b.creators_needed !== null && b.videos_needed !== null
-      ? `${b.creators_needed} creators × ${b.videos_needed} video${b.videos_needed === 1 ? '' : 's'}`
-      : b.creators_needed !== null
-        ? `${b.creators_needed} creators`
-        : b.videos_needed !== null
-          ? `${b.videos_needed} video${b.videos_needed === 1 ? '' : 's'} per creator`
-          : null;
-  return [size, b.product_needed && 'product', b.max_budget !== null && `up to ${formatINR(b.max_budget)}`].filter(Boolean).join(' · ') || 'Not given';
+  const creators = b.creators_needed !== null && `${b.creators_needed} creator${b.creators_needed === 1 ? '' : 's'}`;
+  const each = (b.videos_needed !== null || b.statics_needed) && `${workText(briefWork(b))} each`;
+  return [creators, each, b.product_needed && 'product'].filter(Boolean).join(' · ') || 'Not given';
 }
 
 /**
@@ -117,7 +112,7 @@ export default function BriefRequests({
         <DataTable
           columns={newColumns}
           rows={pending}
-          emptyLabel="No new requests. When a brand sends a brief, it lands here first."
+          emptyLabel="No new requests."
         />
       </div>
 
@@ -127,7 +122,7 @@ export default function BriefRequests({
             With the brand ({returned.length})
           </p>
           <p className={`${styles.muted} u-mb-4`}>
-            Sent back with your questions. They come back to New requests when the brand sends them again.
+            Waiting on the brand.
           </p>
           <div className={styles.tableScroll}>
             <DataTable columns={returnedColumns} rows={returned} />

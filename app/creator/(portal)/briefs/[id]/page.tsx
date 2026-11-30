@@ -35,11 +35,11 @@ export default async function CreatorCampaignPage({ params }: { params: Promise<
       <SummaryStrip
         items={[
           { label: 'Your pay', value: b.pay !== null ? `₹${b.pay.toLocaleString('en-IN')}` : 'To be confirmed' },
-          { label: 'Videos approved', value: `${approved} of ${videos}` },
-          { label: 'Video due', value: b.journey.videoDueDate ? formatDate(b.journey.videoDueDate) : 'Not set' },
+          { label: 'Approved', value: `${approved} of ${videos}` },
+          { label: 'Due', value: b.journey.videoDueDate ? formatDate(b.journey.videoDueDate) : 'Not set' },
           {
             label: 'Payment',
-            value: b.journey.paymentCompletedAt ? 'Paid' : b.invoice.receivedAt ? 'Invoice sent' : b.journey.completedAt ? 'Send invoice' : 'After the video',
+            value: b.journey.paymentCompletedAt ? 'Paid' : b.invoice.receivedAt ? 'Invoice sent' : b.journey.completedAt ? 'Send invoice' : 'After approval',
             hot: Boolean(b.journey.completedAt && !b.invoice.receivedAt && !b.journey.paymentCompletedAt),
           },
         ]}

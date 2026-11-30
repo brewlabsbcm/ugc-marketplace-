@@ -5,6 +5,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCreatorPayByBrief } from '@/lib/data/pricing';
 import { getVideoDueDates, isMissingSchema } from '@/lib/data/schemaGuard';
+import { dealWork } from '@/lib/pieces';
+import type { TrackerFields } from '@/lib/tracker';
 import { getTrackingByCreator } from '@/lib/data/tracking';
 import { linkedCopy } from '@/lib/agreementLinks';
 import { createClient } from '@/lib/supabase/server';
@@ -194,7 +196,7 @@ async function attachProgress<T extends Brief & { shortlist_count: number }>(
       const entry = {
         decision: l.decision,
         journey: toJourney(l, dueDates.get(key) ?? null, true),
-        deliverables: groupDeliverables(deliverableRows.get(key) ?? [], brief.videos_needed),
+        deliverables: groupDeliverables(deliverableRows.get(key) ?? [], dealWork(agreedDeal(tracking.get(key)), brief)),
         approvals: approvalIndex.get(key) ?? [],
         tracking: tracking.get(key) ?? null,
       };
@@ -389,18 +391,17 @@ async function getSampleLinksByCreator(
  * to route around, so this always queries through whichever client
  * `getShortlist` was given, admin or the brand's own RLS-bound session.
  */
-async function getDeliverablesByCreator(
-  authClient: SupabaseClient<Database>,
-  briefId: string,
-  videosNeeded: number | null
-): Promise<Map<string, CreatorDeliverables>> {
+async function getDeliverablesByCreator(authClient: SupabaseClient<Database>, briefId: string): Promise<Map<string, Deliverable[]>> {
   const { data, error } = await authClient.from('deliverables').select('*').eq('brief_id', briefId);
   if (error) throw error;
 
   const rows = new Map<string, Deliverable[]>();
   for (const d of data) rows.set(d.creator_id, [...(rows.get(d.creator_id) ?? []), d]);
-  return new Map([...rows].map(([creatorId, list]) => [creatorId, groupDeliverables(list, videosNeeded)]));
+  return rows;
 }
+
+/** A deal's counts, once it's agreed; before that what they owe is the brief's. */
+const agreedDeal = (t: TrackerFields | null | undefined) => (t?.dealState === 'accepted' ? { videos: t.dealVideos ?? null, statics: t.dealStatics ?? 0 } : null);
 
 /**
  * `authClient` (RLS-bound for a brand, admin for the admin surface) is what
@@ -428,8 +429,8 @@ async function getShortlist(
   briefId: string,
   includePricing = true,
   includeInvoice = false,
-  /** The brief's videos per creator: how many video slots each one has. */
-  videosNeeded: number | null = null
+  /** What the brief asks each creator for, until they have a deal of their own. */
+  counts: { videos_needed: number | null; statics_needed?: number | null } = { videos_needed: null }
 ): Promise<ShortlistEntry[]> {
   // A plain string: the two column lists are checked by JourneyRow below.
   const columns: string = includePricing ? JOURNEY_COLUMNS : BRAND_JOURNEY_COLUMNS;
@@ -456,12 +457,13 @@ async function getShortlist(
     approvalsByCreator,
     trackingByCreator,
     verifiedByCreator,
+    { data: dealRows },
   ] = await Promise.all([
     admin.from('creators').select('id, full_name, city, content_styles, languages, rate_band, turnaround').in('id', creatorIds),
     getCategoryTagsByCreator(admin, creatorIds),
     getInstagramHandlesByCreator(admin, creatorIds),
     getSampleLinksByCreator(admin, creatorIds),
-    getDeliverablesByCreator(authClient, briefId, videosNeeded),
+    getDeliverablesByCreator(authClient, briefId),
     // Same admin-only gate as rateBand below, a brand's own dashboard read
     // (includePricing = false) never needs a creator's address or the
     // internal approvals-sent-so-far list (the brand's own Approvals tab
@@ -470,7 +472,10 @@ async function getShortlist(
     includePricing ? getApprovalsByCreator(admin, briefId) : Promise.resolve(new Map<string, BriefApproval[]>()),
     includePricing ? getTrackingByCreator(admin, [briefId], { includeInvoice }) : Promise.resolve(null),
     getInstagramByCreator(creatorIds),
+    // How many pieces each agreed to (never the fee: this also feeds the brand's view).
+    admin.from('brief_creator_tracking').select('*').eq('brief_id', briefId).eq('offer_state', 'accepted'),
   ]);
+  const workOf = (id: string) => dealWork((dealRows ?? []).find((d) => d.creator_id === id), counts);
   const dueDates = await getVideoDueDates(authClient, [briefId]);
   if (creatorsError) throw creatorsError;
 
@@ -505,7 +510,7 @@ async function getShortlist(
       rateBand: includePricing ? details?.rate_band ?? '' : '',
       decision: l.decision,
       decidedAt: l.decided_at,
-      deliverables: deliverablesByCreator.get(l.creator_id) ?? groupDeliverables([], videosNeeded),
+      deliverables: groupDeliverables(deliverablesByCreator.get(l.creator_id) ?? [], workOf(l.creator_id)),
       shippingAddress: shippingAddressByCreator.get(l.creator_id) ?? null,
       approvals: approvalsByCreator.get(l.creator_id) ?? [],
       ...(trackingByCreator && {
@@ -555,7 +560,7 @@ export async function getBrief(
   if (!brand) return null;
 
   const [shortlist, targetCategoryIds, payByBrief] = await Promise.all([
-    getShortlist(supabase, briefId, true, includeInvoice, brief.videos_needed),
+    getShortlist(supabase, briefId, true, includeInvoice, brief),
     getBriefTargetCategoryIds(supabase, briefId),
     getCreatorPayByBrief(supabase, [briefId]),
   ]);
@@ -648,7 +653,7 @@ export const getBrandDashboard = cache(async (): Promise<{ brand: Brand; briefs:
   if (briefsError) throw briefsError;
 
   const briefs = await Promise.all(
-    briefRows.map(async (brief) => ({ brief, shortlist: await getShortlist(supabase, brief.id, false, false, brief.videos_needed) }))
+    briefRows.map(async (brief) => ({ brief, shortlist: await getShortlist(supabase, brief.id, false, false, brief) }))
   );
 
   return { brand, briefs };

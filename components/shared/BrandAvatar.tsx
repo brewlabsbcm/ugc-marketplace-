@@ -12,6 +12,7 @@ function colorIndex(name: string): number {
 
 export default function BrandAvatar({ name, size = 40 }: { name: string; size?: number }) {
   const initials = name
+    .replace(/[^\p{L}\p{N} ]/gu, ' ')
     .trim()
     .split(/\s+/)
     .slice(0, 2)

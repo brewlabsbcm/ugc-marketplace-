@@ -11,8 +11,8 @@ export default async function BrandVideosPage() {
   const groups = await getFinalVideos({ brandId: brand.id });
 
   return (
-    <BrandShell pageTitle="Videos" pageSub="Every approved video, by campaign and brief.">
-      <FinalVideos groups={groups} showBrand={false} showCreator={true} empty="Approved videos show here, with their links, once BCN has approved them." />
+    <BrandShell pageTitle="Videos">
+      <FinalVideos groups={groups} showBrand={false} showCreator={true} empty="Nothing approved yet." />
     </BrandShell>
   );
 }

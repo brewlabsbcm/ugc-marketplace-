@@ -28,11 +28,11 @@ export function brandBriefReviewedEmail(
 ) {
   const body =
     decision === 'approved'
-      ? `<p style="margin:0;">Your brief <strong>${escapeHtml(title)}</strong> is approved. BCN is now shortlisting creators for it.</p>`
-      : `<p style="margin:0;">Your brief <strong>${escapeHtml(title)}</strong> wasn't approved this time.${reason ? ' From BCN:' : " Reach out if you'd like to discuss it."}</p>${reason ? quote(reason) : ''}`;
+      ? `<p style="margin:0;">Your brief <strong>${escapeHtml(title)}</strong> is accepted. BCN is finding creators for it.</p>`
+      : `<p style="margin:0;">Your brief <strong>${escapeHtml(title)}</strong> was not accepted.${reason ? ' From BCN:' : ''}</p>${reason ? quote(reason) : ''}`;
 
   return {
-    subject: decision === 'approved' ? `Your brief "${title}" is live` : `Update on your brief "${title}"`,
+    subject: decision === 'approved' ? `Your brief "${title}" is accepted` : `Update on your brief "${title}"`,
     html: wrap(brandName, body),
   };
 }

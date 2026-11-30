@@ -16,7 +16,6 @@ export default async function NewCampaignPage({ searchParams: sp }: { searchPara
   return (
     <AdminShell
       pageTitle="New campaign"
-      pageSub="One brand, one budget, one deadline. Then add its briefs: one per kind of video. Each creator on a brief gets their own offer."
       back={{ href: ROUTES.admin.campaigns, label: 'Campaigns' }}
     >
       <CampaignForm

@@ -2,14 +2,15 @@
 
 import { useMemo, useState, useTransition, type ReactNode } from 'react';
 import { useUrlState } from '@/lib/useUrlState';
-import { AlertTriangle, Download, Plus, Search, X } from 'lucide-react';
+import { AlertTriangle, Download, Plus, Search } from 'lucide-react';
 import Button from '@/components/shared/Button';
 import { useConfirm } from '@/components/shared/useConfirm';
 import CreatorPanel from './CreatorPanel';
 import SheetBulkBar from './SheetBulkBar';
-import { adminSetDecision } from '@/app/actions/brief';
-import { markCreatorCompleted, markPaymentComplete, updateShipping } from '@/app/actions/journey';
-import { slotOf, videoSummary, type ShortlistEntry } from '@/lib/journeyStage';
+import { markCreatorCompleted, updateShipping } from '@/app/actions/journey';
+import { useRouter } from 'next/navigation';
+import { slotOf, videoSummary, type ShortlistEntry, videoSlots } from '@/lib/journeyStage';
+import { pieceNumbered } from '@/lib/pieces';
 import {
   NEXT_LABEL,
   QUICK_STEPS,
@@ -81,13 +82,10 @@ export default function CampaignSheet({
   brandName,
   productNeeded,
   productReturn = false,
-  briefVideos,
   briefPay,
   shortlist,
   canSeePayments,
-  addPanel,
-  applicants = 0,
-  openAdd = false,
+  campaignHref,
 }: {
   briefId: string;
   brandId: string;
@@ -96,20 +94,15 @@ export default function CampaignSheet({
   productNeeded: boolean;
   /** The product goes back after the shoot (briefs.product_return). */
   productReturn?: boolean;
-  briefVideos: number | null;
   /** The brief's creator pay, what every creator on it is paid. */
   briefPay: number | null;
   shortlist: ShortlistEntry[];
   /** Owners: invoice links. The internal team sees only that one came in. */
   canSeePayments: boolean;
-  /** Applicants, paste a list, search by name (BriefActions), shown when
-   *  "Add creators" is open. */
-  addPanel: ReactNode;
-  /** Find work applicants waiting on BCN. */
-  applicants?: number;
-  /** Open the add tools straight away (e.g. from an "N applied" link). */
-  openAdd?: boolean;
+  /** The campaign page, where creators are chosen and offers are sent. */
+  campaignHref: string;
 }) {
+  const router = useRouter();
   const [confirm, confirmDialog] = useConfirm();
   const [isPending, startTransition] = useTransition();
   // Filter, search and the open creator live in the address: refresh or
@@ -122,22 +115,25 @@ export default function CampaignSheet({
   const openId = view.creator || null;
   const setOpenId = (id: string | null) => setView({ creator: id ?? '' });
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [adding, setAdding] = useState(openAdd || applicants > 0 || shortlist.length === 0);
   const [notice, setNotice] = useState<{ ok: boolean; message: string } | null>(null);
+
+  // Creators with no agreed deal yet (offer not sent, or still waiting on an answer) are worked from the campaign page, not here.
+  const waiting = shortlist.filter((s) => s.decision === 'pending').length;
 
   const rows: SheetRow[] = useMemo(
     () =>
       shortlist
+        .filter((entry) => entry.decision !== 'pending')
         .map((entry) => ({
           entry,
           stage: trackerStage(entry, productNeeded),
           overdue: overdueDays(entry),
-          videos: briefVideos ?? 1,
+          videos: videoSlots(entry.deliverables),
           pay: payFor(entry, briefPay),
           cost: productCost(entry.tracking),
         }))
         .sort((a, b) => stageOrder(a.stage.key) - stageOrder(b.stage.key) || a.entry.fullName.localeCompare(b.entry.fullName)),
-    [shortlist, productNeeded, briefVideos, briefPay]
+    [shortlist, productNeeded, briefPay]
   );
 
   const counts = useMemo(() => {
@@ -179,24 +175,20 @@ export default function CampaignSheet({
   const doNext = (row: SheetRow, step: NextStep) => {
     const { entry } = row;
     const name = entry.fullName;
+    // Paying happens on the invoice, on the campaign's Payments tab.
+    if (step === 'pay') {
+      router.push(`${campaignHref}?tab=payments`);
+      return;
+    }
     if (!QUICK_STEPS.has(step)) {
       setOpenId(entry.creatorId);
       return;
     }
-    if (step === 'confirm') {
-      confirm(
-        {
-          title: `Confirm ${name} for this campaign?`,
-          message: 'They move on to agreeing the rate. They are not emailed.',
-          confirmLabel: 'Confirm creator',
-        },
-        () => run(() => adminSetDecision(briefId, entry.creatorId, 'accepted', brandId))
-      );
-    } else if (step === 'delivered') {
+    if (step === 'delivered') {
       confirm(
         {
           title: `Mark ${name}'s product as delivered?`,
-          message: "Their video due date is set from today plus their turnaround. They see it on their campaign; they aren't emailed.",
+          message: "Their due date is set from today plus their turnaround.",
           confirmLabel: 'Mark delivered',
         },
         () => run(() => updateShipping(briefId, entry.creatorId, brandId, 'delivered', entry.journey.shippingTracking ?? ''))
@@ -205,19 +197,10 @@ export default function CampaignSheet({
       confirm(
         {
           title: `Mark ${name} as done?`,
-          message: 'Their video is approved. They are emailed that the campaign is complete and payment follows within 15 days of their invoice.',
+          message: 'They are emailed that their work is complete.',
           confirmLabel: 'Mark done and email them',
         },
         () => run(() => markCreatorCompleted(briefId, entry.creatorId, brandId))
-      );
-    } else if (step === 'pay') {
-      confirm(
-        {
-          title: `Mark ${name} as paid${row.pay !== null ? ` (${formatINR(row.pay)})` : ''}?`,
-          message: `${entry.tracking?.invoiceReceivedAt ? 'Their invoice is in.' : 'No invoice from them yet: open their row to add it.'} Only once the money has actually been sent. They are emailed that they have been paid.`,
-          confirmLabel: 'Mark paid and email them',
-        },
-        () => run(() => markPaymentComplete(briefId, entry.creatorId, brandId))
       );
     }
   };
@@ -239,8 +222,8 @@ export default function CampaignSheet({
         'Tracking',
         'Video due',
         'Script',
-        'Video link',
-        'Video status',
+        'Links',
+        'Status',
         'Paid on',
         ...(canSeePayments ? ['Invoice'] : []),
         'Note',
@@ -260,8 +243,8 @@ export default function CampaignSheet({
         e.journey.shippingTracking,
         e.journey.videoDueDate,
         e.deliverables.scripts.map((d) => d.content).join(' | '),
-        e.deliverables.videos.map((v) => `Video ${slotOf(v)}: ${v.content}`).join(' | '),
-        e.deliverables.videos.map((v) => `Video ${slotOf(v)}: ${VIDEO_STATUS[v.status]}`).join(' | '),
+        e.deliverables.videos.map((v) => `${pieceNumbered(slotOf(v))}: ${v.content}`).join(' | '),
+        e.deliverables.videos.map((v) => `${pieceNumbered(slotOf(v))}: ${VIDEO_STATUS[v.status]}`).join(' | '),
         e.journey.paymentCompletedAt?.slice(0, 10) ?? '',
         ...(canSeePayments ? [e.tracking?.invoiceLink ?? ''] : []),
         e.tracking?.note ?? '',
@@ -274,11 +257,11 @@ export default function CampaignSheet({
   );
   const exportAdOps = () =>
     download(`${fileSafe(`${brandName}-${briefTitle}`)}-ad-ops.csv`, [
-      ['Name', 'Instagram', 'Video', 'Video link', 'Approved on', 'Products', 'Product MRP'],
+      ['Name', 'Instagram', 'Deliverable', 'Link', 'Approved on', 'Products', 'Product MRP'],
       ...approved.map(({ e, v }) => [
         e.fullName,
         e.instagramHandle ? `@${e.instagramHandle}` : '',
-        `Video ${slotOf(v)}`,
+        pieceNumbered(slotOf(v)),
         v.content,
         (v.brand_decided_at ?? v.admin_decided_at)?.slice(0, 10) ?? '',
         (e.tracking?.products ?? []).map((p) => p.name).join('; '),
@@ -290,38 +273,18 @@ export default function CampaignSheet({
   return (
     <div>
       {confirmDialog}
-      {adding ? (
-        <div className={styles.addPanel}>
-          <div className={styles.sectionHead}>
-            <p className={`${styles.cardTitle} u-mb-0`}>
-              Add creators
-            </p>
-            {rows.length > 0 && (
-              <Button variant="ghost" size="small" onClick={() => setAdding(false)}>
-                <X size={14} aria-hidden="true" /> Done adding
-              </Button>
-            )}
-          </div>
-          {rows.length === 0 && (
-            <p className={`${styles.muted} u-mb-4`}>
-              No creators on this campaign yet. Add them below: each one gets a row in the sheet, and the row tells you
-              what to do next.
-            </p>
-          )}
-          {addPanel}
-        </div>
-      ) : (
-        <div className={styles.addBar}>
-          <Button variant="primary" size="small" onClick={() => setAdding(true)}>
-            <Plus size={14} aria-hidden="true" /> Add creators
-          </Button>
-          {applicants > 0 && (
-            <button type="button" className={styles.appliedTag} onClick={() => setAdding(true)}>
-              {applicants} applied in Find work
-            </button>
-          )}
-        </div>
-      )}
+      <div className={styles.addBar}>
+        <Button variant="primary" size="small" href={`${campaignHref}?tab=briefs`}>
+          <Plus size={14} aria-hidden="true" /> Add creators
+        </Button>
+        {waiting > 0 && (
+          <span className={styles.muted}>
+            {waiting} {waiting === 1 ? 'creator has' : 'creators have'} not agreed yet.
+          </span>
+        )}
+      </div>
+
+      {rows.length === 0 && <p className={styles.sheetEmpty}>Nobody has agreed to this brief yet.</p>}
 
       {rows.length > 0 && (
       <>
@@ -564,6 +527,7 @@ export default function CampaignSheet({
           productNeeded={productNeeded}
           productReturn={productReturn}
           canSeePayments={canSeePayments}
+          campaignHref={campaignHref}
           onClose={() => setOpenId(null)}
         />
       )}

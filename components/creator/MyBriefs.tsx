@@ -6,7 +6,7 @@ import DeliverableSection from './DeliverableSection';
 import AgreementView from './AgreementView';
 import ChecklistRow from '@/components/shared/ChecklistRow';
 import StatusPill from '@/components/shared/StatusPill';
-import { deriveChecklist, deriveJourneyStage, owesVideo, scriptFor, slotOf, stageTone, videoFor, videoSlots } from '@/lib/journeyStage';
+import { deriveChecklist, deriveJourneyStage, owesVideo, scriptFor, slotOf, stageTone, videoFor, pieceLabel, pieceSlots } from '@/lib/journeyStage';
 import { creatorNextStep } from '@/lib/nextStep';
 import { agreementHref } from '@/lib/agreementLinks';
 import { creatorCampaignPath, ROUTES } from '@/lib/routes';
@@ -73,7 +73,7 @@ function Earnings({ b }: { b: MyBriefView }) {
           ? `Paid on ${formatDate(b.journey.paymentCompletedAt!)}`
           : b.invoice.receivedAt
             ? `Invoice sent ${formatDate(b.invoice.receivedAt)}. BCN pays within 15 days.`
-            : 'Your invoice is made for you once every video is approved and your details are saved. Find it under Earnings, Invoices.'}
+            : 'Your invoice is under Earnings, Invoices.'}
       </p>
     </div>
   );
@@ -106,12 +106,12 @@ export function CampaignDetail({
             className={styles.dueLine}
             data-overdue={b.journey.videoDueDate < new Date().toISOString().slice(0, 10)}
           >
-            Video due {formatDate(b.journey.videoDueDate)}
+            Due {formatDate(b.journey.videoDueDate)}
           </span>
         )}
       </div>
 
-      <ChecklistRow steps={deriveChecklist(b, true)} />
+      <ChecklistRow steps={deriveChecklist(b, true, b.product.needed)} />
 
       <Earnings b={b} />
       <ProductShipping b={b} hasAddress={hasAddress} />
@@ -132,9 +132,9 @@ export function CampaignDetail({
             </p>
           )}
           {(() => {
-            // One script and one video box per video the campaign asks
-            // for (migration 0050); Video 1's script covers the others.
-            const slots = Array.from({ length: videoSlots(b.deliverables) }, (_, i) => i + 1);
+            // One box per piece they agreed to make; Video 1's script
+            // covers anything without its own.
+            const slots = pieceSlots(b.deliverables);
             const many = slots.length > 1;
             const ownScripts = b.deliverables.scripts.filter((d) => slotOf(d) > 1).length > 0;
             return (
@@ -144,7 +144,7 @@ export function CampaignDetail({
                 ) : null}
                 {many && (
                   <p className={styles.groupHint}>
-                    This campaign needs {slots.length} videos. Send each one in its own box below.
+                    You have {slots.length} to send, each in its own box.
                   </p>
                 )}
                 {slots.map((slot) => {
@@ -155,17 +155,17 @@ export function CampaignDetail({
                       {many && ownScripts && (
                         <ScriptView
                           content={scriptFor(b.deliverables, slot)?.content ?? null}
-                          label={own || slot === 1 ? `Script for Video ${slot}` : `Script for Video ${slot} (same as Video 1)`}
+                          label={`Script for ${pieceLabel(b.deliverables, slot)}${own || slot === slots[0] ? '' : ' (shared)'}`}
                         />
                       )}
                       <DeliverableSection
                         briefId={b.briefId}
                         slot={slot}
-                        label={many ? `Video ${slot}` : 'Video'}
+                        label={pieceLabel(b.deliverables, slot)}
                         deliverable={video}
                         history={video ? b.videoHistory[video.id] ?? [] : []}
                         locked={b.deliverables.scripts.length === 0}
-                        lockedMessage="BCN shares the script here first. The video upload opens once they do."
+                        lockedMessage="Opens once BCN shares the script."
                       />
                     </div>
                   );
@@ -192,7 +192,7 @@ export default function MyBriefs({ briefs }: { briefs: MyBriefView[] }) {
     return (
       <div className={styles.overviewEmpty}>
         <p className={styles.groupHint}>
-          No campaigns yet. Apply to open briefs under Find work; when a brand picks you, the campaign shows up here.
+          No campaigns yet. Apply to a brief under Find work.
         </p>
         <div>
           <Button variant="primary" href={ROUTES.creator.opportunities}>

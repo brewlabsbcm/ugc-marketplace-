@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { deadlineProblem, isRealDate, todayIST } from './dates';
 import { toRupees } from './schemas/money';
-import { campaignSchema, paymentSchema, suggestFeeSchema } from './schemas/campaign';
+import { campaignSchema, openToApplySchema, paymentSchema, suggestFeeSchema } from './schemas/campaign';
 import { briefDetailsSchema } from './schemas/brief';
 
 const brandId = '11111111-1111-4111-8111-111111111111';
@@ -26,17 +26,13 @@ describe('rupees typed into a form', () => {
 
 describe('the campaign form', () => {
   const base = { brandId, name: 'Winter glow' };
-  it('refuses a budget that is not a number (the bug: "dscsc" was accepted)', () => {
-    const r = campaignSchema.safeParse({ ...base, budget: 'dscsc' });
+  it('refuses a fee that is not a number (the bug: "dscsc" was accepted)', () => {
+    const r = openToApplySchema.safeParse({ briefId: brandId, budget: 'dscsc', negotiable: true });
     expect(r.success).toBe(false);
     expect(r.error?.issues[0].message).toMatch(/must be a number/);
   });
-  it('accepts a number, or no budget at all', () => {
-    expect(campaignSchema.parse({ ...base, budget: '₹50,000' }).budget).toBe(50000);
-    expect(campaignSchema.parse({ ...base, budget: '' }).budget).toBeNull();
-  });
   it('treats a blank start or due date as not set, not as an empty string the database would refuse', () => {
-    const r = campaignSchema.parse({ ...base, startsOn: '', dueOn: '', budget: '' });
+    const r = campaignSchema.parse({ ...base, startsOn: '', dueOn: '' });
     expect(r.startsOn).toBeUndefined();
     expect(r.dueOn).toBeUndefined();
   });

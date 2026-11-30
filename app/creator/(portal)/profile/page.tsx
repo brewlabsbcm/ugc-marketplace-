@@ -47,7 +47,7 @@ export default async function CreatorProfilePage({ searchParams }: { searchParam
   if (tab === 'bank') {
     const payoutDetails = await getPayoutDetails();
     return (
-      <CreatorShell pageTitle="Profile" pageSub="What BCN sees when matching you to work.">
+      <CreatorShell pageTitle="Profile">
         {tabs}
         <h2 className={styles.sectionTitle}>Bank account</h2>
         <PayoutDetailsForm existing={payoutDetails} />
@@ -60,7 +60,7 @@ export default async function CreatorProfilePage({ searchParams }: { searchParam
   if (tab === 'address') {
     const address = await getShippingAddress();
     return (
-      <CreatorShell pageTitle="Profile" pageSub="What BCN sees when matching you to work.">
+      <CreatorShell pageTitle="Profile">
         {tabs}
         <AddressForm existing={address} />
       </CreatorShell>
@@ -91,7 +91,7 @@ export default async function CreatorProfilePage({ searchParams }: { searchParam
   };
 
   return (
-    <CreatorShell pageTitle="Profile" pageSub="What BCN sees when matching you to work.">
+    <CreatorShell pageTitle="Profile">
       {tabs}
       <div className="u-mb-5">
         <InstagramVerify

@@ -833,3 +833,16 @@ Signed off by Dhruv from the admin and creator prototypes (`prototype-admin`, `p
 - Sharing a script now requires a full link. The screen already said "a link only", but any text was accepted.
 - Sending a message on a brief thread shows it straight away. The brand's thread did not update until the page was reloaded.
 - A new creator's first journey was walked through the real screens: apply, BCN approves, set password from the emailed link (a used link says it expired), sign the creator agreement, then Home.
+
+## 2026-11-30: Go-live rules, statics, one meaning for budget
+- Migration 0062. A brief can't be due after its campaign and a campaign can't move before its briefs. The deal has a state machine: an agreed deal can't be withdrawn, re-offered or created by a plain save (the column's default was "accepted", so saving a note made an agreed deal with no fee). No new work for a creator in a campaign they have invoiced, no fee change under an invoice, no sending back invoiced work. An invoice must equal what was agreed, a payment must equal the invoice. A closed campaign takes no briefs or edits, and answers anyone still waiting on an application.
+- Statics. A brief, offer and deal can ask for videos, statics or both, each with its own fee (`lib/pieces.ts`). A static is a deliverable in slots 21 to 40, so review, history, comments and the invoice rules are the same as a video's. An invoice has one line per kind.
+- What a creator owes is their deal, not the brief. Upload boxes, to-do, reminders and completion all read it. Before, a creator who agreed to more videos than the brief said could never finish.
+- `brief_pricing.creator_pay` is the budget per creator for all of their work on the brief. Find work called it "per creator" in the list and "a video" on the brief's page. A price a creator suggests when applying is for the whole job too.
+- Max budget and estimated pay are gone from the brief, for BCN and for brands. The old columns stay, unread by any form.
+- Roles are Owner and Team, defined in `lib/admin/roles.ts` and shown under Settings, Team and roles. Dhruv and Nupur are permanent owners. Team no longer sees PAN, GSTIN or bank on an invoice. Anyone on the team can run a campaign or brief (only the two built-in owners could run a brief).
+- BCN can decline a brand's request, with a reason. Cancelling a requested campaign answers its request. A request is reviewed on the brief, not made live past it.
+- `/admin/finance` redirects to Payments. It was a second payments page with its own sums.
+- Pages don't explain themselves: subtitles that described the page are removed.
+- The brief journey rework (brief, then creators, with slots) is a prototype only: `prototype-journey`. Nothing of it is in the app.
+

@@ -115,12 +115,12 @@ export default async function CreatorHistoryPage({ params: paramsPromise }: { pa
           <InstagramStats data={instagram} />
         </div>
       ) : (
-        <p className={`${styles.muted} u-mb-5`}>Instagram not verified yet. They can verify it from their profile; the numbers then show here and to brands.</p>
+        <p className={`${styles.muted} u-mb-5`}>Instagram not verified.</p>
       )}
 
       <div className={styles.card}>
         <p className={styles.cardTitle}>{owner ? 'Payment and shipping' : 'Shipping'}</p>
-        <p className={styles.muted}>{owner ? 'Only BCN owners see payment details. Brands never see either.' : 'Brands never see this.'}</p>
+        <p className={styles.muted}>{owner ? 'Visible to owners only.' : 'Brands never see this.'}</p>
         <div className={`${styles.statGrid} u-mb-0 u-mt-4`}>
           {owner && (
             <div>
@@ -180,7 +180,7 @@ export default async function CreatorHistoryPage({ params: paramsPromise }: { pa
                 </span>
                 <StatusPill status={c.stage} tone={stageTone(c.stage)} label={c.stage} />
                 <span className={styles.muted}>
-                  {c.videoDueDate ? `Video due ${formatDate(c.videoDueDate)}` : 'No due date'}
+                  {c.videoDueDate ? `Due ${formatDate(c.videoDueDate)}` : 'No due date'}
                 </span>
                 <span className={styles.muted}>
                   {c.pay !== null ? formatINR(c.pay) : 'Pay not set'}
@@ -213,7 +213,7 @@ export default async function CreatorHistoryPage({ params: paramsPromise }: { pa
       <div className={styles.card}>
         <p className={styles.cardTitle}>Emails sent ({emails.length})</p>
         {emails.length === 0 ? (
-          <p className={styles.muted}>None recorded yet. Every email from now on is listed here.</p>
+          <p className={styles.muted}>No emails yet.</p>
         ) : (
           <ul className={styles.timeline}>
             {emails.map((e) => (

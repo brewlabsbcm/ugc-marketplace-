@@ -76,9 +76,9 @@ export default async function BrandCampaignPage({ params, searchParams }: { para
         ]}
       />
       {tab === 'videos' ? (
-        <FinalVideos groups={await getFinalVideos({ brandId: brand.id, campaignId: campaign.id })} showBrand={false} showCreator={true} empty="Approved videos for this campaign show here, with their links." />
+        <FinalVideos groups={await getFinalVideos({ brandId: brand.id, campaignId: campaign.id })} showBrand={false} showCreator={true} empty="Nothing approved yet." />
       ) : campaign.briefs.length === 0 ? (
-        <p className={styles.muted}>BCN is setting this campaign up. Its briefs show here as they’re added.</p>
+        <p className={styles.muted}>No briefs yet.</p>
       ) : (
       <ul className={styles.list}>
         {campaign.briefs.map((b) => {

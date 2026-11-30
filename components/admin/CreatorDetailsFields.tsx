@@ -113,7 +113,7 @@ export function ProductsEditor({ briefId, brandId, creatorId, tracking }: Props)
             confirm(
               {
                 title: 'Save these products?',
-                message: 'What this creator is sent, with MRP and size. Only BCN sees this; the creator is not emailed.',
+                message: 'Internal only.',
                 confirmLabel: 'Save products',
               },
               submit
@@ -149,7 +149,7 @@ export function ProductReturn({ briefId, brandId, creatorId, tracking }: Props) 
           confirm(
             returnedAt
               ? { title: 'Mark the product as not returned?', message: 'It shows as still with the creator.', confirmLabel: 'Not returned' }
-              : { title: 'Mark the product as returned?', message: 'The product is back with the brand or BCN. The creator is not emailed.', confirmLabel: 'Mark returned' },
+              : { title: 'Mark the product as returned?', message: 'The product is back.', confirmLabel: 'Mark returned' },
             () => save(() => markProductReturned(briefId, creatorId, brandId, !returnedAt))
           )
         }
@@ -170,7 +170,7 @@ export function NoteField({ briefId, brandId, creatorId, tracking }: Props) {
     <div className={styles.actions} style={{ alignItems: 'center' }}>
       <input
         className={`${styles.filterSelect} u-flex-1`}
-        placeholder="Note only BCN sees, e.g. didn't pick up, call again Monday"
+        placeholder="Internal note"
         maxLength={500}
         value={text}
         onChange={(e) => setText(e.target.value)}

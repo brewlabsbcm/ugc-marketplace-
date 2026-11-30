@@ -42,7 +42,7 @@ export default function CreatorThreads({
   return (
     <div className={styles.stack}>
       {withThreads.length === 0 && (
-        <p className={styles.muted}>No messages with creators on this campaign yet. Creators can write to BCN from their campaign card.</p>
+        <p className={styles.muted}>No messages yet.</p>
       )}
       {withThreads.map((c) => (
         <section key={c.id} className={styles.card}>
@@ -73,7 +73,7 @@ export default function CreatorThreads({
             onSend={(body) => replyToCreator(briefId, c.id, brandId, body)}
             placeholder={`Write to ${c.name}`}
             sendLabel={`Send to ${c.name.split(' ')[0]}`}
-            emptyText={`Start a conversation with ${c.name}. They’ll get an email saying there’s a message.`}
+            emptyText={`Write to ${c.name}. They are emailed.`}
           />
         </section>
       ))}

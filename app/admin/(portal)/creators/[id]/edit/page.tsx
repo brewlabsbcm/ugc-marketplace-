@@ -43,7 +43,6 @@ export default async function EditCreatorPage({ params: paramsPromise }: { param
   return (
     <AdminShell
       pageTitle={`Edit ${creator.full_name}`}
-      pageSub="What BCN and brands see about this creator. The creator can also edit their own profile."
       back={{ href: `${ROUTES.admin.creators}/${creator.id}`, label: creator.full_name }}
     >
       <CreatorEditForm

@@ -22,7 +22,7 @@ export default async function AdminBriefsPage({ searchParams: searchParamsPromis
   const tab = TABS.find((t) => t === searchParams.tab) ?? 'all';
 
   return (
-    <AdminShell pageTitle="Briefs" pageSub="Every campaign BCN is running, with what each one needs from us.">
+    <AdminShell pageTitle="Briefs">
       <SectionTabs
         label="Briefs"
         tabs={[

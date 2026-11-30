@@ -87,11 +87,11 @@ export default function InvoiceDocument({ data, preview }: { data: InvoiceDocume
         </thead>
         <tbody>
           {lines.map((l) => (
-            <tr key={l.brief_id}>
+            <tr key={`${l.brief_id}-${l.format === 'static_post' ? 'static' : 'video'}`}>
               <td>
                 <b>{l.title}</b>
                 <br />
-                <span className={styles.muted}>{FORMAT[l.format ?? ''] ?? 'Video'}, approved</span>
+                <span className={styles.muted}>{FORMAT[l.format ?? ''] ?? 'Video'}</span>
               </td>
               <td className={styles.r}>{l.videos}</td>
               <td className={styles.r}>{inr(l.fee_per_video)}</td>
@@ -114,13 +114,18 @@ export default function InvoiceDocument({ data, preview }: { data: InvoiceDocume
         <div>
           <b>Pay to</b>
           <br />
-          {seller.bank ?? 'Bank'}
-          {seller.account_last4 ? ` ···· ${seller.account_last4}` : ''}
-          {seller.ifsc ? ` · IFSC ${seller.ifsc}` : ''}
+          {seller.hidden ? (
+            'Visible to owners'
+          ) : (
+            <>
+              {seller.bank ?? 'Bank'}
+              {seller.account_last4 ? ` ···· ${seller.account_last4}` : ''}
+              {seller.ifsc ? ` · IFSC ${seller.ifsc}` : ''}
+            </>
+          )}
           <br />
           {seller.legal_name}
         </div>
-        <div>Made on blackcoffee network from the creator’s saved details and the fees agreed for this campaign.</div>
       </div>
     </article>
   );

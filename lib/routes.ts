@@ -57,6 +57,7 @@ export const ROUTES = {
     settings: '/admin/settings',
     health: '/admin/settings/health',
     lists: '/admin/settings/lists',
+    team: '/admin/settings/team',
     setPassword: '/admin/set-password',
   },
 

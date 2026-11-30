@@ -30,20 +30,28 @@ const key = (b: string, c: string) => `${b}:${c}`;
 const norm = (e: unknown) => String(e ?? '').trim().toLowerCase();
 
 export async function probeDataIntegrity(): Promise<HealthCheck[]> {
-  const [campaigns, briefs, links, deals, offers, videos, approvals, invoices, payments, agreements, creators, brands, staff] = await Promise.all([
+  const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  const [campaigns, briefs, links, deals, offers, videos, approvals, invoices, payments, agreements, creators, brands, staff, pricing, offerMail] = await Promise.all([
     all('campaigns', 'id, status, due_on'),
-    all('briefs', 'id, campaign_id, review_status'),
+    all('briefs', 'id, campaign_id, review_status, open_for_applications, deadline'),
     all('brief_creators', 'brief_id, creator_id, decision, mou_received_at'),
-    all('brief_creator_tracking', 'brief_id, creator_id, offer_state, videos, rate_per_video, offer_expires_at'),
+    all('brief_creator_tracking', '*'),
     all('deal_offers', 'brief_id, creator_id, outcome'),
     all('deliverables', 'brief_id, creator_id, type, status'),
     all('brief_approvals', 'status, stage_label'),
-    all('invoices', 'id, status, total, campaign_id, creator_id'),
+    all('invoices', 'id, status, total, campaign_id, creator_id, sent_at'),
     all('payments', 'invoice_id, amount'),
     all('campaign_creators', 'campaign_id, creator_id'),
     all('creators', 'id, email, status, auth_user_id'),
     all('brands', 'contact_email'),
     all('staff_accounts', 'email'),
+    all('brief_pricing', 'brief_id, creator_pay'),
+    createAdminClient()
+      .from('email_log')
+      .select('creator_id, brief_id, subject, delivered, created_at')
+      .gte('created_at', since)
+      .not('creator_id', 'is', null)
+      .then(({ data }) => (data ?? []) as Row[]),
   ]);
   // Before migration 0057 none of this exists: nothing to check.
   if (!campaigns.length && !deals.length) return [];
@@ -68,7 +76,7 @@ export async function probeDataIntegrity(): Promise<HealthCheck[]> {
   check(
     'no-fee',
     'Agreed deals with no fee',
-    accepted.filter((t) => !t.rate_per_video),
+    accepted.filter((t) => ((t.videos ?? 1) > 0 && !t.rate_per_video) || ((t.statics ?? 0) > 0 && !t.rate_per_static)),
     'error',
     'The creator’s invoice would be ₹0. Open the campaign, Briefs, and use Set fee on each.'
   );
@@ -117,7 +125,7 @@ export async function probeDataIntegrity(): Promise<HealthCheck[]> {
   check(
     'too-many-approved',
     'More approved videos than the deal asked for',
-    accepted.filter((t) => videos.filter((v) => v.brief_id === t.brief_id && v.creator_id === t.creator_id && v.type === 'video' && v.status === 'approved').length > (t.videos || 1)),
+    accepted.filter((t) => videos.filter((v) => v.brief_id === t.brief_id && v.creator_id === t.creator_id && v.type === 'video' && v.status === 'approved').length > (t.videos ?? 1) + (t.statics ?? 0)),
     'warning',
     'Check the deal’s video count.'
   );
@@ -125,6 +133,28 @@ export async function probeDataIntegrity(): Promise<HealthCheck[]> {
   check('old-video-approvals', 'Old brand video approvals still pending', approvals.filter((a) => a.status === 'pending' && /^video/i.test(a.stage_label)), 'warning', 'They close when BCN approves the video.');
   check('paid-no-payment', 'Invoices marked paid with no payment recorded', invoices.filter((i) => i.status === 'paid' && !payments.some((p) => p.invoice_id === i.id)), 'error', 'Money is off. Tell the developer.');
   check('payment-mismatch', 'Payments that differ from their invoice total', payments.filter((p) => invoices.find((i) => i.id === p.invoice_id)?.total !== p.amount), 'error', 'Money is off. Tell the developer.');
+  const dueOf = new Map(campaigns.filter((c) => c.status === 'live' || c.status === 'paused').map((c) => [c.id, c.due_on]));
+  check(
+    'brief-after-campaign',
+    'Briefs due after their campaign',
+    briefs.filter((b) => b.deadline && dueOf.get(b.campaign_id) && b.deadline > dueOf.get(b.campaign_id)),
+    'error',
+    'Move the brief earlier or the campaign later. New ones are refused.'
+  );
+  check(
+    'agreed-after-invoice',
+    'Work agreed after the creator invoiced that campaign',
+    accepted.filter((t) => invoices.some((i) => i.campaign_id === briefCampaign.get(t.brief_id) && i.creator_id === t.creator_id && ['sent', 'approved', 'paid'].includes(i.status) && t.accepted_at && i.sent_at && t.accepted_at > i.sent_at)),
+    'error',
+    'One invoice per campaign, so this work has never been billed. Send the invoice back if it is unpaid, or pay the difference outside the platform.'
+  );
+  check(
+    'open-past-deadline',
+    'Briefs open to apply past their deadline',
+    briefs.filter((b) => b.open_for_applications && b.deadline && b.deadline < today),
+    'warning',
+    'Creators no longer see them. Change the deadline or close applications.'
+  );
   check(
     'live-past-due',
     'Live campaigns past their due date',
@@ -138,6 +168,39 @@ export async function probeDataIntegrity(): Promise<HealthCheck[]> {
     campaigns.filter((c) => c.status === 'live' && briefs.some((b) => b.campaign_id === c.id && ['pending', 'declined'].includes(b.review_status))),
     'warning',
     'Open the brief and accept or decline it.'
+  );
+
+  // ---- Telling people: what the screens promise must have happened ----------
+  const openDeals = deals.filter((t) => ['offered', 'countered'].includes(t.offer_state) && (!t.offer_expires_at || new Date(t.offer_expires_at) > new Date()));
+  check(
+    'offer-not-emailed',
+    'Open offers whose email never went out',
+    openDeals.filter((t) => !offerMail.some((m) => m.creator_id === t.creator_id && m.brief_id === t.brief_id && m.delivered === true)),
+    'error',
+    'The creator sees the offer in their portal but was not emailed. Open the campaign, Briefs, and resend it (withdraw and offer again), or tell them yourself.'
+  );
+  check(
+    'shortlisted-no-offer',
+    'Creators on a brief with no offer (never told)',
+    links.filter((l) => l.decision === 'pending' && !['offered', 'countered', 'accepted'].includes(dealOf.get(key(l.brief_id, l.creator_id))?.offer_state)),
+    'warning',
+    'Open the campaign, Briefs, and Send offer, or Remove them.'
+  );
+  const priced = new Set(pricing.map((p) => p.brief_id));
+  check(
+    'open-no-fee',
+    'Briefs open to apply with no fee set',
+    briefs.filter((b) => b.open_for_applications && !priced.has(b.id)),
+    'error',
+    'Creators see no budget. Open the campaign and use Change budget.'
+  );
+  const liveCampaigns = new Set(campaigns.filter((c) => c.status === 'live').map((c) => c.id));
+  check(
+    'open-on-closed-campaign',
+    'Briefs open to apply on a campaign that is not live',
+    briefs.filter((b) => b.open_for_applications && !liveCampaigns.has(b.campaign_id)),
+    'warning',
+    'Creators can still apply. Open the campaign and close applications.'
   );
 
   const dup = (rows: Row[], field: string) => {

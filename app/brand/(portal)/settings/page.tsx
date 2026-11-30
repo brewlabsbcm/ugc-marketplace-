@@ -10,7 +10,6 @@ export default async function BrandSettingsPage() {
   return (
     <BrandShell
       pageTitle="Settings"
-      pageSub="Your login and account."
     >
       <SettingsPanel />
     </BrandShell>

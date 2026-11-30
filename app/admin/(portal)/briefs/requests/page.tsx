@@ -20,7 +20,6 @@ export default async function AdminBriefRequestsPage() {
   return (
     <AdminShell
       pageTitle="Briefs"
-      pageSub="A brand's brief lands here first. Accept it to move it to Active, or send it back with your questions."
     >
       <SectionTabs
         label="Briefs"

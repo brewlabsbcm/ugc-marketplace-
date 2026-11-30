@@ -67,14 +67,14 @@ function StatusActionSection({ creatorId, status }: { creatorId: string; status:
         <>
           <p className={styles.sectionTitle}>Archive</p>
           <p className={`${styles.groupHint} u-mb-3`}>
-            Moves this creator out of the approved roster. They can be restored from Archived later.
+            Takes them off the roster.
           </p>
         </>
       ) : (
         <>
           <p className={styles.sectionTitle}>Restore</p>
           <p className={`${styles.groupHint} u-mb-3`}>
-            Moves this creator back onto the approved roster.
+            Puts them back on the roster.
           </p>
         </>
       )}
@@ -95,8 +95,8 @@ function StatusActionSection({ creatorId, status }: { creatorId: string; status:
         title={status === 'approved' ? 'Archive this creator?' : 'Restore this creator?'}
         message={
           status === 'approved'
-            ? "They'll lose access to briefs and drop off the approved roster immediately. You can move them back from the Archived tab later."
-            : "They'll regain full access to briefs and reappear on the approved roster immediately."
+            ? "They lose access straight away. You can restore them from Archived."
+            : "They get access back straight away."
         }
         confirmLabel={status === 'approved' ? 'Archive' : 'Restore'}
         danger={status === 'approved'}

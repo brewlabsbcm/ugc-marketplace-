@@ -5,7 +5,8 @@ import { getVideoDueDates, isMissingSchema } from '@/lib/data/schemaGuard';
 import { rankInbox, type InboxItem, type RankedInboxItem } from '@/lib/inbox';
 import { ROUTES } from '@/lib/routes';
 import { getUnreadCreatorMessages } from '@/lib/data/creatorMessages';
-import { groupDeliverables, owesVideo, slotOf } from '@/lib/journeyStage';
+import { groupDeliverables, owesVideo, slotOf, pieceLabel, videoSlots } from '@/lib/journeyStage';
+import { dealWork } from '@/lib/pieces';
 import type { Deliverable } from '@/lib/types';
 
 /**
@@ -28,13 +29,13 @@ async function getBriefItems(): Promise<InboxItem[]> {
 
   const { data: briefs, error } = await admin
     .from('briefs')
-    .select('id, title, brand_id, origin, review_status, open_for_applications, created_at, videos_needed')
+    .select('*')
     .neq('review_status', 'draft');
   if (error) throw error;
   const briefIds = briefs.map((b) => b.id);
   if (briefIds.length === 0) return [];
 
-  const [links, deliverables, applications, approvals, messages, payByBrief, dueDates] = await Promise.all([
+  const [links, deliverables, applications, approvals, messages, payByBrief, dueDates, deals] = await Promise.all([
     admin
       .from('brief_creators')
       .select(
@@ -50,7 +51,9 @@ async function getBriefItems(): Promise<InboxItem[]> {
     admin.from('brief_messages').select('brief_id, author, body, created_at').order('created_at', { ascending: false }),
     getCreatorPayByBrief(admin, briefIds),
     getVideoDueDates(admin, briefIds),
+    admin.from('brief_creator_tracking').select('*').eq('offer_state', 'accepted'),
   ]);
+  const dealOf = new Map((deals.data ?? []).map((d) => [`${d.brief_id}:${d.creator_id}`, d]));
   for (const r of [links, deliverables, applications, approvals]) if (r.error) throw r.error;
   if (messages.error && !isMissingSchema(messages.error)) throw messages.error;
 
@@ -143,9 +146,9 @@ async function getBriefItems(): Promise<InboxItem[]> {
     const name = nameOf.get(l.creator_id) ?? 'A creator';
     const key = `${l.brief_id}:${l.creator_id}`;
     const at = { creatorId: l.creator_id, ...base(l.brief_id, 'actions') };
-    const owed = groupDeliverables(deliverableRows.get(key) ?? [], b.videos_needed ?? null);
+    const owed = groupDeliverables(deliverableRows.get(key) ?? [], dealWork(dealOf.get(key), b));
     const script = owed.scripts.length > 0;
-    const many = owed.videosExpected > 1;
+    const many = videoSlots(owed) > 1;
     const due = dueDates.get(key);
 
     if (l.payment_completed_at) continue;
@@ -163,7 +166,8 @@ async function getBriefItems(): Promise<InboxItem[]> {
         items.push({ key: `chase_agreement:${key}`, kind: 'chase_agreement', title: `Chase ${name}: agreement not signed`, detail: null, since: l.mou_sent_at, ...at });
       }
     }
-    if (l.finalized_at && l.shipping_status === 'not_shipped') {
+    // Only when there is a product to ship.
+    if (b.product_needed && l.finalized_at && l.shipping_status === 'not_shipped') {
       items.push({ key: `ship:${key}`, kind: 'ship', title: `Ship ${name}'s product`, detail: null, since: l.finalized_at, ...at });
     }
     if (l.mou_received_at && !script) {
@@ -175,7 +179,7 @@ async function getBriefItems(): Promise<InboxItem[]> {
       items.push({
         key: `video:${key}:${slotOf(v)}`,
         kind: 'video_review',
-        title: `Review ${name}'s ${many ? `Video ${slotOf(v)}` : 'video'}`,
+        title: `Review ${name}'s ${many ? pieceLabel(owed, slotOf(v)) : pieceLabel(owed, slotOf(v)).toLowerCase()}`,
         detail: null,
         since: v.submitted_at,
         ...at,
@@ -185,7 +189,7 @@ async function getBriefItems(): Promise<InboxItem[]> {
       items.push({
         key: `chase_video:${key}`,
         kind: 'chase_video',
-        title: `Chase ${name}: video overdue`,
+        title: `Chase ${name}: work overdue`,
         detail: `Was due ${due}.`,
         since: due,
         dueAt: `${due}T23:59:59Z`,

@@ -7,7 +7,7 @@ import BrandAvatar from '@/components/shared/BrandAvatar';
 import { useConfirm } from '@/components/shared/useConfirm';
 import { NoteField } from './CreatorDetailsFields';
 import CreatorJourneyDetail from './CreatorJourney';
-import { adminSetDecision, removeFromShortlist } from '@/app/actions/brief';
+import { removeFromShortlist } from '@/app/actions/brief';
 import { hasStarted, NEXT_LABEL, WHO_LABEL } from '@/lib/tracker';
 import { formatFollowers, socialProfileUrl } from '@/lib/sampleLinks';
 import { safeHref } from '@/lib/safeUrl';
@@ -30,6 +30,7 @@ export default function CreatorPanel({
   productNeeded,
   productReturn,
   canSeePayments,
+  campaignHref,
   onClose,
 }: {
   row: SheetRow;
@@ -39,6 +40,8 @@ export default function CreatorPanel({
   /** The product goes back after the shoot (shown on Product shipping). */
   productReturn: boolean;
   canSeePayments: boolean;
+  /** The campaign page this brief belongs to. */
+  campaignHref: string;
   onClose: () => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -62,36 +65,13 @@ export default function CreatorPanel({
     };
   }, [onClose]);
 
-  const decide = (decision: 'accepted' | 'rejected') =>
-    confirm(
-      decision === 'accepted'
-        ? {
-            title: `Confirm ${e.fullName} for this campaign?`,
-            message: 'They move on to agreeing the rate. They are not emailed.',
-            confirmLabel: 'Confirm creator',
-          }
-        : {
-            title: `Take ${e.fullName} off this campaign?`,
-            message: 'They stay on the brief as "Not going ahead", so you can bring them back later. They are not emailed.',
-            confirmLabel: 'Not going ahead',
-            danger: true,
-          },
-      () =>
-        startTransition(async () => {
-          setError('');
-          const result = await toast.action(() => adminSetDecision(briefId, e.creatorId, decision, brandId));
-          if (!result) return;
-          if (!result.ok) setError(result.message);
-        })
-    );
-
   const remove = () =>
     confirm(
       {
         title: `Remove ${e.fullName} from this campaign?`,
         message: hasStarted(e)
-          ? "BCN has already started with them here. Their agreement, shipping, video and payment records for this campaign are deleted with them. This can't be undone. To keep the record, use Not going ahead instead."
-          : 'They come off the campaign and it leaves their My work. They are not emailed.',
+          ? "Their records on this brief are deleted. This can’t be undone."
+          : 'They come off the brief.',
         confirmLabel: 'Remove from campaign',
         danger: true,
       },
@@ -150,24 +130,7 @@ export default function CreatorPanel({
                 <AlertTriangle size={12} aria-hidden="true" /> {w}
               </span>
             ))}
-            {row.overdue > 0 && <span className={styles.overdueBadge}>Video {row.overdue} days late</span>}
-            {e.decision === 'pending' && (
-              <span className={styles.ctaGroup}>
-                <Button variant="primary" size="small" disabled={isPending} onClick={() => decide('accepted')}>
-                  Confirm creator
-                </Button>
-                <Button variant="ghost" size="small" disabled={isPending} onClick={() => decide('rejected')}>
-                  Not going ahead
-                </Button>
-              </span>
-            )}
-            {e.decision === 'rejected' && (
-              <span className={styles.ctaGroup}>
-                <Button variant="secondary" size="small" disabled={isPending} onClick={() => decide('accepted')}>
-                  Bring back and confirm
-                </Button>
-              </span>
-            )}
+            {row.overdue > 0 && <span className={styles.overdueBadge}>{row.overdue} days late</span>}
             {error && <p className={styles.queueError}>{error}</p>}
           </section>
 
@@ -187,6 +150,7 @@ export default function CreatorPanel({
                 pay={row.pay}
                 tracking={e.tracking}
                 canSeePayments={canSeePayments}
+                paymentsHref={`${campaignHref}?tab=payments`}
               />
             </section>
           )}
@@ -199,9 +163,11 @@ export default function CreatorPanel({
 
         <footer className={styles.drawerFoot}>
           <span style={{ marginRight: 'auto' }}>
-            <Button variant="danger" size="small" disabled={isPending} onClick={remove}>
-              Remove from campaign
-            </Button>
+            {e.decision !== 'accepted' && (
+              <Button variant="danger" size="small" disabled={isPending} onClick={remove}>
+                Remove from campaign
+              </Button>
+            )}
           </span>
           <Button variant="ghost" size="small" href={`${ROUTES.admin.creators}/${e.creatorId}`}>
             Full profile

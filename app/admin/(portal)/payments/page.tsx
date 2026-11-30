@@ -9,7 +9,7 @@ import SummaryStrip from '@/components/shared/SummaryStrip';
 import Tabs from '@/components/shared/Tabs';
 import { PayPanel } from '@/components/admin/campaigns/CampaignActions';
 import { requireAdmin } from '@/lib/admin/guard';
-import { NEEDS_0057, getBrandOptions, toInvoiceDocument } from '@/lib/data/campaigns';
+import { NEEDS_0057, getBrandOptions, toInvoiceDocument, withoutPaymentDetails } from '@/lib/data/campaigns';
 import { getPayments, recentBankChanges, PERIOD_LABEL, type PaymentRow, type PaymentsTab, type Period } from '@/lib/data/payments';
 import { decryptPayoutValue } from '@/lib/payoutCrypto';
 import { inr } from '@/lib/campaignStage';
@@ -44,7 +44,7 @@ type Search = {
  * what's on screen.
  */
 export default async function PaymentsPage({ searchParams }: { searchParams: Promise<Search> }) {
-  await requireAdmin();
+  const owner = (await requireAdmin()).role === 'owner';
   const sp = await searchParams;
   const tab = TABS.find((t) => t.id === sp.tab)?.id ?? 'to_pay';
   const period = (Object.keys(PERIOD_LABEL) as Period[]).find((p) => p === sp.period) ?? 'fy';
@@ -83,7 +83,6 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   return (
     <AdminShell
       pageTitle="Payments"
-      pageSub="One invoice per creator per campaign. Paid by bank transfer for now and recorded here with the UTR."
       actions={
         <Button href={`${ROUTES.admin.payments}/export?${query({ page: undefined })}`} variant="secondary" size="small">
           Download CSV
@@ -103,8 +102,8 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
                 </option>
               ))}
             </select>
-            <input className={styles.select} type="date" name="from" defaultValue={sp.from ?? ''} aria-label="From (with Pick dates)" />
-            <input className={styles.select} type="date" name="to" defaultValue={sp.to ?? ''} aria-label="To (with Pick dates)" />
+            <input className={styles.select} type="date" name="from" defaultValue={sp.from ?? ''} aria-label="From" />
+            <input className={styles.select} type="date" name="to" defaultValue={sp.to ?? ''} aria-label="To" />
             <select className={styles.select} name="brand" defaultValue={sp.brand ?? ''} aria-label="Brand">
               <option value="">All brands</option>
               {brands.map((b) => (
@@ -138,11 +137,11 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
                 value: inr(view.sums.paidInPeriod),
               },
               {
-                label: 'Sent back, waiting on creators',
-                value: String(view.sums.returnedCount),
+                label: 'Sent back',
+                value: view.sums.returnedCount ? String(view.sums.returnedCount) : 'None',
               },
               {
-                label: 'Invoice in to paid, on average',
+                label: 'Average time to pay',
                 value: view.sums.avgDays != null ? `${view.sums.avgDays} day${view.sums.avgDays === 1 ? '' : 's'}` : 'No payments yet',
               },
             ]}
@@ -163,7 +162,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
             <>
               <h2 className={styles.briefTitle}>Paid to creators, the last 12 months</h2>
               {view.months.every((m) => !m.amount) ? (
-                <p className={styles.empty}>Nothing paid in the last 12 months. Payments recorded here show up month by month.</p>
+                <p className={styles.empty}>Nothing paid in the last 12 months.</p>
               ) : (
                 <div className={styles.chart} role="img" aria-label="Paid to creators per month">
                   {view.months.map((m) => (
@@ -206,7 +205,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
                 rows={view.rows.map((r) => ({ ...r, id: r.invoice.id }))}
                 empty={
                   <p className={styles.empty}>
-                    {tab === 'to_pay' ? 'Nothing to pay. New invoices show here as creators send them.' : 'Nothing here for this period.'}
+                    {tab === 'to_pay' ? 'No invoices to pay.' : 'Nothing in this period.'}
                   </p>
                 }
                 columns={[
@@ -270,10 +269,6 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
                                 ) || Boolean(r.invoice.legacy_file),
                               text: 'PAN on the invoice',
                             },
-                            {
-                              ok: true,
-                              text: 'Every video was approved before the invoice could be made',
-                            },
                           ]}
                         >
                           {r.invoice.legacy_file ? (
@@ -284,7 +279,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
                               </a>
                             </p>
                           ) : (
-                            <InvoiceDocument data={toInvoiceDocument(r.invoice, r.campaignName, (v) => (v ? String(decryptPayoutValue(v)) : null))} />
+                            <InvoiceDocument data={owner ? toInvoiceDocument(r.invoice, r.campaignName, (v) => (v ? String(decryptPayoutValue(v)) : null)) : withoutPaymentDetails(toInvoiceDocument(r.invoice, r.campaignName, () => null))} />
                           )}
                         </PayPanel>
                       ) : null,

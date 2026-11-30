@@ -137,7 +137,7 @@ export default function BrandApprovals({ approvals: all, profiles }: { approvals
   if (approvals.length === 0) {
     return (
       <p className={styles.empty}>
-        Nothing needs your approval right now. When BCN suggests creators for one of your briefs and wants your say, they show up here.
+        Nothing needs your approval.
       </p>
     );
   }

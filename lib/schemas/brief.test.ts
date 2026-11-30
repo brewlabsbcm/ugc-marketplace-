@@ -11,25 +11,25 @@ describe('parseWholeNumber', () => {
 
 describe('briefDetailsSchema', () => {
   it('accepts whole counts and a budget, and defaults them to null', () => {
-    expect(briefDetailsSchema.parse({ creatorsNeeded: 5, videosNeeded: 10, maxBudget: 150000 })).toMatchObject({
+    expect(briefDetailsSchema.parse({ creatorsNeeded: 5, videosNeeded: 10, staticsNeeded: 3 })).toMatchObject({
       creatorsNeeded: 5,
       videosNeeded: 10,
-      maxBudget: 150000,
+      staticsNeeded: 3,
     });
-    expect(briefDetailsSchema.parse({})).toMatchObject({ creatorsNeeded: null, videosNeeded: null, maxBudget: null });
+    expect(briefDetailsSchema.parse({})).toMatchObject({ creatorsNeeded: null, videosNeeded: null, staticsNeeded: null });
   });
 
   it('rejects zero, fractions and text', () => {
     expect(briefDetailsSchema.safeParse({ creatorsNeeded: 0 }).success).toBe(false);
     expect(briefDetailsSchema.safeParse({ videosNeeded: 2.5 }).success).toBe(false);
-    expect(briefDetailsSchema.safeParse({ maxBudget: parseWholeNumber('abc') }).success).toBe(false);
+    expect(briefDetailsSchema.safeParse({ staticsNeeded: parseWholeNumber('abc') }).success).toBe(false);
   });
 });
 
 describe('briefDetailsSchema messages', () => {
   it('names the field in the first error', () => {
-    const result = briefDetailsSchema.safeParse({ maxBudget: parseWholeNumber('lots') });
+    const result = briefDetailsSchema.safeParse({ staticsNeeded: parseWholeNumber('lots') });
     expect(result.success).toBe(false);
-    if (!result.success) expect(result.error.issues[0].message).toMatch(/^Max budget:/);
+    if (!result.success) expect(result.error.issues[0].message).toMatch(/^Statics per creator:/);
   });
 });

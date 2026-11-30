@@ -17,6 +17,16 @@ interface ActionOutcome {
   message?: string;
 }
 
+/** The longest sentence that reads well as a toast's title. Beyond this the sentence goes in the description, where the toast grows to hold it. */
+const TITLE_MAX = 44;
+
+/** A short message is the title. A long one gets a short title and goes in full in the description, so it is never cut off or drawn outside the toast. */
+function split(message: string | undefined, fallbackTitle: string): { title: string; description?: string } {
+  const text = (message ?? '').trim();
+  if (!text) return { title: fallbackTitle };
+  return text.length <= TITLE_MAX ? { title: text } : { title: fallbackTitle, description: text };
+}
+
 export const toast = {
   success(title: string, description?: string) {
     return sileo.success({ title, description });
@@ -38,9 +48,9 @@ export const toast = {
    */
   result(result: ActionOutcome, success?: string): boolean {
     if (result.ok) {
-      sileo.success({ title: success || result.message || 'Done' });
+      sileo.success(success ? { title: success } : split(result.message, 'Done'));
     } else {
-      sileo.error({ title: result.message || 'That didn’t work. Nothing was changed; try again.', duration: 7000 });
+      sileo.error({ ...split(result.message || 'That didn’t work. Nothing was changed; try again.', 'That didn’t work'), duration: 7000 });
     }
     return result.ok;
   },

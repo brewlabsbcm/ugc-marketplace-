@@ -5,6 +5,7 @@ import StatusPill from '@/components/shared/StatusPill';
 import { requireCreator } from '@/lib/auth/current';
 import { getMyCampaignMoney } from '@/lib/data/creatorMoney';
 import { creatorCampaignPath, ROUTES } from '@/lib/routes';
+import { workSum, workTotal } from '@/lib/pieces';
 import { formatDate } from '@/lib/utils';
 import styles from '@/components/creator/Offers.module.css';
 
@@ -25,18 +26,18 @@ export default async function CreatorCampaignPage({ params }: { params: Promise<
   const c = campaigns.find((x) => x.campaignId === id);
   if (!c) notFound();
 
-  const videos = c.lines.reduce((s, l) => s + l.videos, 0);
-  const approved = c.lines.reduce((s, l) => s + Math.min(l.approved, l.videos), 0);
+  const videos = c.lines.reduce((s, l) => s + l.pieces, 0);
+  const approved = c.lines.reduce((s, l) => s + Math.min(l.approved, l.pieces), 0);
   const invoiced = Boolean(c.invoice && c.invoice.status !== 'returned');
   const stage = c.payment ? 4 : invoiced ? 3 : approved >= videos ? 2 : c.agreementSigned ? 1 : 0;
-  const steps = ['Agreement', `Videos (${approved} of ${videos})`, 'Invoice', 'Paid'];
+  const steps = ['Agreement', `Work (${approved} of ${videos})`, 'Invoice', 'Paid'];
 
   return (
-    <CreatorShell pageTitle={c.campaignName} pageSub={`${c.brandName} · ${c.lines.length} brief${c.lines.length === 1 ? '' : 's'} · ${inr(c.total)} for the campaign, one invoice at the end`} back={{ href: ROUTES.creator.briefs, label: 'My work' }}>
+    <CreatorShell pageTitle={c.campaignName} pageSub={`${c.brandName} · ${inr(c.total)}`} back={{ href: ROUTES.creator.briefs, label: 'My work' }}>
       <div className={styles.list}>
         {c.campaignStatus === 'paused' && (
           <p className={styles.card}>
-            <b>On hold.</b> BCN has paused this campaign. Hold off on new work and videos; you’ll get an email when it carries on. Nothing you’ve done is lost.
+            <b>On hold.</b> BCN has paused this campaign and will email you when it resumes.
           </p>
         )}
         {c.campaignStatus === 'cancelled' && (
@@ -56,14 +57,14 @@ export default async function CreatorCampaignPage({ params }: { params: Promise<
           <article key={l.briefId} className={styles.card}>
             <h2 className={styles.title}>{l.title}</h2>
             <p className={styles.meta}>
-              {l.videos} video{l.videos === 1 ? '' : 's'} × {inr(l.feePerVideo)} = {inr(l.videos * l.feePerVideo)}
+              {workSum(l.work)} = {inr(workTotal(l.work))}
             </p>
             <p className={styles.meta}>
-              <StatusPill status={l.approved >= l.videos ? 'approved' : 'pending'} label={`${Math.min(l.approved, l.videos)} of ${l.videos} approved`} />
+              <StatusPill status={l.approved >= l.pieces ? 'approved' : 'pending'} label={`${Math.min(l.approved, l.pieces)} of ${l.pieces} approved`} />
             </p>
             <div className={styles.actions}>
               <Button href={creatorCampaignPath(l.briefId)} size="small" variant="secondary">
-                Script, product and videos
+                Open
               </Button>
             </div>
           </article>
@@ -72,10 +73,10 @@ export default async function CreatorCampaignPage({ params }: { params: Promise<
         <article className={styles.card}>
           <div className={styles.eyebrow}>Agreement</div>
           <p className={styles.meta}>{c.agreementSigned
-              ? 'Signed. One agreement covers every brief in this campaign.'
+              ? 'Signed.'
               : c.agreementSent
                 ? 'Waiting for your signature. Open a brief above to read and sign it.'
-                : 'BCN is preparing it. You’ll get an email when it’s ready to sign.'}</p>
+                : 'BCN is preparing it.'}</p>
           <div className={styles.eyebrow}>Invoice</div>
           <p className={styles.meta}>
             {c.payment
@@ -83,8 +84,8 @@ export default async function CreatorCampaignPage({ params }: { params: Promise<
               : invoiced
                 ? `Invoice ${c.invoice!.number} sent ${formatDate(c.invoice!.sent_at)}. BCN pays within 15 days.`
                 : c.canInvoice
-                  ? 'Ready: your invoice is made and waiting for you to check and send.'
-                  : 'Unlocks when every video is approved and your details are complete.'}
+                  ? 'Ready to check and send.'
+                  : 'Opens when all your work is approved and your details are complete.'}
           </p>
           <div className={styles.actions}>
             <Button href={ROUTES.creator.invoices} size="small" variant={c.canInvoice && !invoiced ? 'primary' : 'secondary'}>

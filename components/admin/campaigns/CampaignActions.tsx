@@ -11,8 +11,8 @@ import { toast } from '@/lib/toast';
 import styles from './campaigns.module.css';
 
 /**
- * Mark completed. Disabled until everything is done: a live campaign with
- * work agreed, every video approved and every creator paid. The server and
+ * Close a finished campaign. Disabled until everything is done: a live one
+ * with work agreed, all of it approved and every creator paid. The server and
  * the database check the same rules, so this is only the polite version.
  */
 export function CompleteButton({ campaignId, ready }: { campaignId: string; ready: boolean }) {
@@ -30,9 +30,9 @@ export function CompleteButton({ campaignId, ready }: { campaignId: string; read
         variant="primary"
         size="small"
         disabled={isPending || !ready}
-        onClick={() => confirm({ title: 'Mark this campaign completed?', message: 'Every video is approved and every creator is paid. The brand sees it as completed. You can reopen it later.', confirmLabel: 'Mark completed' }, run)}
+        onClick={() => confirm({ title: 'Close this campaign?', message: 'The brand sees it as completed and its briefs leave Find work. You can reopen it later.', confirmLabel: 'Close campaign' }, run)}
       >
-        {isPending ? 'Completing' : 'Mark completed'}
+        {isPending ? 'Closing' : 'Close campaign'}
       </Button>
       {dialog}
     </>
@@ -98,7 +98,7 @@ function SimpleAction({ label, working, run, confirmCopy, variant = 'primary' }:
 export const ResumeButton = ({ campaignId }: { campaignId: string }) => <SimpleAction label="Resume" working="Resuming" run={() => resumeCampaign(campaignId)} />;
 
 export const ReopenButton = ({ campaignId }: { campaignId: string }) => (
-  <SimpleAction label="Reopen" working="Reopening" variant="secondary" run={() => reopenCampaign(campaignId)} confirmCopy={{ title: 'Reopen this campaign?', message: 'It goes back to live, and can be completed again once the new work is done.', confirmLabel: 'Reopen' }} />
+  <SimpleAction label="Reopen" working="Reopening" variant="secondary" run={() => reopenCampaign(campaignId)} confirmCopy={{ title: 'Reopen this campaign?', message: 'It goes back to live so more work can be added.', confirmLabel: 'Reopen' }} />
 );
 
 /** Only shown while no creator has agreed to any work: the database refuses it after that. */
@@ -108,7 +108,7 @@ export const CancelButton = ({ campaignId }: { campaignId: string }) => (
     working="Cancelling"
     variant="ghost"
     run={() => cancelCampaign(campaignId)}
-    confirmCopy={{ title: 'Cancel this campaign?', message: 'It closes for good. Any offers still out are withdrawn and those creators are told. This can’t be undone.', confirmLabel: 'Cancel campaign', danger: true }}
+    confirmCopy={{ title: 'Cancel this campaign?', message: 'Open offers are withdrawn and those creators are emailed. Anyone waiting on an application is turned down. This can’t be undone.', confirmLabel: 'Cancel campaign', danger: true }}
   />
 );
 
@@ -126,7 +126,7 @@ export function MakeLiveButton({ campaignId }: { campaignId: string }) {
         })
       }
     >
-      {isPending ? 'Saving' : 'Make it live'}
+      {isPending ? 'Saving' : 'Make live'}
     </Button>
   );
 }
@@ -154,7 +154,7 @@ export function PayPanel({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<'pay' | 'return'>('pay');
-  const [paidOn, setPaidOn] = useState(() => new Date().toISOString().slice(0, 10));
+  const [paidOn, setPaidOn] = useState(() => todayIST());
   const [utr, setUtr] = useState('');
   const [reason, setReason] = useState('');
   const [isPending, startTransition] = useTransition();
@@ -191,14 +191,14 @@ export function PayPanel({
       >
         <div className={styles.section}>{children}</div>
         <div className={styles.section}>
-          <div className={styles.sectionTitle}>Checked by the platform</div>
+          <div className={styles.sectionTitle}>Checks</div>
           <ul className={styles.gateList} style={{ display: 'grid' }}>
             {checks.map((c) => (
               <li key={c.text} className={c.ok ? `${styles.check} ${styles.checkOk}` : styles.check}>
                 {c.text}
               </li>
             ))}
-            {bankChangedRecently && <li className={styles.check}>Bank details changed in the last 30 days. Confirm with them by phone before paying.</li>}
+            {bankChangedRecently && <li className={styles.check}>Bank details changed in the last 30 days. Call them to confirm before paying.</li>}
           </ul>
         </div>
         {mode === 'pay' ? (
@@ -214,13 +214,13 @@ export function PayPanel({
                 <input className={styles.input} style={{ width: '100%' }} value={utr} onChange={(e) => setUtr(e.target.value)} placeholder="e.g. 3341 0912 7781" />
               </label>
             </div>
-            <p className={styles.hint}>The creator gets the UTR in their payment email. Payouts from here come later; this record already has room for them.</p>
+            <p className={styles.hint}>The creator is emailed the UTR.</p>
           </div>
         ) : (
           <div className={styles.section}>
             <div className={styles.sectionTitle}>What to fix</div>
             <textarea className={styles.textarea} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. The PAN on the invoice doesn’t match your profile." />
-            <p className={styles.hint}>They see this, fix it and send the invoice again.</p>
+            <p className={styles.hint}>The creator is emailed this note.</p>
           </div>
         )}
       </SidePanel>

@@ -55,6 +55,11 @@ export async function getTrackingByCreator(
         invoiceReceivedAt: r.invoice_received_at,
         productReturnedAt: r.product_returned_at ?? null,
         note: r.note,
+        dealVideos: r.videos ?? null,
+        dealFee: r.rate_per_video ?? null,
+        dealStatics: r.statics ?? 0,
+        dealStaticFee: r.rate_per_static ?? null,
+        dealState: r.offer_state ?? null,
       },
     ])
   );

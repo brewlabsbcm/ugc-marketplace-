@@ -2,125 +2,118 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import StatusPill from '@/components/shared/StatusPill';
 import BrandAvatar from '@/components/shared/BrandAvatar';
+import Button from '@/components/shared/Button';
 import { CONTENT_FORMAT_LABELS } from '@/lib/schemas/brief';
 import { PLATFORM_LABELS } from '@/lib/options';
+import { workText } from '@/lib/pieces';
 import { ROUTES } from '@/lib/routes';
 import { cx, formatDate, formatINR } from '@/lib/utils';
 import type { OpportunityView } from '@/lib/data/opportunities';
-import type { BriefApplicationStatus, ContentFormat, SocialPlatform } from '@/lib/types';
+import type { BriefApplicationStatus, SocialPlatform } from '@/lib/types';
 import styles from './OpportunitiesList.module.css';
-import creatorStyles from './creator.module.css';
 
 export type FindWorkTab = 'open' | 'applied';
+
+const PER_PAGE = 10;
 
 const APPLICATION_LABEL: Record<BriefApplicationStatus, string> = {
   pending: 'Applied',
   shortlisted: 'Shortlisted',
-  declined: 'Declined',
+  declined: 'Not selected',
 };
 
-function OpportunityCard({ opportunity }: { opportunity: OpportunityView }) {
+/** One brief: who it is for, then what you make, when it is due and the budget. */
+function Row({ opportunity: o }: { opportunity: OpportunityView }) {
+  const formats = o.contentFormat?.map((f) => CONTENT_FORMAT_LABELS[f]).join(', ');
+  const platforms = o.requiredPlatform?.map((p) => PLATFORM_LABELS[p]).join(', ');
   return (
-    <Link href={`${ROUTES.creator.opportunities}/${opportunity.briefId}`} className={styles.card}>
-      <div className={styles.cardHead}>
-        <div className={styles.brandRow}>
-          <BrandAvatar name={opportunity.brandName} size={36} />
-          <span className={styles.brandName}>{opportunity.brandName}</span>
-        </div>
-        {opportunity.applicationStatus && (
-          <StatusPill status={opportunity.applicationStatus} label={APPLICATION_LABEL[opportunity.applicationStatus]} />
-        )}
-      </div>
-
-      <h3 className={styles.title}>{opportunity.title}</h3>
-
-      {opportunity.message && <p className={styles.intro}>{opportunity.message}</p>}
-
-      {opportunity.deliverables && (
-        <p className={styles.deliverables}>
-          <strong>Deliverables:</strong> {opportunity.deliverables}
-        </p>
-      )}
-
-      <div className={styles.badgeRow}>
-        {opportunity.contentFormat?.map((f) => (
-          <span key={f} className={styles.badge}>
-            {CONTENT_FORMAT_LABELS[f]}
+    <li>
+      <Link href={`${ROUTES.creator.opportunities}/${o.briefId}`} className={styles.row}>
+        <span className={styles.main}>
+          <BrandAvatar name={o.brandName} size={36} />
+          <span className={styles.text}>
+            <span className={styles.brand}>{o.brandName}</span>
+            <span className={styles.title}>{o.title}</span>
+            {o.message && <span className={styles.intro}>{o.message}</span>}
+            {o.applicationStatus && <span className={styles.status}>{APPLICATION_LABEL[o.applicationStatus]}</span>}
           </span>
-        ))}
-        {opportunity.requiredPlatform?.map((p) => (
-          <span key={p} className={styles.badge}>
-            {PLATFORM_LABELS[p]}
-          </span>
-        ))}
-        {opportunity.deadline && <span className={styles.badge}>Due {formatDate(opportunity.deadline)}</span>}
-        {opportunity.creatorPay !== null && (
-          <span className={`${styles.badge} ${styles.badgePay}`}>{formatINR(opportunity.creatorPay)} per creator</span>
-        )}
-      </div>
-
-      <div className={styles.cardFoot}>
-        <span className={styles.viewLink}>{opportunity.applicationStatus ? 'View details' : 'See brief and apply'} &rarr;</span>
-      </div>
-    </Link>
+        </span>
+        <span className={styles.fact}>
+          <span className={styles.factLabel}>You make</span>
+          {workText(o.work)}
+          {(formats || platforms) && <span className={styles.factSub}>{[formats, platforms].filter(Boolean).join(' · ')}</span>}
+        </span>
+        <span className={styles.fact}>
+          <span className={styles.factLabel}>Due</span>
+          {o.deadline ? formatDate(o.deadline) : 'Flexible'}
+        </span>
+        <span className={cx(styles.fact, styles.factBudget)}>
+          <span className={styles.factLabel}>Budget</span>
+          {o.budget !== null ? <span className={styles.budget}>{formatINR(o.budget)}</span> : 'To be discussed'}
+          {o.budget !== null && o.negotiable !== false && <span className={styles.factSub}>Negotiable</span>}
+        </span>
+      </Link>
+    </li>
   );
 }
 
-/** Two tabs, so a creator can tell what is still open to them from what
- *  they have already applied to. Each is its own URL (?tab=applied), so
- *  the back button from a brief lands on the tab it was opened from. */
+/** Find work: briefs open to apply for, and the ones already applied to. Each
+ *  tab is its own address (?tab=applied), so Back returns to the right one. */
 export default function OpportunitiesList({
   opportunities,
   tab,
+  waitingOffers = 0,
 }: {
   opportunities: OpportunityView[];
   tab: FindWorkTab;
+  /** Offers BCN has sent this creator that are waiting for an answer. */
+  waitingOffers?: number;
 }) {
   const [platform, setPlatform] = useState('all');
-  const [format, setFormat] = useState('all');
-  const [minPay, setMinPay] = useState(0);
-  const [due, setDue] = useState<'any' | 'week' | 'month'>('any');
-  const [sort, setSort] = useState<'newest' | 'pay' | 'closing'>('newest');
+  const [sort, setSort] = useState<'newest' | 'budget' | 'due'>('newest');
+  const [page, setPage] = useState(1);
 
   const open = opportunities.filter((o) => !o.applicationStatus);
   const applied = opportunities.filter((o) => o.applicationStatus);
   const inTab = tab === 'applied' ? applied : open;
-
-  // Only offer the platforms and formats some brief actually asks for.
-  const platforms = Array.from(new Set(opportunities.flatMap((o) => o.requiredPlatform ?? [])));
-  const formats = Array.from(new Set(opportunities.flatMap((o) => o.contentFormat ?? [])));
-  const today = new Date();
-  const dueBy = (days: number) => new Date(today.getTime() + days * 86_400_000).toISOString().slice(0, 10);
+  // Only the platforms some brief actually asks for.
+  const platforms = Array.from(new Set(inTab.flatMap((o) => o.requiredPlatform ?? [])));
 
   const shown = inTab
     .filter((o) => platform === 'all' || o.requiredPlatform?.includes(platform as SocialPlatform))
-    .filter((o) => format === 'all' || o.contentFormat?.includes(format as ContentFormat))
-    .filter((o) => minPay === 0 || (o.creatorPay ?? 0) >= minPay)
-    .filter((o) => due === 'any' || (o.deadline !== null && o.deadline <= dueBy(due === 'week' ? 7 : 31)))
     .sort((a, b) => {
-      if (sort === 'pay') return (b.creatorPay ?? -1) - (a.creatorPay ?? -1);
-      if (sort === 'closing') return (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999');
+      if (sort === 'budget') return (b.budget ?? -1) - (a.budget ?? -1);
+      if (sort === 'due') return (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999');
       return 0;
     });
-  const filtering = platform !== 'all' || format !== 'all' || minPay > 0 || due !== 'any';
+  const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE));
+  const current = Math.min(page, pages);
+  const rows = shown.slice((current - 1) * PER_PAGE, current * PER_PAGE);
+  const change = (fn: () => void) => {
+    fn();
+    setPage(1);
+  };
 
   const tabs: { key: FindWorkTab; label: string; href: string; count: number }[] = [
-    { key: 'open', label: 'Opportunities', href: ROUTES.creator.opportunities, count: open.length },
+    { key: 'open', label: 'Open', href: ROUTES.creator.opportunities, count: open.length },
     { key: 'applied', label: 'Applied', href: `${ROUTES.creator.opportunities}?tab=applied`, count: applied.length },
   ];
 
   return (
-    <div>
+    <div className={styles.page}>
+      {waitingOffers > 0 && (
+        <p className={styles.notice}>
+          <span>{waitingOffers === 1 ? 'You have an offer to answer.' : `You have ${waitingOffers} offers to answer.`}</span>
+          <Link href={ROUTES.creator.offers} className={styles.noticeLink}>
+            See {waitingOffers === 1 ? 'the offer' : 'offers'}
+          </Link>
+        </p>
+      )}
+
       <nav className={styles.tabs} aria-label="Find work">
         {tabs.map(({ key, label, href, count }) => (
-          <Link
-            key={key}
-            href={href}
-            className={cx(styles.tab, tab === key && styles.tabActive)}
-            aria-current={tab === key ? 'page' : undefined}
-          >
+          <Link key={key} href={href} className={cx(styles.tab, tab === key && styles.tabActive)} aria-current={tab === key ? 'page' : undefined}>
             {label} <span className={styles.tabCount}>{count}</span>
           </Link>
         ))}
@@ -128,14 +121,14 @@ export default function OpportunitiesList({
 
       {inTab.length > 1 && (
         <div className={styles.filters}>
-          <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort">
-            <option value="newest">Newest</option>
-            <option value="pay">Highest pay</option>
-            <option value="closing">Closing soon</option>
+          <select value={sort} onChange={(e) => change(() => setSort(e.target.value as typeof sort))} aria-label="Sort">
+            <option value="newest">Newest first</option>
+            <option value="budget">Highest budget first</option>
+            <option value="due">Due soonest first</option>
           </select>
           {platforms.length > 1 && (
-            <select value={platform} onChange={(e) => setPlatform(e.target.value)} aria-label="Platform">
-              <option value="all">Any platform</option>
+            <select value={platform} onChange={(e) => change(() => setPlatform(e.target.value))} aria-label="Platform">
+              <option value="all">All platforms</option>
               {platforms.map((p) => (
                 <option key={p} value={p}>
                   {PLATFORM_LABELS[p]}
@@ -143,60 +136,45 @@ export default function OpportunitiesList({
               ))}
             </select>
           )}
-          {formats.length > 1 && (
-            <select value={format} onChange={(e) => setFormat(e.target.value)} aria-label="Format">
-              <option value="all">Any format</option>
-              {formats.map((f) => (
-                <option key={f} value={f}>
-                  {CONTENT_FORMAT_LABELS[f]}
-                </option>
-              ))}
-            </select>
-          )}
-          <select value={minPay} onChange={(e) => setMinPay(Number(e.target.value))} aria-label="Pay">
-            <option value={0}>Any pay</option>
-            <option value={5000}>₹5,000+</option>
-            <option value={10000}>₹10,000+</option>
-            <option value={20000}>₹20,000+</option>
-          </select>
-          <select value={due} onChange={(e) => setDue(e.target.value as typeof due)} aria-label="Deadline">
-            <option value="any">Any deadline</option>
-            <option value="week">Due this week</option>
-            <option value="month">Due this month</option>
-          </select>
-          {filtering && (
-            <button
-              type="button"
-              className={styles.clearFilters}
-              onClick={() => {
-                setPlatform('all');
-                setFormat('all');
-                setMinPay(0);
-                setDue('any');
-              }}
-            >
+          {platform !== 'all' && (
+            <button type="button" className={styles.clear} onClick={() => change(() => setPlatform('all'))}>
               Clear
             </button>
           )}
         </div>
       )}
 
-      {inTab.length > 0 && shown.length === 0 ? (
-        <p className={creatorStyles.groupHint}>No brief matches these filters. Try clearing one.</p>
-      ) : shown.length === 0 ? (
-        <p className={creatorStyles.groupHint}>
-          {tab === 'applied'
-            ? 'You have not applied to anything yet. Briefs you apply to move here, so you can see where each one stands.'
-            : applied.length > 0
-              ? 'You have applied to every open brief. New ones show up here as brands send them, so check back soon.'
-              : 'No open briefs right now. New ones are posted here as brands send them, so check back soon.'}
-        </p>
+      {shown.length === 0 ? (
+        <p className={styles.empty}>{inTab.length > 0 ? 'No briefs match.' : tab === 'applied' ? 'You have not applied to any briefs.' : 'No open briefs right now.'}</p>
       ) : (
-        <div className={styles.grid}>
-          {shown.map((o) => (
-            <OpportunityCard key={o.briefId} opportunity={o} />
-          ))}
-        </div>
+        <>
+          <div className={styles.head} aria-hidden="true">
+            <span>Brief</span>
+            <span>You make</span>
+            <span>Due</span>
+            <span>Budget</span>
+          </div>
+          <ol className={styles.list}>
+            {rows.map((o) => (
+              <Row key={o.briefId} opportunity={o} />
+            ))}
+          </ol>
+          {pages > 1 && (
+            <div className={styles.pager}>
+              <span>
+                {(current - 1) * PER_PAGE + 1} to {Math.min(shown.length, current * PER_PAGE)} of {shown.length}
+              </span>
+              <span className={styles.pagerButtons}>
+                <Button variant="secondary" size="small" disabled={current === 1} onClick={() => setPage(current - 1)}>
+                  Previous
+                </Button>
+                <Button variant="secondary" size="small" disabled={current === pages} onClick={() => setPage(current + 1)}>
+                  Next
+                </Button>
+              </span>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

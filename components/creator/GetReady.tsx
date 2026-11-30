@@ -34,7 +34,7 @@ export default function GetReady({ state }: { state: ReadyState }) {
       <div className={styles.eyebrow}>
         Get ready to work · {done} of {steps.length} done
       </div>
-      <p className={styles.meta}>You can answer offers now. You need the first three before you can send an invoice.</p>
+      <p className={styles.meta}>The first three are needed to send an invoice.</p>
       <ul className={styles.checklist}>
         {steps.map((s) => (
           <li key={s.label}>

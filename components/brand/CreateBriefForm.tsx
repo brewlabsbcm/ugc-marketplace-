@@ -19,12 +19,14 @@ import {
   type BrandBriefCreateInput,
 } from '@/app/actions/brand-portal';
 import { createBrief, uploadBriefReferenceAsAdmin } from '@/app/actions/brief';
-import { CONTENT_FORMATS, CONTENT_FORMAT_LABELS, PAY_PER_CREATOR_OPTIONS, parseWholeNumber } from '@/lib/schemas/brief';
+import { CONTENT_FORMATS, CONTENT_FORMAT_LABELS, parseWholeNumber } from '@/lib/schemas/brief';
 import { SOCIAL_PLATFORMS } from '@/lib/schemas/creator';
 import { PLATFORM_LABELS } from '@/lib/options';
 import type { ContentFormat, SocialPlatform } from '@/lib/types';
 import styles from './brand.module.css';
 import { safeHref } from '@/lib/safeUrl';
+import { workText } from '@/lib/pieces';
+import { formatDate } from '@/lib/utils';
 
 const MAX_LINKS = 5;
 const MAX_FILES = 5;
@@ -40,8 +42,7 @@ export interface BrandBriefDraft {
   deliverables: string | null;
   creatorsNeeded: number | null;
   videosNeeded: number | null;
-  maxBudget: number | null;
-  estimatedPay: string | null;
+  staticsNeeded: number | null;
   contentFormat: ContentFormat[] | null;
   deadline: string | null;
   requiredPlatform: SocialPlatform[] | null;
@@ -75,10 +76,13 @@ export default function CreateBriefForm({
   onDone,
   admin,
   campaignId,
+  campaignDue,
 }: {
   existing?: BrandBriefDraft;
   /** Brand side: add the new brief to this campaign of the brand's. */
   campaignId?: string;
+  /** The campaign's deadline: the brief can't be due after it, and starts from it. */
+  campaignDue?: string | null;
   onCancel: () => void;
   /** With the brief's id (and, in admin, the brand picked), once saved. */
   onDone: (briefId?: string, brandId?: string) => void;
@@ -91,10 +95,9 @@ export default function CreateBriefForm({
   const [deliverables, setDeliverables] = useState(existing?.deliverables ?? '');
   const [creatorsNeeded, setCreatorsNeeded] = useState(num(existing?.creatorsNeeded ?? null));
   const [videosNeeded, setVideosNeeded] = useState(num(existing?.videosNeeded ?? null));
-  const [maxBudget, setMaxBudget] = useState(num(existing?.maxBudget ?? null));
-  const [estimatedPay, setEstimatedPay] = useState(existing?.estimatedPay ?? '');
+  const [staticsNeeded, setStaticsNeeded] = useState(num(existing?.staticsNeeded ?? null));
   const [contentFormats, setContentFormats] = useState<Set<ContentFormat>>(new Set(existing?.contentFormat ?? []));
-  const [deadline, setDeadline] = useState(existing?.deadline ?? '');
+  const [deadline, setDeadline] = useState(existing?.deadline ?? (existing ? '' : (campaignDue ?? '')));
   const [requiredPlatforms, setRequiredPlatforms] = useState<Set<SocialPlatform>>(new Set(existing?.requiredPlatform ?? []));
   const [productNeeded, setProductNeeded] = useState(existing?.productNeeded ?? false);
   const [productDetails, setProductDetails] = useState(existing?.productDetails ?? '');
@@ -114,12 +117,12 @@ export default function CreateBriefForm({
   // dropped connection doesn't lose a half-written brief. (Files can't be
   // kept this way; they're attached again after a reload.)
   const draftValues = {
-    brandId, title, message, deliverables, creatorsNeeded, videosNeeded, maxBudget, estimatedPay,
+    brandId, title, message, deliverables, creatorsNeeded, videosNeeded, staticsNeeded,
     contentFormats: Array.from(contentFormats), deadline, requiredPlatforms: Array.from(requiredPlatforms),
     productNeeded, productDetails, productUnits, productReturn, links,
   };
   const clearDraft = useDraft(
-    admin ? 'admin-brief-new' : existing ? `brief-${existing.id}` : 'brand-brief-new',
+    admin ? `admin-brief-new${admin.campaignId ? `-${admin.campaignId}` : ''}` : existing ? `brief-${existing.id}` : 'brand-brief-new',
     draftValues,
     (d) => {
       if (!d) return;
@@ -129,10 +132,10 @@ export default function CreateBriefForm({
       setDeliverables(d.deliverables ?? '');
       setCreatorsNeeded(d.creatorsNeeded ?? '');
       setVideosNeeded(d.videosNeeded ?? '');
-      setMaxBudget(d.maxBudget ?? '');
-      setEstimatedPay(d.estimatedPay ?? '');
+      setStaticsNeeded(d.staticsNeeded ?? '');
       setContentFormats(new Set(d.contentFormats ?? []));
-      setDeadline(d.deadline ?? '');
+      // A date kept from before must still fit this campaign.
+      setDeadline(d.deadline && (!campaignDue || d.deadline <= campaignDue) ? d.deadline : (campaignDue ?? d.deadline ?? ''));
       setRequiredPlatforms(new Set(d.requiredPlatforms ?? []));
       setProductNeeded(Boolean(d.productNeeded));
       setProductDetails(d.productDetails ?? '');
@@ -157,8 +160,7 @@ export default function CreateBriefForm({
     deliverables,
     creatorsNeeded: parseWholeNumber(creatorsNeeded),
     videosNeeded: parseWholeNumber(videosNeeded),
-    maxBudget: parseWholeNumber(maxBudget),
-    estimatedPay,
+    staticsNeeded: parseWholeNumber(staticsNeeded),
     contentFormat: Array.from(contentFormats),
     deadline,
     requiredPlatform: Array.from(requiredPlatforms),
@@ -214,7 +216,7 @@ export default function CreateBriefForm({
       : confirm(
           {
             title: `Create "${title.trim()}" for ${brandName}?`,
-            message: `It goes straight to Briefs, Active, and ${brandName} can see it in their portal. Nothing is published to creators until you do it from the brief.`,
+            message: `${brandName} sees it in their portal. Creators don’t see it until you add them or open it to apply.`,
             confirmLabel: 'Create brief',
           },
           () => save(true)
@@ -227,7 +229,7 @@ export default function CreateBriefForm({
           {
             title: `Send "${title.trim()}" to BCN?`,
             message:
-              'BCN reviews it and you get an email confirming they have it. You can still change it until BCN accepts it.',
+              'You get an email confirming BCN has it. You can edit it until BCN accepts it.',
             confirmLabel: 'Send to BCN',
           },
           () => save(true)
@@ -238,7 +240,7 @@ export default function CreateBriefForm({
     confirm(
       {
         title: 'Delete this draft?',
-        message: "It's gone for good. BCN never saw it.",
+        message: 'This can’t be undone.',
         confirmLabel: 'Delete draft',
         danger: true,
       },
@@ -310,7 +312,7 @@ export default function CreateBriefForm({
         onChange={(e) => setMessage(e.target.value)}
         disabled={isPending}
         rows={4}
-        placeholder="Objectives, creator requirements, anything BCN should know before matching creators."
+        placeholder="What the content is for, who it should speak to, and the kind of creator you want."
       />
 
       <fieldset className={styles.formGroup} disabled={isPending}>
@@ -331,37 +333,25 @@ export default function CreateBriefForm({
             type="number"
             inputMode="numeric"
             min={1}
+            max={20}
             value={videosNeeded}
             onChange={(e) => setVideosNeeded(e.target.value)}
             placeholder="e.g. 2"
           />
           <FormField
-            label="Max budget (₹)"
+            label="Statics per creator"
+            type="number"
             inputMode="numeric"
-            value={maxBudget}
-            onChange={(e) => setMaxBudget(e.target.value)}
-            placeholder="e.g. 1,50,000"
+            min={1}
+            max={20}
+            value={staticsNeeded}
+            onChange={(e) => setStaticsNeeded(e.target.value)}
+            placeholder="e.g. 1"
           />
-          {/* What a creator is paid is between BCN and the creator: only BCN sets it. */}
-          {admin && (
-            <div className={styles.selectField}>
-              <label className={styles.selectLabel} htmlFor="new-brief-pay">
-                Estimated pay per creator
-              </label>
-              <select id="new-brief-pay" className={styles.select} value={estimatedPay} onChange={(e) => setEstimatedPay(e.target.value)}>
-                <option value="">Not sure yet</option>
-                {PAY_PER_CREATOR_OPTIONS.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
         </div>
-        {Number(creatorsNeeded) > 0 && Number(videosNeeded) > 0 && (
+        {Number(creatorsNeeded) > 0 && (Number(videosNeeded) > 0 || Number(staticsNeeded) > 0) && (
           <p className={`${styles.meta} u-mb-4`}>
-            {Number(creatorsNeeded) * Number(videosNeeded)} videos in total ({creatorsNeeded} creators × {videosNeeded} each)
+            {workText({ videos: Number(creatorsNeeded) * Number(videosNeeded), statics: Number(creatorsNeeded) * Number(staticsNeeded) })} in total
           </p>
         )}
 
@@ -383,7 +373,7 @@ export default function CreateBriefForm({
         </div>
 
         <label className={`${styles.filterLabel} u-mt-4 u-block`} htmlFor="new-brief-deliverables">
-          Anything else about the deliverables
+          Notes on the deliverables
         </label>
         <textarea
           id="new-brief-deliverables"
@@ -391,7 +381,7 @@ export default function CreateBriefForm({
           value={deliverables}
           onChange={(e) => setDeliverables(e.target.value)}
           rows={2}
-          placeholder="e.g. 2 Reels and 1 Story per creator, with a hook in the first 3 seconds"
+          placeholder="e.g. A hook in the first three seconds, subtitles on every video"
         />
       </fieldset>
 
@@ -399,7 +389,7 @@ export default function CreateBriefForm({
         <legend className={styles.formGroupTitle}>Product</legend>
         <label className={styles.checkboxRow}>
           <input type="checkbox" checked={productNeeded} onChange={(e) => setProductNeeded(e.target.checked)} />
-          Creators need our product to make the video
+          {admin ? 'Creators need the product' : 'Creators need our product'}
         </label>
         {productNeeded && (
           <>
@@ -514,18 +504,15 @@ export default function CreateBriefForm({
       </fieldset>
 
       <div className="u-maxw-xs u-mt-4">
-        <FormField label="Deadline" type="date" min={todayIST()} value={deadline} onChange={(e) => setDeadline(e.target.value)} disabled={isPending} />
+        <FormField label="Deadline" type="date" min={todayIST()} max={campaignDue ?? undefined} value={deadline} onChange={(e) => setDeadline(e.target.value)} disabled={isPending} />
+        {campaignDue && <p className={`${styles.meta} u-mt-2`}>The campaign is due {formatDate(campaignDue)}.</p>}
       </div>
 
       {error && <p className={styles.authNoteError}>{error}</p>}
 
-      <p className={`${styles.meta} u-mt-4`}>
-        {admin
-          ? 'Only the brand and title are required. The brand sees it in their portal once it is created.'
-          : isDraft
-          ? 'Only the title is required. Save a draft as often as you like; BCN sees it only once you send it. You can still change it until BCN accepts it.'
-          : 'BCN has this brief and is reviewing it. Your changes go to them straight away.'}
-      </p>
+      {!admin && (
+        <p className={`${styles.meta} u-mt-4`}>{isDraft ? 'BCN sees this once you send it. You can edit it until BCN accepts it.' : 'BCN is reviewing this. Your changes reach them straight away.'}</p>
+      )}
 
       <div className={`${styles.actions} u-mt-4`}>
         {admin ? (

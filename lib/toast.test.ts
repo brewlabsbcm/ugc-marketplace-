@@ -36,6 +36,15 @@ describe('toast', () => {
     expect(calls[0].opts.duration).toBe(7000);
   });
 
+  it('puts a long message in the description under a short title, so it is never drawn outside the toast', () => {
+    const long = 'A creator joins a brief when they accept an offer. Send one from the campaign: Briefs, Add creators.';
+    toast.result({ ok: false, message: long });
+    expect(calls[0].opts.title).toBe('That didn’t work');
+    expect(calls[0].opts.description).toBe(long);
+    toast.result({ ok: true, message: long });
+    expect(calls[1].opts).toEqual({ title: 'Done', description: long });
+  });
+
   it('never shows an empty failure', () => {
     toast.result({ ok: false, message: '' });
     expect(calls[0].opts.title).toBeTruthy();

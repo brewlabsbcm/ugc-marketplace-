@@ -18,12 +18,12 @@ export default async function BrandCreateBriefPage({ searchParams }: { searchPar
       pageTitle={open ? 'Add a brief' : 'Request a campaign'}
       pageSub={
         open
-          ? `Another brief for ${open.name}. BCN reviews it and picks creators for it.`
-          : 'Tell us what you need. BCN reviews it, picks creators for it and keeps you posted here.'
+          ? open.name
+          : 'Tell us what you need. BCN reviews it and finds the creators.'
       }
       back={open ? { href: brandCampaignPath(open.id), label: open.name } : { href: ROUTES.brand.campaigns, label: 'Campaigns' }}
     >
-      <CreateBriefPanel campaignId={open?.id} />
+      <CreateBriefPanel campaignId={open?.id} campaignDue={open?.dueOn} />
     </BrandShell>
   );
 }

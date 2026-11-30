@@ -18,18 +18,6 @@ export const CONTENT_FORMAT_LABELS: Record<(typeof CONTENT_FORMATS)[number], str
   other: 'Other',
 };
 
-/** Pay per creator on the brand's create-brief form, picked from a list so
- *  briefs compare like for like. Stored as the label itself in
- *  `estimated_pay`, which admin can still overwrite with free text. */
-export const PAY_PER_CREATOR_OPTIONS = [
-  'Under ₹5,000',
-  '₹5,000 to ₹10,000',
-  '₹10,000 to ₹20,000',
-  '₹20,000 to ₹35,000',
-  '₹35,000 to ₹50,000',
-  '₹50,000 and up',
-] as const;
-
 /** A whole number typed into a brief form, or null when the box is empty.
  *  Commas, spaces and ₹ are allowed ("₹1,50,000"); anything else is left
  *  for the schema to reject. */
@@ -40,29 +28,21 @@ export function parseWholeNumber(value: string): number | null {
 
 /** A whole count the brief asks for (creators, videos), or null when not
  *  set. The form shows only the first message, so each names its field. */
-const countField = (field: string) =>
+const countField = (field: string, max: number) =>
   z
     .number({ error: `${field}: use a whole number.` })
     .int(`${field}: use a whole number.`)
     .min(1, `${field}: use 1 or more.`)
-    .max(10000, `${field}: that is more than we can take on in one brief.`)
+    .max(max, `${field}: ${max} at most.`)
     .nullable()
     .default(null);
 
 export const briefDetailsSchema = z.object({
   deliverables: z.string().trim().max(1000).optional().or(z.literal('')),
-  creatorsNeeded: countField('Number of creators'),
-  /** Videos each creator makes, not the brief's total. */
-  videosNeeded: countField('Videos per creator'),
-  /** The brand's maximum budget for the whole brief, in rupees. */
-  maxBudget: z
-    .number({ error: 'Max budget: use numbers only, e.g. 1,50,000.' })
-    .int('Max budget: use whole rupees.')
-    .min(0, 'Max budget: use numbers only, e.g. 1,50,000.')
-    .max(1_000_000_000, 'Max budget: check the amount.')
-    .nullable()
-    .default(null),
-  estimatedPay: z.string().trim().max(120).optional().or(z.literal('')),
+  creatorsNeeded: countField('Number of creators', 500),
+  /** What each creator makes, not the brief's total. Up to 20 of each: that is how many upload boxes there are. */
+  videosNeeded: countField('Videos per creator', 20),
+  staticsNeeded: countField('Statics per creator', 20),
   contentFormat: z.array(z.enum(CONTENT_FORMATS)).default([]),
   deadline: z
     .string()
@@ -76,7 +56,7 @@ export const briefDetailsSchema = z.object({
    *  returned after the shoot. */
   productNeeded: z.boolean().default(false),
   productDetails: z.string().trim().max(1000, 'Product: keep it under 1,000 characters.').optional().or(z.literal('')),
-  productUnits: countField('Product units'),
+  productUnits: countField('Product units', 10000),
   productReturn: z.boolean().default(false),
   /** Up to five links the brand wants BCN to see: ads it likes, its
    *  product page, a mood board. Optional. */
@@ -108,8 +88,7 @@ export function briefRequestColumns(d: BriefRequestInput) {
     deliverables: d.deliverables || null,
     creators_needed: d.creatorsNeeded,
     videos_needed: d.videosNeeded,
-    max_budget: d.maxBudget,
-    estimated_pay: d.estimatedPay || null,
+    statics_needed: d.staticsNeeded,
     content_format: d.contentFormat.length > 0 ? d.contentFormat : null,
     deadline: d.deadline || null,
     required_platform: d.requiredPlatform.length > 0 ? d.requiredPlatform : null,

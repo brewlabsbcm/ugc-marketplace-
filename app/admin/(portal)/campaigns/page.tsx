@@ -57,16 +57,10 @@ export default async function CampaignsPage({ searchParams: sp }: { searchParams
   return (
     <AdminShell
       pageTitle="Campaigns"
-      pageSub="Every brand’s campaigns. A campaign is complete once every video is approved and every creator is paid."
       actions={
-        <>
-          <Button href={ROUTES.admin.videos} size="small" variant="secondary">
-            Final videos
-          </Button>
-          <Button href={ROUTES.admin.newCampaign} size="small">
-            New campaign
-          </Button>
-        </>
+        <Button href={ROUTES.admin.newCampaign} size="small">
+          New campaign
+        </Button>
       }
     >
       {missing ? (
@@ -100,7 +94,7 @@ export default async function CampaignsPage({ searchParams: sp }: { searchParams
           <DataTable<CampaignListRow>
             caption="Campaigns"
             rows={rows}
-            empty={<p className={styles.empty}>{params.q || params.brand || params.owner ? 'No campaigns match. Clear a filter.' : 'Nothing here yet.'}</p>}
+            empty={<p className={styles.empty}>{params.q || params.brand || params.owner ? 'No campaigns match. Clear a filter.' : 'No campaigns here.'}</p>}
             columns={[
               {
                 header: 'Campaign',
@@ -123,8 +117,14 @@ export default async function CampaignsPage({ searchParams: sp }: { searchParams
                   return <StatusPill status={c.status} tone={st.tone} label={st.label} />;
                 },
               },
-              { header: 'Videos', cell: (c) => <Meter done={c.stats?.videos_approved ?? 0} of={c.stats?.videos_needed ?? 0} label={`${c.stats?.videos_approved ?? 0} of ${c.stats?.videos_needed ?? 0} approved`} /> },
-              { header: 'Payments', cell: (c) => <Meter accent done={c.stats?.creators_paid ?? 0} of={c.stats?.creators ?? 0} label={`${c.stats?.creators_paid ?? 0} of ${c.stats?.creators ?? 0} paid`} /> },
+              {
+                header: 'Deliverables',
+                cell: (c) => (c.stats?.videos_needed ? <Meter done={c.stats.videos_approved} of={c.stats.videos_needed} label={`${c.stats.videos_approved} of ${c.stats.videos_needed} approved`} /> : <span className={styles.meta}>Not set</span>),
+              },
+              {
+                header: 'Payments',
+                cell: (c) => (c.stats?.creators ? <Meter accent done={c.stats.creators_paid} of={c.stats.creators} label={`${c.stats.creators_paid} of ${c.stats.creators} paid`} /> : <span className={styles.meta}>No creators yet</span>),
+              },
               { header: 'Due', cell: (c) => (c.due_on ? formatDate(c.due_on) : <span className={styles.meta}>No date</span>) },
             ]}
           />

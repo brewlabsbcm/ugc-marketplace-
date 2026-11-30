@@ -7,6 +7,7 @@ import { requireCreator } from '@/lib/auth/current';
 import { getMyCampaignMoney } from '@/lib/data/creatorMoney';
 import { formatDate } from '@/lib/utils';
 import { creatorCampaignOverviewPath, ROUTES } from '@/lib/routes';
+import { workText } from '@/lib/pieces';
 import styles from '@/components/creator/Offers.module.css';
 
 export const metadata = { title: 'Invoices · blackcoffee network' };
@@ -39,9 +40,9 @@ export default async function CreatorInvoicesPage() {
   const payTab = `${ROUTES.creator.profile}?tab=bank`;
 
   return (
-    <CreatorShell pageTitle="Invoices" pageSub="One invoice per campaign, made for you from your details. Check it, then send it." back={{ href: ROUTES.creator.earnings, label: 'Earnings' }}>
+    <CreatorShell pageTitle="Invoices" back={{ href: ROUTES.creator.earnings, label: 'Earnings' }}>
       {missing || campaigns.length === 0 ? (
-        <p className={styles.empty}>Nothing to invoice yet. Once you’ve agreed an offer and your videos are approved, your invoice appears here.</p>
+        <p className={styles.empty}>Nothing to invoice yet.</p>
       ) : (
         <div className={styles.list}>
           {campaigns.map((c) => (
@@ -51,7 +52,7 @@ export default async function CreatorInvoicesPage() {
                 <Link href={creatorCampaignOverviewPath(c.campaignId)}>{c.campaignName}</Link>
               </h2>
               <p className={styles.meta}>
-                {c.lines.map((l) => `${l.videos} × ${l.title}`).join(' · ')} · {inr(c.total)}
+                {c.lines.map((l) => `${workText(l.work)}, ${l.title}`).join(' · ')} · {inr(c.total)}
               </p>
 
               {c.payment ? (
@@ -65,7 +66,7 @@ export default async function CreatorInvoicesPage() {
 
               {c.invoice?.status === 'returned' && (
                 <p className={styles.deadline}>
-                  Sent back: {c.invoice.return_reason} Fix it, then send it again below.
+                  Sent back: {c.invoice.return_reason}
                 </p>
               )}
 
@@ -74,8 +75,8 @@ export default async function CreatorInvoicesPage() {
                   <div className={styles.eyebrow}>Before you can invoice</div>
                   <ul className={styles.checklist}>
                     {c.lines.map((l) => (
-                      <Check key={l.briefId} ok={l.approved >= l.videos}>
-                        {l.title}: {Math.min(l.approved, l.videos)} of {l.videos} videos approved
+                      <Check key={l.briefId} ok={l.approved >= l.pieces}>
+                        {l.title}: {Math.min(l.approved, l.pieces)} of {l.pieces} approved
                       </Check>
                     ))}
                     <Check ok={c.agreementSigned} fix={{ href: ROUTES.creator.briefs, label: 'Sign it' }}>

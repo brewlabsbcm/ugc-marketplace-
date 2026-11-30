@@ -1,6 +1,7 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
+import { paidWork, workTotal, type PaidWork } from '@/lib/pieces';
 import type {
   Brief,
   Campaign,
@@ -136,8 +137,9 @@ export interface DealView {
   deal: Deal;
   state: OfferState;
   creator: CreatorCard;
-  videos: number;
-  feePerVideo: number;
+  work: PaidWork;
+  /** How many pieces that is, and how many are approved. */
+  pieces: number;
   total: number;
   approvedVideos: number;
   /** The offer waiting for an answer, if any (the latest one with no outcome). */
@@ -147,7 +149,7 @@ export interface DealView {
 
 export type BriefSummary = Pick<
   Brief,
-  'id' | 'title' | 'content_format' | 'required_platform' | 'videos_needed' | 'videos_wanted' | 'deadline' | 'open_for_applications' | 'product_details' | 'shared_at' | 'brand_id' | 'review_status' | 'origin'
+  'id' | 'title' | 'content_format' | 'required_platform' | 'videos_needed' | 'statics_needed' | 'videos_wanted' | 'creators_needed' | 'deadline' | 'open_for_applications' | 'product_details' | 'shared_at' | 'brand_id' | 'review_status' | 'origin'
 >;
 
 /** A creator BCN sent to the brand for approval on a brief (and the brand's answer). */
@@ -161,23 +163,37 @@ export interface BrandReview {
   respondedAt: string | null;
 }
 
+/** Someone who applied to an open brief: what they asked for, and why. */
+export interface Applicant {
+  applicationId: string;
+  creator: CreatorCard;
+  suggestedFee: number | null;
+  feeReason: string | null;
+  message: string | null;
+  appliedAt: string;
+}
+
 export interface BriefView {
   brief: BriefSummary;
-  /** BCN's starting fee per video, and whether creators may suggest another. */
-  feePerVideo: number | null;
+  /** The budget per creator shown in Find work (for all their work on the brief), and whether they may suggest another. */
+  budget: number | null;
   negotiable: boolean;
   deals: DealView[];
   /** Creators sent to the brand for approval and not yet offered (newest answer each). */
   reviews: BrandReview[];
   /** On the brief's shortlist with no deal yet (no fee agreed). */
   shortlisted: CreatorCard[];
+  /** Applied through Find work and still waiting on BCN. */
+  applicants: Applicant[];
+  /** Creators who have agreed to work on it (the slots filled). */
+  agreed: number;
   placed: number;
   committed: number;
 }
 
 export interface PersonView {
   creator: CreatorCard;
-  lines: { briefId: string; title: string; state: OfferState; videos: number; feePerVideo: number; approved: number }[];
+  lines: { briefId: string; title: string; state: OfferState; work: PaidWork; approved: number }[];
   total: number;
   videos: number;
   approved: number;
@@ -213,6 +229,17 @@ export async function getCreatorCards(ids: string[]): Promise<Map<string, Creato
   );
 }
 
+type ApplicationRow = { id: string; brief_id: string; creator_id: string; message: string | null; applied_at: string; suggested_fee?: number | null; fee_reason?: string | null };
+
+/** Waiting applications on these briefs. Before migration 0058 there is no suggested fee: read without it. */
+async function readApplications(admin: ReturnType<typeof createAdminClient>, briefIds: string[]): Promise<ApplicationRow[]> {
+  const read = (columns: string) => admin.from('brief_applications').select(columns).in('brief_id', briefIds).eq('status', 'pending').order('applied_at');
+  const first = await read('id, brief_id, creator_id, message, applied_at, suggested_fee, fee_reason');
+  const { data, error } = first.error && isMissingSchema(first.error) ? await read('id, brief_id, creator_id, message, applied_at') : first;
+  if (error) throw error;
+  return (data ?? []) as unknown as ApplicationRow[];
+}
+
 export async function getCampaign(id: string): Promise<{ detail: CampaignDetail | null; missing: boolean }> {
   const admin = createAdminClient();
   const { data: campaign, error } = await admin.from('campaigns').select('*').eq('id', id).maybeSingle();
@@ -229,14 +256,14 @@ export async function getCampaign(id: string): Promise<{ detail: CampaignDetail 
     admin.rpc('campaign_blockers', { p_campaign: id }),
     admin
       .from('briefs')
-      .select('id, title, content_format, required_platform, videos_needed, videos_wanted, deadline, open_for_applications, product_details, shared_at, brand_id, review_status, origin')
+      .select('*')
       .eq('campaign_id', id)
       .order('created_at'),
   ]);
   const briefs = (briefRows ?? []) as BriefSummary[];
   const briefIds = briefs.map((b) => b.id);
 
-  const [{ data: pricing }, { data: deals }, { data: onBriefs }, { data: offers }, { data: approved }, { data: agreements }, { data: invoices }, { data: creatorReviews }] =
+  const [{ data: pricing }, { data: deals }, { data: onBriefs }, { data: offers }, { data: approved }, { data: agreements }, { data: invoices }, { data: creatorReviews }, applicationRows] =
     briefIds.length
       ? await Promise.all([
           admin.from('brief_pricing').select('brief_id, creator_pay, negotiable').in('brief_id', briefIds),
@@ -247,14 +274,15 @@ export async function getCampaign(id: string): Promise<{ detail: CampaignDetail 
           admin.from('campaign_creators').select('*').eq('campaign_id', id),
           admin.from('invoices').select('*').eq('campaign_id', id).neq('status', 'void').order('sent_at', { ascending: false }),
           admin.from('brief_approvals').select('brief_id, creator_id, status, details, brand_note, created_at, responded_at').in('brief_id', briefIds).eq('stage_label', 'Creator').order('created_at', { ascending: false }),
+          readApplications(admin, briefIds),
         ])
-      : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }];
+      : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, [] as ApplicationRow[]];
 
   const invoiceIds = (invoices ?? []).map((i) => i.id);
   const { data: payments } = invoiceIds.length ? await admin.from('payments').select('*').in('invoice_id', invoiceIds) : { data: [] };
 
   const dealRows = (deals ?? []) as Deal[];
-  const cards = await getCreatorCards([...dealRows.map((d) => d.creator_id), ...(onBriefs ?? []).map((b) => b.creator_id), ...(creatorReviews ?? []).map((r) => r.creator_id)]);
+  const cards = await getCreatorCards([...dealRows.map((d) => d.creator_id), ...(onBriefs ?? []).map((b) => b.creator_id), ...(creatorReviews ?? []).map((r) => r.creator_id), ...applicationRows.map((a) => a.creator_id)]);
   const approvedCount = new Map<string, number>();
   for (const a of approved ?? []) approvedCount.set(`${a.brief_id}:${a.creator_id}`, (approvedCount.get(`${a.brief_id}:${a.creator_id}`) ?? 0) + 1);
   const offersByDeal = new Map<string, DealOffer[]>();
@@ -271,15 +299,14 @@ export async function getCampaign(id: string): Promise<{ detail: CampaignDetail 
       .map((deal): DealView => {
         const k = `${b.id}:${deal.creator_id}`;
         const history = offersByDeal.get(k) ?? [];
-        const videos = deal.videos ?? b.videos_needed ?? 1;
-        const fee = deal.rate_per_video ?? 0;
+        const work = paidWork(deal);
         return {
           deal,
           state: effectiveState(deal),
           creator: cards.get(deal.creator_id) ?? unknown(deal.creator_id),
-          videos,
-          feePerVideo: fee,
-          total: videos * fee,
+          work,
+          pieces: work.videos + work.statics,
+          total: workTotal(work),
           approvedVideos: approvedCount.get(k) ?? 0,
           open: [...history].reverse().find((o) => o.outcome === null) ?? null,
           history,
@@ -298,14 +325,18 @@ export async function getCampaign(id: string): Promise<{ detail: CampaignDetail 
     }
     return {
       brief: b,
-      feePerVideo: price.get(b.id)?.creator_pay ?? null,
+      budget: price.get(b.id)?.creator_pay ?? null,
       negotiable: price.get(b.id)?.negotiable ?? true,
       deals: dealsHere,
       reviews,
+      applicants: applicationRows
+        .filter((a) => a.brief_id === b.id && !liveDeal.has(a.creator_id))
+        .map((a) => ({ applicationId: a.id, creator: cards.get(a.creator_id) ?? unknown(a.creator_id), suggestedFee: a.suggested_fee ?? null, feeReason: a.fee_reason ?? null, message: a.message, appliedAt: a.applied_at })),
+      agreed: accepted.length,
       shortlisted: (onBriefs ?? [])
         .filter((r) => r.brief_id === b.id && r.decision !== 'rejected' && !withDeal.has(r.creator_id))
         .map((r) => cards.get(r.creator_id) ?? unknown(r.creator_id)),
-      placed: accepted.reduce((s, d) => s + d.videos, 0),
+      placed: accepted.reduce((s, d) => s + d.pieces, 0),
       committed: accepted.reduce((s, d) => s + d.total, 0),
     };
   });
@@ -325,11 +356,11 @@ export async function getCampaign(id: string): Promise<{ detail: CampaignDetail 
         invoice: (invoices ?? []).find((i) => i.creator_id === d.creator.id && i.status !== 'returned') ?? (invoices ?? []).find((i) => i.creator_id === d.creator.id) ?? null,
         payment: null,
       };
-      p.lines.push({ briefId: bv.brief.id, title: bv.brief.title, state: d.state, videos: d.videos, feePerVideo: d.feePerVideo, approved: Math.min(d.approvedVideos, d.videos) });
+      p.lines.push({ briefId: bv.brief.id, title: bv.brief.title, state: d.state, work: d.work, approved: Math.min(d.approvedVideos, d.pieces) });
       if (d.state === 'accepted') {
         p.total += d.total;
-        p.videos += d.videos;
-        p.approved += Math.min(d.approvedVideos, d.videos);
+        p.videos += d.pieces;
+        p.approved += Math.min(d.approvedVideos, d.pieces);
       }
       people.set(d.creator.id, p);
     }
@@ -356,32 +387,6 @@ export async function getBrandOptions(): Promise<{ id: string; name: string }[]>
   return data ?? [];
 }
 
-/** One agreement row per creator per campaign, made when they first agree.
- *  Server-only on purpose: never export this from a 'use server' file. */
-export async function ensureCampaignCreator(campaignId: string, creatorId: string) {
-  await createAdminClient().from('campaign_creators').upsert({ campaign_id: campaignId, creator_id: creatorId }, { onConflict: 'campaign_id,creator_id', ignoreDuplicates: true });
-}
-
-/**
- * A deal was accepted (by the creator, or by BCN taking their fee): put the
- * creator on the brief. The scripts-and-videos journey (My work, the brief
- * page, the agreement, the brand's Creators tab) works off
- * brief_creators.decision, and agreeing the fee is the old "commercials
- * agreed" step. Then make sure they have the campaign's agreement row.
- */
-export async function placeOnBrief(briefId: string, campaignId: string, creatorId: string) {
-  const admin = createAdminClient();
-  const now = new Date().toISOString();
-  const { data: link } = await admin.from('brief_creators').select('decided_at, commercials_agreed_at').eq('brief_id', briefId).eq('creator_id', creatorId).maybeSingle();
-  await admin
-    .from('brief_creators')
-    .upsert(
-      { brief_id: briefId, creator_id: creatorId, decision: 'accepted', decided_at: link?.decided_at ?? now, commercials_agreed_at: link?.commercials_agreed_at ?? now },
-      { onConflict: 'brief_id,creator_id' }
-    );
-  await ensureCampaignCreator(campaignId, creatorId);
-}
-
 /** Approved creators for the offer picker: who, where, Instagram, usual fee. */
 export async function getRosterLite(): Promise<(CreatorCard & { rateBand: string | null; category: string | null })[]> {
   const admin = createAdminClient();
@@ -395,14 +400,15 @@ export async function getRosterLite(): Promise<(CreatorCard & { rateBand: string
   return rows.map((r) => ({ ...(cards.get(r.id) ?? { id: r.id, name: r.full_name, city: r.city, instagram: null, followers: null }), rateBand: r.rate_band, category: r.category_id ? (catLabel.get(r.category_id) ?? null) : null }));
 }
 
-export interface InvoiceLine {
+/** A type, not an interface: it is stored as JSON. `videos` and `fee_per_video` are the line's quantity and rate, statics too. */
+export type InvoiceLine = {
   brief_id: string;
   title: string;
   format: string | null;
   videos: number;
   fee_per_video: number;
   amount: number;
-}
+};
 
 export interface InvoiceSeller {
   legal_name?: string;
@@ -414,6 +420,8 @@ export interface InvoiceSeller {
   bank?: string | null;
   account_last4?: string | null;
   ifsc?: string | null;
+  /** Payment details were left out for this viewer. */
+  hidden?: boolean;
 }
 
 /** Everything the invoice document shows. PAN is decrypted here, on the server, for BCN or the creator who owns it. */
@@ -422,6 +430,11 @@ export interface InvoiceDocumentData {
   campaignName: string;
   lines: InvoiceLine[];
   seller: InvoiceSeller & { pan: string | null };
+}
+
+/** For an admin who may not see payment details (the Team role): the same invoice without PAN, GSTIN or bank. */
+export function withoutPaymentDetails(doc: InvoiceDocumentData): InvoiceDocumentData {
+  return { ...doc, seller: { ...doc.seller, pan: null, pan_enc: null, gstin: null, bank: null, account_last4: null, ifsc: null, hidden: true } };
 }
 
 export function toInvoiceDocument(invoice: Invoice, campaignName: string, decrypt: (v: string | null) => string | null): InvoiceDocumentData {

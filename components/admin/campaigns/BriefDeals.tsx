@@ -6,10 +6,15 @@ import Button from '@/components/shared/Button';
 import StatusPill from '@/components/shared/StatusPill';
 import SidePanel from '@/components/shared/SidePanel';
 import OptionTile from '@/components/shared/OptionTile';
-import { sendOffers, answerCounter, askBrandToApprove, setAgreedFee } from '@/app/actions/campaign';
+import ConfirmDialog from '@/components/shared/ConfirmDialog';
+import { sendOffers, answerCounter, askBrandToApprove, setAgreedFee, openBriefToApply, closeBriefToApply, declineApplication } from '@/app/actions/campaign';
+import { removeFromShortlist } from '@/app/actions/brief';
+import { matchCreatorList } from '@/app/actions/tracker';
 import { toast } from '@/lib/toast';
 import { formatDate } from '@/lib/utils';
-import type { BrandReview, BriefView, CreatorCard, DealView } from '@/lib/data/campaigns';
+import { parseRupees } from '@/lib/schemas/campaign';
+import { briefWork, offerWork, workSum, workText, workTotal, type PaidWork } from '@/lib/pieces';
+import type { Applicant, BrandReview, BriefView, CreatorCard, DealView } from '@/lib/data/campaigns';
 import styles from './campaigns.module.css';
 
 type Roster = (CreatorCard & { rateBand: string | null; category: string | null })[];
@@ -18,40 +23,92 @@ const kfmt = (n: number | null) => (n == null ? '' : n >= 1e6 ? `${(n / 1e6).toF
 
 const STATE: Record<string, { tone: 'success' | 'warning' | 'danger' | 'info' | 'neutral'; label: string }> = {
   offered: { tone: 'info', label: 'Offer sent' },
-  countered: { tone: 'warning', label: 'Asked for more' },
+  countered: { tone: 'warning', label: 'Asked for a different fee' },
   accepted: { tone: 'success', label: 'Agreed' },
   declined: { tone: 'danger', label: 'Declined' },
   withdrawn: { tone: 'neutral', label: 'Withdrawn' },
   expired: { tone: 'neutral', label: 'Offer expired' },
 };
 
-function Deal({ v }: { v: { videos: number; fee: number; dim?: boolean } }) {
+/** The total, with what makes it up underneath. */
+function Deal({ work, dim }: { work: PaidWork; dim?: boolean }) {
   return (
-    <span className={v.dim ? undefined : styles.money}>
-      {v.videos} <span className={styles.x}>×</span>
-      {inr(v.fee)} <span className={styles.x}>=</span>
-      {inr(v.videos * v.fee)}
-    </span>
+    <>
+      <span className={dim ? undefined : styles.money}>{inr(workTotal(work))}</span>
+      <span className={styles.meta}>{workSum(work)}</span>
+    </>
   );
 }
 
+/** Videos, statics and a fee for each kind, as typed. */
+interface Line {
+  videos: string;
+  fee: string;
+  statics: string;
+  staticFee: string;
+}
+
+/** A whole number in a small box: anything else is not a number, never "cleaned" into one. */
+const whole = (v: string) => (/^\d{1,2}$/.test(v.trim()) ? Number(v.trim()) : v.trim() === '' ? 0 : Number.NaN);
+const lineWork = (l: Line): PaidWork => ({ videos: whole(l.videos), statics: whole(l.statics), feePerVideo: parseRupees(l.fee) ?? (l.fee.trim() ? Number.NaN : 0), feePerStatic: parseRupees(l.staticFee) ?? (l.staticFee.trim() ? Number.NaN : 0) });
+/** What is wrong with an offer line, or null when it can be sent. */
+function lineProblem(l: Line): string | null {
+  const w = lineWork(l);
+  if (Number.isNaN(w.videos) || Number.isNaN(w.statics) || w.videos > 20 || w.statics > 20) return 'Use a number up to 20';
+  if (w.videos + w.statics === 0) return 'Add a video or a static';
+  if (Number.isNaN(w.feePerVideo) || Number.isNaN(w.feePerStatic)) return 'The fee must be a number';
+  if (w.videos && w.feePerVideo < 1) return 'Set a fee per video';
+  if (w.statics && w.feePerStatic < 1) return 'Set a fee per static';
+  return null;
+}
+
 /**
- * One brief inside a campaign: its creators and their deals (videos x fee
- * each), the offers still open, and the two things BCN does here: add
- * creators with an offer each, and answer a creator who asked for more.
- * The production work (script, product, videos) stays on the brief's own
- * page, linked from here.
+ * One brief inside a campaign, and everything BCN does to fill it. Two ways to
+ * get creators, used together or alone: send offers to the ones BCN picks, and
+ * open the brief to apply so creators come to it. Either way the creator ends
+ * up with an offer (videos, statics and a fee for each) to accept; nothing is
+ * committed before. The production work (script, product, videos) stays on the brief's own page,
+ * linked from here.
  */
 export default function BriefDeals({ view, roster, briefHref, campaignLive }: { view: BriefView; roster: Roster; briefHref: string; campaignLive: boolean }) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
   const [adding, setAdding] = useState(false);
   const [preselect, setPreselect] = useState<string | null>(null);
   const [answering, setAnswering] = useState<DealView | null>(null);
   const [fixingFee, setFixingFee] = useState<DealView | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [alsoDecline, setAlsoDecline] = useState(false);
   const b = view.brief;
-  const wanted = b.videos_wanted;
+  const needed = b.creators_needed;
   const countered = view.deals.filter((d) => d.state === 'countered').length;
   // A brief a brand asked for is BCN's to accept before anyone is chosen for it.
   const needsAccepting = b.review_status !== 'approved';
+  const canAct = campaignLive && !needsAccepting;
+  const offerTo = (id: string) => {
+    setPreselect(id);
+    setAdding(true);
+  };
+
+  const turnDown = (a: Applicant) =>
+    startTransition(async () => {
+      const result = await toast.action(() => declineApplication(a.applicationId));
+      if (result?.ok) router.refresh();
+    });
+  const removeEarlier = (c: CreatorCard) =>
+    startTransition(async () => {
+      const result = await toast.action(() => removeFromShortlist(b.id, b.brand_id, c.id));
+      if (result?.ok) router.refresh();
+    });
+  const closeApplications = () =>
+    startTransition(async () => {
+      const result = await toast.action(() => closeBriefToApply(b.id, alsoDecline));
+      setClosing(false);
+      if (result?.ok) router.refresh();
+    });
+
+  const nothingYet = view.deals.length === 0 && view.shortlisted.length === 0 && view.reviews.length === 0 && view.applicants.length === 0;
 
   return (
     <section className={styles.brief} id={`brief-${b.id}`}>
@@ -59,21 +116,22 @@ export default function BriefDeals({ view, roster, briefHref, campaignLive }: { 
         <div>
           <div className={styles.briefTitle}>{b.title}</div>
           <span className={styles.meta}>
-            {b.open_for_applications ? 'Open to apply' : 'Picked by BCN'}
-            {view.feePerVideo != null ? ` · starts at ${inr(view.feePerVideo)} a video` : ''}
-            {view.negotiable ? ', negotiable' : ', fixed fee'}
-            {b.deadline ? ` · due ${formatDate(b.deadline)}` : ''}
-          </span>
-          <span className={styles.meta}>
-            {view.placed} {wanted ? `of ${wanted} ` : ''}videos placed · {inr(view.committed)} committed
-            {countered ? ` · ${countered} asked for more` : ''}
+            {[
+              `${workText(briefWork(b))} per creator`,
+              b.deadline ? `due ${formatDate(b.deadline)}` : 'no deadline',
+              needed ? `${view.agreed} of ${needed} creators agreed` : view.agreed ? `${view.agreed} agreed` : null,
+              view.committed ? `${inr(view.committed)} agreed` : null,
+              countered ? `${countered} to answer` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </span>
         </div>
         <div className={styles.briefActions}>
-          <Button href={briefHref} variant="secondary" size="small">
-            Scripts and videos
+          <Button href={`${briefHref}?tab=creators`} variant="secondary" size="small">
+            Open brief
           </Button>
-          {campaignLive && !needsAccepting && (
+          {canAct && (
             <Button size="small" onClick={() => setAdding(true)}>
               Add creators
             </Button>
@@ -81,15 +139,45 @@ export default function BriefDeals({ view, roster, briefHref, campaignLive }: { 
         </div>
       </div>
 
-      {needsAccepting && (
+      {needsAccepting ? (
         <p className={styles.notice}>
-          {b.review_status === 'declined' ? 'You declined this brief.' : `${b.origin === 'brand' ? 'The brand asked for this brief.' : 'This brief is not accepted yet.'} Review it and accept it, then add creators.`}{' '}
-          <a href={briefHref}>Review the brief</a>
+          {b.review_status === 'declined' ? 'You declined this brief.' : 'This request is waiting for your review.'} <a href={briefHref}>{b.review_status === 'declined' ? 'Open it' : 'Review it'}</a>
         </p>
+      ) : (
+        <div className={styles.fill}>
+          <div className={styles.fillText}>
+            <span className={styles.fillLabel}>Applications</span>
+            <span>
+              {b.open_for_applications ? (
+                <>
+                  <b>Open</b> at {view.budget ? inr(view.budget) : 'no budget set'} per creator, {view.negotiable ? 'open to their price' : 'fixed'}
+                </>
+              ) : (
+                <b>Closed</b>
+              )}
+            </span>
+          </div>
+          <div className={styles.briefActions}>
+            {b.open_for_applications ? (
+              <>
+                <Button variant="secondary" size="small" disabled={!canAct} onClick={() => setOpening(true)}>
+                  Change budget
+                </Button>
+                <Button variant="ghost" size="small" onClick={() => setClosing(true)}>
+                  Close applications
+                </Button>
+              </>
+            ) : (
+              <Button variant="secondary" size="small" disabled={!canAct} onClick={() => setOpening(true)}>
+                Open to apply
+              </Button>
+            )}
+          </div>
+        </div>
       )}
 
-      {view.deals.length === 0 && view.shortlisted.length === 0 && view.reviews.length === 0 ? (
-        <p className={styles.empty}>No creators yet. Add creators and send each one an offer: their number of videos and their fee.</p>
+      {nothingYet ? (
+        <p className={styles.empty}>No creators yet.</p>
       ) : (
         <table className={styles.deals}>
           <thead>
@@ -113,15 +201,11 @@ export default function BriefDeals({ view, roster, briefHref, campaignLive }: { 
                   )}
                 </td>
                 <td>
-                  <Deal v={{ videos: d.videos, fee: d.feePerVideo, dim: d.state !== 'accepted' }} />
-                  {d.state === 'countered' && d.open && (
-                    <span className={styles.meta}>
-                      Asks {inr(d.open.fee_per_video)} a video: {inr(d.open.videos * d.open.fee_per_video)}
-                    </span>
-                  )}
+                  <Deal work={d.work} dim={d.state !== 'accepted'} />
+                  {d.state === 'countered' && d.open && <span className={styles.meta}>Asks {inr(workTotal(offerWork(d.open)))}</span>}
                 </td>
                 <td>
-                  <StatusPill status={d.state} tone={STATE[d.state].tone} label={d.state === 'accepted' ? `${d.approvedVideos} of ${d.videos} approved` : STATE[d.state].label} />
+                  <StatusPill status={d.state} tone={STATE[d.state].tone} label={d.state === 'accepted' ? `${d.approvedVideos} of ${d.pieces} approved` : STATE[d.state].label} />
                   {(d.state === 'offered' || d.state === 'countered') && d.deal.offer_expires_at && (
                     <span className={styles.meta}>
                       {d.state === 'offered' ? 'Waiting on them' : 'Waiting on BCN'} · until {formatDate(d.deal.offer_expires_at)}
@@ -139,7 +223,7 @@ export default function BriefDeals({ view, roster, briefHref, campaignLive }: { 
                       Offer
                     </Button>
                   )}
-                  {d.state === 'accepted' && !d.feePerVideo && (
+                  {d.state === 'accepted' && d.total === 0 && (
                     <Button size="small" onClick={() => setFixingFee(d)}>
                       Set fee
                     </Button>
@@ -147,8 +231,47 @@ export default function BriefDeals({ view, roster, briefHref, campaignLive }: { 
                 </td>
               </tr>
             ))}
+            {view.applicants.map((a) => (
+              <tr key={a.applicationId}>
+                <td>
+                  <span className={styles.name}>{a.creator.name}</span>
+                  {a.creator.instagram && (
+                    <span className={styles.meta}>
+                      @{a.creator.instagram}
+                      {a.creator.followers != null ? ` · ${kfmt(a.creator.followers)}` : ''}
+                    </span>
+                  )}
+                </td>
+                <td>
+                  {a.suggestedFee != null ? (
+                    <>
+                      <span className={styles.money}>Asks {inr(a.suggestedFee)}</span>
+                      {a.feeReason && <span className={styles.meta}>“{a.feeReason}”</span>}
+                    </>
+                  ) : (
+                    <span className={styles.meta}>{view.budget != null ? `Applied at ${inr(view.budget)}` : 'Applied'}{a.message ? `: “${a.message}”` : ''}</span>
+                  )}
+                </td>
+                <td>
+                  <StatusPill status="pending" tone="warning" label="Applied" />
+                  <span className={styles.meta}>{formatDate(a.appliedAt)}</span>
+                </td>
+                <td className={styles.right}>
+                  <span className={styles.briefActions}>
+                    <Button size="small" variant="ghost" disabled={isPending} onClick={() => turnDown(a)}>
+                      Turn down
+                    </Button>
+                    {canAct && (
+                      <Button size="small" onClick={() => offerTo(a.creator.id)}>
+                        Send offer
+                      </Button>
+                    )}
+                  </span>
+                </td>
+              </tr>
+            ))}
             {view.reviews.map((r) => (
-              <ReviewRow key={r.creator.id} r={r} canOffer={campaignLive && !needsAccepting} onOffer={() => { setPreselect(r.creator.id); setAdding(true); }} />
+              <ReviewRow key={r.creator.id} r={r} canOffer={canAct} onOffer={() => offerTo(r.creator.id)} />
             ))}
             {view.shortlisted.map((c) => (
               <tr key={c.id}>
@@ -157,12 +280,23 @@ export default function BriefDeals({ view, roster, briefHref, campaignLive }: { 
                   {c.instagram && <span className={styles.meta}>@{c.instagram}</span>}
                 </td>
                 <td>
-                  <span className={styles.meta}>No fee agreed yet</span>
+                  <span className={styles.meta}>No offer yet</span>
                 </td>
                 <td>
-                  <StatusPill status="shortlisted" label="Shortlisted" />
+                  <StatusPill status="shortlisted" label="No offer yet" />
                 </td>
-                <td className={styles.right} />
+                <td className={styles.right}>
+                  <span className={styles.briefActions}>
+                    <Button size="small" variant="ghost" disabled={isPending} onClick={() => removeEarlier(c)}>
+                      Remove
+                    </Button>
+                    {canAct && (
+                      <Button size="small" onClick={() => offerTo(c.id)}>
+                        Send offer
+                      </Button>
+                    )}
+                  </span>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -172,7 +306,74 @@ export default function BriefDeals({ view, roster, briefHref, campaignLive }: { 
       {adding && <OfferPanel view={view} roster={roster} preselect={preselect} onClose={() => { setAdding(false); setPreselect(null); }} />}
       {answering && <AnswerPanel view={view} deal={answering} onClose={() => setAnswering(null)} />}
       {fixingFee && <SetFeePanel view={view} deal={fixingFee} onClose={() => setFixingFee(null)} />}
+      {opening && <OpenPanel view={view} onClose={() => setOpening(false)} />}
+      <ConfirmDialog
+        open={closing}
+        title="Close applications?"
+        message="The brief leaves Find work. Offers already sent are not affected."
+        confirmLabel="Close applications"
+        danger
+        isPending={isPending}
+        onConfirm={closeApplications}
+        onCancel={() => setClosing(false)}
+      >
+        {view.applicants.length > 0 && (
+          <label className={styles.inlineCheck}>
+            <input type="checkbox" checked={alsoDecline} onChange={(e) => setAlsoDecline(e.target.checked)} /> Also turn down {view.applicants.length} waiting applicant{view.applicants.length === 1 ? '' : 's'}
+          </label>
+        )}
+      </ConfirmDialog>
     </section>
+  );
+}
+
+/** Opening a brief to apply: the budget creators see, and whether they may suggest their own. */
+function OpenPanel({ view, onClose }: { view: BriefView; onClose: () => void }) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [budget, setBudget] = useState(view.budget ? String(view.budget) : '');
+  const [negotiable, setNegotiable] = useState(view.negotiable);
+  const wasOpen = view.brief.open_for_applications;
+  const save = () =>
+    startTransition(async () => {
+      const result = await toast.action(() => openBriefToApply({ briefId: view.brief.id, budget, negotiable }));
+      if (result?.ok) {
+        onClose();
+        router.refresh();
+      }
+    });
+  return (
+    <SidePanel
+      open
+      onClose={onClose}
+      backLabel={`Back to ${view.brief.title}`}
+      title={
+        <>
+          <div className={styles.briefTitle}>{wasOpen ? 'Change budget' : 'Open to apply'}</div>
+          <span className={styles.meta}>{view.brief.title}</span>
+        </>
+      }
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={save} disabled={isPending || !parseRupees(budget)}>
+            {isPending ? 'Saving' : wasOpen ? 'Save' : 'Open to apply'}
+          </Button>
+        </>
+      }
+    >
+      <label>
+        <span className={styles.label}>Budget per creator (₹)</span>
+        <input className={styles.input} inputMode="numeric" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="e.g. 8,000" autoFocus />
+      </label>
+      <p className={styles.meta}>{budget.trim() && !parseRupees(budget) ? 'The budget must be a number, like 8,000.' : `For ${workText(briefWork(view.brief))}.`}</p>
+      <div className={styles.modeRow} role="radiogroup" aria-label="Can creators suggest their own price">
+        <OptionTile option={{ value: 'negotiable', label: 'Open to their price' }} selected={negotiable} multiple={false} onToggle={() => setNegotiable(true)} />
+        <OptionTile option={{ value: 'fixed', label: 'Fixed' }} selected={!negotiable} multiple={false} onToggle={() => setNegotiable(false)} />
+      </div>
+    </SidePanel>
   );
 }
 
@@ -192,7 +393,7 @@ function ReviewRow({ r, canOffer, onOffer }: { r: BrandReview; canOffer: boolean
         )}
       </td>
       <td>
-        <span className={styles.meta}>Not offered yet</span>
+        <span className={styles.meta}>No offer yet</span>
       </td>
       <td>
         <StatusPill status={r.status} tone={tone} label={label} />
@@ -225,10 +426,26 @@ function OfferPanel({ view, roster, preselect, onClose }: { view: BriefView; ros
   const [note, setNote] = useState('');
   const onBrief = useMemo(() => new Set([...view.deals.filter((d) => ['offered', 'countered', 'accepted'].includes(d.state)).map((d) => d.creator.id)]), [view]);
   const reviewBy = useMemo(() => new Map(view.reviews.map((r) => [r.creator.id, r])), [view]);
-  const fresh = () => ({ videos: String(view.brief.videos_needed ?? 1), fee: view.feePerVideo ? String(view.feePerVideo) : '' });
-  const [picked, setPicked] = useState<Record<string, { videos: string; fee: string }>>(() => ({
-    ...Object.fromEntries(view.shortlisted.map((c) => [c.id, fresh()])),
-    ...(preselect ? { [preselect]: fresh() } : {}),
+  const [paste, setPaste] = useState('');
+  const [pasteNote, setPasteNote] = useState('');
+  const applicantBy = useMemo(() => new Map(view.applicants.map((a) => [a.creator.id, a])), [view]);
+  // An applicant's own ask is where the offer starts; otherwise the brief's budget.
+  // The budget is for the whole job, so it fills a fee by itself only when the job is all one kind.
+  const each = briefWork(view.brief);
+  const fresh = (id?: string): Line => {
+    const total = (id ? applicantBy.get(id)?.suggestedFee : null) ?? view.budget ?? 0;
+    const onlyVideos = each.videos > 0 && each.statics === 0;
+    const onlyStatics = each.statics > 0 && each.videos === 0;
+    return {
+      videos: each.videos ? String(each.videos) : '',
+      fee: total && onlyVideos ? String(Math.floor(total / each.videos)) : '',
+      statics: each.statics ? String(each.statics) : '',
+      staticFee: total && onlyStatics ? String(Math.floor(total / each.statics)) : '',
+    };
+  };
+  const [picked, setPicked] = useState<Record<string, Line>>(() => ({
+    ...Object.fromEntries(view.shortlisted.map((c) => [c.id, fresh(c.id)])),
+    ...(preselect ? { [preselect]: fresh(preselect) } : {}),
   }));
 
   // Offering waits for a brand that hasn't answered or said no; asking skips creators already sent.
@@ -241,21 +458,45 @@ function OfferPanel({ view, roster, preselect, onClose }: { view: BriefView; ros
   const match = (c: Roster[number]) => !q || `${c.name} ${c.instagram ?? ''} ${c.city ?? ''} ${c.category ?? ''}`.toLowerCase().includes(q.toLowerCase());
   const list = roster.filter((c) => !onBrief.has(c.id) && match(c)).slice(0, 60);
   const approvedFirst = mode === 'offer' ? roster.filter((c) => reviewBy.get(c.id)?.status === 'approved' && !onBrief.has(c.id) && match(c)) : [];
-  const rows = [...approvedFirst, ...view.shortlisted.filter((c) => !list.some((x) => x.id === c.id) && !approvedFirst.some((x) => x.id === c.id)), ...list.filter((c) => !approvedFirst.some((x) => x.id === c.id))];
+  const applicantRows = roster.filter((c) => applicantBy.has(c.id) && !onBrief.has(c.id) && match(c));
+  const ordered = [...applicantRows, ...approvedFirst, ...view.shortlisted.filter((c) => !list.some((x) => x.id === c.id)), ...list];
+  // Everyone ticked stays on screen, even when the search no longer matches them.
+  const seen = new Set<string>();
+  const rows = [...roster.filter((c) => picked[c.id] && !onBrief.has(c.id)), ...ordered].filter((c) => !seen.has(c.id) && seen.add(c.id));
 
   const active = Object.entries(picked).filter(([id]) => !blockedWhy(id));
-  const lines = active.map(([creatorId, p]) => ({ creatorId, videos: Number(p.videos) || 0, feePerVideo: Number(p.fee.replace(/[^0-9]/g, '')) || 0 }));
-  const total = lines.reduce((s, l) => s + l.videos * l.feePerVideo, 0);
-  const ready = mode === 'ask' ? active.length > 0 : lines.length > 0 && lines.every((l) => l.videos >= 1 && l.feePerVideo >= 1);
+  const lines = active.map(([creatorId, p]) => ({ creatorId, ...lineWork(p) }));
+  const total = lines.reduce((s, l) => s + (workTotal(l) || 0), 0);
+  const ready = mode === 'ask' ? active.length > 0 : lines.length > 0 && active.every(([, p]) => !lineProblem(p));
 
   const toggle = (id: string) =>
     setPicked((cur) => {
       const next = { ...cur };
       if (next[id]) delete next[id];
-      else next[id] = fresh();
+      else next[id] = fresh(id);
       return next;
     });
-  const setField = (id: string, k: 'videos' | 'fee', value: string) => setPicked((cur) => ({ ...cur, [id]: { ...cur[id], [k]: value } }));
+  const setField = (id: string, k: keyof Line, value: string) => setPicked((cur) => ({ ...cur, [id]: { ...cur[id], [k]: value } }));
+
+  /** A column pasted from a sheet: tick everyone who matches an approved creator. */
+  const findPasted = () =>
+    startTransition(async () => {
+      const result = await toast.action(() => matchCreatorList(view.brief.id, paste));
+      if (!result?.ok) return;
+      const add: Record<string, Line> = {};
+      const already: string[] = [];
+      const missing: string[] = [];
+      for (const m of result.matches) {
+        if (!m.creatorId) missing.push(m.line);
+        else if (onBrief.has(m.creatorId)) already.push(m.name ?? m.line);
+        else add[m.creatorId] = picked[m.creatorId] ?? fresh(m.creatorId);
+      }
+      setPicked((cur) => ({ ...cur, ...add }));
+      setPasteNote(
+        [`Ticked ${Object.keys(add).length}.`, already.length ? `Already have an offer: ${already.join(', ')}.` : '', missing.length ? `Not found: ${missing.join(', ')}. Check the spelling, or add them under Creators first.` : ''].filter(Boolean).join(' ')
+      );
+      if (!missing.length && !already.length) setPaste('');
+    });
 
   const send = () =>
     startTransition(async () => {
@@ -279,8 +520,8 @@ function OfferPanel({ view, roster, preselect, onClose }: { view: BriefView; ros
           <div className={styles.briefTitle}>Add creators</div>
           <span className={styles.meta}>
             {mode === 'ask'
-              ? 'The brand sees each profile and approves or declines. You send offers once it says yes. The brand never sees a fee.'
-              : 'Tick creators, then set each one’s videos and fee per video. Each sees only their own offer and has 48 hours to answer.'}
+              ? 'The brand approves or declines each profile. Offers go out after that.'
+              : 'Offers stay open for 48 hours.'}
           </span>
         </>
       }
@@ -290,21 +531,29 @@ function OfferPanel({ view, roster, preselect, onClose }: { view: BriefView; ros
             Cancel
           </Button>
           <Button onClick={send} disabled={!ready || isPending}>
-            {isPending ? 'Sending' : mode === 'ask' ? `Ask the brand about ${active.length || ''}`.trim() : `Send ${lines.length || ''} offer${lines.length === 1 ? '' : 's'}`}
+            {isPending ? 'Sending' : mode === 'ask' ? 'Ask the brand' : `Send ${lines.length || ''} offer${lines.length === 1 ? '' : 's'}`}
           </Button>
         </>
       }
     >
       <div className={styles.modeRow} role="radiogroup" aria-label="How to go ahead">
-        <OptionTile option={{ value: 'offer', label: 'Start directly: send offers now' }} selected={mode === 'offer'} multiple={false} onToggle={() => setMode('offer')} />
-        <OptionTile option={{ value: 'ask', label: 'Ask the brand to approve first' }} selected={mode === 'ask'} multiple={false} onToggle={() => setMode('ask')} />
+        <OptionTile option={{ value: 'offer', label: 'Send offers' }} selected={mode === 'offer'} multiple={false} onToggle={() => setMode('offer')} />
+        <OptionTile option={{ value: 'ask', label: 'Ask the brand first' }} selected={mode === 'ask'} multiple={false} onToggle={() => setMode('ask')} />
       </div>
       {mode === 'ask' && (
         <label className={styles.askNote}>
-          <span className={styles.label}>A note for the brand, if you like</span>
-          <textarea className={styles.input} rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why you suggest these creators" />
+          <span className={styles.label}>Note for the brand (optional)</span>
+          <textarea className={styles.input} rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why these creators" />
         </label>
       )}
+      <details className={styles.pasteBox}>
+        <summary>Paste a list from a sheet</summary>
+        <textarea className={styles.textarea} rows={4} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={'@creatorhandle\nhttps://www.instagram.com/another/\nFull Name'} aria-label="Creators to tick, one per line" />
+        <Button variant="secondary" size="small" disabled={isPending || !paste.trim()} onClick={findPasted}>
+          Find and tick them
+        </Button>
+        {pasteNote && <p className={styles.meta}>{pasteNote}</p>}
+      </details>
       <input className={styles.input} style={{ width: '100%', marginBottom: 'var(--space-3)' }} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, @handle, city or category" aria-label="Search the roster" />
       <div className={styles.picker}>
         {rows.map((c) => {
@@ -320,41 +569,51 @@ function OfferPanel({ view, roster, preselect, onClose }: { view: BriefView; ros
                   {[c.instagram ? `@${c.instagram}` : null, c.followers != null ? kfmt(c.followers) : null, c.city, 'rateBand' in c && c.rateBand ? `usually ${c.rateBand}` : null].filter(Boolean).join(' · ')}
                 </span>
                 {(why || review?.status === 'approved') && <span className={styles.meta}>{why ?? 'Approved by the brand'}</span>}
+                {applicantBy.has(c.id) && !why && (
+                  <span className={styles.meta}>Applied{applicantBy.get(c.id)!.suggestedFee != null ? `, asks ${inr(applicantBy.get(c.id)!.suggestedFee!)}` : ''}</span>
+                )}
               </div>
-              {p && !why && mode === 'offer' ? (
-                <>
+              {p && !why && mode === 'offer' && (
+                <div className={styles.offerLine}>
                   <label>
                     <span className={styles.label}>Videos</span>
-                    <input className={styles.input} inputMode="numeric" value={p.videos} onChange={(e) => setField(c.id, 'videos', e.target.value)} />
+                    <input className={styles.input} inputMode="numeric" value={p.videos} onChange={(e) => setField(c.id, 'videos', e.target.value)} placeholder="0" />
                   </label>
                   <label>
-                    <span className={styles.label}>Fee per video</span>
-                    <input className={styles.input} inputMode="numeric" value={p.fee} onChange={(e) => setField(c.id, 'fee', e.target.value)} placeholder="₹" />
+                    <span className={styles.label}>Fee per video (₹)</span>
+                    <input className={styles.input} inputMode="numeric" value={p.fee} onChange={(e) => setField(c.id, 'fee', e.target.value)} />
                   </label>
-                </>
-              ) : (
-                <>
-                  <span />
-                  <span />
-                </>
+                  <label>
+                    <span className={styles.label}>Statics</span>
+                    <input className={styles.input} inputMode="numeric" value={p.statics} onChange={(e) => setField(c.id, 'statics', e.target.value)} placeholder="0" />
+                  </label>
+                  <label>
+                    <span className={styles.label}>Fee per static (₹)</span>
+                    <input className={styles.input} inputMode="numeric" value={p.staticFee} onChange={(e) => setField(c.id, 'staticFee', e.target.value)} />
+                  </label>
+                  <span className={lineProblem(p) ? styles.meta : styles.money}>{lineProblem(p) ?? `${inr(workTotal(lineWork(p)))} in all`}</span>
+                </div>
               )}
             </div>
           );
         })}
-        {rows.length === 0 && <p className={styles.empty}>No one matches. Try another name or city.</p>}
+        {rows.length === 0 && <p className={styles.empty}>No creators match.</p>}
       </div>
     </SidePanel>
   );
 }
 
-/** A deal that was agreed before offers existed and has no fee: record what was agreed. */
+/** An agreed deal with no fee on it (from before offers existed): record what was agreed. */
 function SetFeePanel({ view, deal, onClose }: { view: BriefView; deal: DealView; onClose: () => void }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [fee, setFee] = useState('');
+  const [staticFee, setStaticFee] = useState('');
+  const work = { ...deal.work, feePerVideo: parseRupees(fee) ?? 0, feePerStatic: parseRupees(staticFee) ?? 0 };
+  const ready = (!work.videos || work.feePerVideo > 0) && (!work.statics || work.feePerStatic > 0);
   const save = () =>
     startTransition(async () => {
-      const result = await toast.action(() => setAgreedFee({ briefId: view.brief.id, creatorId: deal.creator.id, feePerVideo: fee }));
+      const result = await toast.action(() => setAgreedFee({ briefId: view.brief.id, creatorId: deal.creator.id, ...(work.videos ? { feePerVideo: fee } : {}), ...(work.statics ? { feePerStatic: staticFee } : {}) }));
       if (result?.ok) {
         onClose();
         router.refresh();
@@ -369,7 +628,7 @@ function SetFeePanel({ view, deal, onClose }: { view: BriefView; deal: DealView;
         <>
           <div className={styles.briefTitle}>Fee for {deal.creator.name}</div>
           <span className={styles.meta}>
-            Agreed to {deal.videos} video{deal.videos === 1 ? '' : 's'}, with no fee recorded. Enter what you agreed per video. Their invoice is made from it.
+            {workText(deal.work)}. Their invoice is made from this.
           </span>
         </>
       }
@@ -378,17 +637,25 @@ function SetFeePanel({ view, deal, onClose }: { view: BriefView; deal: DealView;
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={save} disabled={isPending || !fee.trim()}>
+          <Button onClick={save} disabled={isPending || !ready}>
             {isPending ? 'Saving' : 'Save fee'}
           </Button>
         </>
       }
     >
-      <label>
-        <span className={styles.label}>Fee per video (₹)</span>
-        <input className={styles.input} inputMode="numeric" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="e.g. 8,000" autoFocus />
-      </label>
-      {fee.trim() && Number(fee.replace(/[,\s₹]/g, '')) > 0 && <p className={styles.money}>{inr((Number(fee.replace(/[,\s₹]/g, '')) || 0) * deal.videos)} in all</p>}
+      {work.videos > 0 && (
+        <label>
+          <span className={styles.label}>Fee per video (₹)</span>
+          <input className={styles.input} inputMode="numeric" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="e.g. 8,000" autoFocus />
+        </label>
+      )}
+      {work.statics > 0 && (
+        <label>
+          <span className={styles.label}>Fee per static (₹)</span>
+          <input className={styles.input} inputMode="numeric" value={staticFee} onChange={(e) => setStaticFee(e.target.value)} placeholder="e.g. 2,000" />
+        </label>
+      )}
+      {ready && <p className={styles.money}>{inr(workTotal(work))} in all</p>}
     </SidePanel>
   );
 }
@@ -400,14 +667,20 @@ function AnswerPanel({ view, deal, onClose }: { view: BriefView; deal: DealView;
   const lastBcn = [...deal.history].reverse().find((o) => o.from_party === 'bcn');
   const ask = deal.state === 'countered' ? deal.open : null;
   const [kind, setKind] = useState<'accept' | 'counter' | 'keep' | 'withdraw'>(ask ? 'counter' : 'withdraw');
-  const [fee, setFee] = useState(ask && lastBcn ? String(Math.round((ask.fee_per_video + lastBcn.fee_per_video) / 2 / 500) * 500) : '');
+  const middle = (a: number, b: number) => (a && b ? String(Math.round((a + b) / 2 / 500) * 500 || Math.round((a + b) / 2)) : '');
+  const asked = ask ? offerWork(ask) : null;
+  const ours = lastBcn ? offerWork(lastBcn) : null;
+  const [fee, setFee] = useState(asked && ours ? middle(asked.feePerVideo, ours.feePerVideo) : '');
+  const [staticFee, setStaticFee] = useState(asked && ours ? middle(asked.feePerStatic, ours.feePerStatic) : '');
+  const counter = { ...(asked ?? deal.work), feePerVideo: parseRupees(fee) ?? 0, feePerStatic: parseRupees(staticFee) ?? 0 };
+  const counterReady = (!counter.videos || counter.feePerVideo > 0) && (!counter.statics || counter.feePerStatic > 0);
   const [note, setNote] = useState('');
   const [final, setFinal] = useState(true);
   const others = view.deals.filter((d) => d.state === 'accepted' && d.creator.id !== deal.creator.id);
 
   const send = () =>
     startTransition(async () => {
-      const input = kind === 'counter' ? { kind, feePerVideo: fee, note, final } : { kind };
+      const input = kind === 'counter' ? { kind, ...(counter.videos ? { feePerVideo: fee } : {}), ...(counter.statics ? { feePerStatic: staticFee } : {}), note, final } : { kind };
       const result = await toast.action(() => answerCounter(view.brief.id, deal.creator.id, input as Parameters<typeof answerCounter>[2]));
       if (result?.ok) {
         onClose();
@@ -426,7 +699,7 @@ function AnswerPanel({ view, deal, onClose }: { view: BriefView; deal: DealView;
           <div className={styles.briefTitle}>{deal.creator.name}</div>
           <span className={styles.meta}>
             {deal.creator.instagram ? `@${deal.creator.instagram} · ` : ''}
-            {view.brief.title} · {deal.videos} video{deal.videos === 1 ? '' : 's'}
+            {view.brief.title} · {workText(deal.work)}
           </span>
         </>
       }
@@ -435,14 +708,14 @@ function AnswerPanel({ view, deal, onClose }: { view: BriefView; deal: DealView;
           <Button variant="secondary" onClick={onClose}>
             Not now
           </Button>
-          <Button onClick={send} disabled={isPending || (kind === 'counter' && !Number(fee.replace(/[^0-9]/g, '')))}>
+          <Button onClick={send} disabled={isPending || (kind === 'counter' && !counterReady)}>
             {isPending ? 'Sending' : 'Send answer'}
           </Button>
         </>
       }
     >
       <div className={styles.section}>
-        <div className={styles.sectionTitle}>The offer so far</div>
+        <div className={styles.sectionTitle}>Offers</div>
         <div className={styles.thread}>
           {deal.history.map((o) => (
             <div key={o.id} className={o.from_party === 'bcn' ? styles.offer : `${styles.offer} ${styles.offerThem}`}>
@@ -451,10 +724,7 @@ function AnswerPanel({ view, deal, onClose }: { view: BriefView; deal: DealView;
                 <span>{formatDate(o.created_at)}</span>
               </div>
               <div className={styles.offerAmount}>
-                {inr(o.videos * o.fee_per_video)}{' '}
-                <small>
-                  {o.videos} × {inr(o.fee_per_video)}
-                </small>
+                {inr(workTotal(offerWork(o)))} <small>{workSum(offerWork(o))}</small>
               </div>
               {o.reason && <div className={styles.offerNote}>“{o.reason}”</div>}
             </div>
@@ -462,13 +732,17 @@ function AnswerPanel({ view, deal, onClose }: { view: BriefView; deal: DealView;
         </div>
       </div>
       <div className={styles.section}>
-        <div className={styles.sectionTitle}>To help you decide</div>
+        <div className={styles.sectionTitle}>On this brief</div>
         <dl className={styles.kv}>
-          <dt>Brief fee</dt>
-          <dd>{view.feePerVideo != null ? `${inr(view.feePerVideo)} a video` : 'Not set'}</dd>
+          {view.budget != null && (
+            <>
+              <dt>Budget per creator</dt>
+              <dd>{inr(view.budget)}</dd>
+            </>
+          )}
           <dt>Others on this brief</dt>
-          <dd>{others.length ? others.map((o) => `${o.videos} at ${inr(o.feePerVideo)}`).join(', ') : 'No one agreed yet'}</dd>
-          <dt>Committed so far</dt>
+          <dd>{others.length ? others.map((o) => `${inr(o.total)} for ${workText(o.work)}`).join(', ') : 'No one yet'}</dd>
+          <dt>Agreed so far</dt>
           <dd>{inr(view.committed)}</dd>
         </dl>
       </div>
@@ -479,10 +753,8 @@ function AnswerPanel({ view, deal, onClose }: { view: BriefView; deal: DealView;
             <label className={styles.choice}>
               <input type="radio" name="answer" checked={kind === 'accept'} onChange={() => setKind('accept')} />
               <div>
-                <b>Accept {inr(ask.videos * ask.fee_per_video)}</b>
-                <span>
-                  {ask.videos} × {inr(ask.fee_per_video)}. Their agreement goes out next.
-                </span>
+                <b>Accept {inr(workTotal(offerWork(ask)))}</b>
+                <span>{workSum(offerWork(ask))}</span>
               </div>
             </label>
           )}
@@ -492,27 +764,31 @@ function AnswerPanel({ view, deal, onClose }: { view: BriefView; deal: DealView;
                 <input type="radio" name="answer" checked={kind === 'counter'} onChange={() => setKind('counter')} />
                 <div>
                   <b>Counter-offer</b>
-                  <span>Meet them somewhere in between.</span>
                 </div>
               </label>
               {kind === 'counter' && (
                 <div className={styles.choiceMore}>
                   <div className={styles.fieldRow}>
-                    <label>
-                      <span className={styles.label}>Fee per video</span>
-                      <input className={`${styles.input} ${styles.full}`} inputMode="numeric" value={fee} onChange={(e) => setFee(e.target.value)} />
-                    </label>
-                    <div>
-                      <span className={styles.label}>Total</span>
-                      <p className={styles.money}>{inr((Number(fee.replace(/[^0-9]/g, '')) || 0) * deal.videos)}</p>
-                    </div>
+                    {counter.videos > 0 && (
+                      <label>
+                        <span className={styles.label}>Fee per video (₹)</span>
+                        <input className={`${styles.input} ${styles.full}`} inputMode="numeric" value={fee} onChange={(e) => setFee(e.target.value)} />
+                      </label>
+                    )}
+                    {counter.statics > 0 && (
+                      <label>
+                        <span className={styles.label}>Fee per static (₹)</span>
+                        <input className={`${styles.input} ${styles.full}`} inputMode="numeric" value={staticFee} onChange={(e) => setStaticFee(e.target.value)} />
+                      </label>
+                    )}
                   </div>
+                  <p className={styles.money}>{counterReady ? `${inr(workTotal(counter))} in all` : 'Set the fee'}</p>
                   <label>
-                    <span className={styles.label}>Note to them (optional)</span>
+                    <span className={styles.label}>Note (optional)</span>
                     <textarea className={styles.textarea} value={note} onChange={(e) => setNote(e.target.value)} />
                   </label>
                   <label className={styles.inlineCheck}>
-                    <input type="checkbox" checked={final} onChange={(e) => setFinal(e.target.checked)} /> Final offer: they can accept or decline, not counter again
+                    <input type="checkbox" checked={final} onChange={(e) => setFinal(e.target.checked)} /> Final offer
                   </label>
                 </div>
               )}
@@ -522,8 +798,8 @@ function AnswerPanel({ view, deal, onClose }: { view: BriefView; deal: DealView;
             <label className={styles.choice}>
               <input type="radio" name="answer" checked={kind === 'keep'} onChange={() => setKind('keep')} />
               <div>
-                <b>Keep {inr(lastBcn.videos * lastBcn.fee_per_video)}, no more negotiation</b>
-                <span>Your offer stands as final. They accept or decline.</span>
+                <b>Keep {inr(workTotal(offerWork(lastBcn)))} as final</b>
+                <span>They accept or decline.</span>
               </div>
             </label>
           )}
@@ -531,12 +807,12 @@ function AnswerPanel({ view, deal, onClose }: { view: BriefView; deal: DealView;
             <input type="radio" name="answer" checked={kind === 'withdraw'} onChange={() => setKind('withdraw')} />
             <div>
               <b>Withdraw the offer</b>
-              <span>They get a short note. Their videos go back to placing.</span>
+              <span>They are emailed.</span>
             </div>
           </label>
         </div>
       </div>
-      {!ask && <p className={styles.meta}>Waiting on {deal.creator.name.split(' ')[0]} to answer. You can withdraw the offer meanwhile.</p>}
+      {!ask && <p className={styles.meta}>Waiting for {deal.creator.name.split(' ')[0]} to answer.</p>}
     </SidePanel>
   );
 }

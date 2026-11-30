@@ -11,12 +11,14 @@ import { instagramEnabled } from '@/lib/instagram';
 import Button from '@/components/shared/Button';
 import { getMyOffers } from '@/lib/data/creatorMoney';
 import { ROUTES } from '@/lib/routes';
+import { workTotal } from '@/lib/pieces';
 import { formatDate } from '@/lib/utils';
 import offerStyles from '@/components/creator/Offers.module.css';
 
 export const metadata = { title: 'Home · blackcoffee network' };
 
-/** An approved creator's home: what to do next. */
+/** An approved creator's home: what to do next. An offer waiting for an
+ *  answer comes first, above the set-up checklist and everything else. */
 export default async function CreatorDashboardPage() {
   const creator = await requireCreator();
   const [briefs, opportunities, payout, address, instagram, { offers }] = await Promise.all([
@@ -31,26 +33,15 @@ export default async function CreatorDashboardPage() {
   const openToApply = opportunities.filter((o) => !o.applicationStatus).length;
 
   return (
-    <CreatorShell pageTitle={`Hi, ${creator.full_name.split(' ')[0]}`} pageSub="Here’s what to do next.">
-      <GetReady
-        state={{
-          bank: Boolean(payout?.account_number && payout.ifsc),
-          invoiceDetails: Boolean(payout?.legal_name && payout.pan_number && payout.billing_address_line1 && payout.billing_pincode),
-          address: Boolean(address),
-          instagram: instagram.has(creator.id),
-          instagramAvailable: instagramEnabled(),
-        }}
-      />
+    <CreatorShell pageTitle={`Hi, ${creator.full_name.split(' ')[0]}`} >
       {waiting.length > 0 && (
         <section className={`${offerStyles.card} ${offerStyles.spaced}`} aria-label="Offers waiting for you">
-          <div className={offerStyles.eyebrow}>
-            {waiting.length === 1 ? 'An offer is waiting for you' : `${waiting.length} offers are waiting for you`}
-          </div>
+          <div className={offerStyles.eyebrow}>{waiting.length === 1 ? 'An offer is waiting for you' : `${waiting.length} offers are waiting for you`}</div>
           <ul className={offerStyles.checklist}>
             {waiting.map((o) => (
               <li key={o.briefId}>
                 <span>
-                  <b>{o.brandName}</b> · {o.briefTitle}: ₹{(o.videos * o.feePerVideo).toLocaleString('en-IN')}
+                  <b>{o.brandName}</b> · {o.briefTitle}: ₹{workTotal(o.work).toLocaleString('en-IN')}
                   {o.expiresAt ? `, answer by ${formatDate(o.expiresAt)}` : ''}
                 </span>
               </li>
@@ -63,7 +54,16 @@ export default async function CreatorDashboardPage() {
           </div>
         </section>
       )}
-      <DashboardOverview briefs={briefs} openToApply={openToApply} />
+      <GetReady
+        state={{
+          bank: Boolean(payout?.account_number && payout.ifsc),
+          invoiceDetails: Boolean(payout?.legal_name && payout.pan_number && payout.billing_address_line1 && payout.billing_pincode),
+          address: Boolean(address),
+          instagram: instagram.has(creator.id),
+          instagramAvailable: instagramEnabled(),
+        }}
+      />
+      <DashboardOverview briefs={briefs} openToApply={openToApply} waitingOffers={waiting.length} />
     </CreatorShell>
   );
 }

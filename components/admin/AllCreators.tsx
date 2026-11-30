@@ -111,7 +111,7 @@ export default function AllCreators({ rows, categories }: { rows: CreatorRow[]; 
     confirm(
       {
         title: `Invite ${invitable.length} creator${invitable.length === 1 ? '' : 's'}?`,
-        message: 'Each gets an email with a link to set a password and open their creator portal. This takes a few seconds per creator.',
+        message: 'Each is emailed a link to set a password.',
         confirmLabel: `Send ${invitable.length} invite${invitable.length === 1 ? '' : 's'}`,
       },
       () =>
@@ -259,7 +259,7 @@ export default function AllCreators({ rows, categories }: { rows: CreatorRow[]; 
         rows={shown}
         expandedId={expandedId}
         onToggleExpand={(id) => setExpandedId(expandedId === id ? null : id)}
-        emptyLabel={filtered ? 'No creators match these filters. Clear a filter to see more.' : 'No creators decided on yet. New applicants are under Applications.'}
+        emptyLabel={filtered ? 'No creators match.' : 'No creators yet.'}
         renderExpanded={(c) => (
           <div className={styles.expandBody}>
             <div>

@@ -30,7 +30,7 @@ export default function InvoiceDetailsForm({ existing }: { existing: PayoutDetai
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((cur) => ({ ...cur, [k]: e.target.value }));
 
   if (!existing) {
-    return <p className={styles.formIntro}>Save your bank account above first. Then add the details that go on your invoices.</p>;
+    return <p className={styles.formIntro}>Save your bank account first.</p>;
   }
 
   return (
@@ -46,7 +46,7 @@ export default function InvoiceDetailsForm({ existing }: { existing: PayoutDetai
         });
       }}
     >
-      <p className={styles.formIntro}>Printed on every invoice BCN’s platform makes for you. They must match your PAN card.</p>
+      <p className={styles.formIntro}>Must match your PAN card.</p>
       <FormField label="Legal name, as on your PAN card" value={v.legalName} onChange={set('legalName')} autoComplete="name" />
       <div>
         <p className={styles.formIntro}>Are you registered for GST?</p>

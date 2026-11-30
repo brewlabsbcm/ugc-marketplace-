@@ -21,11 +21,10 @@ export default async function CreatorCampaignsPage() {
   return (
     <CreatorShell
       pageTitle="My work"
-      pageSub="Offers to answer, and every campaign you’re on. Open one to see what to do next."
       actions={
         <>
           <Button href={ROUTES.creator.videos} size="small" variant="secondary">
-            My videos
+            Approved work
           </Button>
           <Button href={ROUTES.creator.offers} size="small" variant={offers.length ? 'primary' : 'secondary'}>
             {offers.length ? `Offers (${offers.length})` : 'Offers'}
@@ -36,15 +35,15 @@ export default async function CreatorCampaignsPage() {
       {campaigns.length > 0 && (
         <section className={`${styles.list} ${styles.spaced}`} aria-label="Your campaigns">
           {campaigns.map((c) => {
-            const videos = c.lines.reduce((s, l) => s + l.videos, 0);
-            const approved = c.lines.reduce((s, l) => s + Math.min(l.approved, l.videos), 0);
+            const videos = c.lines.reduce((s, l) => s + l.pieces, 0);
+            const approved = c.lines.reduce((s, l) => s + Math.min(l.approved, l.pieces), 0);
             return (
               <Link key={c.campaignId} href={creatorCampaignOverviewPath(c.campaignId)} className={styles.card}>
                 <div className={styles.from}>{c.brandName}</div>
                 <div className={styles.title}>{c.campaignName}</div>
                 <p className={styles.meta}>
                   {c.lines.length} brief{c.lines.length === 1 ? '' : 's'} · {inr(c.total)} ·{' '}
-                  <StatusPill status={c.payment ? 'approved' : 'pending'} tone={c.payment ? 'success' : approved >= videos ? 'info' : 'neutral'} label={c.payment ? 'Paid' : c.invoice && c.invoice.status !== 'returned' ? 'Invoice sent' : c.canInvoice ? 'Ready to invoice' : `${approved} of ${videos} videos approved`} />
+                  <StatusPill status={c.payment ? 'approved' : 'pending'} tone={c.payment ? 'success' : approved >= videos ? 'info' : 'neutral'} label={c.payment ? 'Paid' : c.invoice && c.invoice.status !== 'returned' ? 'Invoice sent' : c.canInvoice ? 'Ready to invoice' : `${approved} of ${videos} approved`} />
                 </p>
               </Link>
             );

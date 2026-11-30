@@ -1,16 +1,14 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
+import type { AdminRole } from '@/lib/admin/roles';
 import { ADMIN_EMAILS, isAllowedAdminEmail, verifyAdminPassword, verifyPasswordHash } from '@/lib/admin/credentials';
 
 /**
- * Who can sign in to admin, and as what (migration 0047).
- *
- * - owner: everything. The two built-in admins (env vars) always are, plus
- *   anyone an owner adds as one (web dev team, CEOs).
- * - team: the internal team. Everything except creators' payment details,
- *   System health and the team list.
+ * Who can sign in to admin, and as what (migration 0047). What each role can
+ * do is in lib/admin/roles.ts. The two built-in admins (env vars) are always
+ * owners and can't be changed or removed in the app.
  */
-export type AdminRole = 'owner' | 'team';
+export { ROLE_LABEL, type AdminRole } from '@/lib/admin/roles';
 
 export interface StaffMember {
   email: string;
@@ -19,8 +17,6 @@ export interface StaffMember {
   /** One of the two env-var admins; can't be changed or removed in the app. */
   builtIn: boolean;
 }
-
-export const ROLE_LABEL: Record<AdminRole, string> = { owner: 'Owner', team: 'Internal team' };
 
 function nameFromEmail(email: string): string {
   const local = email.split('@')[0];

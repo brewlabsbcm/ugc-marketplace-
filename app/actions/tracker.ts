@@ -6,7 +6,6 @@ import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
 import { logBriefEvent } from '@/lib/activity';
-import { dealState } from '@/lib/data/dealState';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
 import { isHttpUrl } from '@/lib/safeUrl';
 import { ROUTES } from '@/lib/routes';
@@ -16,6 +15,7 @@ export interface TrackerActionResult {
   message: string;
 }
 
+const NO_DEAL = 'They have no deal on this brief yet. Send them an offer first.';
 const NEEDS_0048 = 'This needs migration 0048. Apply it in the Supabase SQL Editor first.';
 
 const optionalLink = (what: string) =>
@@ -58,8 +58,7 @@ export type CreatorDetailsInput = z.input<typeof detailsSchema>;
  * (name, MRP, size), BCN's note, or both. Turnaround isn't set here: due
  * dates use the creator's own profile answer (lib/data/autoDue.ts). What the creator is
  * paid isn't here (it's the brief's creator pay), and neither is their
- * invoice, which is on the Payment step (saveInvoiceLink). An upsert only
- * writes the columns it's given, so everything else is left as it is.
+ * invoice, which is on the Payment step.
  */
 export async function saveCreatorDetails(
   briefId: string,
@@ -75,26 +74,22 @@ export async function saveCreatorDetails(
   const details = parsed.data;
 
   const admin = createAdminClient();
-  const { data: link } = await admin
-    .from('brief_creators')
-    .select('creator_id')
-    .eq('brief_id', briefId)
-    .eq('creator_id', creatorId)
-    .maybeSingle();
-  if (!link) return { ok: false, message: 'This creator is no longer on the brief.' };
-
-  const { error } = await admin.from('brief_creator_tracking').upsert({
-    brief_id: briefId,
-    creator_id: creatorId,
+  // Updates the deal's row, never makes one: saving a note used to create an
+  // agreed deal with no fee for someone who was only shortlisted.
+  const { data: saved, error } = await admin.from('brief_creator_tracking').update({
     ...(details.products !== undefined
       ? { products: details.products.map((p) => ({ name: p.name, mrp: p.mrp, size: p.size || null, link: p.link || null })) }
       : {}),
     ...(details.note !== undefined ? { note: details.note || null } : {}),
     updated_at: new Date().toISOString(),
     updated_by: session.email,
-  });
+  })
+    .eq('brief_id', briefId)
+    .eq('creator_id', creatorId)
+    .select('creator_id');
   if (isMissingSchema(error)) return { ok: false, message: NEEDS_0048 };
   if (error) return { ok: false, message: 'Could not save. Try again.' };
+  if (!saved?.length) return { ok: false, message: NO_DEAL };
 
   const what = [
     details.products !== undefined && 'products',
@@ -106,59 +101,6 @@ export async function saveCreatorDetails(
   revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
   revalidatePath(ROUTES.admin.briefs);
   return { ok: true, message: 'Saved.' };
-}
-
-/**
- * The creator's invoice, on their Payment step: a link to it (usually
- * Drive). Owners only, like the rest of a creator's payment details; the
- * internal team sees only whether it has come in. An empty link clears it.
- */
-export async function saveInvoiceLink(
-  briefId: string,
-  creatorId: string,
-  brandId: string,
-  invoiceLink: string
-): Promise<TrackerActionResult> {
-  const session = await getAdminSession();
-  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
-  if (session.role !== 'owner') return { ok: false, message: 'Only owners can add invoices.' };
-  if ((await dealState(briefId, creatorId)).agreed) {
-    return { ok: false, message: 'Invoices are made on the platform now. The creator sends theirs from Earnings, Invoices, and you pay it from the campaign’s Payments tab.' };
-  }
-
-  const parsed = optionalLink('Invoice link').safeParse(invoiceLink);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
-  const link = parsed.data || null;
-
-  const admin = createAdminClient();
-  const { data: existing, error: readError } = await admin
-    .from('brief_creator_tracking')
-    .select('invoice_received_at')
-    .eq('brief_id', briefId)
-    .eq('creator_id', creatorId)
-    .maybeSingle();
-  if (isMissingSchema(readError)) return { ok: false, message: NEEDS_0048 };
-
-  const { error } = await admin.from('brief_creator_tracking').upsert({
-    brief_id: briefId,
-    creator_id: creatorId,
-    invoice_link: link,
-    invoice_received_at: link ? existing?.invoice_received_at ?? new Date().toISOString() : null,
-    updated_at: new Date().toISOString(),
-    updated_by: session.email,
-  });
-  if (error) return { ok: false, message: 'Could not save the invoice. Try again.' };
-
-  const { data: creator } = await admin.from('creators').select('full_name').eq('id', creatorId).maybeSingle();
-  await logBriefEvent({
-    briefId,
-    creatorId,
-    actor: session.email,
-    summary: link ? `Added ${creator?.full_name ?? 'a creator'}'s invoice` : `Removed ${creator?.full_name ?? 'a creator'}'s invoice`,
-  });
-
-  revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
-  return { ok: true, message: link ? 'Invoice saved.' : 'Invoice removed.' };
 }
 
 /**
@@ -176,15 +118,15 @@ export async function markProductReturned(
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const admin = createAdminClient();
-  const { error } = await admin.from('brief_creator_tracking').upsert({
-    brief_id: briefId,
-    creator_id: creatorId,
-    product_returned_at: returned ? new Date().toISOString() : null,
-    updated_at: new Date().toISOString(),
-    updated_by: session.email,
-  });
+  const { data: saved, error } = await admin
+    .from('brief_creator_tracking')
+    .update({ product_returned_at: returned ? new Date().toISOString() : null, updated_at: new Date().toISOString(), updated_by: session.email })
+    .eq('brief_id', briefId)
+    .eq('creator_id', creatorId)
+    .select('creator_id');
   if (isMissingSchema(error)) return { ok: false, message: 'This needs migration 0051. Apply it in the Supabase SQL Editor first.' };
   if (error) return { ok: false, message: 'Could not save. Try again.' };
+  if (!saved?.length) return { ok: false, message: NO_DEAL };
 
   const { data: creator } = await admin.from('creators').select('full_name').eq('id', creatorId).maybeSingle();
   await logBriefEvent({

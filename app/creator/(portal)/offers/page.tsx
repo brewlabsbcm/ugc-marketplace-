@@ -14,7 +14,7 @@ export default async function CreatorOffersPage() {
   const { offers, missing } = await getMyOffers(creator.id);
 
   return (
-    <CreatorShell pageTitle="Offers" pageSub="Accept, suggest a different fee where it’s negotiable, or decline. Nothing starts until you accept." back={{ href: ROUTES.creator.briefs, label: 'My work' }}>
+    <CreatorShell pageTitle="Offers" back={{ href: ROUTES.creator.briefs, label: 'My work' }}>
       {missing || offers.length === 0 ? (
         <p className={styles.empty}>
           No offers right now. New ones arrive by email, and open briefs are on <Link href={ROUTES.creator.opportunities}>Find work</Link>.

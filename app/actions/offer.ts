@@ -1,10 +1,13 @@
 'use server';
 
+import { failed } from '@/lib/health/events';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getApprovedCreator } from '@/lib/auth/current';
 import { SESSION_ENDED_MESSAGE } from '@/lib/auth/messages';
-import { campaignHoldMessage, effectiveState, placeOnBrief } from '@/lib/data/campaigns';
+import { campaignHoldMessage, effectiveState } from '@/lib/data/campaigns';
+import { invoiceLines } from '@/lib/invoiceLines';
+import { offerWork, workSum, workTotal } from '@/lib/pieces';
 import { logBriefEvent } from '@/lib/activity';
 import { notifyTeam, adminLink } from '@/lib/notifyTeam';
 import { suggestFeeSchema, invoiceNumberSchema } from '@/lib/schemas/campaign';
@@ -66,8 +69,8 @@ export async function acceptOffer(briefId: string): Promise<ActionResult> {
     p_actor: creator.full_name,
   });
   if (acceptError) return { ok: false, message: acceptError.code === '23514' ? acceptError.message : 'We couldn’t save that. Nothing changed; refresh and try again.' };
-  await logBriefEvent({ briefId, creatorId: creator.id, actor: creator.full_name, summary: `${creator.full_name} accepted ${inr(bcnOffer.videos * bcnOffer.fee_per_video)}` });
-  await notifyTeam({ title: `${creator.full_name} accepted the offer for ${brief.title}`, fields: [['Fee', `${bcnOffer.videos} × ${inr(bcnOffer.fee_per_video)}`]], link: await adminLink(`${ROUTES.admin.campaigns}/${brief.campaign_id}`) });
+  await logBriefEvent({ briefId, creatorId: creator.id, actor: creator.full_name, summary: `${creator.full_name} accepted ${inr(workTotal(offerWork(bcnOffer)))}` });
+  await notifyTeam({ title: `${creator.full_name} accepted the offer for ${brief.title}`, fields: [['Fee', workSum(offerWork(bcnOffer))]], link: await adminLink(`${ROUTES.admin.campaigns}/${brief.campaign_id}`) });
   refresh();
   return { ok: true, message: 'Offer accepted. Your campaign agreement is next.' };
 }
@@ -78,8 +81,15 @@ export async function declineOffer(briefId: string): Promise<ActionResult> {
   const { admin, deal, open, brief } = await myDeal(briefId, creator.id);
   if (!deal || !brief || !['offered', 'countered'].includes(effectiveState(deal))) return { ok: false, message: 'This offer is no longer open.' };
   const now = new Date().toISOString();
+  const { data: closed, error: closeError } = await admin
+    .from('brief_creator_tracking')
+    .update({ offer_state: 'declined', updated_at: now, updated_by: creator.full_name })
+    .eq('brief_id', briefId)
+    .eq('creator_id', creator.id)
+    .in('offer_state', ['offered', 'countered'])
+    .select('creator_id');
+  if (closeError || !closed?.length) return { ok: false, message: 'This offer is no longer open.' };
   if (open) await admin.from('deal_offers').update({ outcome: 'declined', decided_at: now }).eq('id', open.id);
-  await admin.from('brief_creator_tracking').update({ offer_state: 'declined', updated_at: now, updated_by: creator.full_name }).eq('brief_id', briefId).eq('creator_id', creator.id);
   await logBriefEvent({ briefId, creatorId: creator.id, actor: creator.full_name, summary: `${creator.full_name} declined the offer` });
   await notifyTeam({ title: `${creator.full_name} declined the offer for ${brief.title}`, link: await adminLink(`${ROUTES.admin.campaigns}/${brief.campaign_id}`) });
   refresh();
@@ -87,12 +97,12 @@ export async function declineOffer(briefId: string): Promise<ActionResult> {
 }
 
 /** A different fee with a reason, on a negotiable brief, unless BCN's offer is final. */
-export async function suggestFee(input: { briefId: string; feePerVideo: number | string; reason: string }): Promise<ActionResult> {
+export async function suggestFee(input: { briefId: string; feePerVideo?: number | string; feePerStatic?: number | string; reason: string }): Promise<ActionResult> {
   const creator = await getApprovedCreator();
   if (!creator) return { ok: false, message: SESSION_ENDED_MESSAGE };
   const parsed = suggestFeeSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
-  const { briefId, feePerVideo, reason } = parsed.data;
+  const { briefId, feePerVideo, feePerStatic, reason } = parsed.data;
 
   const { admin, deal, open, brief } = await myDeal(briefId, creator.id);
   if (!deal || !brief || effectiveState(deal) !== 'offered' || !open || open.from_party !== 'bcn') return { ok: false, message: 'This offer is no longer open.' };
@@ -102,19 +112,44 @@ export async function suggestFee(input: { briefId: string; feePerVideo: number |
   const { data: pricing } = await admin.from('brief_pricing').select('negotiable').eq('brief_id', briefId).maybeSingle();
   if (pricing && !pricing.negotiable) return { ok: false, message: 'This brief has a fixed fee: accept or decline.' };
 
+  const offered = offerWork(open);
+  const asked = { ...offered, feePerVideo, feePerStatic };
+  if (asked.videos > 0 && feePerVideo < 1) return { ok: false, message: 'Set your fee per video.' };
+  if (asked.statics > 0 && feePerStatic < 1) return { ok: false, message: 'Set your fee per static.' };
+  if (workTotal(asked) === workTotal(offered)) return { ok: false, message: 'That is what BCN offered. Accept it, or suggest a different fee.' };
+
   const now = new Date().toISOString();
-  await admin.from('deal_offers').update({ outcome: 'countered', decided_at: now }).eq('id', open.id);
-  const { error } = await admin.from('deal_offers').insert({ brief_id: briefId, creator_id: creator.id, from_party: 'creator', videos: open.videos, fee_per_video: feePerVideo, reason, created_by: creator.full_name });
-  if (error) return { ok: false, message: 'We couldn’t send your fee. Try again.' };
-  await admin
+  // The deal moves first, and only if it is still BCN's open offer: BCN may have withdrawn it a moment ago.
+  const { data: moved, error: moveError } = await admin
     .from('brief_creator_tracking')
     .update({ offer_state: 'countered', offer_expires_at: new Date(Date.now() + ANSWER_HOURS * 3_600_000).toISOString(), updated_at: now, updated_by: creator.full_name })
     .eq('brief_id', briefId)
-    .eq('creator_id', creator.id);
-  await logBriefEvent({ briefId, creatorId: creator.id, actor: creator.full_name, summary: `${creator.full_name} asked for ${inr(feePerVideo)} a video` });
+    .eq('creator_id', creator.id)
+    .eq('offer_state', 'offered')
+    .select('creator_id');
+  if (moveError || !moved?.length) return { ok: false, message: 'This offer is no longer open.' };
+  await admin.from('deal_offers').update({ outcome: 'countered', decided_at: now }).eq('id', open.id);
+  const { error } = await admin.from('deal_offers').insert({
+    brief_id: briefId,
+    creator_id: creator.id,
+    from_party: 'creator',
+    videos: asked.videos,
+    fee_per_video: feePerVideo,
+    statics: asked.statics,
+    fee_per_static: asked.statics ? feePerStatic : 0,
+    reason,
+    created_by: creator.full_name,
+  });
+  if (error) {
+    // Put BCN's offer back as it was, so the creator can try again.
+    await admin.from('brief_creator_tracking').update({ offer_state: 'offered', offer_expires_at: deal.offer_expires_at }).eq('brief_id', briefId).eq('creator_id', creator.id);
+    await admin.from('deal_offers').update({ outcome: null, decided_at: null }).eq('id', open.id);
+    return failed('offer', 'We couldn’t send your fee. Try again.', error);
+  }
+  await logBriefEvent({ briefId, creatorId: creator.id, actor: creator.full_name, summary: `${creator.full_name} asked for ${workSum(asked)}` });
   await notifyTeam({
     title: `${creator.full_name} suggested a different fee for ${brief.title}`,
-    fields: [['Offered', `${open.videos} × ${inr(open.fee_per_video)}`], ['Asks', `${open.videos} × ${inr(feePerVideo)}`]],
+    fields: [['Offered', workSum(offered)], ['Asks', workSum(asked)]],
     quote: reason,
     link: await adminLink(`${ROUTES.admin.campaigns}/${brief.campaign_id}`),
   });
@@ -141,16 +176,14 @@ export async function sendInvoice(input: { campaignId: string; number: string })
   if (!campaign) return { ok: false, message: 'Campaign not found.' };
   const briefIds = (briefs ?? []).map((b) => b.id);
   const { data: deals } = briefIds.length
-    ? await admin.from('brief_creator_tracking').select('brief_id, videos, rate_per_video').in('brief_id', briefIds).eq('creator_id', creator.id).eq('offer_state', 'accepted')
+    ? await admin.from('brief_creator_tracking').select('*').in('brief_id', briefIds).eq('creator_id', creator.id).eq('offer_state', 'accepted')
     : { data: [] };
   if (!deals?.length) return { ok: false, message: 'You have no agreed work on this campaign.' };
 
   const payout = readablePayout(payoutRow);
-  const lines = deals.map((d) => {
+  const lines = deals.flatMap((d) => {
     const b = (briefs ?? []).find((x) => x.id === d.brief_id);
-    const videos = d.videos ?? 1;
-    const fee = d.rate_per_video ?? 0;
-    return { brief_id: d.brief_id, title: b?.title ?? 'Brief', format: b?.content_format?.[0] ?? null, videos, fee_per_video: fee, amount: videos * fee };
+    return invoiceLines(d, { id: d.brief_id, title: b?.title ?? 'Brief', content_format: b?.content_format ?? null });
   });
   const subtotal = lines.reduce((s, l) => s + l.amount, 0);
   const gstRate = payout?.gst_registered ? 18 : 0;
@@ -180,7 +213,7 @@ export async function sendInvoice(input: { campaignId: string; number: string })
     },
   });
   if (error) {
-    if (error.code === '23514') return { ok: false, message: 'Not ready yet: every video must be approved, your agreement signed, and your PAN, billing address and bank account saved.' };
+    if (error.code === '23514') return { ok: false, message: 'Not ready yet: all your work must be approved, your agreement signed, and your PAN, billing address and bank account saved.' };
     if (error.code === '23505') return { ok: false, message: error.message.includes('number') ? 'You’ve used that invoice number before. Use the next one in your series.' : 'You’ve already sent an invoice for this campaign.' };
     return { ok: false, message: 'We couldn’t send your invoice. Try again.' };
   }

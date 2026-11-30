@@ -57,7 +57,6 @@ export default async function SystemHealthPage() {
   return (
     <AdminShell
       pageTitle="Settings"
-      pageSub="Your account, the admin team, and the lists forms choose from."
       actions={<HealthActions />}
     >
       <SettingsTabs active="health" owner />

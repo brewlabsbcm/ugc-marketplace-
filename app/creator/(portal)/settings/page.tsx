@@ -10,7 +10,6 @@ export default async function CreatorSettingsPage() {
   return (
     <CreatorShell
       pageTitle="Account"
-      pageSub="Your login and account."
     >
       <SettingsPanel fullName={creator.full_name} email={creator.email ?? ''} />
     </CreatorShell>

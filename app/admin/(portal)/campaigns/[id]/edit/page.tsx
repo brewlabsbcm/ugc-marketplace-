@@ -13,9 +13,8 @@ export default async function EditCampaignPage({ params }: { params: Promise<{ i
   const session = await requireAdmin();
   const { id } = await params;
   const admin = createAdminClient();
-  const [{ data: c }, { data: f }, brands, { staff }] = await Promise.all([
+  const [{ data: c }, brands, { staff }] = await Promise.all([
     admin.from('campaigns').select('*').eq('id', id).maybeSingle(),
-    admin.from('campaign_finance').select('*').eq('campaign_id', id).maybeSingle(),
     getBrandOptions(),
     getStaffList(),
   ]);
@@ -34,7 +33,6 @@ export default async function EditCampaignPage({ params }: { params: Promise<{ i
           ownerEmail: c.owner_email ?? '',
           startsOn: c.starts_on ?? '',
           dueOn: c.due_on ?? '',
-          budget: f?.creator_budget != null ? String(f.creator_budget) : '',
         }}
       />
     </AdminShell>

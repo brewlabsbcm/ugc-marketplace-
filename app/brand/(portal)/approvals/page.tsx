@@ -14,7 +14,7 @@ export default async function BrandApprovalsPage() {
   const profiles = await getBrandCreatorProfiles(brand.id, approvals.filter((a) => a.stageLabel === 'Creator').map((a) => a.creatorId));
 
   return (
-    <BrandShell pageTitle="Approvals" pageSub="Creators BCN suggests for your briefs. See their profile, then approve or decline.">
+    <BrandShell pageTitle="Approvals" pageSub="Creators BCN suggests for your briefs.">
       <BrandApprovals approvals={approvals} profiles={profiles} />
     </BrandShell>
   );

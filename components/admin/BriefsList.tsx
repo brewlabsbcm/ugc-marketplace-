@@ -24,7 +24,7 @@ const EMPTY: Record<BriefsTab, string> = {
   running: 'No campaigns running.',
   setup: 'No campaigns being set up.',
   finished: 'No finished campaigns yet.',
-  all: 'No active briefs yet. Accept a request, or start one with New brief.',
+  all: 'No active briefs.',
 };
 
 export const phaseOf = (b: BriefRow): CampaignPhase =>

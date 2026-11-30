@@ -13,7 +13,6 @@ export default async function AdminInboxPage() {
   return (
     <AdminShell
       pageTitle="To do"
-      pageSub="Everything waiting on BCN: applications, leads, brand sign-ups, offers, briefs, videos and invoices. Overdue first."
     >
       <InboxList items={items} />
     </AdminShell>

@@ -34,7 +34,7 @@ export default function BrandBriefThread({ briefId, messages }: { briefId: strin
   return (
     <>
       {messages.length === 0 ? (
-        <p className={styles.meta}>No messages yet. Questions about this brief? Write to BCN here.</p>
+        <p className={styles.meta}>No messages yet.</p>
       ) : (
         <ol className={styles.thread}>
           {messages.map((m) => (

@@ -62,7 +62,7 @@ export default function PendingStage({ submittedAt }: { submittedAt: string }) {
 
         <div className={styles.head}>
           <p className={styles.big}>Under review.</p>
-          <p className={styles.sub}>A human is actually looking at it. Usually 48 hours.</p>
+          <p className={styles.sub}>We review every application, usually within 48 hours.</p>
         </div>
 
         <div className={styles.toy}>

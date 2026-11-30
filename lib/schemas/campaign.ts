@@ -18,8 +18,6 @@ const rupees = (label: string, min = 0, minMessage = `${label} can't be negative
       .max(10_000_000, `${label} looks too large.`)
   );
 
-const optionalRupees = (label: string) => z.preprocess((v) => (v === '' || v === null || v === undefined ? null : v), rupees(label).nullable());
-
 /** A real calendar date, or left blank (which reads as "not set"). */
 const isoDate = z
   .string()
@@ -35,17 +33,20 @@ export const campaignSchema = z
   ownerEmail: z.string().trim().email('Pick who at BCN runs it.').optional().or(z.literal('').transform(() => undefined)),
   startsOn: isoDate,
   dueOn: isoDate,
-  // The campaign's one money number, BCN only. Creators are paid their own fees (each deal); a brand never sees any of it.
-  budget: optionalRupees('Budget'),
   })
   .refine((v) => !v.startsOn || !v.dueOn || v.dueOn >= v.startsOn, { message: 'Videos can’t be due before the campaign starts.', path: ['dueOn'] });
 export type CampaignInput = z.input<typeof campaignSchema>;
 
 export const offerLineSchema = z.object({
   creatorId: z.string().uuid(),
-  videos: z.coerce.number().int().min(1, 'At least 1 video.').max(20, 'At most 20 videos per creator.'),
-  feePerVideo: rupees('Fee per video', 1, 'Set a fee per video.'),
-});
+  videos: z.coerce.number({ message: 'Videos must be a whole number.' }).int('Videos must be a whole number.').min(0).max(20, 'At most 20 videos per creator.'),
+  feePerVideo: rupees('Fee per video').default(0),
+  statics: z.coerce.number({ message: 'Statics must be a whole number.' }).int('Statics must be a whole number.').min(0).max(20, 'At most 20 statics per creator.').default(0),
+  feePerStatic: rupees('Fee per static').default(0),
+})
+  .refine((o) => o.videos + o.statics > 0, { message: 'Each offer needs at least one video or static.', path: ['videos'] })
+  .refine((o) => !o.videos || o.feePerVideo >= 1, { message: 'Set a fee per video.', path: ['feePerVideo'] })
+  .refine((o) => !o.statics || o.feePerStatic >= 1, { message: 'Set a fee per static.', path: ['feePerStatic'] });
 export type OfferLine = z.input<typeof offerLineSchema>;
 
 export const sendOffersSchema = z.object({
@@ -54,25 +55,39 @@ export const sendOffersSchema = z.object({
   /** How long creators have to answer. */
   hours: z.coerce.number().int().min(12).max(14 * 24).default(48),
 });
+export type SendOffersInput = z.input<typeof sendOffersSchema>;
 
-export const answerCounterSchema = z.discriminatedUnion('kind', [
+/** Opening a brief to apply: the budget creators see for all of their work on it, and whether they may suggest another. */
+export const openToApplySchema = z.object({
+  briefId: z.string().uuid(),
+  budget: rupees('The budget', 1, 'Set the budget creators apply at.'),
+  negotiable: z.boolean(),
+});
+export type OpenToApplyInput = z.input<typeof openToApplySchema>;
+
+export const answerCounterSchema = z
+  .discriminatedUnion('kind', [
   z.object({ kind: z.literal('accept') }),
   z.object({
     kind: z.literal('counter'),
-    feePerVideo: rupees('Fee per video', 1, 'Set a fee per video.'),
+    feePerVideo: rupees('Fee per video').default(0),
+    feePerStatic: rupees('Fee per static').default(0),
     note: z.string().trim().max(1000).optional(),
     final: z.boolean().default(false),
   }),
   z.object({ kind: z.literal('keep') }),
   z.object({ kind: z.literal('withdraw') }),
-]);
+])
+  // Which of the two is needed depends on the deal, checked in the action. Nothing at all is never an answer.
+  .refine((a) => a.kind !== 'counter' || a.feePerVideo + a.feePerStatic >= 1, { message: 'Set a fee.' });
 export type AnswerCounterInput = z.input<typeof answerCounterSchema>;
 
 export const suggestFeeSchema = z.object({
   briefId: z.string().uuid(),
-  feePerVideo: rupees('Your fee per video', 1, 'Set your fee per video.'),
+  feePerVideo: rupees('Your fee per video').default(0),
+  feePerStatic: rupees('Your fee per static').default(0),
   reason: z.string().trim().min(10, 'Say why in a sentence or two.').max(1000, 'Keep it under 1,000 characters.'),
-});
+}).refine((v) => v.feePerVideo + v.feePerStatic >= 1, { message: 'Set your fee.' });
 
 export const invoiceNumberSchema = z
   .string()

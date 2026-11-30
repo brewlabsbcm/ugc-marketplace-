@@ -1,6 +1,7 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
+import { briefWork } from '@/lib/pieces';
 import type { BriefReviewStatus, CampaignStatus } from '@/lib/types';
 
 /**
@@ -55,27 +56,30 @@ export async function getBrandCampaigns(brandId: string): Promise<{ campaigns: B
 
   const { data: briefs } = await admin
     .from('briefs')
-    .select('id, title, review_status, deadline, campaign_id, videos_wanted, videos_needed')
+    .select('*')
     .eq('brand_id', brandId)
     .in('campaign_id', campaigns.map((c) => c.id))
     .order('created_at', { ascending: true });
   const briefIds = (briefs ?? []).map((b) => b.id);
   const none = ['00000000-0000-0000-0000-000000000000'];
   const [{ data: deals }, { data: approved }] = await Promise.all([
-    admin.from('brief_creator_tracking').select('brief_id, creator_id, videos').in('brief_id', briefIds.length ? briefIds : none).eq('offer_state', 'accepted'),
+    admin.from('brief_creator_tracking').select('*').in('brief_id', briefIds.length ? briefIds : none).eq('offer_state', 'accepted'),
     admin.from('deliverables').select('brief_id').in('brief_id', briefIds.length ? briefIds : none).eq('type', 'video').eq('status', 'approved'),
   ]);
 
   const briefView = (b: NonNullable<typeof briefs>[number]): BrandCampaignBrief => {
     const own = (deals ?? []).filter((d) => d.brief_id === b.id);
-    const placed = own.reduce((s, d) => s + (d.videos ?? 1), 0);
+    // Counts only: a brand never sees the fee on a deal.
+    const placed = own.reduce((s, d) => s + (d.videos ?? 1) + (d.statics ?? 0), 0);
+    const each = briefWork(b);
+    const asked = (b.creators_needed ?? 0) * (each.videos + each.statics);
     return {
       id: b.id,
       title: b.title,
       reviewStatus: b.review_status,
       deadline: b.deadline,
       creators: new Set(own.map((d) => d.creator_id)).size,
-      videosWanted: b.videos_wanted ?? placed,
+      videosWanted: Math.max(b.videos_wanted ?? asked, placed),
       videosApproved: (approved ?? []).filter((a) => a.brief_id === b.id).length,
     };
   };

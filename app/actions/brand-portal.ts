@@ -15,9 +15,9 @@ import { queueEmail } from '@/lib/email';
 import { brandBriefSubmittedEmail } from '@/lib/emails/brief';
 import { brandMessageUpdate, briefRequestUpdate } from '@/lib/teamUpdates';
 import { adminBriefLink, notifyTeam } from '@/lib/notifyTeam';
-import { briefDetailsSchema, briefRequestColumns, briefRequestSchema, type BriefRequestInput } from '@/lib/schemas/brief';
+import { briefRequestColumns, briefRequestSchema, type BriefRequestInput } from '@/lib/schemas/brief';
 import { logBriefEvent } from '@/lib/activity';
-import { deadlineProblem } from '@/lib/dates';
+import { briefDateProblem, deadlineProblem } from '@/lib/dates';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
 import { ROUTES } from '@/lib/routes';
 
@@ -25,12 +25,6 @@ export interface BrandPortalResult {
   ok: boolean;
   message: string;
 }
-
-// submitDecision (brand accept/reject per creator) was removed, brands no
-// longer approve shortlisted creators at all. Admin's own shortlist action
-// (addCreatorsToBrief, app/actions/brief.ts) inserts every creator already
-// `decision: 'accepted'`; the only remaining way to change it is admin's
-// manual override (adminSetDecision, same file).
 
 const briefEditSchema = z.object({
   title: z.string().trim().min(2, 'Title is required.').max(120),
@@ -65,6 +59,8 @@ export async function updateBriefAsBrand(briefId: string, input: BrandBriefEditI
 
   if (error) return { ok: false, message: 'Could not save those changes.' };
   if (!data || data.length === 0) return { ok: false, message: BRIEF_LOCKED };
+  // BCN and creators work from this text, so a change to it is on the timeline.
+  await logBriefEvent({ briefId, actor: 'The brand', summary: 'The brand edited the title or description' });
 
   revalidatePath(ROUTES.brand.dashboard);
   return { ok: true, message: 'Brief saved.' };
@@ -136,10 +132,12 @@ export async function submitBriefAsBrand(input: BrandBriefCreateInput, send = tr
   let campaign: string | null = null;
   if (campaignId) {
     if (!z.string().uuid().safeParse(campaignId).success) return { ok: false, message: 'That campaign no longer exists. Go back to Campaigns.' };
-    const { data: own } = await supabase.from('campaigns').select('id, status').eq('id', campaignId).eq('brand_id', brand.id).maybeSingle();
+    const { data: own } = await supabase.from('campaigns').select('id, status, due_on, starts_on').eq('id', campaignId).eq('brand_id', brand.id).maybeSingle();
     if (!own) return { ok: false, message: 'That campaign no longer exists. Go back to Campaigns.' };
     if (own.status === 'paused') return { ok: false, message: 'That campaign is paused. Message BCN, or try again once it carries on.' };
     if (own.status === 'completed' || own.status === 'cancelled') return { ok: false, message: 'That campaign is closed. Start a new one instead.' };
+    const outside = briefDateProblem(parsed.data.deadline, own);
+    if (outside) return { ok: false, message: outside };
     campaign = own.id;
   }
 
@@ -156,7 +154,7 @@ export async function submitBriefAsBrand(input: BrandBriefCreateInput, send = tr
     .select('id')
     .single();
   if (isMissingSchema(error)) return { ok: false, message: 'Saving drafts needs migration 0043. Ask BCN to apply it.' };
-  if (error || !created) return { ok: false, message: 'We couldn’t save your brief. It’s still on the page; try again.' };
+  if (error || !created) return { ok: false, message: error?.code === '23514' ? error.message : 'We couldn’t save your brief. It’s still on the page; try again.' };
 
   if (send) await announceSent(brand, created.id, parsed.data);
 
@@ -196,7 +194,7 @@ export async function saveBrandBrief(briefId: string, input: BrandBriefCreateInp
     .from('briefs')
     .update({ ...brandBriefColumns(parsed.data), ...(sending ? { review_status: 'pending' as const } : {}) })
     .eq('id', briefId);
-  if (error) return { ok: false, message: 'Could not save those changes.' };
+  if (error) return { ok: false, message: error.code === '23514' ? error.message : 'Could not save those changes.' };
 
   if (sending) {
     // Sent again after BCN sent it back with questions (migration 0049):

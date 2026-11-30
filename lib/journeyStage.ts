@@ -2,6 +2,7 @@ import type { CreatorCategoryTag } from '@/lib/data/admin';
 import type { BriefApproval, BriefDecision, Deliverable, ShippingAddress, ShippingStatus } from '@/lib/types';
 import type { Tone } from '@/components/shared/StatusPill';
 import type { TrackerFields } from '@/lib/tracker';
+import { isStaticSlot, pieceName, workNoun, workSlots, type Work } from '@/lib/pieces';
 
 /**
  * Pure shapes and functions for "where is this creator right now":
@@ -16,16 +17,17 @@ import type { TrackerFields } from '@/lib/tracker';
  */
 
 /**
- * A creator's scripts and videos on one brief (migration 0050). A brief
- * asks each creator for `videosExpected` videos (its videos per creator),
- * each in its own slot: Video 1, Video 2, ... with its own link, review and
- * version history. Scripts are per slot too, but one script in slot 1
+ * A creator's scripts and work on one brief. They owe what they agreed to
+ * (lib/pieces.ts): `videosExpected` videos and `staticsExpected` statics,
+ * each in its own slot with its own link, review and version history. Both
+ * kinds are in `videos`, told apart by slot. Scripts are per slot too, but one script in slot 1
  * covers every video that has none of its own.
  */
 export interface CreatorDeliverables {
   scripts: Deliverable[];
   videos: Deliverable[];
   videosExpected: number;
+  staticsExpected?: number;
 }
 
 export const NO_DELIVERABLES: CreatorDeliverables = { scripts: [], videos: [], videosExpected: 1 };
@@ -33,20 +35,36 @@ export const NO_DELIVERABLES: CreatorDeliverables = { scripts: [], videos: [], v
 /** A deliverable's slot; rows from before migration 0050 have none (1). */
 export const slotOf = (d: Pick<Deliverable, 'slot'>) => d.slot ?? 1;
 
-/** Groups a creator's deliverable rows into scripts and videos, by slot. */
-export function groupDeliverables(rows: Deliverable[], videosExpected: number | null): CreatorDeliverables {
+/** Groups a creator's deliverable rows into scripts and work, by slot. */
+export function groupDeliverables(rows: Deliverable[], work: Work): CreatorDeliverables {
   const bySlot = (a: Deliverable, b: Deliverable) => slotOf(a) - slotOf(b);
   return {
     scripts: rows.filter((d) => d.type === 'script').sort(bySlot),
     videos: rows.filter((d) => d.type === 'video').sort(bySlot),
-    videosExpected: Math.max(1, videosExpected ?? 1),
+    videosExpected: work.statics ? work.videos : Math.max(1, work.videos),
+    staticsExpected: work.statics,
   };
 }
 
-/** How many video slots to show: the brief's number, or more if more were
- *  sent (e.g. the brief's number was lowered afterwards). */
-export const videoSlots = (d: CreatorDeliverables) =>
-  Math.max(d.videosExpected, ...d.videos.map(slotOf), 1);
+/** Every slot to show: what they owe, plus anything sent outside it (older work). */
+export function pieceSlots(d: CreatorDeliverables): number[] {
+  const owed = workSlots({ videos: d.videosExpected, statics: d.staticsExpected ?? 0 });
+  return [...new Set([...owed, ...d.videos.map(slotOf)])].sort((a, b) => a - b);
+}
+
+/** How many that is. */
+export const videoSlots = (d: CreatorDeliverables) => Math.max(1, pieceSlots(d).length);
+
+/** "Video 2", "Static 1", or just "Video" when it is the only one. */
+export function pieceLabel(d: CreatorDeliverables, slot: number): string {
+  const slots = pieceSlots(d);
+  return pieceName(slot, { videos: slots.filter((s) => !isStaticSlot(s)).length, statics: slots.filter(isStaticSlot).length });
+}
+
+/** "videos", "statics" or "deliverables", for counts. */
+export function piecesNoun(d: CreatorDeliverables): string {
+  return workNoun({ videos: d.videosExpected, statics: d.staticsExpected ?? 0 });
+}
 
 export const videoFor = (d: CreatorDeliverables, slot: number) => d.videos.find((v) => slotOf(v) === slot) ?? null;
 
@@ -228,7 +246,7 @@ export function stageTone(stage: string): Tone {
 }
 
 /**
- * The compact "Shortlisted ✓ Brand Approved ✓ Commercials & MOU Agreed ✓
+ * The compact "Offer accepted ✓ Commercials & MOU Agreed ✓
  * ..." row, same underlying fields as deriveJourneyStage, walked as seven
  * discrete milestones in real chronological order instead of one collapsed
  * sentence. The first not-done step is "current"; everything after it is
@@ -242,11 +260,8 @@ export function stageTone(stage: string): Tone {
  * way this checklist cares about; admin can still record the explicit
  * finalize timestamp elsewhere, it just isn't a separate visible step.
  *
- * The creator-facing order/wording (`forCreator`) matches the platform-first
- * flow: Shortlisted → Deliverables agreement → Script shared → Product
- * received → Video delivered → Completed → Payment. Admin/brand keep the
- * original order and the separate "Brand approved" step, which is real
- * signal for them (see deriveJourneyStage's forCreator note).
+ * The creator-facing order and wording (`forCreator`) put the script before
+ * the product; admin has the product first.
  *
  * "Deliverables agreement" done-ness is the same fact for everyone:
  * admin's commercials/MOU tracking, just labeled differently for the
@@ -256,12 +271,13 @@ export function stageTone(stage: string): Tone {
  */
 export function deriveChecklist(
   entry: Pick<ShortlistEntry, 'decision' | 'journey' | 'deliverables'>,
-  forCreator = false
+  forCreator = false,
+  /** A campaign with no product has no shipping step to wait on. */
+  productNeeded = true
 ): { label: string; state: 'done' | 'current' | 'pending' }[] {
   const { journey, deliverables } = entry;
 
-  // Signed is enough: there's no separate rate to agree, the creator is
-  // paid the brief's creator pay.
+  // Signed is enough: the fee was agreed with the offer.
   const deliverablesAgreement = {
     label: forCreator ? 'Campaign agreement' : 'Agreement signed',
     done: Boolean(journey.mouReceivedAt || journey.finalizedAt),
@@ -272,7 +288,7 @@ export function deriveChecklist(
   };
   const scriptShared = { label: 'Script shared', done: deliverables.scripts.length > 0 };
   const videoStep = {
-    label: forCreator ? (deliverables.videosExpected > 1 ? 'Videos delivered' : 'Video delivered') : 'Video submitted',
+    label: videoSlots(deliverables) > 1 ? 'Work approved' : deliverables.staticsExpected ? 'Static approved' : 'Video approved',
     // Marked done counts too: imported campaigns sent every video in one folder.
     done: videoSummary(deliverables).allApproved || Boolean(journey.completedAt),
   };
@@ -280,12 +296,11 @@ export function deriveChecklist(
   const paymentDone = { label: 'Payment done', done: Boolean(journey.paymentCompletedAt) };
 
   const sequence = forCreator
-    ? [{ label: 'Shortlisted', done: true }, deliverablesAgreement, scriptShared, productShipped, videoStep, completed, paymentDone]
+    ? [{ label: 'Offer accepted', done: true }, deliverablesAgreement, scriptShared, ...(productNeeded ? [productShipped] : []), videoStep, completed, paymentDone]
     : [
-        { label: 'Shortlisted', done: true },
-        { label: 'Brand approved', done: entry.decision === 'accepted' },
+        { label: 'Offer accepted', done: entry.decision === 'accepted' },
         deliverablesAgreement,
-        productShipped,
+        ...(productNeeded ? [productShipped] : []),
         scriptShared,
         videoStep,
         completed,

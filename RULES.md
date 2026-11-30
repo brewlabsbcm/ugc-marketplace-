@@ -18,7 +18,7 @@ BCN (blackcoffee network) is a managed UGC network run by Blackcoffee Media. BCN
 - A creator never sees what the brand pays, another creator's pay, or the brand's side of any thread.
 - BCN approval is the only gate on a video. A brand sees a video as soon as it is sent and can comment, but does not approve it.
 
-The shape of the data is brand, then campaign, then briefs, then a deal per creator on each brief. Money lives on the deal (videos times fee per video); everything else that shows pay reads from it, and nothing keeps a second copy by hand.
+The shape of the data is brand, then campaign, then briefs, then a deal per creator on each brief. Money lives on the deal (videos and statics, each times its fee); everything else that shows pay reads from it, and nothing keeps a second copy by hand.
 
 If a feature only makes sense in a marketplace, it does not belong here (DECISIONS.md, 2026-08-19).
 

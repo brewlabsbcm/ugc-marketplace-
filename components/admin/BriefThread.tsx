@@ -72,7 +72,7 @@ export default function BriefThread({
         rows={3}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
-        placeholder={`Write to ${brandName}. They're emailed and can reply from their portal.`}
+        placeholder={`Write to ${brandName}. They are emailed.`}
         disabled={isPending}
       />
       {error && <p className={styles.queueError}>{error}</p>}

@@ -61,7 +61,7 @@ export default function BriefTimeline({
           rows={2}
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="Only BCN sees notes. E.g. called the brand, they want Hindi voiceovers."
+          placeholder="Internal note"
           disabled={isPending}
         />
         {error && <p className={styles.queueError}>{error}</p>}
@@ -98,7 +98,7 @@ export default function BriefTimeline({
         {shown.length === 0 ? (
           <p className={styles.muted}>
             {entries.length === 0
-              ? 'Nothing recorded yet. From now on, every step, note and email on this brief shows up here.'
+              ? 'No activity yet.'
               : 'Nothing of this kind yet.'}
           </p>
         ) : (

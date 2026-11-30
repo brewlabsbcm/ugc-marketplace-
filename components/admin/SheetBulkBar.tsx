@@ -5,23 +5,21 @@ import { useState, useTransition } from 'react';
 import { Download } from 'lucide-react';
 import Button from '@/components/shared/Button';
 import { useConfirm } from '@/components/shared/useConfirm';
-import { adminSetDecision, shareScriptToMany } from '@/app/actions/brief';
-import { markCreatorCompleted, markPaymentComplete, sendMou, setVideoDueDate, updateShipping } from '@/app/actions/journey';
+import { shareScriptToMany } from '@/app/actions/brief';
+import { markCreatorCompleted, sendMou, setVideoDueDate, updateShipping } from '@/app/actions/journey';
 import type { SheetRow } from './CampaignSheet';
 import styles from './admin.module.css';
 import { toast } from '@/lib/toast';
 
-type Step = 'confirm' | 'script' | 'agreement' | 'shipped' | 'delivered' | 'due' | 'complete' | 'paid';
+type Step = 'script' | 'agreement' | 'shipped' | 'delivered' | 'due' | 'complete';
 
 const STEPS: { key: Step; label: string; emails: boolean }[] = [
-  { key: 'confirm', label: 'Confirm creators', emails: false },
   { key: 'script', label: 'Share one script', emails: true },
   { key: 'agreement', label: 'Send the agreement link', emails: true },
   { key: 'shipped', label: 'Mark product shipped', emails: true },
   { key: 'delivered', label: 'Mark product delivered', emails: false },
   { key: 'due', label: 'Set the video due date', emails: false },
   { key: 'complete', label: 'Mark done', emails: true },
-  { key: 'paid', label: 'Mark paid', emails: true },
 ];
 
 /**
@@ -68,9 +66,7 @@ export default function SheetBulkBar({
       let failed = 0;
       for (const e of people) {
         const result =
-          step === 'confirm'
-            ? await adminSetDecision(briefId, e.creatorId, 'accepted', brandId)
-            : step === 'agreement'
+          step === 'agreement'
               ? await sendMou(briefId, e.creatorId, brandId, link)
               : step === 'shipped'
                 ? await updateShipping(briefId, e.creatorId, brandId, 'shipped', e.journey.shippingTracking ?? '')
@@ -80,7 +76,7 @@ export default function SheetBulkBar({
                     ? await setVideoDueDate(briefId, e.creatorId, brandId, date)
                     : step === 'complete'
                       ? await markCreatorCompleted(briefId, e.creatorId, brandId)
-                      : await markPaymentComplete(briefId, e.creatorId, brandId);
+                      : { ok: false, message: 'Unknown step.' };
         if (!result.ok) failed++;
       }
       onDone(
@@ -92,14 +88,12 @@ export default function SheetBulkBar({
 
   const ask = () => {
     const what: Record<Step, string> = {
-      confirm: `Confirm ${names} for this campaign.`,
       script: `Share this script link with ${names}.`,
       agreement: `Send this agreement link to ${names}.`,
       shipped: `Mark ${names} as shipped.`,
-      delivered: `Mark ${names} as delivered. Each video due date is set from today plus that creator's turnaround.`,
+      delivered: `Mark ${names} as delivered. Due dates are set from today plus each creator’s turnaround.`,
       due: `Set the video due date to ${date} for ${names}.`,
-      complete: `Mark ${names} as done. Their videos should be approved.`,
-      paid: `Mark ${names} as paid. Only once the money has actually been sent.`,
+      complete: `Mark ${names} as done.`,
     };
     confirm(
       {

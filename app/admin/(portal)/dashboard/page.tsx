@@ -64,7 +64,7 @@ export default async function AdminHomePage() {
           </h1>
           <p className={styles.sub}>
             {items.length === 0
-              ? 'Nothing is waiting on BCN. A good day to plan the next campaign.'
+              ? 'Nothing to do.'
               : `${items.length} thing${items.length === 1 ? '' : 's'} waiting on BCN${overdue ? `, ${overdue} overdue` : ''}. ${first.length > 1 ? 'Start with these.' : ''}`}
           </p>
         </div>
@@ -101,7 +101,7 @@ export default async function AdminHomePage() {
             <Link href={ROUTES.admin.campaigns}>All campaigns</Link>
           </div>
           {campaigns.rows.length === 0 ? (
-            <p className={styles.empty}>No live campaigns. Start one from New campaign.</p>
+            <p className={styles.empty}>No live campaigns.</p>
           ) : (
             <div className={styles.campaigns}>
               {campaigns.rows.slice(0, 6).map((c) => {

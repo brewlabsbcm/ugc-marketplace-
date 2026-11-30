@@ -25,3 +25,17 @@ export function deadlineProblem(value: string | null | undefined, label: string,
   if (value < todayIST()) return `${label} can’t be in the past. Pick today or later.`;
   return null;
 }
+
+const readable = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+/**
+ * Why a brief can't be due on this date, given its campaign: not after the
+ * campaign's own date, not before it starts. The database holds the same
+ * rule (migration 0062).
+ */
+export function briefDateProblem(deadline: string | null | undefined, campaign: { due_on: string | null; starts_on?: string | null } | null): string | null {
+  if (!deadline || !campaign) return null;
+  if (campaign.due_on && deadline > campaign.due_on) return `The campaign is due on ${readable(campaign.due_on)}, so this brief can’t be due later.`;
+  if (campaign.starts_on && deadline < campaign.starts_on) return `The campaign starts on ${readable(campaign.starts_on)}, so this brief can’t be due earlier.`;
+  return null;
+}

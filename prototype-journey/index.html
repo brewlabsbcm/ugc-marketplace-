@@ -1,0 +1,278 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><title>BCN Brief Journey</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: the portal itself. Sidebar, one column of work, a footer bar that always holds the next action. Single dark look, as in the live admin. */
+:root{
+  color-scheme:dark;
+  --bg:#050505;--panel:#121211;--field:#1a1918;--hover:#201e1c;--line:#2b2927;--line2:#403c38;
+  --ink:#f3f0eb;--mute:#b9b2a9;--dim:#8d867e;
+  --accent:#f5822a;--accent-wash:#2c1a0c;--on-accent:#150a02;
+  --ok:#7cc47a;--ok-wash:#16261a;--warn:#e0b04c;--warn-wash:#2a2110;--bad:#e08176;--info:#8fb4e6;--info-wash:#152033;
+  --serif:'Newsreader',Georgia,serif;--sans:'Schibsted Grotesk',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.5 var(--sans);margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+.side{border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh}
+.mark{font-weight:700;font-size:17px;padding:0 10px 2px}.mark b{color:var(--accent)}
+.side small{color:var(--dim);padding:0 10px 16px}
+.nav{display:block;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:10px;color:var(--mute);cursor:pointer}
+.nav:hover{background:var(--hover)}.nav[aria-current=page]{background:var(--accent-wash);color:var(--accent);font-weight:600}
+.side hr{border:0;border-top:1px solid var(--line);width:100%;margin:10px 0}
+.main{padding-block:36px 130px;padding-left:max(44px,env(safe-area-inset-left,0px));padding-right:max(44px,env(safe-area-inset-right,0px));min-width:0}
+.wrap{max-width:1040px}
+.back{background:none;border:0;padding:0;color:var(--mute);cursor:pointer;margin-bottom:14px}.back:hover{color:var(--ink)}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:14px;margin-bottom:26px}
+h1{font:400 40px/1.1 var(--serif);margin:0;text-wrap:balance}
+h2{font-size:17px;font-weight:600;margin:0}
+.sub{color:var(--mute);margin:6px 0 0}
+.btn{background:var(--accent);color:var(--on-accent);font-weight:600;border:1px solid var(--accent);border-radius:999px;padding:10px 20px;cursor:pointer;white-space:nowrap}
+.btn:hover{filter:brightness(1.08)}
+.btn.sec{background:none;color:var(--ink);border-color:var(--line2)}.btn.sec:hover{border-color:var(--accent);filter:none}
+.btn.txt{background:none;border-color:transparent;color:var(--mute);padding-inline:8px}.btn.txt:hover{color:var(--ink);filter:none}
+.btn.sm{padding:7px 14px;font-size:14px}
+.btn:disabled{opacity:.4;cursor:not-allowed;filter:none}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.pad{padding:22px}
+.stack{display:grid;gap:20px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.f{display:grid;gap:6px;font-size:14px;color:var(--mute);align-content:start}
+.f input,.f select,.f textarea,.in{background:var(--field);border:1px solid var(--line2);border-radius:5px;padding:11px 12px;width:100%;color:var(--ink);font-size:15px}
+.f textarea{min-height:92px;resize:vertical}
+.f em{font-style:normal;color:var(--bad)}.f i{font-style:normal;color:var(--dim)}
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{font-weight:400;color:var(--dim);font-size:14px;text-align:left;padding:13px 20px}
+.tbl td{padding:15px 20px;border-top:1px solid var(--line);vertical-align:middle}
+.tbl td b{font-weight:600;display:block}.tbl td small{color:var(--mute);font-size:14px;display:block}
+.tbl .r{text-align:right}
+.scroll{overflow-x:auto}
+.st{font-size:14px;display:inline-flex;gap:7px;align-items:center}
+.st::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--dim)}
+.st.ok{color:var(--ok)}.st.ok::before{background:var(--ok)}.st.warn{color:var(--warn)}.st.warn::before{background:var(--warn)}.st.info{color:var(--info)}.st.info::before{background:var(--info)}.st.bad{color:var(--bad)}.st.bad::before{background:var(--bad)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.facts div{padding:16px 20px;border-left:1px solid var(--line)}.facts div:first-child{border-left:0}
+.facts span{display:block;color:var(--dim);font-size:14px}.facts b{font-size:19px;font-weight:600}
+/* Slots: the one signature element. Each slot is a place for one creator. */
+.slots{display:flex;gap:6px;flex-wrap:wrap}
+.slot{flex:1 1 84px;min-width:74px;border:1px solid var(--line2);border-radius:7px;padding:9px 10px;font-size:13px;line-height:1.3;color:var(--dim);min-height:54px}
+.slot b{display:block;font-weight:600;font-size:14px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slot.agreed{background:var(--ok-wash);border-color:var(--ok);color:var(--ok)}
+.slot.offer{background:var(--info-wash);border-color:var(--info);color:var(--info)}
+.slot.new{background:var(--accent-wash);border-color:var(--accent);color:var(--accent)}
+.mini{display:flex;gap:3px;margin-bottom:6px}.mini i{flex:1;max-width:26px;height:6px;border-radius:2px;background:var(--line2)}.mini .agreed{background:var(--ok)}.mini .offer{background:var(--info)}
+.steps{display:flex;gap:0;margin-bottom:26px;border-bottom:1px solid var(--line)}
+.steps button{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:10px 0 12px;margin-right:30px;color:var(--dim);cursor:pointer}
+.steps button[aria-current=step]{color:var(--ink);border-color:var(--accent);font-weight:600}.steps button:disabled{cursor:not-allowed}
+.tabs{display:flex;gap:26px;border-bottom:1px solid var(--line);margin:26px 0 18px;overflow-x:auto}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:9px 0 11px;color:var(--mute);cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--accent);font-weight:600}.tabs span{color:var(--dim)}
+.opt{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line2);border-radius:8px;padding:14px 16px;cursor:pointer;background:none;text-align:left;width:100%}
+.opt input{margin-top:4px;accent-color:var(--accent)}.opt:has(input:checked){border-color:var(--accent);background:var(--accent-wash)}
+.opt b{display:block;font-weight:600}.opt small{color:var(--mute);font-size:14px}
+.bar{position:fixed;left:232px;right:0;bottom:0;background:#0b0b0a;border-top:1px solid var(--line);padding:14px max(44px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) 44px;z-index:5}
+.bar>div{max-width:1040px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+.sim{border:1px solid var(--line2);border-radius:10px;padding:14px 18px;margin-top:26px}.sim p{margin:0 0 10px;color:var(--dim);font-size:14px}
+.notice{border:1px solid var(--accent);border-radius:10px;padding:14px 18px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:22px}
+.toast{position:fixed;right:20px;top:calc(20px + env(safe-area-inset-top,0px));background:var(--panel);border:1px solid var(--line2);border-radius:8px;padding:12px 16px;z-index:20;max-width:340px}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 16px;padding:14px 20px;border-top:1px solid var(--line);align-items:center}
+.pick:first-child{border-top:0}.pick b{font-weight:600}.pick small{color:var(--mute);display:block;font-size:14px}
+.pick .line{grid-column:1/-1;display:grid;grid-template-columns:80px 1fr 80px 1fr;gap:10px}
+.ul{margin:0;padding-left:18px;display:grid;gap:7px}.ul li::marker{color:var(--dim)}
+.mob{display:none}
+@media(max-width:860px){
+  .app{display:block}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding-inline:max(16px,env(safe-area-inset-left,0px));display:block}
+  .side small{display:block}.side hr{display:none}.navs{display:flex;gap:4px;overflow-x:auto}.nav{white-space:nowrap;width:auto}
+  .main{padding-block:22px 150px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  h1{font-size:30px}.g2,.g3,.g4{grid-template-columns:1fr}.bar{left:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  .g4.keep{grid-template-columns:1fr 1fr}.pick .line{grid-template-columns:1fr 1fr}.facts div{border-left:0;border-top:1px solid var(--line)}.facts div:first-child{border-top:0}
+  .tbl.cards thead{display:none}.tbl.cards tr{display:block;border-top:1px solid var(--line);padding:12px 18px}.tbl.cards td{display:flex;justify-content:space-between;gap:16px;border:0;padding:6px 0}.tbl.cards td::before{content:attr(data-l);color:var(--dim)}.tbl.cards td:first-child{display:block}.tbl.cards td:first-child::before{display:none}.tbl.cards .r{text-align:left}
+}
+</style>
+
+<div class="app">
+  <aside class="side">
+    <div class="mark">blackcoffee <b>network</b></div>
+    <small>Prototype with made-up data</small>
+    <div class="navs" id="nav"></div>
+  </aside>
+  <main class="main"><div class="wrap" id="view"></div></main>
+</div>
+<div id="bar"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const R = [
+  ['asha','Asha Menon','@ashamoves','48.2K','Kochi'],['kabir','Kabir Sethi','@kabirlifts','112K','Delhi'],['tara','Tara Pillai','@taraoutdoors','31K','Pune'],
+  ['rohan','Rohan Desai','@rohan.runs','76K','Mumbai'],['ira','Ira Banerjee','@irabalance','22.4K','Kolkata'],['veer','Veer Chawla','@veerfit','54K','Chandigarh'],['nila','Nila Rajan','@nilaflow','18.9K','Chennai']
+].map(([id,name,h,f,city])=>({id,name,h,f,city}));
+const who = id => R.find(r=>r.id===id);
+const inr = n => '₹' + Math.round(n||0).toLocaleString('en-IN');
+const num = v => /^\s*₹?\s*\d[\d,]*\s*$/.test(String(v)) ? Number(String(v).replace(/[₹,\s]/g,'')) : NaN;
+const DUE = '2026-12-01', day = d => new Date(d+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+const fresh = () => ({
+  view:'campaigns', tab:'creators',
+  brief:{exists:false,step:'brief',title:'Gym hoodies, winter drop',about:'Show the hoodie in a real workout. First three seconds matter most.',creators:'5',videos:'2',statics:'1',deadline:'2026-12-01',platform:'Instagram',product:'Hoodie, one per creator, they keep it',script:''},
+  picks:{}, q:'', rest:'open', budget:'11000', nego:true,
+  people:[], apps:[], open:false, log:[], roleOf:{priya:'Team',arjun:'Team'}, applied:false, fw:null
+});
+let S = fresh();
+try{const k=localStorage.getItem('bcn-journey');if(k)S=Object.assign(fresh(),JSON.parse(k))}catch(e){}
+const save=()=>{try{localStorage.setItem('bcn-journey',JSON.stringify(S))}catch(e){}};
+const say=t=>{const el=document.getElementById('toast');el.className='toast';el.textContent=t;clearTimeout(say.t);say.t=setTimeout(()=>{el.className='';el.textContent=''},3200)};
+const go=v=>{S.view=v;render();scrollTo(0,0)};
+const B=()=>S.brief, need=()=>Math.max(0,Number(B().creators)||0);
+const cnt=s=>S.people.filter(p=>p.state===s).length;
+const free=()=>Math.max(0,need()-cnt('agreed')-cnt('offer'));
+const work=(v=+B().videos||0,s=+B().statics||0)=>[v&&`${v} video${v>1?'s':''}`,s&&`${s} static${s>1?'s':''}`].filter(Boolean).join(' and ')||'Nothing set';
+const tot=p=>(+p.v||0)*(num(p.vf)||0)+(+p.s||0)*(num(p.sf)||0);
+const money=s=>S.people.filter(p=>p.state===s).reduce((a,p)=>a+tot(p),0);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function slots(extra=[]){
+  const out=[];
+  S.people.filter(p=>p.state==='agreed').forEach(p=>out.push(`<div class="slot agreed"><b>${who(p.id).name.split(' ')[0]}</b>Agreed</div>`));
+  S.people.filter(p=>p.state==='offer').forEach(p=>out.push(`<div class="slot offer"><b>${who(p.id).name.split(' ')[0]}</b>Offer sent</div>`));
+  extra.forEach(id=>out.push(`<div class="slot new"><b>${who(id).name.split(' ')[0]}</b>New offer</div>`));
+  while(out.length<need())out.push(`<div class="slot">${S.view==='creators'?(S.rest==='open'?'Open to apply':'Empty'):(S.open?'Open to apply':'Empty')}</div>`);
+  return `<div class="slots">${out.join('')}</div>`;
+}
+function mini(){const a=cnt('agreed'),o=cnt('offer');let h='';for(let i=0;i<need();i++)h+=`<i class="${i<a?'agreed':i<a+o?'offer':''}"></i>`;return `<div class="mini">${h}</div>`}
+
+const V={};
+V.campaigns=()=>`
+  <div class="head"><h1>Campaigns</h1><button class="btn" onclick="say('New campaign: brand, name, run by, deadline')">New campaign</button></div>
+  <div class="card scroll"><table class="tbl cards"><thead><tr><th>Campaign</th><th>Stage</th><th>Creators</th><th>Deliverables</th><th>Due</th></tr></thead><tbody>
+  <tr><td><a href="#campaign" onclick="go('campaign');return false"><b>Winter gym wear</b></a><small>Fernway</small></td>
+   <td data-l="Stage">${!B().exists?'<span class="st">No brief yet</span>':B().step!=='done'?'<span class="st warn">Brief not finished</span>':cnt('agreed')>=need()?'<span class="st info">In production</span>':'<span class="st info">Finding creators</span>'}</td>
+   <td data-l="Creators">${B().exists?`${cnt('agreed')} of ${need()}`:'None yet'}</td><td data-l="Deliverables">${B().exists?`0 of ${need()*((+B().videos||0)+(+B().statics||0))}`:'None yet'}</td><td data-l="Due">${day(DUE)}</td></tr>
+  <tr><td><b>Diwali gifting</b><small>Marigold Sweets</small></td><td data-l="Stage"><span class="st warn">Paying creators</span></td><td data-l="Creators">1 of 1</td><td data-l="Deliverables">1 of 1</td><td data-l="Due">12 Dec 2026</td></tr>
+  <tr><td><b>Summer skincare launch</b><small>Petal & Stone</small></td><td data-l="Stage"><span class="st info">In production</span></td><td data-l="Creators">4 of 4</td><td data-l="Deliverables">3 of 8</td><td data-l="Due">12 Dec 2026</td></tr>
+  </tbody></table></div>`;
+
+V.campaign=()=>`
+  <button class="back" onclick="go('campaigns')">← Campaigns</button>
+  <div class="head"><div><h1>Winter gym wear</h1><p class="sub">Fernway · run by Nupur · due ${day(DUE)}</p></div><button class="btn" onclick="B().exists?say('One brief in this prototype'):go('brief')">Add brief</button></div>
+  ${B().exists&&B().step!=='done'?`<div class="notice"><span><b>${esc(B().title)}</b> is not finished. Next: add creators.</span><button class="btn sm" onclick="go('creators')">Continue</button></div>`:''}
+  <div class="facts"><div><span>Creator budget</span><b>₹1,20,000</b></div><div><span>Agreed</span><b>${inr(money('agreed'))}</b></div><div><span>Offered</span><b>${inr(money('offer'))}</b></div><div><span>Left</span><b>${inr(120000-money('agreed')-money('offer'))}</b></div></div>
+  <h2 style="margin:30px 0 12px">Briefs</h2>
+  ${!B().exists?'<div class="card pad" style="color:var(--mute)">No briefs yet.</div>':`
+  <div class="card scroll"><table class="tbl cards"><thead><tr><th>Brief</th><th>Creators</th><th>Applicants</th><th>Due</th><th></th></tr></thead><tbody><tr>
+   <td><b>${esc(B().title)}</b><small>${work()} per creator</small></td>
+   <td data-l="Creators">${mini()}<small style="color:var(--mute);font-size:14px">${[cnt('agreed')&&cnt('agreed')+' agreed',cnt('offer')&&cnt('offer')+' offered',free()&&free()+' open'].filter(Boolean).join(', ')||'Full'}</small></td>
+   <td data-l="Applicants">${S.apps.length||'None'}</td><td data-l="Due">${day(B().deadline)}</td>
+   <td class="r"><button class="btn sec sm" onclick="go('${B().step==='done'?'hub':'creators'}')">${B().step==='done'?'Open':'Continue'}</button></td></tr></tbody></table></div>`}`;
+
+function stepper(cur){return `<div class="steps"><button ${cur==='brief'?'aria-current="step"':''} onclick="go('brief')">Brief</button><button ${cur==='creators'?'aria-current="step"':''} ${B().exists?'':'disabled'} onclick="go('creators')">Creators</button></div>`}
+const fld=(k,label,type='text',more='')=>`<label class="f" for="b-${k}">${label}<input id="b-${k}" type="${type}" value="${esc(B()[k])}" oninput="B()['${k}']=this.value;save();chk()" ${more}></label>`;
+V.brief=()=>`
+  <button class="back" onclick="go('campaign')">← Winter gym wear</button>
+  <div class="head"><h1>${B().exists?'Edit brief':'New brief'}</h1></div>${stepper('brief')}
+  <div class="stack">
+   <div class="card pad stack">${fld('title','Title')}<label class="f" for="b-about">Brief<textarea id="b-about" oninput="B().about=this.value;save()">${esc(B().about)}</textarea></label></div>
+   <div class="card pad stack"><h2>What each creator makes</h2><div class="g4 keep">${fld('creators','Creators','number','min="1"')}${fld('videos','Videos each','number','min="0" max="20"')}${fld('statics','Statics each','number','min="0" max="20"')}<label class="f" for="b-deadline">Deadline<input id="b-deadline" type="date" max="${DUE}" min="2026-11-30" value="${B().deadline}" oninput="B().deadline=this.value;save();chk()"><i id="dnote">Campaign is due ${day(DUE)}</i></label></div>
+   <p id="total" class="sub" style="margin:0"></p></div>
+   <div class="card pad"><div class="g3">${fld('platform','Platforms')}${fld('product','Product')}${fld('script','Script link (optional)','url','placeholder="Shared with every creator once they sign"')}</div></div>
+  </div>`;
+function problem(){const b=B();if(b.title.trim().length<2)return'Add a title';if(!(+b.creators>=1))return'Add the number of creators';if(!((+b.videos||0)+(+b.statics||0)))return'Add videos or statics';if(!b.deadline)return'Pick a deadline';if(b.deadline>DUE)return`The campaign is due ${day(DUE)}`;if(b.deadline<'2026-11-30')return'The deadline has passed';if(+b.creators<cnt('agreed')+cnt('offer'))return`${cnt('agreed')+cnt('offer')} creators already have an offer`;return''}
+function chk(){const t=document.getElementById('total');if(t)t.textContent=`${work(need()*(+B().videos||0),need()*(+B().statics||0))} in total`;const d=document.getElementById('dnote');if(d){const bad=B().deadline>DUE;d.style.color=bad?'var(--bad)':'';d.textContent=bad?`Must be on or before ${day(DUE)}`:`Campaign is due ${day(DUE)}`}const p=document.getElementById('prob'),n=document.getElementById('next');if(p){p.textContent=problem();n.disabled=!!problem()}}
+
+const room=()=>free()-Object.keys(S.picks).length;
+function lineOk(p){const v=+p.v||0,s=+p.s||0;return v+s>0&&(!v||num(p.vf)>0)&&(!s||num(p.sf)>0)}
+V.creators=()=>{
+  const picked=Object.keys(S.picks),q=S.q.toLowerCase();
+  const list=R.filter(r=>!S.people.some(p=>p.id===r.id&&p.state!=='declined')&&(!q||`${r.name} ${r.h} ${r.city}`.toLowerCase().includes(q)));
+  return `
+  <button class="back" onclick="go('campaign')">← Winter gym wear</button>
+  <div class="head"><div><h1>Add creators</h1><p class="sub">${esc(B().title)} · ${work()} per creator</p></div></div>${stepper('creators')}
+  <div class="stack">
+   <div><div class="row" style="justify-content:space-between;margin-bottom:10px"><h2>${need()} slots</h2><span class="sub" style="margin:0">${[cnt('agreed')&&cnt('agreed')+' agreed',cnt('offer')&&cnt('offer')+' offered',picked.length&&picked.length+' new',room()+' left'].filter(Boolean).join(', ')}</span></div>${slots(picked)}</div>
+   <div class="card"><div class="pad row" style="justify-content:space-between"><h2>Offer to creators you choose</h2><input class="in" style="max-width:260px" id="q" placeholder="Name, handle or city" value="${esc(S.q)}" oninput="S.q=this.value;render();const e=document.getElementById('q');e.focus();e.setSelectionRange(99,99)"></div>
+   ${list.map(r=>{const p=S.picks[r.id];return `<div class="pick"><div><b>${r.name}</b><small>${r.h} · ${r.f} · ${r.city}</small></div><button class="btn sm ${p?'txt':'sec'}" ${!p&&room()<=0?'disabled':''} onclick="tog('${r.id}')">${p?'Remove':room()<=0?'No slots left':'Add'}</button>
+    ${p?`<div class="line">${[['v','Videos'],['vf','Fee per video (₹)'],['s','Statics'],['sf','Fee per static (₹)']].map(([k,l])=>`<label class="f" for="${r.id}${k}">${l}<input id="${r.id}${k}" inputmode="numeric" value="${esc(p[k])}" oninput="S.picks['${r.id}'].${k}=this.value;save();foot()"></label>`).join('')}</div>`:''}</div>`}).join('')||'<div class="pick" style="color:var(--mute)">No creators match.</div>'}</div>
+   ${room()>0?`<div class="stack" style="gap:12px"><h2>The other ${room()===1?'slot':room()+' slots'}</h2>
+    <label class="opt" for="ro"><input id="ro" type="radio" name="rest" ${S.rest==='open'?'checked':''} onchange="S.rest='open';render()"><span><b>Open to apply</b><small>Any number can apply. ${room()} can be accepted.</small></span></label>
+    ${S.rest==='open'?`<div class="card pad g2"><label class="f" for="bud">Budget per creator (₹)<input id="bud" inputmode="numeric" value="${esc(S.budget)}" oninput="S.budget=this.value;save();foot()"><i>For ${work()}. This is what creators see.</i></label><label class="f" for="nego">Price<select id="nego" onchange="S.nego=this.value==='y';save()"><option value="y" ${S.nego?'selected':''}>Negotiable</option><option value="n" ${S.nego?'':'selected'}>Fixed</option></select></label></div>`:''}
+    <label class="opt" for="rc"><input id="rc" type="radio" name="rest" ${S.rest==='later'?'checked':''} onchange="S.rest='later';render()"><span><b>Leave empty for now</b></span></label></div>`:''}
+  </div>`};
+function tog(id){if(S.picks[id])delete S.picks[id];else if(room()>0)S.picks[id]={v:B().videos,vf:'5000',s:B().statics,sf:B().statics>0?'1000':''};render()}
+function creatorsProblem(){const ids=Object.keys(S.picks);if(ids.some(i=>!lineOk(S.picks[i])))return'Set videos, statics and fees for each offer';if(room()>0&&S.rest==='open'&&!(num(S.budget)>0))return'Set the budget per creator';if(!ids.length&&S.rest!=='open'&&B().step!=='done')return'Add a creator or open the slots';return''}
+function creatorsLabel(){const n=Object.keys(S.picks).length,o=S.rest==='open'?room():0;return [n&&`Send ${n} offer${n>1?'s':''}`,o>0&&`open ${o} slot${o>1?'s':''}`].filter(Boolean).join(' and ').replace(/^./,c=>c.toUpperCase())||'Save'}
+function finish(){if(creatorsProblem())return;const ids=Object.keys(S.picks);const o=S.rest==='open'?room():0;ids.forEach(id=>{S.people=S.people.filter(p=>p.id!==id);S.people.push({id,...S.picks[id],state:'offer'});S.apps=S.apps.filter(a=>a.id!==id);S.log.unshift(`Offer sent to ${who(id).name}: ${inr(tot(S.picks[id]))}`)});S.open=o>0;if(o>0)S.log.unshift(`Opened to apply at ${inr(num(S.budget))} per creator`);S.picks={};B().step='done';S.tab='creators';say('Done');go('hub')}
+
+function fill(){if(cnt('agreed')>=need()&&S.open){S.open=false;S.log.unshift('All slots filled. Closed to applications.');say('All slots filled. Closed to applications.')}}
+V.hub=()=>{
+  const tabs=[['creators','Creators',S.people.length],['apps','Applicants',S.apps.length],['brief','Brief'],['log','Activity']];
+  const body={
+   creators:()=>S.people.length?`<div class="card scroll"><table class="tbl cards"><thead><tr><th>Creator</th><th>Deal</th><th>Where it is</th><th></th></tr></thead><tbody>${S.people.map(p=>`<tr><td><b>${who(p.id).name}</b><small>${who(p.id).h}</small></td><td data-l="Deal"><span><b class="num">${inr(tot(p))}</b><small>${work(+p.v,+p.s)}</small></span></td><td data-l="Where it is">${p.state==='agreed'?'<span class="st ok">Agreed. Agreement to sign</span>':p.state==='offer'?'<span class="st info">Offer sent, 48 hours to answer</span>':p.state==='dropped'?'<span class="st bad">Dropped</span>':'<span class="st">Declined</span>'}</td><td class="r">${p.state==='agreed'?`<button class="btn txt sm" onclick="drop('${p.id}')">Drop creator</button>`:p.state==='offer'?`<button class="btn txt sm" onclick="act('${p.id}','declined','Offer to ${who(p.id).name} withdrawn')">Withdraw</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="card pad" style="color:var(--mute)">No creators yet.</div>',
+   apps:()=>S.apps.length?`<div class="card scroll"><table class="tbl cards"><thead><tr><th>Creator</th><th>Price</th><th></th></tr></thead><tbody>${S.apps.map(a=>`<tr><td><b>${who(a.id).name}</b><small>${who(a.id).h} · ${who(a.id).f}</small></td><td data-l="Price"><span><b class="num">${inr(a.ask)}</b><small>${a.ask===num(S.budget)?'At budget':'Suggested'}</small></span></td><td class="r"><button class="btn txt sm" onclick="S.apps=S.apps.filter(x=>x.id!=='${a.id}');render()">Turn down</button><button class="btn sm" ${free()?'':'disabled'} onclick="offerApp('${a.id}')">${free()?'Send offer':'No slots left'}</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="card pad" style="color:var(--mute)">No applicants.</div>',
+   brief:()=>`<div class="card pad stack"><div class="row" style="justify-content:space-between"><h2>${esc(B().title)}</h2><button class="btn sec sm" onclick="go('brief')">Edit</button></div><p style="margin:0;max-width:65ch">${esc(B().about)}</p><p class="sub" style="margin:0">${work()} per creator · due ${day(B().deadline)} · ${esc(B().platform)} · ${esc(B().product)}</p></div>`,
+   log:()=>`<div class="card pad"><ul class="ul">${S.log.map(l=>`<li>${esc(l)}</li>`).join('')||'<li>No activity yet</li>'}</ul></div>`};
+  return `
+  <button class="back" onclick="go('campaign')">← Winter gym wear</button>
+  <div class="head"><div><h1>${esc(B().title)}</h1><p class="sub">${work()} per creator · due ${day(B().deadline)}</p></div><div class="row">${free()?`<button class="btn" onclick="go('creators')">Add creators</button>`:''}</div></div>
+  <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2>${cnt('agreed')} of ${need()} agreed</h2><span class="sub" style="margin:0">${S.open?`Open to apply at ${inr(num(S.budget))}, ${S.nego?'negotiable':'fixed'}`:'Closed to applications'} ${cnt('agreed')<need()?`<button class="btn txt sm" onclick="toggleOpen()">${S.open?'Close':'Open'}</button>`:''}</span></div>
+  ${slots()}
+  <div class="tabs" role="tablist">${tabs.map(([k,l,n])=>`<button role="tab" aria-selected="${S.tab===k}" onclick="S.tab='${k}';render()">${l} ${n?`<span>${n}</span>`:''}</button>`).join('')}</div>
+  ${body[S.tab]()}
+  <div class="sim"><p>Try it: play the creators' side</p><div class="row">
+   <button class="btn sec sm" ${cnt('offer')?'':'disabled'} onclick="const p=S.people.find(x=>x.state==='offer');act(p.id,'agreed',who(p.id).name+' accepted '+inr(tot(p)))">A creator accepts</button>
+   <button class="btn sec sm" ${cnt('offer')?'':'disabled'} onclick="const p=S.people.find(x=>x.state==='offer');act(p.id,'declined',who(p.id).name+' declined')">A creator declines</button>
+   <button class="btn sec sm" ${S.open&&R.some(r=>!S.people.some(p=>p.id===r.id)&&!S.apps.some(a=>a.id===r.id))?'':'disabled'} onclick="applyOne()">A creator applies</button>
+   <button class="btn txt sm" onclick="S=fresh();render()">Start over</button></div></div>`};
+function act(id,state,log){S.people.find(p=>p.id===id).state=state;S.log.unshift(log);say(log);fill();render()}
+function applyOne(){const r=R.find(r=>!S.people.some(p=>p.id===r.id)&&!S.apps.some(a=>a.id===r.id));const ask=S.nego&&S.apps.length%2?num(S.budget)+1500:num(S.budget);S.apps.push({id:r.id,ask});S.log.unshift(`${r.name} applied at ${inr(ask)}`);say(`${r.name} applied`);render()}
+function offerApp(id){const a=S.apps.find(x=>x.id===id),v=+B().videos||0,s=+B().statics||0,sf=s?1000:0,vf=v?Math.round((a.ask-s*sf)/v):0;S.people=S.people.filter(p=>p.id!==id);S.people.push({id,v,s,vf:String(v?vf:0),sf:String(s?(v?sf:Math.round(a.ask/s)):0),state:'offer'});S.apps=S.apps.filter(x=>x.id!==id);S.log.unshift(`Offer sent to ${who(id).name}: ${inr(a.ask)}`);say('Offer sent');render()}
+function drop(id){const p=S.people.find(x=>x.id===id);p.state='dropped';S.log.unshift(`${who(id).name} dropped. Settlement recorded: ₹0`);say('Dropped. Their slot is open again.');render()}
+function toggleOpen(){S.open=!S.open;S.log.unshift(S.open?'Opened to apply':'Closed to applications');render()}
+
+V.findwork=()=>{
+  const mine=B().step==='done'&&S.open;
+  const rows=[...(mine?[['fw',`Fernway`,B().title,B().about,work(),day(B().deadline),num(S.budget),S.nego]]:[]),['a','Petal & Stone','Night serum unboxing','A calm evening routine, filmed in natural light.','1 video','12 Dec 2026',6500,true],['b','Marigold Sweets','Festive hampers','Unbox the hamper with family. Warm and unscripted.','2 videos and 2 statics','9 Dec 2026',9000,false]];
+  return `<div class="head"><h1>Find work</h1></div>
+  ${mine?'':'<p class="sub" style="margin:-10px 0 20px">Open slots on the hoodie brief to see it listed here.</p>'}
+  <div class="card scroll"><table class="tbl cards"><thead><tr><th>Brief</th><th>You make</th><th>Due</th><th class="r">Budget</th></tr></thead><tbody>${rows.map(r=>`<tr><td><small>${esc(r[1])}</small><a href="#apply" onclick="S.fw=${r[0]==='fw'};go('apply');return false"><b>${esc(r[2])}</b></a><small>${esc(r[3])}</small></td><td data-l="You make">${r[4]}</td><td data-l="Due">${r[5]}</td><td data-l="Budget" class="r num"><span><b>${inr(r[6])}</b><small>${r[7]?'Negotiable':'Fixed'}</small></span></td></tr>`).join('')}</tbody></table></div>`};
+V.apply=()=>`<button class="back" onclick="go('findwork')">← Find work</button>
+  <div class="head"><div><h1>${esc(B().title)}</h1><p class="sub">Fernway</p></div></div>
+  <div class="g2" style="grid-template-columns:minmax(0,1fr) minmax(0,320px)"><div class="stack"><h2>The brief</h2><p style="margin:0;max-width:62ch">${esc(B().about)}</p></div>
+  <div class="card pad stack"><div><span style="color:var(--dim);font-size:14px">Budget</span><div style="font-size:26px;font-weight:600" class="num">${inr(num(S.budget))}</div><span class="sub">${S.nego?'Negotiable':'Fixed'}</span></div>
+  <div class="stack" style="gap:8px"><div class="row" style="justify-content:space-between"><span style="color:var(--dim)">You make</span><span>${work()}</span></div><div class="row" style="justify-content:space-between"><span style="color:var(--dim)">Due</span><span>${day(B().deadline)}</span></div><div class="row" style="justify-content:space-between"><span style="color:var(--dim)">Platform</span><span>${esc(B().platform)}</span></div></div>
+  ${S.applied?'<b>You have applied.</b>':`<button class="btn" onclick="S.applied=true;say('Applied');render()">Apply</button>${S.nego?'<button class="btn sec" onclick="say(\'Asks for a price and a reason\')">Suggest a price</button>':''}`}</div></div>`;
+
+V.team=()=>`<div class="head"><h1>Settings</h1></div><div class="tabs"><button>Account</button><button aria-selected="true">Team and roles</button><button>Lists</button><button>System health</button></div>
+  <div class="row" style="justify-content:space-between;margin-bottom:12px"><h2>Admins</h2><button class="btn sm" onclick="say('Name, email and role. They are emailed a link to set a password.')">Add admin</button></div>
+  <div class="card scroll"><table class="tbl cards"><thead><tr><th>Name</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>
+  <tr><td><b>Dhruv</b><small>dhruv@example.com</small></td><td data-l="Role">Owner</td><td data-l="Status"><span class="st ok">Active</span></td><td></td></tr><tr><td><b>Nupur</b><small>nupur@example.com</small></td><td data-l="Role">Owner</td><td data-l="Status"><span class="st ok">Active</span></td><td></td></tr>
+  ${[['priya','Priya','Active','ok'],['arjun','Arjun','Invited','warn']].map(([k,n,s,c])=>`<tr><td><b>${n}</b><small>${k}@example.com</small></td><td data-l="Role"><select class="in" style="width:auto;padding:7px 10px" aria-label="${n} role" onchange="S.roleOf.${k}=this.value;save();say('Role changed')"><option ${S.roleOf[k]==='Owner'?'selected':''}>Owner</option><option ${S.roleOf[k]==='Team'?'selected':''}>Team</option></select></td><td data-l="Status"><span class="st ${c}">${s}</span></td><td class="r"><button class="btn txt sm" onclick="say('Asks first, then signs them out')">Remove</button></td></tr>`).join('')}</tbody></table></div>
+  <h2 style="margin:30px 0 12px">Roles</h2><div class="card scroll"><table class="tbl"><thead><tr><th>Can</th><th>Owner</th><th>Team</th></tr></thead><tbody>${[['Campaigns, briefs, creators and brands',1,1],['Offers, fees and approving work',1,1],['Send back invoices and record payments',1,1],['Lists used in forms',1,1],['Creator PAN and bank details',1,0],['System health',1,0],['Add admins and change roles',1,0]].map(r=>`<tr><td>${r[0]}</td><td>${r[1]?'Yes':'No'}</td><td>${r[2]?'Yes':'<span style="color:var(--dim)">No</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+
+V.rules=()=>`<div class="head"><h1>Rules and decisions</h1></div><div class="stack">
+ <div class="card pad stack"><h2>How the journey works</h2><ul class="ul"><li>A brief has two steps: Brief, then Creators. Saving the first opens the second.</li><li>Leave between them and the campaign shows Continue, which opens Creators. Back goes to the brief with everything kept.</li><li>One slot per creator needed. An offer holds a slot until it is answered. Declined, withdrawn or expired gives it back.</li><li>Any number can apply. An offer needs a free slot.</li><li>When the last slot is agreed, the brief closes to applications by itself.</li><li>The script link on the brief goes to every creator once they sign. A creator can still have their own.</li><li>The number of creators can go up at any time, and down only to the slots already taken.</li></ul></div>
+ <div class="card pad stack"><h2>Money</h2><ul class="ul"><li>One budget, on the campaign, seen only by BCN. It shows agreed, offered and left.</li><li>Briefs have no budget field. The budget per creator is asked only when slots are opened to apply.</li><li>Going over the campaign budget shows a warning. It does not block the offer.</li></ul></div>
+ <div class="card pad stack"><h2>Please decide</h2><ul class="ul"><li><b>Campaign budget.</b> Keep one optional budget on the campaign, as shown here. Recommended. The other choice is no budget anywhere.</li><li><b>Drop creator.</b> Today a creator who agrees and disappears blocks the campaign for good. Recommended: owners can drop a creator and record what is owed, including zero.</li><li><b>Waiting applicants when a brief fills.</b> Recommended: keep them until you close the brief, in case someone drops out.</li><li><b>Ask the brand first.</b> Keep as an option when adding creators. A profile with the brand holds a slot. Recommended.</li></ul></div></div>`;
+
+const NAV=[['campaigns','Campaigns',['campaigns','campaign','brief','creators','hub']],['findwork','Find work (creator)',['findwork','apply']],['team','Team and roles',['team']],['rules','Rules and decisions',['rules']]];
+function foot(){
+  const b=document.getElementById('bar');
+  if(S.view==='brief')b.innerHTML=`<div class="bar"><div><span id="prob" style="color:var(--mute)"></span><div class="row"><button class="btn txt" onclick="go('campaign')">Cancel</button>${B().exists&&B().step==='done'?`<button class="btn" id="next" onclick="say('Saved');go('hub')">Save changes</button>`:`<button class="btn" id="next" onclick="B().exists=true;if(B().step!=='done')B().step='creators';S.log.unshift('Brief saved');go('creators')">Save and add creators</button>`}</div></div></div>`;
+  else if(S.view==='creators'){const p=creatorsProblem();const t=Object.values(S.picks).reduce((a,x)=>a+tot(x),0);b.innerHTML=`<div class="bar"><div><span style="color:var(--mute)">${p||(t?inr(t)+' in offers':'')}</span><div class="row"><button class="btn txt" onclick="say('Saved. Continue from the campaign.');go('campaign')">Finish later</button><button class="btn sec" onclick="go('brief')">Back to brief</button><button class="btn" ${p?'disabled':''} onclick="finish()">${creatorsLabel()}</button></div></div></div>`}
+  else b.innerHTML='';
+}
+function render(){
+  save();
+  if(!V[S.view])S.view='campaigns';
+  if((S.view==='creators'||S.view==='hub')&&!B().exists)S.view='campaign';
+  document.getElementById('nav').innerHTML=NAV.map(([k,l,on])=>`<button class="nav" ${on.includes(S.view)?'aria-current="page"':''} onclick="go('${k}')">${l}</button>`).join('');
+  document.getElementById('view').innerHTML=V[S.view]();
+  foot();chk();
+}
+render();
+</script>
+</body></html>

@@ -18,7 +18,7 @@ export default function BriefList({ brandId, briefs }: { brandId: string; briefs
         </Button>
       </div>
       <div className={styles.tableScroll}>
-        <DataTable columns={briefColumns(false)} rows={briefs} emptyLabel="No briefs for this brand yet. Start one with New brief." />
+        <DataTable columns={briefColumns(false)} rows={briefs} emptyLabel="No briefs yet." />
       </div>
     </div>
   );

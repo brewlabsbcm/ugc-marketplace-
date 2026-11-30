@@ -45,7 +45,7 @@ export default async function AdminListsPage() {
     : undefined;
 
   return (
-    <AdminShell pageTitle="Settings" pageSub="Your account, the admin team, and the lists forms choose from.">
+    <AdminShell pageTitle="Settings">
       <SettingsTabs active="lists" owner={session.role === 'owner'} />
       <div className={adminStyles.stack}>
         <ListsEditor

@@ -170,7 +170,7 @@ describe('two videos per creator', () => {
     expect(trackerStage(two([video('approved')]), false).label).toBe('1 of 2 videos approved, shooting the rest');
     expect(trackerStage(two([video('approved'), video('approved', undefined, 2)]), false)).toMatchObject({
       key: 'approved',
-      label: 'Videos approved',
+      label: 'All videos approved',
       next: 'complete',
     });
   });
@@ -233,5 +233,8 @@ describe('payFor', () => {
     expect(payFor(j('6000'), 8000)).toBe(6000);
     expect(payFor(j('₹6,000'), null)).toBe(6000);
     expect(payFor(j('6k plus a reel'), 8000)).toBe(8000);
+    const deal = (state: string, fee: number | null) => ({ journey: { commercialRate: null }, tracking: { turnaroundDays: null, products: [], invoiceLink: null, invoiceReceivedAt: null, productReturnedAt: null, note: null, dealVideos: 3, dealFee: fee, dealState: state } });
+    expect(payFor(deal('accepted', 4000), 8000)).toBe(12000);
+    expect(payFor(deal('accepted', null), 8000)).toBeNull();
   });
 });

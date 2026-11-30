@@ -9,7 +9,7 @@ export default async function NewBrandPage() {
   await requireAdmin();
 
   return (
-    <AdminShell pageTitle="Add a brand" pageSub="Create their login and invite them. Start their first brief after." back={{ href: ROUTES.admin.brands, label: 'All brands' }}>
+    <AdminShell pageTitle="Add a brand" back={{ href: ROUTES.admin.brands, label: 'All brands' }}>
       <BrandForm mode="create" />
     </AdminShell>
   );

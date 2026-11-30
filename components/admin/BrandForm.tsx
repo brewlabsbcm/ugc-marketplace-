@@ -76,11 +76,6 @@ export default function BrandForm({
     <div>
       <div className={styles.card}>
         <p className={styles.cardTitle}>{mode === 'create' ? 'Brand details' : 'Details'}</p>
-        {mode === 'create' && (
-          <p className={`${styles.muted} u-mb-4`}>
-            For a brand BCN already works with. New brands can also sign up themselves from the website.
-          </p>
-        )}
 
         <div className={styles.formGrid}>
           <FormField label="Brand name" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} disabled={isPending} />
@@ -102,7 +97,7 @@ export default function BrandForm({
             <input type="checkbox" checked={sendInvite} onChange={(e) => setSendInvite(e.target.checked)} disabled={isPending} />
             <span>
               <strong>Email them an invite now</strong>
-              <span className={styles.muted}> A link to set their own password. Untick to send it later from their page.</span>
+              <span className={styles.muted}> They set their own password.</span>
             </span>
           </label>
         )}
@@ -118,7 +113,7 @@ export default function BrandForm({
                       title: `Add ${name.trim() || 'this brand'}?`,
                       message: sendInvite
                         ? `${contactEmail.trim() || 'Their email'} gets a link to set a password and log in.`
-                        : 'Their login is created without a password. Send the invite from their page when you’re ready.',
+                        : 'You can invite them later from their page.',
                       confirmLabel: 'Add brand',
                     },
                     save
@@ -160,7 +155,7 @@ export default function BrandForm({
                   status === 'active'
                     ? {
                         title: `Turn off ${name}?`,
-                        message: 'Their login stops working straight away. Their briefs stay. You can turn them back on any time.',
+                        message: 'They can’t log in until you turn them back on.',
                         confirmLabel: 'Turn off',
                         danger: true,
                       }

@@ -1,5 +1,6 @@
 import { safeHref } from '@/lib/safeUrl';
 import { formatDate } from '@/lib/utils';
+import { pieceNumbered } from '@/lib/pieces';
 import type { BrandVideos } from '@/lib/videoGroups';
 import styles from './FinalVideos.module.css';
 
@@ -31,7 +32,7 @@ export default function FinalVideos({
               <div className={styles.campaignHead}>
                 <h3 className={styles.campaignName}>{campaign.campaignName}</h3>
                 <span className={styles.count}>
-                  {campaign.count} video{campaign.count === 1 ? '' : 's'}
+                  {campaign.count} approved
                 </span>
               </div>
               <ul className={styles.list}>
@@ -41,7 +42,7 @@ export default function FinalVideos({
                       <span className={styles.main}>
                         <span className={styles.briefName}>
                           {brief.briefTitle}
-                          {video.slot > 1 ? ` · Video ${video.slot}` : ''}
+                          {video.slot > 1 ? ` · ${pieceNumbered(video.slot)}` : ''}
                         </span>
                         <span className={styles.meta}>
                           {[showCreator ? video.creatorName : null, video.approvedAt ? `approved ${formatDate(video.approvedAt)}` : null].filter(Boolean).join(' · ')}
@@ -49,7 +50,7 @@ export default function FinalVideos({
                       </span>
                       {safeHref(video.link) ? (
                         <a href={safeHref(video.link)} target="_blank" rel="noopener noreferrer" className={styles.open}>
-                          Open video
+                          Open
                         </a>
                       ) : (
                         <span className={styles.meta}>{video.link}</span>

@@ -47,8 +47,8 @@ export default function LeadsList({ leads }: { leads: Lead[] }) {
               : `Reopen ${lead.brand_name}?`,
         message:
           status === 'closed'
-            ? 'It moves to Closed. Nothing is sent to them.'
-            : 'Only changes where it sits in this list. Nothing is sent to them.',
+            ? 'It moves to Closed.'
+            : 'Nothing is sent to them.',
         confirmLabel: status === 'contacted' ? 'Mark contacted' : status === 'closed' ? 'Close' : 'Reopen',
       },
       () => {
@@ -87,8 +87,7 @@ export default function LeadsList({ leads }: { leads: Lead[] }) {
 
       {shown.length === 0 ? (
         <div className={styles.queueEmpty}>
-          <p className={styles.name}>{leads.length === 0 ? 'No enquiries yet. Messages from the contact form on /brands land here.' : 'None in this view. Try another tab.'}</p>
-          <p className={styles.muted}>Enquiries from the website&rsquo;s contact form show up here.</p>
+          <p className={styles.name}>{leads.length === 0 ? 'No enquiries yet.' : 'None in this view. Try another tab.'}</p>
         </div>
       ) : (
         <div className={`${styles.card} u-p-0`}>

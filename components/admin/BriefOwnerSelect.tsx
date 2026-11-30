@@ -11,12 +11,12 @@ export default function BriefOwnerSelect({
   briefId,
   brandId,
   owner,
-  admins,
+  staff,
 }: {
   briefId: string;
   brandId: string;
   owner: string | null;
-  admins: readonly string[];
+  staff: { email: string; name: string }[];
 }) {
   const [value, setValue] = useState(owner ?? '');
   const [error, setError] = useState('');
@@ -43,12 +43,12 @@ export default function BriefOwnerSelect({
         value={value}
         onChange={(e) => change(e.target.value)}
         disabled={isPending}
-        aria-label="Owner"
+        aria-label="Run by"
       >
         <option value="">Unassigned</option>
-        {admins.map((email) => (
-          <option key={email} value={email}>
-            {email.split('@')[0].replace(/^\w/, (c) => c.toUpperCase())}
+        {staff.map((m) => (
+          <option key={m.email} value={m.email}>
+            {m.name}
           </option>
         ))}
       </select>

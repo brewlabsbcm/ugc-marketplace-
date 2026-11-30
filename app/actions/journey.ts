@@ -1,6 +1,7 @@
 'use server';
 
-import { isRealDate } from '@/lib/dates';
+import { failed } from '@/lib/health/events';
+import { deadlineProblem, todayIST } from '@/lib/dates';
 import { dealState } from '@/lib/data/dealState';
 import { ADMIN_SESSION_ENDED } from '@/lib/auth/messages';
 import { revalidatePath } from 'next/cache';
@@ -14,7 +15,6 @@ import {
   mouReadyEmail,
   productShippedEmail,
   campaignCompletedEmail,
-  paymentCompletedEmail,
 } from '@/lib/emails/creator';
 import { checkAgreementFile, storeAgreementFile } from '@/lib/agreements';
 import { setAutoDueDate } from '@/lib/data/autoDue';
@@ -106,7 +106,7 @@ export async function sendMou(
     .is('mou_received_at', null)
     .select('creator_id');
 
-  if (error) return { ok: false, message: 'Could not record the MOU as sent.' };
+  if (error) return failed('journey', 'Could not record the agreement as sent.', error);
   if (!updated?.length) return { ok: false, message: 'Their agreement is already signed and accepted.' };
 
   if (trimmedLink) {
@@ -155,7 +155,7 @@ export async function uploadAgreement(formData: FormData): Promise<JourneyAction
     .eq('brief_id', briefId)
     .eq('creator_id', creatorId)
     .is('mou_received_at', null);
-  if (error) return { ok: false, message: 'Could not record the agreement as sent.' };
+  if (error) return failed('journey', 'Could not record the agreement as sent.', error);
 
   await notifyCreator(admin, briefId, creatorId, mouReadyEmail);
   revalidateBrief(brandId, briefId);
@@ -223,7 +223,7 @@ export async function requestNewSignedAgreement(
     .eq('brief_id', briefId)
     .eq('creator_id', creatorId)
     .is('mou_received_at', null);
-  if (error) return { ok: false, message: 'Could not send that back.' };
+  if (error) return failed('journey', 'Could not send that back.', error);
 
   // No email: the note shows on the creator's dashboard (DECISIONS.md 2026-11-12).
   revalidateBrief(brandId, briefId);
@@ -237,17 +237,21 @@ export async function receiveMou(briefId: string, creatorId: string, brandId: st
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
 
   const admin = createAdminClient();
-  const { error } = await admin
+  const { data: received, error } = await admin
     .from('brief_creators')
     .update({ mou_received_at: new Date().toISOString() })
     .eq('brief_id', briefId)
-    .eq('creator_id', creatorId);
+    .eq('creator_id', creatorId)
+    .eq('decision', 'accepted')
+    .is('mou_received_at', null)
+    .select('creator_id');
 
-  if (error) return { ok: false, message: 'Could not record the MOU as received.' };
+  if (error) return failed('journey', 'Could not record the agreement as signed.', error);
+  if (!received?.length) return { ok: false, message: 'They haven’t agreed to this brief yet, or their agreement is already signed.' };
   await finalizeIfNeeded(admin, briefId, creatorId);
   revalidateBrief(brandId, briefId);
   await logStep(createAdminClient(), briefId, creatorId, session.email, (n) => `Marked ${n}'s agreement as signed`);
-  return { ok: true, message: 'MOU marked as received.' };
+  return { ok: true, message: 'Agreement recorded as signed.' };
 }
 
 export async function updateShipping(
@@ -274,7 +278,7 @@ export async function updateShipping(
     .eq('brief_id', briefId)
     .eq('creator_id', creatorId);
 
-  if (error) return { ok: false, message: 'Could not update shipping.' };
+  if (error) return failed('journey', 'Could not update shipping.', error);
 
   if (status === 'shipped') {
     await notifyCreator(admin, briefId, creatorId, productShippedEmail);
@@ -309,7 +313,7 @@ export async function markCreatorCompleted(
   // "Done" tells the creator the work is finished: every video they owe has to be approved first.
   const state = await dealState(briefId, creatorId);
   if (state.agreed && !state.approvedAll) {
-    return { ok: false, message: `Not yet: ${state.approved} of ${state.owed} of their videos are approved.` };
+    return { ok: false, message: `${state.approved} of ${state.owed} of their deliverables are approved so far.` };
   }
 
   const admin = createAdminClient();
@@ -319,7 +323,7 @@ export async function markCreatorCompleted(
     .eq('brief_id', briefId)
     .eq('creator_id', creatorId);
 
-  if (error) return { ok: false, message: 'Could not mark this creator complete.' };
+  if (error) return failed('journey', 'Could not mark this creator complete.', error);
 
   await notifyCreator(admin, briefId, creatorId, campaignCompletedEmail);
 
@@ -346,49 +350,13 @@ export async function undoCreatorCompleted(
     .eq('creator_id', creatorId)
     .is('payment_completed_at', null)
     .select('creator_id');
-  if (error) return { ok: false, message: 'Could not undo that.' };
+  if (error) return failed('journey', 'Could not undo that.', error);
   if (!data?.length) return { ok: false, message: 'They have already been paid, so this can no longer be undone.' };
 
   revalidateBrief(brandId, briefId);
   revalidatePath(ROUTES.creator.briefs);
   await logStep(admin, briefId, creatorId, session.email, (n) => `Undid marking ${n} as completed`);
   return { ok: true, message: 'Undone. They are no longer marked completed.' };
-}
-
-/**
- * The real final step, admin recording that a creator has actually been
- * paid outside the platform. A tracker only: no amount, no method, nothing
- * that resembles the payout-details feature removed in migration 0018.
- */
-export async function markPaymentComplete(
-  briefId: string,
-  creatorId: string,
-  brandId: string
-): Promise<JourneyActionResult> {
-  const session = await getAdminSession();
-  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
-
-  // A payment is recorded on the creator's invoice (with its UTR): campaign, Payments.
-  // This old button only repeats that, so without a paid invoice it would say "paid" with nothing behind it.
-  const state = await dealState(briefId, creatorId);
-  if (!state.paid) {
-    return { ok: false, message: 'Payments are recorded on the creator’s invoice, with the UTR. Open the campaign, go to Payments, check the invoice and mark it paid.' };
-  }
-
-  const admin = createAdminClient();
-  const { error } = await admin
-    .from('brief_creators')
-    .update({ payment_completed_at: new Date().toISOString() })
-    .eq('brief_id', briefId)
-    .eq('creator_id', creatorId);
-
-  if (error) return { ok: false, message: 'Could not mark payment as complete.' };
-
-  await notifyCreator(admin, briefId, creatorId, paymentCompletedEmail);
-
-  revalidateBrief(brandId, briefId);
-  await logStep(createAdminClient(), briefId, creatorId, session.email, (n) => `Marked ${n} as paid`);
-  return { ok: true, message: 'Payment marked complete.' };
 }
 
 /** When this creator's video is due (migration 0042). Defaults from the
@@ -402,21 +370,27 @@ export async function setVideoDueDate(
 ): Promise<JourneyActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
-  if (dueDate && !isRealDate(dueDate)) return { ok: false, message: 'Pick a real date.' };
-
   const admin = createAdminClient();
+  const [{ data: link }, { data: brief }] = await Promise.all([
+    admin.from('brief_creators').select('video_due_date').eq('brief_id', briefId).eq('creator_id', creatorId).maybeSingle(),
+    admin.from('briefs').select('campaign_id').eq('id', briefId).maybeSingle(),
+  ]);
+  if (!link || !brief) return { ok: false, message: 'This creator is no longer on the brief.' };
+  const { data: campaign } = await admin.from('campaigns').select('due_on').eq('id', brief.campaign_id).maybeSingle();
+  const late = deadlineProblem(dueDate, 'The due date', link.video_due_date) ?? (campaign?.due_on && campaign.due_on >= todayIST() && dueDate > campaign.due_on ? `The campaign is due on ${formatDate(campaign.due_on)}, so a creator can’t be due later.` : null);
+  if (late) return { ok: false, message: late };
   const { error } = await admin
     .from('brief_creators')
     .update({ video_due_date: dueDate || null })
     .eq('brief_id', briefId)
     .eq('creator_id', creatorId);
   if (isMissingSchema(error)) return { ok: false, message: NEEDS_0042 };
-  if (error) return { ok: false, message: 'Could not set the due date.' };
+  if (error) return error.code === '23514' ? { ok: false, message: error.message } : failed('journey', 'Could not set the due date.', error);
 
   await logStep(admin, briefId, creatorId, session.email, (n) =>
     dueDate ? `Set ${n}'s video due date to ${dueDate}` : `Cleared ${n}'s video due date`
   );
   revalidateBrief(brandId, briefId);
   revalidatePath(ROUTES.creator.briefs);
-  return { ok: true, message: 'Due date set.' };
+  return { ok: true, message: dueDate ? 'Due date set.' : 'Due date cleared.' };
 }

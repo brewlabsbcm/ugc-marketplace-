@@ -2,7 +2,6 @@ import { notFound } from 'next/navigation';
 import AdminShell from '@/components/admin/AdminShell';
 import BriefSummary from '@/components/admin/BriefSummary';
 import BriefForm from '@/components/admin/BriefForm';
-import BriefActions from '@/components/admin/BriefActions';
 import BriefTabs, { type BriefTab } from '@/components/admin/BriefTabs';
 import BriefThread from '@/components/admin/BriefThread';
 import BriefTimeline from '@/components/admin/BriefTimeline';
@@ -10,13 +9,13 @@ import CampaignSheet from '@/components/admin/CampaignSheet';
 import CreatorThreads from '@/components/admin/CreatorThreads';
 import { getBriefCreatorThreads } from '@/lib/data/creatorMessages';
 import { requireAdmin } from '@/lib/admin/guard';
-import { getCreatorQueue } from '@/lib/data/admin';
 import { getCategories } from '@/lib/data/options';
-import { getBrief, getApplicationsForBrief } from '@/lib/data/brief';
+import { getBrief } from '@/lib/data/brief';
 import { getBriefMessages, getBriefTimeline, getReferenceFiles } from '@/lib/data/operations';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { ADMIN_EMAILS } from '@/lib/admin/credentials';
+import { getStaffList } from '@/lib/data/staff';
 import { trackerStage } from '@/lib/tracker';
+import { ROUTES } from '@/lib/routes';
 import styles from '@/components/admin/admin.module.css';
 import { Fragment, type ReactNode } from 'react';
 
@@ -36,11 +35,9 @@ export default async function EditBriefPage({
   const session = await requireAdmin();
   const isOwner = session.role === 'owner';
 
-  const [found, rows, categories, applications, messages, timeline, referenceFiles, creatorThreads] = await Promise.all([
+  const [found, categories, messages, timeline, referenceFiles, creatorThreads] = await Promise.all([
     getBrief(params.briefId, { includeInvoice: isOwner }),
-    getCreatorQueue({ status: 'approved' }),
     getCategories(),
-    getApplicationsForBrief(params.briefId),
     getBriefMessages(createAdminClient(), params.briefId),
     getBriefTimeline(params.briefId),
     getReferenceFiles([params.briefId]),
@@ -52,13 +49,16 @@ export default async function EditBriefPage({
   if (found.brief.review_status === 'draft' && !found.brief.returned_at) notFound();
 
   const { brief, brand, shortlist } = found;
+  const [{ data: campaign }, { staff }] = await Promise.all([
+    createAdminClient().from('campaigns').select('id, name, due_on').eq('id', brief.campaign_id).maybeSingle(),
+    getStaffList(),
+  ]);
   const creatorMessageCount = Object.values(creatorThreads.byCreator).reduce((n, list) => n + list.length, 0);
   const unreadFromCreators = Object.values(creatorThreads.byCreator)
     .flat()
     .filter((m) => m.author === 'creator' && !m.readAt).length;
   const productNeeded = brief.product_needed === true;
-  const approvedCreators = rows;
-  const needsUs = shortlist.filter((s) => trackerStage(s, productNeeded).who === 'bcn').length;
+  const needsUs = shortlist.filter((s) => s.decision !== 'pending' && trackerStage(s, productNeeded).who === 'bcn').length;
   const isRequest = brief.origin === 'brand' && brief.review_status === 'pending';
   const isReturned = brief.review_status === 'draft' && Boolean(brief.returned_at);
   const isDeclined = brief.origin === 'brand' && brief.review_status === 'declined';
@@ -66,11 +66,8 @@ export default async function EditBriefPage({
   // the brief and its activity.
   const beforeCampaign = isRequest || isReturned || isDeclined;
 
-  // Adding creators is part of the Creators tab. Older links said
-  // ?tab=actions or ?tab=add; ?tab=add still opens the add tools.
-  const openAdd = searchParams.tab === 'add';
-  const asked =
-    searchParams.tab === 'actions' || openAdd ? 'creators' : TABS.find((t) => t === searchParams.tab);
+  // Choosing creators happens on the campaign page. Older links said ?tab=actions or ?tab=add: both open the Creators tab.
+  const asked = searchParams.tab === 'actions' || searchParams.tab === 'add' ? 'creators' : TABS.find((t) => t === searchParams.tab);
   const tab: BriefTab = beforeCampaign
     ? asked === 'timeline' || asked === 'messages'
       ? asked
@@ -81,7 +78,7 @@ export default async function EditBriefPage({
     {
       key: 'creators',
       label: `Creators (${shortlist.length})`,
-      badge: needsUs + applications.length,
+      badge: needsUs,
       content: (
         <CampaignSheet
           key="creators"
@@ -91,25 +88,10 @@ export default async function EditBriefPage({
           brandName={brand.name}
           productNeeded={productNeeded}
           productReturn={brief.product_return === true}
-          briefVideos={brief.videos_needed}
           briefPay={found.creatorPay}
           shortlist={shortlist}
           canSeePayments={isOwner}
-          applicants={applications.length}
-          openAdd={openAdd}
-          addPanel={
-            <BriefActions
-              key="add"
-              briefId={brief.id}
-              brandId={brand.id}
-              shortlist={shortlist}
-              approvedCreators={approvedCreators}
-              categories={categories}
-              applications={applications}
-              creatorsNeeded={brief.creators_needed}
-              openForApplications={brief.open_for_applications}
-            />
-          }
+          campaignHref={`${ROUTES.admin.campaigns}/${brief.campaign_id}`}
         />
       ),
     },
@@ -158,9 +140,10 @@ export default async function EditBriefPage({
               deadline: brief.deadline,
               requiredPlatform: brief.required_platform,
               targetCategoryIds: found.targetCategoryIds,
-              creatorPay: found.creatorPay,
               videosNeeded: brief.videos_needed,
+              staticsNeeded: brief.statics_needed ?? null,
             }}
+            campaignDue={campaign?.due_on ?? null}
             categories={categories}
             origin={brief.origin}
             reviewStatus={brief.review_status}
@@ -171,8 +154,7 @@ export default async function EditBriefPage({
             brandAsk={{
               creatorsNeeded: brief.creators_needed,
               videosNeeded: brief.videos_needed,
-              maxBudget: brief.max_budget,
-              estimatedPay: brief.estimated_pay,
+              staticsNeeded: brief.statics_needed ?? null,
               contentFormat: brief.content_format,
               productNeeded: brief.product_needed,
               productDetails: brief.product_details,
@@ -188,23 +170,12 @@ export default async function EditBriefPage({
   ];
 
   return (
-    <AdminShell pageTitle={brief.title} pageSub={brand.name}>
-      {beforeCampaign ? (
-        <div className={styles.card}>
-          <p className={styles.cardTitle} style={{ marginBottom: '0.4rem' }}>
-            {isRequest ? `New request from ${brand.name}` : isReturned ? `With ${brand.name} for changes` : 'Declined request'}
-          </p>
-          <p className={styles.muted}>
-            {isRequest
-              ? 'Read what they asked for below. Accept it to move it to Briefs, Active and start adding creators. If anything is unclear, send it back to the brand with your questions.'
-              : isReturned
-                ? 'You sent this back with questions. It returns to Briefs, Requests when the brand updates it and sends it again. Their replies show in the messages below.'
-                : 'You declined this request and the brand was told. It stays here for the record.'}
-          </p>
-        </div>
-      ) : (
-        <BriefSummary brief={brief} shortlist={shortlist} admins={ADMIN_EMAILS} briefPay={found.creatorPay} />
-      )}
+    <AdminShell
+      pageTitle={brief.title}
+      pageSub={campaign && campaign.name !== brief.title ? `${brand.name} · ${campaign.name}` : brand.name}
+      back={beforeCampaign || !campaign ? { href: ROUTES.admin.briefRequests, label: 'Requests' } : { href: `${ROUTES.admin.campaigns}/${campaign.id}?tab=briefs`, label: campaign.name }}
+    >
+      {!beforeCampaign && <BriefSummary brief={brief} shortlist={shortlist} staff={staff.filter((m) => m.status === 'active')} briefPay={found.creatorPay} />}
       <BriefTabs
         initialTab={tab}
         tabs={beforeCampaign ? allTabs.filter((t) => t.key !== 'creators') : allTabs}

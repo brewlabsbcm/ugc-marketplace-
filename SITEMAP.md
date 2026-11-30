@@ -66,8 +66,9 @@ Every route in the app, as it is on 16 November 2026. Route constants live in [`
     ├── /brands/[id]/briefs/[briefId]   A brief: ?tab=creators|activity|messages|brief
     ├── /briefs, /briefs/requests, /briefs/new   Older lists, kept for old links
     ├── /leads                   Enquiries from /brands
-    ├── /finance                 Older payments view
-    ├── /settings                Account and team (team: owners)
+    ├── /finance                 Redirects to /payments
+    ├── /settings                Account
+    ├── /settings/team           Team and roles (owners)
     ├── /settings/lists          Categories, styles, languages, equipment
     └── /settings/health         System health (owners)
 ```

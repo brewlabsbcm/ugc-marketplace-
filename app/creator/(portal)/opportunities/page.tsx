@@ -1,22 +1,20 @@
 import CreatorShell from '@/components/creator/CreatorShell';
 import OpportunitiesList from '@/components/creator/OpportunitiesList';
 import { requireCreator } from '@/lib/auth/current';
+import { countWaitingOffers } from '@/lib/data/creatorMoney';
 import { getOpportunities } from '@/lib/data/opportunities';
 
 export const metadata = { title: 'Find work · blackcoffee network' };
 
 export default async function CreatorOpportunitiesPage({ searchParams: searchParamsPromise }: { searchParams: Promise<{ tab?: string }> }) {
   const searchParams = await searchParamsPromise;
-  await requireCreator();
+  const creator = await requireCreator();
 
-  const opportunities = await getOpportunities();
+  const [opportunities, waitingOffers] = await Promise.all([getOpportunities(), countWaitingOffers(creator.id)]);
 
   return (
-    <CreatorShell
-      pageTitle="Find work"
-      pageSub="Open briefs from brands. Apply to the ones that fit you, then follow them under Applied. If the brand picks you, the brief moves to My work."
-    >
-      <OpportunitiesList opportunities={opportunities} tab={searchParams.tab === 'applied' ? 'applied' : 'open'} />
+    <CreatorShell pageTitle="Find work">
+      <OpportunitiesList opportunities={opportunities} tab={searchParams.tab === 'applied' ? 'applied' : 'open'} waitingOffers={waitingOffers} />
     </CreatorShell>
   );
 }

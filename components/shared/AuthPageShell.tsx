@@ -17,7 +17,7 @@ const PITCH: Record<AuthAudience, { eyebrow: string; heading: string; points: st
     heading: 'Every campaign, in one place.',
     points: [
       'Creators: briefs, scripts, videos and payments.',
-      'Brands: requests, sign-offs and every creator on your campaigns.',
+      'Brands: campaigns, creators and videos.',
       'One login. We take you to the right place.',
     ],
   },

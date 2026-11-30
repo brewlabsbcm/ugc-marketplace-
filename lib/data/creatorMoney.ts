@@ -3,6 +3,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
 import { effectiveState, toInvoiceDocument, type InvoiceDocumentData } from '@/lib/data/campaigns';
 import { decryptPayoutValue, readablePayout } from '@/lib/payoutCrypto';
+import { invoiceLines } from '@/lib/invoiceLines';
+import { paidWork, workTotal, type PaidWork } from '@/lib/pieces';
 import type { DealOffer, Invoice, OfferState, Payment } from '@/lib/types';
 import { readyToInvoiceEmail } from '@/lib/emails/creator';
 import { queueEmail } from '@/lib/email';
@@ -26,12 +28,19 @@ export interface MyOffer {
   deadline: string | null;
   product: string | null;
   state: OfferState;
-  videos: number;
-  feePerVideo: number;
+  work: PaidWork;
   expiresAt: string | null;
   final: boolean;
   negotiable: boolean;
   history: DealOffer[];
+}
+
+/** How many offers are waiting on this creator's answer (the menu badge). One cheap query. */
+export async function countWaitingOffers(creatorId: string): Promise<number> {
+  const { data, error } = await createAdminClient().from('brief_creator_tracking').select('offer_state, offer_expires_at').eq('creator_id', creatorId).eq('offer_state', 'offered');
+  if (error) return 0;
+  const now = Date.now();
+  return (data ?? []).filter((d) => !d.offer_expires_at || Date.parse(d.offer_expires_at) > now).length;
 }
 
 export async function getMyOffers(creatorId: string): Promise<{ offers: MyOffer[]; missing: boolean }> {
@@ -66,8 +75,7 @@ export async function getMyOffers(creatorId: string): Promise<{ offers: MyOffer[
           deadline: b.deadline,
           product: b.product_details,
           state: effectiveState(d),
-          videos: d.videos ?? 1,
-          feePerVideo: d.rate_per_video ?? 0,
+          work: paidWork(d),
           expiresAt: d.offer_expires_at,
           final: d.offer_final,
           negotiable: (pricing ?? []).find((p) => p.brief_id === b.id)?.negotiable ?? true,
@@ -82,7 +90,7 @@ export interface MyCampaignMoney {
   campaignId: string;
   campaignName: string;
   brandName: string;
-  lines: { briefId: string; title: string; format: string | null; videos: number; feePerVideo: number; approved: number }[];
+  lines: { briefId: string; title: string; work: PaidWork; pieces: number; approved: number }[];
   total: number;
   agreementSigned: boolean;
   agreementSent: boolean;
@@ -106,7 +114,7 @@ export interface MyDetailsCheck {
 /** Every campaign the creator has agreed work on, with its invoice and what's still missing. */
 export async function getMyCampaignMoney(creator: { id: string; full_name: string; email: string | null; phone: string | null }): Promise<{ campaigns: MyCampaignMoney[]; details: MyDetailsCheck; nextNumber: string; missing: boolean }> {
   const admin = createAdminClient();
-  const { data: deals, error } = await admin.from('brief_creator_tracking').select('brief_id, videos, rate_per_video').eq('creator_id', creator.id).eq('offer_state', 'accepted');
+  const { data: deals, error } = await admin.from('brief_creator_tracking').select('*').eq('creator_id', creator.id).eq('offer_state', 'accepted');
   const noDetails = { legalName: false, pan: false, address: false, bank: false };
   if (error) return { campaigns: [], details: noDetails, nextNumber: '', missing: isMissingSchema(error) };
 
@@ -161,9 +169,11 @@ export async function getMyCampaignMoney(creator: { id: string; full_name: strin
       .filter((b) => b.campaign_id === cid)
       .map((b) => {
         const d = deals.find((x) => x.brief_id === b.id)!;
-        return { briefId: b.id, title: b.title, format: b.content_format?.[0] ?? null, videos: d.videos ?? 1, feePerVideo: d.rate_per_video ?? 0, approved: (approved ?? []).filter((a) => a.brief_id === b.id).length };
+        const work = paidWork(d);
+        return { briefId: b.id, title: b.title, work, pieces: work.videos + work.statics, approved: (approved ?? []).filter((a) => a.brief_id === b.id).length };
       });
-    const total = lines.reduce((s, l) => s + l.videos * l.feePerVideo, 0);
+    const total = lines.reduce((s, l) => s + workTotal(l.work), 0);
+    const billed = (briefs ?? []).filter((b) => b.campaign_id === cid).flatMap((b) => invoiceLines(deals.find((x) => x.brief_id === b.id)!, b));
     const invoices = (allInvoices ?? []).filter((i) => i.campaign_id === cid);
     const live = invoices.find((i) => i.status !== 'returned') ?? null;
     const latest = live ?? invoices[0] ?? null;
@@ -175,7 +185,7 @@ export async function getMyCampaignMoney(creator: { id: string; full_name: strin
       creator_id: creator.id,
       number: nextNumber,
       issued_on: new Date().toISOString().slice(0, 10),
-      lines: lines.map((l) => ({ brief_id: l.briefId, title: l.title, format: l.format, videos: l.videos, fee_per_video: l.feePerVideo, amount: l.videos * l.feePerVideo })),
+      lines: billed,
       subtotal: total,
       gst_rate: gstRate,
       gst_amount: gst,
@@ -202,7 +212,7 @@ export async function getMyCampaignMoney(creator: { id: string; full_name: strin
       invoice: latest,
       payment: latest ? ((payments ?? []).find((p) => p.invoice_id === latest.id) ?? null) : null,
       canInvoice: readyIds.has(cid),
-      draft: live ? null : { invoice: draftInvoice, campaignName: c?.name ?? 'Campaign', lines: draftInvoice.lines as never, seller },
+      draft: live ? null : { invoice: draftInvoice, campaignName: c?.name ?? 'Campaign', lines: billed, seller },
       sent: latest && !latest.legacy_file ? toInvoiceDocument(latest, c?.name ?? 'Campaign', (v) => (v ? String(decryptPayoutValue(v)) : null)) : null,
     };
   });
@@ -241,13 +251,14 @@ export async function notifyIfReadyToInvoice(briefId: string, creatorId: string)
     if (existing?.length) return;
     const ids = (campaignBriefs ?? []).map((b) => b.id);
     const [{ data: deals }, { data: approved }] = await Promise.all([
-      admin.from('brief_creator_tracking').select('brief_id, videos, rate_per_video').eq('creator_id', creatorId).eq('offer_state', 'accepted').in('brief_id', ids),
+      admin.from('brief_creator_tracking').select('*').eq('creator_id', creatorId).eq('offer_state', 'accepted').in('brief_id', ids),
       admin.from('deliverables').select('brief_id').eq('creator_id', creatorId).in('brief_id', ids).eq('type', 'video').eq('status', 'approved'),
     ]);
     if (!deals?.length) return;
-    const allApproved = deals.every((d) => (approved ?? []).filter((a) => a.brief_id === d.brief_id).length >= (d.videos ?? 1));
+    const pieces = (d: (typeof deals)[number]) => paidWork(d).videos + paidWork(d).statics;
+    const allApproved = deals.every((d) => (approved ?? []).filter((a) => a.brief_id === d.brief_id).length >= pieces(d));
     if (!allApproved) return;
-    const total = deals.reduce((s, d) => s + (d.videos ?? 1) * (d.rate_per_video ?? 0), 0);
+    const total = deals.reduce((s, d) => s + workTotal(paidWork(d)), 0);
     const [{ data: campaign }, { data: canInvoice }, contact] = await Promise.all([
       admin.from('campaigns').select('name').eq('id', campaignId).maybeSingle(),
       admin.rpc('creator_can_invoice', { p_campaign: campaignId, p_creator: creatorId }),

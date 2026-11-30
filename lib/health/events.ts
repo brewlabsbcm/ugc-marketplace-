@@ -43,3 +43,19 @@ export async function recordSystemEvent(
     // Health log unavailable (e.g. before migration 0047): nothing else to do.
   }
 }
+
+/**
+ * The database said no behind a "Could not ..." answer. The person gets the
+ * plain sentence; the real error goes to the health log, so a screen that
+ * keeps failing shows up in Settings, Health instead of only in one person's
+ * toast. Use it wherever an action turns a database error into a message.
+ */
+export async function failed(
+  source: string,
+  message: string,
+  error: { message?: string; code?: string } | null | undefined,
+  details: Record<string, unknown> = {}
+): Promise<{ ok: false; message: string }> {
+  await recordSystemEvent('warning', `action:${source}`, message, { ...details, error: error?.message ?? null, code: error?.code ?? null });
+  return { ok: false, message };
+}

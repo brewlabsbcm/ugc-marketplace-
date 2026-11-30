@@ -16,7 +16,7 @@ export default async function AdminCreatorsPage({ searchParams }: { searchParams
   const applications = rows.filter((c) => c.status === 'applied' || c.status === 'in_review').length;
 
   return (
-    <AdminShell pageTitle="Creators" pageSub="Review new applicants, or browse everyone on the roster.">
+    <AdminShell pageTitle="Creators">
       <CreatorsTabs active={tab} applications={applications} />
       {tab === 'applications' ? <CreatorQueue rows={rows} /> : <AllCreators rows={rows} categories={categories} />}
     </AdminShell>

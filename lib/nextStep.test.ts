@@ -80,7 +80,7 @@ describe('creatorNextStep', () => {
 
   it('asks for the video once the script is shared', () => {
     const step = creatorNextStep({ journey: signed, deliverables: dv(deliverable('approved'), null) });
-    expect(step).toMatchObject({ title: 'Shoot and submit your video', needsYou: true });
+    expect(step).toMatchObject({ title: 'Make and send your video', needsYou: true });
     expect(step.detail).toMatch(/once it reaches you/);
   });
 

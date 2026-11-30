@@ -257,6 +257,7 @@ export interface Database {
           required_platform: SocialPlatform[] | null;
           creators_needed: number | null;
           videos_needed: number | null;
+          statics_needed: number | null;
           max_budget: number | null;
           owner_email: string | null;
           returned_at: string | null;
@@ -287,6 +288,7 @@ export interface Database {
           required_platform?: SocialPlatform[] | null;
           creators_needed?: number | null;
           videos_needed?: number | null;
+          statics_needed?: number | null;
           max_budget?: number | null;
           owner_email?: string | null;
           returned_at?: string | null;
@@ -318,6 +320,7 @@ export interface Database {
           required_platform?: SocialPlatform[] | null;
           creators_needed?: number | null;
           videos_needed?: number | null;
+          statics_needed?: number | null;
           max_budget?: number | null;
           owner_email?: string | null;
           returned_at?: string | null;
@@ -515,6 +518,8 @@ export interface Database {
           brief_id: string;
           creator_id: string;
           rate_per_video: number | null;
+          rate_per_static: number | null;
+          statics: number;
           videos: number | null;
           turnaround_days: number | null;
           products: Json;
@@ -534,6 +539,8 @@ export interface Database {
           brief_id: string;
           creator_id: string;
           rate_per_video?: number | null;
+          rate_per_static?: number | null;
+          statics?: number;
           videos?: number | null;
           turnaround_days?: number | null;
           products?: Json;
@@ -543,7 +550,8 @@ export interface Database {
           note?: string | null;
           updated_at?: string;
           updated_by?: string | null;
-          offer_state?: OfferState;
+          /** Always written: nothing is an agreed deal by default (migration 0062). */
+          offer_state: OfferState;
           offer_final?: boolean;
           offer_sent_at?: string | null;
           offer_expires_at?: string | null;
@@ -551,6 +559,8 @@ export interface Database {
         };
         Update: {
           rate_per_video?: number | null;
+          rate_per_static?: number | null;
+          statics?: number;
           videos?: number | null;
           turnaround_days?: number | null;
           products?: Json;
@@ -1200,6 +1210,8 @@ export interface Database {
           from_party: OfferParty;
           videos: number;
           fee_per_video: number;
+          statics: number;
+          fee_per_static: number;
           reason: string | null;
           is_final: boolean;
           outcome: OfferOutcome | null;
@@ -1214,6 +1226,8 @@ export interface Database {
           from_party: OfferParty;
           videos: number;
           fee_per_video: number;
+          statics?: number;
+          fee_per_static?: number;
           reason?: string | null;
           is_final?: boolean;
           outcome?: OfferOutcome | null;

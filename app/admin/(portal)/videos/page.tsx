@@ -19,7 +19,7 @@ export default async function AdminVideosPage({ searchParams }: { searchParams: 
   const groups = await getFinalVideos({ brandId, q: q || undefined });
 
   return (
-    <AdminShell pageTitle="Videos" pageSub="Every approved video, by brand, campaign and brief." back={{ href: ROUTES.admin.campaigns, label: 'Campaigns' }}>
+    <AdminShell pageTitle="Approved work" back={{ href: ROUTES.admin.campaigns, label: 'Campaigns' }}>
       <form className={styles.filters} method="get">
         <select name="brand" defaultValue={brandId ?? ''} aria-label="Brand" className={styles.input}>
           <option value="">All brands</option>

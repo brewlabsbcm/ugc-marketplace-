@@ -1,6 +1,7 @@
 import 'server-only';
 import type { createAdminClient } from '@/lib/supabase/admin';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
+import { todayIST } from '@/lib/dates';
 import { addDays, DEFAULT_TURNAROUND_DAYS, profileTurnaroundDays } from '@/lib/tracker';
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -44,7 +45,11 @@ export async function setAutoDueDate(
     if (!data || data.video_due_date) return null;
   }
   const days = await turnaroundDays(admin, briefId, creatorId);
-  const date = addDays(new Date(), days);
+  // Never later than the campaign itself, while that date is still ahead.
+  const { data: brief } = await admin.from('briefs').select('campaign_id').eq('id', briefId).maybeSingle();
+  const { data: campaign } = brief?.campaign_id ? await admin.from('campaigns').select('due_on').eq('id', brief.campaign_id).maybeSingle() : { data: null };
+  const own = addDays(new Date(), days);
+  const date = campaign?.due_on && campaign.due_on >= todayIST() && campaign.due_on < own ? campaign.due_on : own;
   const { error } = await admin
     .from('brief_creators')
     .update({ video_due_date: date })

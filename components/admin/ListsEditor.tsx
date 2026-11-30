@@ -158,7 +158,7 @@ export default function ListsEditor({
                 )}
               </li>
             ))}
-            {items.length === 0 && <li className={styles.empty}>Nothing on this list yet. Add the first one below.</li>}
+            {items.length === 0 && <li className={styles.empty}>This list is empty.</li>}
           </ul>
 
           <form className={styles.addForm} onSubmit={add}>

@@ -44,7 +44,7 @@ export default async function CreatorEarningsPage() {
   return (
     <CreatorShell
       pageTitle="Earnings"
-      pageSub="What each campaign pays, and where every payment is. BCN pays within 15 days of your invoice."
+      pageSub="BCN pays within 15 days of your invoice."
       actions={
         <Button href={ROUTES.creator.invoices} size="small" variant="secondary">
           Invoices
@@ -62,7 +62,7 @@ export default async function CreatorEarningsPage() {
 
       {briefs.length === 0 ? (
         <div className={styles.empty}>
-          <p>No earnings yet. When a brand picks you for a campaign, it shows here with what it pays.</p>
+          <p>No earnings yet.</p>
           <Link href={ROUTES.creator.opportunities}>Find work</Link>
         </div>
       ) : (
@@ -87,7 +87,7 @@ export default async function CreatorEarningsPage() {
                       : stage === 'invoice_needed'
                         ? `Done ${formatDate(b.journey.completedAt!)}`
                         : b.journey.videoDueDate
-                          ? `Video due ${formatDate(b.journey.videoDueDate)}`
+                          ? `Due ${formatDate(b.journey.videoDueDate)}`
                           : '';
                 return (
                   <tr key={b.briefId}>

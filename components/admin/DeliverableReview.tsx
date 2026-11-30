@@ -105,7 +105,7 @@ export default function DeliverableReview({
           deliverable.content
         )}
       </p>
-      {suggestedFeedback && <p className={styles.journeyFeedback}>The brand asked for changes. Their note is filled in below; edit it before sending.</p>}
+      {suggestedFeedback && <p className={styles.journeyFeedback}>The brand asked for changes.</p>}
 
       {comments.length > 0 && (
         <div className={styles.expandBody} style={{ marginBottom: 'var(--space-3)' }}>
@@ -162,7 +162,7 @@ export default function DeliverableReview({
               confirm(
                 {
                   title: 'Approve this video?',
-                  message: 'It’s approved straight away and the creator is emailed. It counts toward their invoice. The brand has already seen it and can still comment.',
+                  message: 'The creator is emailed.',
                   confirmLabel: 'Approve',
                 },
                 () => review('approved')

@@ -3,8 +3,9 @@ import { linkedCopy } from '@/lib/agreementLinks';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getVideoDueDates, isMissingSchema } from '@/lib/data/schemaGuard';
-import { getCreatorPayByBrief } from '@/lib/data/pricing';
+import { getAgreedPayByBrief, getCreatorPayByBrief } from '@/lib/data/pricing';
 import { parseWholeNumber } from '@/lib/schemas/brief';
+import { dealWork } from '@/lib/pieces';
 import type { CreatorDeliverables } from '@/lib/data/brief';
 import { groupDeliverables, type CreatorJourney } from '@/lib/journeyStage';
 import type { Deliverable, BriefDecision } from '@/lib/types';
@@ -112,7 +113,7 @@ export async function getMyBriefs(): Promise<MyBriefView[]> {
   const brandIds = Array.from(new Set(briefs.map((b) => b.brand_id)));
   const admin = createAdminClient();
 
-  const [{ data: brands, error: brandsError }, { data: deliverableRows, error: deliverablesError }, dueDates, payByBrief, invoices] =
+  const [{ data: brands, error: brandsError }, { data: deliverableRows, error: deliverablesError }, dueDates, payByBrief, agreedPay, invoices] =
     await Promise.all([
       admin.from('brands').select('id, name').in('id', brandIds),
       supabase.from('deliverables').select('*').in('brief_id', briefIds),
@@ -120,11 +121,13 @@ export async function getMyBriefs(): Promise<MyBriefView[]> {
       // Service role: a creator can only read pricing on briefs open in Find
       // work, and these are briefs they're already accepted on (RLS above).
       getCreatorPayByBrief(admin, briefIds),
+      // What they agreed (videos x fee): the pay they are shown, never the brief's starting fee.
+      getAgreedPayByBrief(admin, progress[0].creator_id, briefIds),
       // Service role, scoped to this creator's own rows: the tracker has no
       // creator policy (migration 0048).
       admin
         .from('brief_creator_tracking')
-        .select('brief_id, invoice_link, invoice_received_at')
+        .select('*')
         .eq('creator_id', progress[0].creator_id)
         .in('brief_id', briefIds),
     ]);
@@ -164,7 +167,8 @@ export async function getMyBriefs(): Promise<MyBriefView[]> {
 
   return briefs.map((b) => {
     const link = linkByBrief.get(b.id);
-    const deliverables = groupDeliverables(rowsByBrief.get(b.id) ?? [], b.videos_needed);
+    const deal = invoiceByBrief.get(b.id);
+    const deliverables = groupDeliverables(rowsByBrief.get(b.id) ?? [], dealWork(deal?.offer_state === 'accepted' ? deal : null, b));
     const recordedPay = link?.commercial_rate ? parseWholeNumber(link.commercial_rate) : null;
     return {
       briefId: b.id,
@@ -175,7 +179,7 @@ export async function getMyBriefs(): Promise<MyBriefView[]> {
       deliverables,
       product: { needed: b.product_needed ?? false, details: b.product_details ?? null, returnAfter: b.product_return ?? false },
       videoHistory: Object.fromEntries(deliverables.videos.map((v) => [v.id, historyByDeliverable.get(v.id) ?? []])),
-      pay: recordedPay ?? payByBrief.get(b.id) ?? null,
+      pay: agreedPay.get(b.id) ?? recordedPay ?? payByBrief.get(b.id) ?? null,
       invoice: {
         receivedAt: invoiceByBrief.get(b.id)?.invoice_received_at ?? null,
         isLink: Boolean(linkedCopy(invoiceByBrief.get(b.id)?.invoice_link)),
