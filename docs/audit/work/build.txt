@@ -1,0 +1,111 @@
+   ▲ Next.js 15.5.29
+   - Environments: .env.local
+   - Experiments (use with caution):
+     · serverActions
+
+   Creating an optimized production build ...
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (107kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+<w> [webpack.cache.PackFileCacheStrategy] Serializing big strings (258kiB) impacts deserialization performance (consider using Buffer instead and decode when needed)
+ ✓ Compiled successfully in 65s
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/65) ...
+   Generating static pages (16/65) 
+   Generating static pages (32/65) 
+   Generating static pages (48/65) 
+ ✓ Generating static pages (65/65)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                             Size  First Load JS
+┌ ○ /                                                  147 B         226 kB
+├ ○ /_not-found                                        555 B         104 kB
+├ ○ /admin/action-required                             176 B         103 kB
+├ ƒ /admin/brands                                    3.47 kB         111 kB
+├ ƒ /admin/brands/[id]                                 455 B         168 kB
+├ ƒ /admin/brands/[id]/briefs/[briefId]                28 kB         237 kB
+├ ƒ /admin/brands/new                                  212 B         168 kB
+├ ƒ /admin/briefs                                    3.47 kB         111 kB
+├ ƒ /admin/briefs/new                                1.53 kB         203 kB
+├ ƒ /admin/briefs/requests                           3.37 kB         111 kB
+├ ƒ /admin/campaigns                                 1.94 kB         109 kB
+├ ƒ /admin/campaigns/[id]                            3.02 kB         194 kB
+├ ƒ /admin/campaigns/[id]/briefs/[briefId]/creators  5.97 kB         207 kB
+├ ƒ /admin/campaigns/[id]/edit                         144 B         192 kB
+├ ƒ /admin/campaigns/new                               144 B         192 kB
+├ ƒ /admin/creators                                  9.55 kB         198 kB
+├ ƒ /admin/creators/[id]                             2.26 kB         197 kB
+├ ƒ /admin/creators/[id]/edit                        5.94 kB         211 kB
+├ ƒ /admin/dashboard                                   883 B         108 kB
+├ ƒ /admin/finance                                     176 B         103 kB
+├ ƒ /admin/inbox                                      4.6 kB         112 kB
+├ ƒ /admin/leads                                     7.46 kB         165 kB
+├ ƒ /admin/payments                                    387 B         165 kB
+├ ƒ /admin/payments/export                             176 B         103 kB
+├ ƒ /admin/set-password                              7.75 kB         115 kB
+├ ƒ /admin/settings                                  3.06 kB         110 kB
+├ ƒ /admin/settings/health                           7.65 kB         165 kB
+├ ƒ /admin/settings/lists                            6.83 kB         165 kB
+├ ƒ /admin/settings/team                             9.62 kB         167 kB
+├ ƒ /admin/videos                                    1.65 kB         109 kB
+├ ƒ /api/agreements/[briefId]/[creatorId]/[kind]       176 B         103 kB
+├ ƒ /api/brief-references/[fileId]                     176 B         103 kB
+├ ƒ /api/cron/instagram                                176 B         103 kB
+├ ƒ /api/cron/offers                                   176 B         103 kB
+├ ƒ /api/instagram/callback                            176 B         103 kB
+├ ƒ /api/instagram/connect                             176 B         103 kB
+├ ƒ /api/instagram/data-deletion                       176 B         103 kB
+├ ƒ /api/instagram/deauthorize                         176 B         103 kB
+├ ƒ /api/webhooks/resend                               176 B         103 kB
+├ ○ /apple-icon.png                                      0 B            0 B
+├ ƒ /auth/callback                                     176 B         103 kB
+├ ƒ /auth/signout                                      176 B         103 kB
+├ ○ /become-a-creator                                  176 B         103 kB
+├ ƒ /become-a-creator/apply                          11.9 kB         220 kB
+├ ƒ /brand/approvals                                 1.41 kB         196 kB
+├ ƒ /brand/briefs/[id]                                4.5 kB         203 kB
+├ ƒ /brand/briefs/[id]/edit                            417 B         202 kB
+├ ƒ /brand/briefs/new                                  417 B         202 kB
+├ ƒ /brand/campaigns                                   765 B         108 kB
+├ ƒ /brand/campaigns/[id]                            1.02 kB         108 kB
+├ ƒ /brand/create-password                           5.74 kB         113 kB
+├ ƒ /brand/dashboard                                   176 B         103 kB
+├ ƒ /brand/home                                        176 B         103 kB
+├ ƒ /brand/settings                                  4.61 kB         162 kB
+├ ○ /brand/signup                                    7.41 kB         115 kB
+├ ƒ /brand/videos                                      525 B         108 kB
+├ ○ /brands                                            147 B         226 kB
+├ ƒ /creator/agreement                               11.9 kB         170 kB
+├ ƒ /creator/briefs                                    560 B         196 kB
+├ ƒ /creator/briefs/[id]                               366 B         196 kB
+├ ƒ /creator/campaigns/[id]                            808 B         108 kB
+├ ƒ /creator/create-password                         2.64 kB         114 kB
+├ ƒ /creator/dashboard                               2.33 kB         109 kB
+├ ƒ /creator/earnings                                  762 B         108 kB
+├ ƒ /creator/invoices                                3.88 kB         162 kB
+├ ƒ /creator/offers                                  6.82 kB         191 kB
+├ ƒ /creator/opportunities                           4.45 kB         142 kB
+├ ƒ /creator/opportunities/[id]                       7.3 kB         196 kB
+├ ƒ /creator/profile                                 5.57 kB         214 kB
+├ ƒ /creator/settings                                2.37 kB         164 kB
+├ ƒ /creator/videos                                    525 B         108 kB
+├ ƒ /creator/waiting                                 4.38 kB         140 kB
+├ ○ /for-brands                                        176 B         103 kB
+├ ○ /forgot-password                                 5.67 kB         113 kB
+├ ○ /icon.png                                            0 B            0 B
+├ ƒ /instagram-data-deletion                         2.36 kB         110 kB
+├ ƒ /login                                           4.96 kB         112 kB
+├ ○ /privacy                                         2.37 kB         110 kB
+├ ƒ /reset-password                                  4.28 kB         116 kB
+└ ○ /terms                                           2.37 kB         110 kB
++ First Load JS shared by all                         103 kB
+  ├ chunks/1255-d8a1861c775d9bcc.js                  46.3 kB
+  ├ chunks/4bd1b696-100b9d70ed4e49c1.js              54.2 kB
+  └ other shared chunks (total)                      2.71 kB
+
+
+ƒ Middleware                                          150 kB
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
