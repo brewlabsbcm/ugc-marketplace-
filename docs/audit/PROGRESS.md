@@ -5,8 +5,8 @@ Branch: audit/cleanup (from overhaul/platform at tag pre-audit). Backup of ignor
 ## Status
 
 - [x] Phase 0: safety net
-- [ ] Phase 1: audit
-- [ ] Phase 2: flows
+- [x] Phase 1: audit (01, 02, 03, 04, BCN-Platform-Report.docx, BCN-Database.docx; Word export checked)
+- [x] Phase 2: flows (flows/BCN-Flows.html, BCN-Flows.md, BCN-Flows.docx, 22 diagrams)
 - [ ] Phase 3: cleanup
 - [ ] Phase 4: platform definition
 - [ ] Phase 5: fix plan

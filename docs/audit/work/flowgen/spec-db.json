@@ -1,0 +1,7 @@
+[
+ {"file":"../../04-database.md","pageBreak":false},
+ {"heading":"Appendix A. Database detail files","headingLevel":0},
+ {"file":"../db-audit.md","shift":2,"banner":"Detail: structure, policies, drift and findings from the migrations."},
+ {"file":"../db-usage.md","shift":2,"banner":"Detail: every database call, column usage, flows and flags."},
+ {"file":"../rls-test-results.md","shift":2,"banner":"Detail: RLS tests on a local throwaway database."}
+]
