@@ -1,0 +1,16 @@
+import { build } from './apply.mjs';
+import fs from 'fs';
+const { db } = await build(process.argv[2], ()=>{});
+const q = async (s) => (await db.query(s)).rows;
+const out = {};
+out.tables = await q(`select c.relname, c.relkind, c.relrowsecurity rls, c.relforcerowsecurity frls, pg_get_userbyid(c.relowner) owner, c.reloptions from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname in ('public') and c.relkind in ('r','v','m','p') order by 1`);
+out.policies = await q(`select schemaname, tablename, policyname, permissive, roles, cmd, qual, with_check from pg_policies where schemaname in ('public','storage') order by 2,3`);
+out.funcs = await q(`select p.proname, pg_get_function_identity_arguments(p.oid) args, p.prosecdef secdef, p.proconfig, pg_get_userbyid(p.proowner) owner, p.prorettype::regtype ret, has_function_privilege('anon', p.oid,'execute') anon_x, has_function_privilege('authenticated', p.oid,'execute') auth_x, p.prokind from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' order by 1`);
+out.cols = await q(`select table_name, column_name, data_type, is_nullable, column_default from information_schema.columns where table_schema='public' order by table_name, ordinal_position`);
+out.colgrants = await q(`select table_name, column_name, grantee, privilege_type from information_schema.column_privileges where table_schema='public' and grantee in ('anon','authenticated') order by 1,2,3,4`);
+out.tablegrants = await q(`select table_name, grantee, string_agg(privilege_type, ',' order by privilege_type) privs from information_schema.table_privileges where table_schema='public' and grantee in ('anon','authenticated','service_role','PUBLIC') group by 1,2 order by 1,2`);
+out.triggers = await q(`select event_object_table t, trigger_name, action_timing, event_manipulation ev, action_statement from information_schema.triggers where trigger_schema='public' order by 1,2`);
+out.views = await q(`select viewname, definition from pg_views where schemaname='public'`);
+out.buckets = await q(`select * from storage.buckets`);
+fs.writeFileSync('catalog.json', JSON.stringify(out, null, 1));
+console.log(Object.fromEntries(Object.entries(out).map(([k,v])=>[k,v.length])));

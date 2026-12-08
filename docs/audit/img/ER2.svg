@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="649" viewBox="0 0 1320 649" font-family="'Architects Daughter','Comic Sans MS','Segoe Print',cursive">
+<rect width="1320" height="649" fill="#fff"/>
+<text x="30" y="32" font-size="22" font-weight="bold" fill="#222">ER 2: creator and everything that hangs off a creator</text>
+<polyline points="155.0,249 155.0,209.5 155.0,209.5 155.0,170" fill="none" stroke="#1d5fa8" stroke-width="2.2"/>
+<circle cx="155.0" cy="249" r="5" fill="#1d5fa8"/>
+<circle cx="155.0" cy="170" r="5" fill="#fff" stroke="#1d5fa8" stroke-width="2"/>
+<polyline points="350,84.5 315.0,84.5 315.0,315.5 280,315.5" fill="none" stroke="#1d5fa8" stroke-width="2.2"/>
+<circle cx="350" cy="84.5" r="5" fill="#1d5fa8"/>
+<circle cx="280" cy="315.5" r="5" fill="#fff" stroke="#1d5fa8" stroke-width="2"/>
+<polyline points="350,84.5 315.0,84.5 315.0,489.5 280,489.5" fill="none" stroke="#1d5fa8" stroke-width="2.2"/>
+<circle cx="350" cy="84.5" r="5" fill="#1d5fa8"/>
+<circle cx="280" cy="489.5" r="5" fill="#fff" stroke="#1d5fa8" stroke-width="2"/>
+<polyline points="350,306.0 315.0,306.0 315.0,315.5 280,315.5" fill="none" stroke="#1d5fa8" stroke-width="2.2"/>
+<circle cx="350" cy="306.0" r="5" fill="#1d5fa8"/>
+<circle cx="280" cy="315.5" r="5" fill="#fff" stroke="#1d5fa8" stroke-width="2"/>
+<polyline points="350,489.5 315.0,489.5 315.0,315.5 280,315.5" fill="none" stroke="#1d5fa8" stroke-width="2.2"/>
+<circle cx="350" cy="489.5" r="5" fill="#1d5fa8"/>
+<circle cx="280" cy="315.5" r="5" fill="#fff" stroke="#1d5fa8" stroke-width="2"/>
+<polyline points="670,122.5 475.0,122.5 475.0,315.5 280,315.5" fill="none" stroke="#1d5fa8" stroke-width="2.2"/>
+<circle cx="670" cy="122.5" r="5" fill="#1d5fa8"/>
+<circle cx="280" cy="315.5" r="5" fill="#fff" stroke="#1d5fa8" stroke-width="2"/>
+<polyline points="670,296.5 475.0,296.5 475.0,315.5 280,315.5" fill="none" stroke="#1d5fa8" stroke-width="2.2"/>
+<circle cx="670" cy="296.5" r="5" fill="#1d5fa8"/>
+<circle cx="280" cy="315.5" r="5" fill="#fff" stroke="#1d5fa8" stroke-width="2"/>
+<polyline points="670,499.0 475.0,499.0 475.0,315.5 280,315.5" fill="none" stroke="#1d5fa8" stroke-width="2.2"/>
+<circle cx="670" cy="499.0" r="5" fill="#1d5fa8"/>
+<circle cx="280" cy="315.5" r="5" fill="#fff" stroke="#1d5fa8" stroke-width="2"/>
+<polyline points="990,122.5 635.0,122.5 635.0,315.5 280,315.5" fill="none" stroke="#1d5fa8" stroke-width="2.2"/>
+<circle cx="990" cy="122.5" r="5" fill="#1d5fa8"/>
+<circle cx="280" cy="315.5" r="5" fill="#fff" stroke="#1d5fa8" stroke-width="2"/>
+<polyline points="990,306.0 635.0,306.0 635.0,315.5 280,315.5" fill="none" stroke="#1d5fa8" stroke-width="2.2"/>
+<circle cx="990" cy="306.0" r="5" fill="#1d5fa8"/>
+<circle cx="280" cy="315.5" r="5" fill="#fff" stroke="#1d5fa8" stroke-width="2"/>
+<polyline points="990,489.5 635.0,489.5 635.0,315.5 280,315.5" fill="none" stroke="#1d5fa8" stroke-width="2.2"/>
+<circle cx="990" cy="489.5" r="5" fill="#1d5fa8"/>
+<circle cx="280" cy="315.5" r="5" fill="#fff" stroke="#1d5fa8" stroke-width="2"/>
+<rect x="30" y="56" width="250" height="114" rx="9" fill="#fffefb" stroke="#222" stroke-width="2.4"/>
+<rect x="30" y="56" width="250" height="26" rx="9" fill="#e6e1d4" stroke="#222" stroke-width="2.4"/>
+<text x="38" y="75" font-size="14.5" font-weight="bold" fill="#222">auth.users (Supabase)</text>
+<text x="38" y="100" font-size="12.5" fill="#333">PK id</text>
+<text x="38" y="119" font-size="12.5" fill="#333">email</text>
+<text x="38" y="138" font-size="12.5" fill="#333">password hash</text>
+<text x="38" y="157" font-size="12" fill="#a15c00" font-style="italic">creators and brands only; staff are NOT he</text>
+<rect x="30" y="249" width="250" height="133" rx="9" fill="#fffefb" stroke="#222" stroke-width="2.4"/>
+<rect x="30" y="249" width="250" height="26" rx="9" fill="#e6e1d4" stroke="#222" stroke-width="2.4"/>
+<text x="38" y="268" font-size="14.5" font-weight="bold" fill="#222">creators</text>
+<text x="38" y="293" font-size="12.5" fill="#333">PK id</text>
+<text x="38" y="312" font-size="12.5" fill="#333">auth_user_id (unique, nullable)</text>
+<text x="38" y="331" font-size="12.5" fill="#333">status: applied, in_review,</text>
+<text x="38" y="350" font-size="12.5" fill="#333">approved, rejected</text>
+<text x="38" y="369" font-size="12.5" fill="#333">left_at, source</text>
+<rect x="30" y="442" width="250" height="95" rx="9" fill="#fffefb" stroke="#222" stroke-width="2.4"/>
+<rect x="30" y="442" width="250" height="26" rx="9" fill="#e6e1d4" stroke="#222" stroke-width="2.4"/>
+<text x="38" y="461" font-size="14.5" font-weight="bold" fill="#222">categories, content_styles</text>
+<text x="38" y="486" font-size="12.5" fill="#333">PK id</text>
+<text x="38" y="505" font-size="12.5" fill="#333">slug, label</text>
+<text x="38" y="524" font-size="12.5" fill="#333">sort_order, is_active</text>
+<rect x="350" y="56" width="250" height="57" rx="9" fill="#fffefb" stroke="#222" stroke-width="2.4"/>
+<rect x="350" y="56" width="250" height="26" rx="9" fill="#e6e1d4" stroke="#222" stroke-width="2.4"/>
+<text x="358" y="75" font-size="14.5" font-weight="bold" fill="#222">creator_categories</text>
+<text x="358" y="100" font-size="12.5" fill="#333">PK creator_id + category_id</text>
+<rect x="350" y="249" width="250" height="114" rx="9" fill="#fffefb" stroke="#222" stroke-width="2.4"/>
+<rect x="350" y="249" width="250" height="26" rx="9" fill="#e6e1d4" stroke="#222" stroke-width="2.4"/>
+<text x="358" y="268" font-size="14.5" font-weight="bold" fill="#222">creator_social_profiles</text>
+<text x="358" y="293" font-size="12.5" fill="#333">PK id</text>
+<text x="358" y="312" font-size="12.5" fill="#333">FK creator_id</text>
+<text x="358" y="331" font-size="12.5" fill="#333">platform, handle</text>
+<text x="358" y="350" font-size="12.5" fill="#333">follower_count</text>
+<rect x="350" y="442" width="250" height="95" rx="9" fill="#fffefb" stroke="#222" stroke-width="2.4"/>
+<rect x="350" y="442" width="250" height="26" rx="9" fill="#e6e1d4" stroke="#222" stroke-width="2.4"/>
+<text x="358" y="461" font-size="14.5" font-weight="bold" fill="#222">creator_sample_links</text>
+<text x="358" y="486" font-size="12.5" fill="#333">PK id</text>
+<text x="358" y="505" font-size="12.5" fill="#333">FK creator_id</text>
+<text x="358" y="524" font-size="12.5" fill="#333">url (max 3 by trigger)</text>
+<rect x="670" y="56" width="250" height="133" rx="9" fill="#fffefb" stroke="#222" stroke-width="2.4"/>
+<rect x="670" y="56" width="250" height="26" rx="9" fill="#e6e1d4" stroke="#222" stroke-width="2.4"/>
+<text x="678" y="75" font-size="14.5" font-weight="bold" fill="#222">creator_payout_details</text>
+<text x="678" y="100" font-size="12.5" fill="#333">PK id</text>
+<text x="678" y="119" font-size="12.5" fill="#333">FK creator_id (unique)</text>
+<text x="678" y="138" font-size="12.5" fill="#333">account_number, pan (encrypted)</text>
+<text x="678" y="157" font-size="12.5" fill="#333">ifsc, upi_id, gstin</text>
+<text x="678" y="176" font-size="12.5" fill="#333">bank_changed_at</text>
+<rect x="670" y="249" width="250" height="95" rx="9" fill="#fffefb" stroke="#222" stroke-width="2.4"/>
+<rect x="670" y="249" width="250" height="26" rx="9" fill="#e6e1d4" stroke="#222" stroke-width="2.4"/>
+<text x="678" y="268" font-size="14.5" font-weight="bold" fill="#222">creator_shipping_addresses</text>
+<text x="678" y="293" font-size="12.5" fill="#333">PK id</text>
+<text x="678" y="312" font-size="12.5" fill="#333">FK creator_id (unique)</text>
+<text x="678" y="331" font-size="12.5" fill="#333">recipient, phone, address</text>
+<rect x="670" y="442" width="250" height="114" rx="9" fill="#fffefb" stroke="#222" stroke-width="2.4"/>
+<rect x="670" y="442" width="250" height="26" rx="9" fill="#e6e1d4" stroke="#222" stroke-width="2.4"/>
+<text x="678" y="461" font-size="14.5" font-weight="bold" fill="#222">creator_agreement_acceptances</text>
+<text x="678" y="486" font-size="12.5" fill="#333">PK id</text>
+<text x="678" y="505" font-size="12.5" fill="#333">FK creator_id</text>
+<text x="678" y="524" font-size="12.5" fill="#333">agreement_version</text>
+<text x="678" y="543" font-size="12.5" fill="#333">accepted_at</text>
+<rect x="990" y="56" width="250" height="133" rx="9" fill="#fffefb" stroke="#222" stroke-width="2.4"/>
+<rect x="990" y="56" width="250" height="26" rx="9" fill="#e6e1d4" stroke="#222" stroke-width="2.4"/>
+<text x="998" y="75" font-size="14.5" font-weight="bold" fill="#222">creator_instagram</text>
+<text x="998" y="100" font-size="12.5" fill="#333">PK id</text>
+<text x="998" y="119" font-size="12.5" fill="#333">creator_id (unique, nullable)</text>
+<text x="998" y="138" font-size="12.5" fill="#333">claim_token, ig_user_id</text>
+<text x="998" y="157" font-size="12.5" fill="#333">access_token_enc</text>
+<text x="998" y="176" font-size="12.5" fill="#333">demographics json</text>
+<rect x="990" y="249" width="250" height="114" rx="9" fill="#fffefb" stroke="#222" stroke-width="2.4"/>
+<rect x="990" y="249" width="250" height="26" rx="9" fill="#e6e1d4" stroke="#222" stroke-width="2.4"/>
+<text x="998" y="268" font-size="14.5" font-weight="bold" fill="#222">creator_messages</text>
+<text x="998" y="293" font-size="12.5" fill="#333">PK id</text>
+<text x="998" y="312" font-size="12.5" fill="#333">FK brief_id, creator_id</text>
+<text x="998" y="331" font-size="12.5" fill="#333">author: bcn, creator</text>
+<text x="998" y="350" font-size="12.5" fill="#333">body, read_at</text>
+<rect x="990" y="442" width="250" height="95" rx="9" fill="#ececec" stroke="#8a8a8a" stroke-width="2.4"/>
+<rect x="990" y="442" width="250" height="26" rx="9" fill="#d8d8d8" stroke="#8a8a8a" stroke-width="2.4"/>
+<text x="998" y="461" font-size="14.5" font-weight="bold" fill="#222">admin_notes (not used)</text>
+<text x="998" y="486" font-size="12.5" fill="#333">PK id</text>
+<text x="998" y="505" font-size="12.5" fill="#333">FK creator_id</text>
+<text x="998" y="524" font-size="12.5" fill="#333">author uuid (no writer)</text>
+<circle cx="990" cy="26" r="5" fill="#1d5fa8"/><text x="1000" y="31" font-size="12.5">many (child)</text>
+<circle cx="1100" cy="26" r="5" fill="#fff" stroke="#1d5fa8" stroke-width="2"/><text x="1110" y="31" font-size="12.5">one (parent)</text>
+</svg>

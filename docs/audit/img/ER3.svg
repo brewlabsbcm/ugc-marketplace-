@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="649" viewBox="0 0 1640 649" font-family="'Architects Daughter','Comic Sans MS','Segoe Print',cursive">
+<rect width="1640" height="649" fill="#fff"/>
+<text x="30" y="32" font-size="22" font-weight="bold" fill="#222">ER 3: brands, staff, logs and the rest (no foreign keys drawn between these)</text>
+<rect x="30" y="56" width="250" height="114" rx="9" fill="#fffefb" stroke="#222" stroke-width="2.4"/>
+<rect x="30" y="56" width="250" height="26" rx="9" fill="#e6e1d4" stroke="#222" stroke-width="2.4"/>
+<text x="38" y="75" font-size="14.5" font-weight="bold" fill="#222">brands</text>
+<text x="38" y="100" font-size="12.5" fill="#333">PK id</text>
+<text x="38" y="119" font-size="12.5" fill="#333">auth_user_id (unique)</text>
+<text x="38" y="138" font-size="12.5" fill="#333">name, contact_email</text>
+<text x="38" y="157" font-size="12.5" fill="#333">status, password_set_at</text>
+<rect x="30" y="249" width="250" height="133" rx="9" fill="#fffefb" stroke="#222" stroke-width="2.4"/>
+<rect x="30" y="249" width="250" height="26" rx="9" fill="#e6e1d4" stroke="#222" stroke-width="2.4"/>
+<text x="38" y="268" font-size="14.5" font-weight="bold" fill="#222">leads</text>
+<text x="38" y="293" font-size="12.5" fill="#333">PK id</text>
+<text x="38" y="312" font-size="12.5" fill="#333">name, brand_name, email</text>
+<text x="38" y="331" font-size="12.5" fill="#333">budget, message</text>
+<text x="38" y="350" font-size="12.5" fill="#333">status: new, contacted, closed</text>
+<text x="38" y="369" font-size="12.5" fill="#333">(no link to brands)</text>
+<rect x="30" y="442" width="250" height="57" rx="9" fill="#ececec" stroke="#8a8a8a" stroke-width="2.4"/>
+<rect x="30" y="442" width="250" height="26" rx="9" fill="#d8d8d8" stroke="#8a8a8a" stroke-width="2.4"/>
+<text x="38" y="461" font-size="14.5" font-weight="bold" fill="#222">brand_inquiries (replaced by leads)</text>
+<text x="38" y="486" font-size="12.5" fill="#333">old table, no writer</text>
+<rect x="350" y="56" width="250" height="133" rx="9" fill="#fffefb" stroke="#222" stroke-width="2.4"/>
+<rect x="350" y="56" width="250" height="26" rx="9" fill="#e6e1d4" stroke="#222" stroke-width="2.4"/>
+<text x="358" y="75" font-size="14.5" font-weight="bold" fill="#222">staff_accounts</text>
+<text x="358" y="100" font-size="12.5" fill="#333">PK id</text>
+<text x="358" y="119" font-size="12.5" fill="#333">email (unique)</text>
+<text x="358" y="138" font-size="12.5" fill="#333">role: owner, team</text>
+<text x="358" y="157" font-size="12.5" fill="#333">password_hash, active</text>
+<text x="358" y="176" font-size="12" fill="#a15c00" font-style="italic">admin login: staff are not Supabase users</text>
+<rect x="350" y="249" width="250" height="76" rx="9" fill="#fffefb" stroke="#222" stroke-width="2.4"/>
+<rect x="350" y="249" width="250" height="26" rx="9" fill="#e6e1d4" stroke="#222" stroke-width="2.4"/>
+<text x="358" y="268" font-size="14.5" font-weight="bold" fill="#222">admin_session_cutoffs</text>
+<text x="358" y="293" font-size="12.5" fill="#333">PK email</text>
+<text x="358" y="312" font-size="12.5" fill="#333">signed_out_at</text>
+<rect x="350" y="442" width="250" height="95" rx="9" fill="#ececec" stroke="#8a8a8a" stroke-width="2.4"/>
+<rect x="350" y="442" width="250" height="26" rx="9" fill="#d8d8d8" stroke="#8a8a8a" stroke-width="2.4"/>
+<text x="358" y="461" font-size="14.5" font-weight="bold" fill="#222">admins (never used)</text>
+<text x="358" y="486" font-size="12.5" fill="#333">PK user_id &gt; auth.users</text>
+<text x="358" y="505" font-size="12.5" fill="#333">email</text>
+<text x="358" y="524" font-size="12.5" fill="#333">is_admin() policies depend on it</text>
+<rect x="670" y="56" width="250" height="114" rx="9" fill="#fffefb" stroke="#222" stroke-width="2.4"/>
+<rect x="670" y="56" width="250" height="26" rx="9" fill="#e6e1d4" stroke="#222" stroke-width="2.4"/>
+<text x="678" y="75" font-size="14.5" font-weight="bold" fill="#222">system_events</text>
+<text x="678" y="100" font-size="12.5" fill="#333">PK id</text>
+<text x="678" y="119" font-size="12.5" fill="#333">level, source, message</text>
+<text x="678" y="138" font-size="12.5" fill="#333">fingerprint, count</text>
+<text x="678" y="157" font-size="12.5" fill="#333">resolved_at</text>
+<rect x="670" y="249" width="250" height="114" rx="9" fill="#fffefb" stroke="#222" stroke-width="2.4"/>
+<rect x="670" y="249" width="250" height="26" rx="9" fill="#e6e1d4" stroke="#222" stroke-width="2.4"/>
+<text x="678" y="268" font-size="14.5" font-weight="bold" fill="#222">email_log</text>
+<text x="678" y="293" font-size="12.5" fill="#333">PK id</text>
+<text x="678" y="312" font-size="12.5" fill="#333">to_email, subject</text>
+<text x="678" y="331" font-size="12.5" fill="#333">delivered</text>
+<text x="678" y="350" font-size="12.5" fill="#333">brief_id, creator_id, brand_id</text>
+<rect x="670" y="442" width="250" height="76" rx="9" fill="#fffefb" stroke="#222" stroke-width="2.4"/>
+<rect x="670" y="442" width="250" height="26" rx="9" fill="#e6e1d4" stroke="#222" stroke-width="2.4"/>
+<text x="678" y="461" font-size="14.5" font-weight="bold" fill="#222">rate_limit_hits</text>
+<text x="678" y="486" font-size="12.5" fill="#333">PK key</text>
+<text x="678" y="505" font-size="12.5" fill="#333">window_start, count</text>
+<rect x="990" y="56" width="250" height="95" rx="9" fill="#fffefb" stroke="#222" stroke-width="2.4"/>
+<rect x="990" y="56" width="250" height="26" rx="9" fill="#e6e1d4" stroke="#222" stroke-width="2.4"/>
+<text x="998" y="75" font-size="14.5" font-weight="bold" fill="#222">option_items</text>
+<text x="998" y="100" font-size="12.5" fill="#333">PK id</text>
+<text x="998" y="119" font-size="12.5" fill="#333">list: language, equipment</text>
+<text x="998" y="138" font-size="12.5" fill="#333">value, label, rtl</text>
+<rect x="990" y="249" width="250" height="114" rx="9" fill="#fffefb" stroke="#222" stroke-width="2.4"/>
+<rect x="990" y="249" width="250" height="26" rx="9" fill="#e6e1d4" stroke="#222" stroke-width="2.4"/>
+<text x="998" y="268" font-size="14.5" font-weight="bold" fill="#222">brief_events</text>
+<text x="998" y="293" font-size="12.5" fill="#333">PK id</text>
+<text x="998" y="312" font-size="12.5" fill="#333">FK brief_id</text>
+<text x="998" y="331" font-size="12.5" fill="#333">kind: activity, note</text>
+<text x="998" y="350" font-size="12.5" fill="#333">summary</text>
+<rect x="990" y="442" width="250" height="114" rx="9" fill="#fffefb" stroke="#222" stroke-width="2.4"/>
+<rect x="990" y="442" width="250" height="26" rx="9" fill="#e6e1d4" stroke="#222" stroke-width="2.4"/>
+<text x="998" y="461" font-size="14.5" font-weight="bold" fill="#222">brief_messages</text>
+<text x="998" y="486" font-size="12.5" fill="#333">PK id</text>
+<text x="998" y="505" font-size="12.5" fill="#333">FK brief_id</text>
+<text x="998" y="524" font-size="12.5" fill="#333">author: bcn, brand</text>
+<text x="998" y="543" font-size="12.5" fill="#333">body</text>
+<rect x="1310" y="56" width="250" height="133" rx="9" fill="#fffefb" stroke="#222" stroke-width="2.4"/>
+<rect x="1310" y="56" width="250" height="26" rx="9" fill="#e6e1d4" stroke="#222" stroke-width="2.4"/>
+<text x="1318" y="75" font-size="14.5" font-weight="bold" fill="#222">brief_approvals</text>
+<text x="1318" y="100" font-size="12.5" fill="#333">PK id</text>
+<text x="1318" y="119" font-size="12.5" fill="#333">FK brief_id, creator_id</text>
+<text x="1318" y="138" font-size="12.5" fill="#333">stage_label</text>
+<text x="1318" y="157" font-size="12.5" fill="#333">status: pending, approved,</text>
+<text x="1318" y="176" font-size="12.5" fill="#333">changes_requested</text>
+<rect x="1310" y="249" width="250" height="114" rx="9" fill="#fffefb" stroke="#222" stroke-width="2.4"/>
+<rect x="1310" y="249" width="250" height="26" rx="9" fill="#e6e1d4" stroke="#222" stroke-width="2.4"/>
+<text x="1318" y="268" font-size="14.5" font-weight="bold" fill="#222">brief_reference_files</text>
+<text x="1318" y="293" font-size="12.5" fill="#333">PK id</text>
+<text x="1318" y="312" font-size="12.5" fill="#333">FK brief_id</text>
+<text x="1318" y="331" font-size="12.5" fill="#333">path (storage)</text>
+<text x="1318" y="350" font-size="12.5" fill="#333">name, size</text>
+<rect x="1310" y="442" width="250" height="57" rx="9" fill="#fffefb" stroke="#222" stroke-width="2.4"/>
+<rect x="1310" y="442" width="250" height="26" rx="9" fill="#e6e1d4" stroke="#222" stroke-width="2.4"/>
+<text x="1318" y="461" font-size="14.5" font-weight="bold" fill="#222">brief_target_categories</text>
+<text x="1318" y="486" font-size="12.5" fill="#333">PK brief_id + category_id</text>
+<circle cx="1310" cy="26" r="5" fill="#1d5fa8"/><text x="1320" y="31" font-size="12.5">many (child)</text>
+<circle cx="1420" cy="26" r="5" fill="#fff" stroke="#1d5fa8" stroke-width="2"/><text x="1430" y="31" font-size="12.5">one (parent)</text>
+</svg>
