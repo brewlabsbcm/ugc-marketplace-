@@ -29,16 +29,16 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# Overhaul prototype: logged-in screenshots stay local (prototype/README.md)
-/prototype/before/
+# Overhaul prototype: logged-in screenshots stay local (docs/_legacy/prototypes/prototype/README.md)
+/docs/_legacy/prototypes/prototype/before/
 # Admin rebuild prototype: test-run screenshots show a personal email, keep them local
-/prototype-admin/before/*.png
+/docs/_legacy/prototypes/prototype-admin/before/*.png
 # Creator rebuild prototype: screenshots of the [TEST] creator account show a personal email, keep them local
-/prototype-creator/before/*.png
-/prototype-creator/before/*.jpg
+/docs/_legacy/prototypes/prototype-creator/before/*.png
+/docs/_legacy/prototypes/prototype-creator/before/*.jpg
 
 # Database move (scripts/db-move.mjs): passwords and a full copy of the data
 /scripts/db-move/db-move.env
 /scripts/db-move/out/
 # Brand rebuild prototype: screenshots of the [TEST] brand account show a personal email, keep them local
-/prototype-brand/before/*.png
+/docs/_legacy/prototypes/prototype-brand/before/*.png

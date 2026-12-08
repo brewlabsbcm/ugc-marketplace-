@@ -115,6 +115,7 @@ def screen_card(panel, s):
 def build():
     out = [f"<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
            f"<title>BCN flows, low-fi wireframes</title>"
+           f"<meta name='claude:search' content='Low-fidelity hand-drawn style wireframes of every screen and flow in the BCN creator platform, grouped by public, creator, brand and admin panels. Shows flow diagrams with wired, partial, not wired and missing links, a cross-panel campaign swimlane, and a list of decisions needed. Whiteboard sketch look, no branding.'>"
            "<link href='https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Caveat:wght@500&display=swap' rel='stylesheet'>"
            f"<style>{CSS}</style></head><body><div class='wrap'>"]
     out.append("<h1>BCN: every screen and flow, as built today</h1>")
