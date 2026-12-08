@@ -198,7 +198,7 @@ Options: (a) Slack only; (b) email owners; (c) Slack always plus email to owners
 Recommendation: (c).
 
 ### S7. Admin session length
-Evidence: the admin cookie lasts 12 hours (lib/admin/session.ts) and is re-checked against the staff record and a sign-out cutoff on every request (lib/admin/guard.ts).
+Evidence: the admin cookie lasts 12 hours (lib/admin/session.ts) and is re-checked against the staff record and a sign-out cutoff on every request (lib/admin/guard.ts), but a session still survives a password reset (finding M5, staff.ts:112-137).
 Options: (a) keep; (b) 8 hours; (c) re-enter the code for owner-only actions.
 Recommendation: (b).
 

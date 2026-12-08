@@ -8,8 +8,8 @@ Branch: audit/cleanup (from overhaul/platform at tag pre-audit). Backup of ignor
 - [x] Phase 1: audit (01, 02, 03, 04, BCN-Platform-Report.docx, BCN-Database.docx; Word export checked)
 - [x] Phase 2: flows (flows/BCN-Flows.html, BCN-Flows.md, BCN-Flows.docx, 22 diagrams)
 - [x] Phase 3: cleanup (3 commits on audit/cleanup; log in docs/audit/DELETIONS.md; typecheck, 200 tests and build pass)
-- [ ] Phase 4: platform definition
-- [ ] Phase 5: fix plan
+- [x] Phase 4: platform definition (docs/flows/campaign-lifecycle.md, docs/flows/permissions-matrix.md, docs/audit/OPEN-QUESTIONS.md)
+- [x] Phase 5: fix plan (docs/audit/05-fix-plan.md)
 - [ ] STOP: give owner summary, open questions, fix plan
 
 ## Phase 0 notes
@@ -43,3 +43,10 @@ Branch: audit/cleanup (from overhaul/platform at tag pre-audit). Backup of ignor
 
 - Wireframe flow page (private artifact): https://claude.ai/artifact/HQ6JBZtWf542LCgwT6Pj9i
 - Word files: docs/audit/BCN-Platform-Report.docx (310 pages incl. appendices), BCN-Database.docx (69 pages), BCN-Flows.docx (33 pages). All three opened and exported through Word. The report must be rebuilt at the end because legacy docs moved to docs/_legacy (spec-report.json paths).
+
+## State at the stop (Run 1 finished)
+
+- All of Phases 0 to 5 are done and committed on audit/cleanup. Nothing pushed, nothing merged, no production access.
+- Waiting for the owner's answers to docs/audit/OPEN-QUESTIONS.md. Run 2 (Phase 6) must not start before that.
+- Run 2 order: update docs/flows/* with the answers; write the new CLAUDE.md, coding standards and security rules from those docs only; build per docs/audit/05-fix-plan.md (security first), one commit per flow; list production migrations; give test steps per panel.
+- Not verified, needs the owner: live Supabase schema (export steps in 04-database.md section 8), Vercel env vars, Supabase auth settings, which migrations are applied, Meta app approval, Resend domain, Slack webhook. BCN_AUDIT_BRIEF.md does not exist; the pasted brief in CLAUDE.md was used.

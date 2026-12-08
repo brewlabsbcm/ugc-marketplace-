@@ -16,6 +16,21 @@
   "file": "../../04-database.md"
  },
  {
+  "file": "../../../flows/campaign-lifecycle.md"
+ },
+ {
+  "file": "../../../flows/permissions-matrix.md"
+ },
+ {
+  "file": "../../OPEN-QUESTIONS.md"
+ },
+ {
+  "file": "../../05-fix-plan.md"
+ },
+ {
+  "file": "../../DELETIONS.md"
+ },
+ {
   "heading": "Appendix A. Audit detail files (evidence behind sections 1 to 4)",
   "headingLevel": 0
  },
@@ -59,17 +74,12 @@
   "headingLevel": 0
  },
  {
-  "file": "../../../../README.md",
-  "shift": 2,
-  "banner": "LEGACY, MAY NOT MATCH CODE. Original: README.md"
- },
- {
-  "file": "../../../../SITEMAP.md",
+  "file": "../../../_legacy/SITEMAP.md",
   "shift": 2,
   "banner": "LEGACY, MAY NOT MATCH CODE. Original: SITEMAP.md (as of 16 Nov 2026)"
  },
  {
-  "file": "../../../../DECISIONS.md",
+  "file": "../../../_legacy/DECISIONS.md",
   "shift": 2,
   "banner": "LEGACY, MAY NOT MATCH CODE. Original: DECISIONS.md (append-only decision log, Aug to Nov 2026). Later entries correct earlier ones."
  },
@@ -84,47 +94,47 @@
   "banner": "LEGACY, MAY NOT MATCH CODE. Original DESIGN_GUIDE.md (13 Nov 2026). Stale: dark-only gold palette."
  },
  {
-  "file": "../../../GO_LIVE.md",
+  "file": "../../../architecture/GO_LIVE.md",
   "shift": 2,
   "banner": "LEGACY, MAY NOT MATCH CODE. Original: docs/GO_LIVE.md (14 Nov 2026, plan put on hold)."
  },
  {
-  "file": "../../../INSTAGRAM_SETUP.md",
+  "file": "../../../architecture/INSTAGRAM_SETUP.md",
   "shift": 2,
   "banner": "LEGACY, MAY NOT MATCH CODE. Original: docs/INSTAGRAM_SETUP.md"
  },
  {
-  "file": "../../../PLATFORM_REVIEW.md",
+  "file": "../../../_legacy/PLATFORM_REVIEW.md",
   "shift": 2,
   "banner": "LEGACY, MAY NOT MATCH CODE. Original: docs/PLATFORM_REVIEW.md (13 Nov 2026)"
  },
  {
-  "file": "../../../QA_TEST_CASES.md",
+  "file": "../../../_legacy/QA_TEST_CASES.md",
   "shift": 2,
   "banner": "LEGACY, MAY NOT MATCH CODE. Original: docs/QA_TEST_CASES.md (predates campaigns and offers)"
  },
  {
-  "file": "../../../REBUILD_STATUS.md",
+  "file": "../../../_legacy/REBUILD_STATUS.md",
   "shift": 2,
   "banner": "LEGACY, MAY NOT MATCH CODE. Original: docs/REBUILD_STATUS.md (30 Nov 2026)"
  },
  {
-  "file": "../../../archive/HANDOVER_GUIDE.md",
+  "file": "../../../_legacy/archive/HANDOVER_GUIDE.md",
   "shift": 2,
   "banner": "LEGACY, MAY NOT MATCH CODE. Original: docs/archive/HANDOVER_GUIDE.md"
  },
  {
-  "file": "../../../archive/PAGE_CONTENT_MAP.md",
+  "file": "../../../_legacy/archive/PAGE_CONTENT_MAP.md",
   "shift": 2,
   "banner": "LEGACY, MAY NOT MATCH CODE. Original: docs/archive/PAGE_CONTENT_MAP.md"
  },
  {
-  "file": "../../../archive/PROJECT_REPORT.md",
+  "file": "../../../_legacy/archive/PROJECT_REPORT.md",
   "shift": 2,
   "banner": "LEGACY, MAY NOT MATCH CODE. Original: docs/archive/PROJECT_REPORT.md"
  },
  {
-  "file": "../../../archive/SECURITY_AUDIT_REPORT.md",
+  "file": "../../../_legacy/archive/SECURITY_AUDIT_REPORT.md",
   "shift": 2,
   "banner": "LEGACY, MAY NOT MATCH CODE. Original: docs/archive/SECURITY_AUDIT_REPORT.md (3 Nov 2026, remediation 10 Nov)"
  },
@@ -134,17 +144,17 @@
   "banner": "LEGACY, MAY NOT MATCH CODE. Original: supabase/README.md (lists migrations 0001-0014 and 0053 only; 63 exist)"
  },
  {
-  "file": "../../../../prototype/README.md",
+  "file": "../../../_legacy/prototypes/prototype/README.md",
   "shift": 2,
   "banner": "LEGACY, MAY NOT MATCH CODE. Original: prototype/README.md"
  },
  {
-  "file": "../../../../prototype-admin/README.md",
+  "file": "../../../_legacy/prototypes/prototype-admin/README.md",
   "shift": 2,
   "banner": "LEGACY, MAY NOT MATCH CODE. Original: prototype-admin/README.md"
  },
  {
-  "file": "../../../../prototype-creator/README.md",
+  "file": "../../../_legacy/prototypes/prototype-creator/README.md",
   "shift": 2,
   "banner": "LEGACY, MAY NOT MATCH CODE. Original: prototype-creator/README.md"
  },

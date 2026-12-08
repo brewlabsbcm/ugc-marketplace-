@@ -20,7 +20,10 @@ What is wrong is narrower and more fixable than "weak":
 | What makes the code hard to change | 03-code-quality.md |
 | Every table, policy, query; proposed clean schema | 04-database.md and BCN-Database.docx |
 | Every screen and flow with arrows | flows/BCN-Flows.html and BCN-Flows.docx |
-| The lifecycle I propose and who may do what | flows/campaign-lifecycle.md (Phase 4) |
+| The lifecycle: every state, who moves it, failure paths | ../flows/campaign-lifecycle.md |
+| Who may do what, today and proposed | ../flows/permissions-matrix.md |
 | What I need you to decide | OPEN-QUESTIONS.md |
 | What to fix, in which order | 05-fix-plan.md |
 | What was deleted or moved | DELETIONS.md |
+
+Note: documents 01 to 04 describe the repository as it was at the start of the audit (tag `pre-audit`). Phase 3 then moved the six prototype folders and the old documents into `docs/_legacy/` and removed some unused code; see DELETIONS.md. File paths of legacy documents in the evidence files may therefore point at their old location.
