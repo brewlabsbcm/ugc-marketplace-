@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1334" height="496" viewBox="0 0 1334 496" font-family="'Architects Daughter','Comic Sans MS','Segoe Print',cursive"><rect width="1334" height="496" fill="#ffffff"/><defs>
+<marker id="ahW" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1b6e3a"/></marker>
+<marker id="ahP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a15c00"/></marker>
+<marker id="ahN" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b3261e"/></marker>
+<marker id="ahM" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5d5d5d"/></marker>
+</defs><line x1="280" y1="84.0" x2="542" y2="84.0" stroke="#1b6e3a" stroke-width="3.2" marker-end="url(#ahW)"/>
+<line x1="792" y1="84.0" x2="1054" y2="84.0" stroke="#a15c00" stroke-width="3.2" marker-end="url(#ahP)"/>
+<polyline points="667.0,148 667.0,164 155.0,164 155.0,346" fill="none" stroke="#1b6e3a" stroke-width="3.2" marker-end="url(#ahW)"/>
+<line x1="280" y1="412.0" x2="542" y2="412.0" stroke="#1b6e3a" stroke-width="3.2" marker-end="url(#ahW)"/>
+<line x1="792" y1="412.0" x2="1054" y2="412.0" stroke="#b3261e" stroke-width="3.2" marker-end="url(#ahN)"/><g>
+<rect x="30" y="20" width="250" height="128" rx="10" ry="6" fill="#f6ecd6" stroke="#222222" stroke-width="2.4"/>
+<line x1="30" y1="46" x2="280" y2="46" stroke="#222222" stroke-width="1.4"/>
+<text x="40" y="39" font-size="13" text-anchor="start" font-weight="bold" fill="#555">ADMIN</text>
+<text x="40" y="69" font-size="17" text-anchor="start" font-weight="bold" fill="#222222">Sends offer</text>
+<text x="40" y="95" font-size="14" text-anchor="start" font-weight="normal" fill="#444">48 hours to answer</text>
+</g>
+<g>
+<rect x="542" y="20" width="250" height="128" rx="10" ry="6" fill="#dfe9f6" stroke="#222222" stroke-width="2.4"/>
+<line x1="542" y1="46" x2="792" y2="46" stroke="#222222" stroke-width="1.4"/>
+<text x="552" y="39" font-size="13" text-anchor="start" font-weight="bold" fill="#555">CREATOR</text>
+<text x="552" y="69" font-size="17" text-anchor="start" font-weight="bold" fill="#222222">Sees offer</text>
+<text x="552" y="95" font-size="14" text-anchor="start" font-weight="normal" fill="#444">Email and badge on Offers</text>
+</g>
+<g>
+<rect x="1054" y="20" width="250" height="128" rx="10" ry="6" fill="#dfe9f6" stroke="#222222" stroke-width="2.4"/>
+<line x1="1054" y1="46" x2="1304" y2="46" stroke="#222222" stroke-width="1.4"/>
+<text x="1064" y="39" font-size="13" text-anchor="start" font-weight="bold" fill="#555">CREATOR</text>
+<text x="1064" y="69" font-size="17" text-anchor="start" font-weight="bold" fill="#222222">Accepts</text>
+<text x="1064" y="95" font-size="14" text-anchor="start" font-weight="normal" fill="#444">RPC accept_deal</text>
+</g>
+<g>
+<rect x="30" y="348" width="250" height="128" rx="10" ry="6" fill="#dfe9f6" stroke="#222222" stroke-width="2.4"/>
+<line x1="30" y1="374" x2="280" y2="374" stroke="#222222" stroke-width="1.4"/>
+<text x="40" y="367" font-size="13" text-anchor="start" font-weight="bold" fill="#555">CREATOR</text>
+<text x="40" y="397" font-size="17" text-anchor="start" font-weight="bold" fill="#222222">Suggests a fee</text>
+<text x="40" y="423" font-size="14" text-anchor="start" font-weight="normal" fill="#444">Reason required</text>
+</g>
+<g>
+<rect x="542" y="348" width="250" height="128" rx="10" ry="6" fill="#f6ecd6" stroke="#222222" stroke-width="2.4"/>
+<line x1="542" y1="374" x2="792" y2="374" stroke="#222222" stroke-width="1.4"/>
+<text x="552" y="367" font-size="13" text-anchor="start" font-weight="bold" fill="#555">ADMIN</text>
+<text x="552" y="397" font-size="17" text-anchor="start" font-weight="bold" fill="#222222">Answers the counter</text>
+<text x="552" y="423" font-size="14" text-anchor="start" font-weight="normal" fill="#444">Accept, counter, final,</text>
+<text x="552" y="440" font-size="14" text-anchor="start" font-weight="normal" fill="#444">withdraw</text>
+</g>
+<g>
+<rect x="1054" y="348" width="250" height="128" rx="10" ry="6" fill="#efe3f3" stroke="#222222" stroke-width="2.4"/>
+<line x1="1054" y1="374" x2="1304" y2="374" stroke="#222222" stroke-width="1.4"/>
+<text x="1064" y="367" font-size="13" text-anchor="start" font-weight="bold" fill="#555">SYSTEM</text>
+<text x="1064" y="397" font-size="17" text-anchor="start" font-weight="bold" fill="#222222">Offer expires</text>
+<text x="1064" y="423" font-size="14" text-anchor="start" font-weight="normal" fill="#444">Daily cron, 00:30 UTC</text>
+</g><rect x="309.0" y="26.0" width="204" height="89" rx="8" fill="#fffef8" stroke="#1b6e3a" stroke-width="2"/>
+<rect x="309.0" y="26.0" width="204" height="22" rx="8" fill="#1b6e3a"/>
+<text x="411.0" y="42.0" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">WIRED</text>
+<text x="317.0" y="66.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">status: offer = offered</text>
+<text x="317.0" y="83.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">tells: creator (email)</text>
+<text x="317.0" y="100.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">unlocks: creator can answer</text>
+<rect x="821.0" y="26.0" width="204" height="123" rx="8" fill="#fffef8" stroke="#a15c00" stroke-width="2"/>
+<rect x="821.0" y="26.0" width="204" height="22" rx="8" fill="#a15c00"/>
+<text x="923.0" y="42.0" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">PARTIAL</text>
+<text x="829.0" y="66.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">status: offered &gt; accepted</text>
+<text x="829.0" y="83.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">tells: team (Slack only)</text>
+<text x="829.0" y="100.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">unlocks: BCN must then send</text>
+<text x="829.0" y="117.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">the agreement; no email</text>
+<text x="829.0" y="134.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">prompts it</text>
+<rect x="53.0" y="200" width="204" height="89" rx="8" fill="#fffef8" stroke="#1b6e3a" stroke-width="2"/>
+<rect x="53.0" y="200" width="204" height="22" rx="8" fill="#1b6e3a"/>
+<text x="155.0" y="216" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">WIRED</text>
+<text x="61.0" y="240" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">status: offered &gt; countered</text>
+<text x="61.0" y="257" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">tells: team (Slack, To-do)</text>
+<text x="61.0" y="274" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">unlocks: admin answers</text>
+<rect x="309.0" y="354.0" width="204" height="106" rx="8" fill="#fffef8" stroke="#1b6e3a" stroke-width="2"/>
+<rect x="309.0" y="354.0" width="204" height="22" rx="8" fill="#1b6e3a"/>
+<text x="411.0" y="370.0" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">WIRED</text>
+<text x="317.0" y="394.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">status: answer recorded</text>
+<text x="317.0" y="411.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">tells: creator (email)</text>
+<text x="317.0" y="428.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">unlocks: deal agreed or new</text>
+<text x="317.0" y="445.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">offer</text>
+<rect x="821.0" y="354.0" width="204" height="106" rx="8" fill="#fffef8" stroke="#b3261e" stroke-width="2"/>
+<rect x="821.0" y="354.0" width="204" height="22" rx="8" fill="#b3261e"/>
+<text x="923.0" y="370.0" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">NOT WIRED</text>
+<text x="829.0" y="394.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">status: offered &gt; expired</text>
+<text x="829.0" y="411.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">tells: nobody</text>
+<text x="829.0" y="428.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">unlocks: slot freed</text>
+<text x="829.0" y="445.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">silently</text></svg>

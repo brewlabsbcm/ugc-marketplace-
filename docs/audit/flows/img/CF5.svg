@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1334" height="496" viewBox="0 0 1334 496" font-family="'Architects Daughter','Comic Sans MS','Segoe Print',cursive"><rect width="1334" height="496" fill="#ffffff"/><defs>
+<marker id="ahW" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1b6e3a"/></marker>
+<marker id="ahP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a15c00"/></marker>
+<marker id="ahN" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b3261e"/></marker>
+<marker id="ahM" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5d5d5d"/></marker>
+</defs><line x1="280" y1="84.0" x2="542" y2="84.0" stroke="#a15c00" stroke-width="3.2" marker-end="url(#ahP)"/>
+<line x1="792" y1="84.0" x2="1054" y2="84.0" stroke="#1b6e3a" stroke-width="3.2" marker-end="url(#ahW)"/>
+<line x1="667.0" y1="148" x2="667.0" y2="346" stroke="#1b6e3a" stroke-width="3.2" marker-end="url(#ahW)"/>
+<line x1="792" y1="412.0" x2="1054" y2="412.0" stroke="#1b6e3a" stroke-width="3.2" marker-end="url(#ahW)"/>
+<line x1="155.0" y1="148" x2="155.0" y2="346" stroke="#5d5d5d" stroke-width="3.2" marker-end="url(#ahM)"/><g>
+<rect x="30" y="20" width="250" height="128" rx="10" ry="6" fill="#dfe9f6" stroke="#222222" stroke-width="2.4"/>
+<line x1="30" y1="46" x2="280" y2="46" stroke="#222222" stroke-width="1.4"/>
+<text x="40" y="39" font-size="13" text-anchor="start" font-weight="bold" fill="#555">CREATOR</text>
+<text x="40" y="69" font-size="17" text-anchor="start" font-weight="bold" fill="#222222">Pastes video link</text>
+<text x="40" y="95" font-size="14" text-anchor="start" font-weight="normal" fill="#444">Drive, YouTube. No file upload</text>
+</g>
+<g>
+<rect x="542" y="20" width="250" height="128" rx="10" ry="6" fill="#efe3f3" stroke="#222222" stroke-width="2.4"/>
+<line x1="542" y1="46" x2="792" y2="46" stroke="#222222" stroke-width="1.4"/>
+<text x="552" y="39" font-size="13" text-anchor="start" font-weight="bold" fill="#555">SYSTEM</text>
+<text x="552" y="69" font-size="17" text-anchor="start" font-weight="bold" fill="#222222">Video waiting for BCN</text>
+<text x="552" y="95" font-size="14" text-anchor="start" font-weight="normal" fill="#444">Status: pending_admin. Brand</text>
+<text x="552" y="112" font-size="14" text-anchor="start" font-weight="normal" fill="#444">can see it</text>
+</g>
+<g>
+<rect x="1054" y="20" width="250" height="128" rx="10" ry="6" fill="#f6ecd6" stroke="#222222" stroke-width="2.4"/>
+<line x1="1054" y1="46" x2="1304" y2="46" stroke="#222222" stroke-width="1.4"/>
+<text x="1064" y="39" font-size="13" text-anchor="start" font-weight="bold" fill="#555">ADMIN</text>
+<text x="1064" y="69" font-size="17" text-anchor="start" font-weight="bold" fill="#222222">Approves</text>
+<text x="1064" y="95" font-size="14" text-anchor="start" font-weight="normal" fill="#444">Status: approved</text>
+</g>
+<g>
+<rect x="30" y="348" width="250" height="128" rx="10" ry="6" fill="#ffffff" stroke="#8a8a8a" stroke-width="2.4"/>
+<line x1="30" y1="374" x2="280" y2="374" stroke="#8a8a8a" stroke-width="1.4"/>
+<text x="40" y="367" font-size="13" text-anchor="start" font-weight="bold" fill="#555">CREATOR  (NOT BUILT)</text>
+<text x="40" y="397" font-size="17" text-anchor="start" font-weight="bold" fill="#8a8a8a">Upload a file</text>
+<text x="40" y="423" font-size="14" text-anchor="start" font-weight="normal" fill="#444">No storage, no Stream</text>
+</g>
+<g>
+<rect x="542" y="348" width="250" height="128" rx="10" ry="6" fill="#f6ecd6" stroke="#222222" stroke-width="2.4"/>
+<line x1="542" y1="374" x2="792" y2="374" stroke="#222222" stroke-width="1.4"/>
+<text x="552" y="367" font-size="13" text-anchor="start" font-weight="bold" fill="#555">ADMIN</text>
+<text x="552" y="397" font-size="17" text-anchor="start" font-weight="bold" fill="#222222">Asks for changes</text>
+<text x="552" y="423" font-size="14" text-anchor="start" font-weight="normal" fill="#444">Status: rejected + feedback</text>
+</g>
+<g>
+<rect x="1054" y="348" width="250" height="128" rx="10" ry="6" fill="#dfe9f6" stroke="#222222" stroke-width="2.4"/>
+<line x1="1054" y1="374" x2="1304" y2="374" stroke="#222222" stroke-width="1.4"/>
+<text x="1064" y="367" font-size="13" text-anchor="start" font-weight="bold" fill="#555">CREATOR</text>
+<text x="1064" y="397" font-size="17" text-anchor="start" font-weight="bold" fill="#222222">Resubmits</text>
+<text x="1064" y="423" font-size="14" text-anchor="start" font-weight="normal" fill="#444">DB allows it only after changes</text>
+<text x="1064" y="440" font-size="14" text-anchor="start" font-weight="normal" fill="#444">asked</text>
+</g><rect x="309.0" y="26.0" width="204" height="140" rx="8" fill="#fffef8" stroke="#a15c00" stroke-width="2"/>
+<rect x="309.0" y="26.0" width="204" height="22" rx="8" fill="#a15c00"/>
+<text x="411.0" y="42.0" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">PARTIAL</text>
+<text x="317.0" y="66.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">status: pending_admin</text>
+<text x="317.0" y="83.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">tells: brand (email), team</text>
+<text x="317.0" y="100.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">(Slack)</text>
+<text x="317.0" y="117.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">unlocks: link, not a file:</text>
+<text x="317.0" y="134.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">creator can still edit or</text>
+<text x="317.0" y="151.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">delete it</text>
+<rect x="821.0" y="26.0" width="204" height="123" rx="8" fill="#fffef8" stroke="#1b6e3a" stroke-width="2"/>
+<rect x="821.0" y="26.0" width="204" height="22" rx="8" fill="#1b6e3a"/>
+<text x="923.0" y="42.0" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">WIRED</text>
+<text x="829.0" y="66.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">status: pending &gt; approved</text>
+<text x="829.0" y="83.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">tells: creator (email);</text>
+<text x="829.0" y="100.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">brand NOT told</text>
+<text x="829.0" y="117.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">unlocks: invoice step,</text>
+<text x="829.0" y="134.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">completion</text>
+<rect x="565.0" y="200" width="204" height="89" rx="8" fill="#fffef8" stroke="#1b6e3a" stroke-width="2"/>
+<rect x="565.0" y="200" width="204" height="22" rx="8" fill="#1b6e3a"/>
+<text x="667.0" y="216" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">WIRED</text>
+<text x="573.0" y="240" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">status: pending &gt; rejected</text>
+<text x="573.0" y="257" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">tells: creator (email)</text>
+<text x="573.0" y="274" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">unlocks: revision loop</text>
+<rect x="821.0" y="354.0" width="204" height="106" rx="8" fill="#fffef8" stroke="#1b6e3a" stroke-width="2"/>
+<rect x="821.0" y="354.0" width="204" height="22" rx="8" fill="#1b6e3a"/>
+<text x="923.0" y="370.0" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">WIRED</text>
+<text x="829.0" y="394.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">status: rejected &gt;</text>
+<text x="829.0" y="411.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">pending_admin</text>
+<text x="829.0" y="428.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">tells: team (Slack)</text>
+<text x="829.0" y="445.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">unlocks: BCN reviews again</text>
+<rect x="53.0" y="200" width="204" height="89" rx="8" fill="#fffef8" stroke="#5d5d5d" stroke-width="2"/>
+<rect x="53.0" y="200" width="204" height="22" rx="8" fill="#5d5d5d"/>
+<text x="155.0" y="216" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">MISSING</text>
+<text x="61.0" y="240" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">status: file stored</text>
+<text x="61.0" y="257" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">unlocks: approved finals</text>
+<text x="61.0" y="274" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">kept safe</text></svg>

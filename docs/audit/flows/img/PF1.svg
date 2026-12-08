@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1334" height="824" viewBox="0 0 1334 824" font-family="'Architects Daughter','Comic Sans MS','Segoe Print',cursive"><rect width="1334" height="824" fill="#ffffff"/><defs>
+<marker id="ahW" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1b6e3a"/></marker>
+<marker id="ahP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a15c00"/></marker>
+<marker id="ahN" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b3261e"/></marker>
+<marker id="ahM" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5d5d5d"/></marker>
+</defs><line x1="280" y1="84.0" x2="542" y2="84.0" stroke="#1b6e3a" stroke-width="3.2" marker-end="url(#ahW)"/>
+<line x1="792" y1="84.0" x2="1054" y2="84.0" stroke="#1b6e3a" stroke-width="3.2" marker-end="url(#ahW)"/>
+<polyline points="1179.0,148 1179.0,164 667.0,164 667.0,346" fill="none" stroke="#1b6e3a" stroke-width="3.2" marker-end="url(#ahW)"/>
+<line x1="792" y1="412.0" x2="1054" y2="412.0" stroke="#b3261e" stroke-width="3.2" marker-end="url(#ahN)"/>
+<polyline points="1179.0,476 1179.0,492 155.0,492 155.0,674" fill="none" stroke="#1b6e3a" stroke-width="3.2" marker-end="url(#ahW)"/>
+<polyline points="1179.0,148 1179.0,176 155.0,176 155.0,346" fill="none" stroke="#5d5d5d" stroke-width="3.2" marker-end="url(#ahM)"/><g>
+<rect x="30" y="20" width="250" height="128" rx="10" ry="6" fill="#ececec" stroke="#222222" stroke-width="2.4"/>
+<line x1="30" y1="46" x2="280" y2="46" stroke="#222222" stroke-width="1.4"/>
+<text x="40" y="39" font-size="13" text-anchor="start" font-weight="bold" fill="#555">PUBLIC</text>
+<text x="40" y="69" font-size="17" text-anchor="start" font-weight="bold" fill="#222222">Brand sends enquiry</text>
+<text x="40" y="95" font-size="14" text-anchor="start" font-weight="normal" fill="#444">Form on /brands#contact</text>
+</g>
+<g>
+<rect x="542" y="20" width="250" height="128" rx="10" ry="6" fill="#efe3f3" stroke="#222222" stroke-width="2.4"/>
+<line x1="542" y1="46" x2="792" y2="46" stroke="#222222" stroke-width="1.4"/>
+<text x="552" y="39" font-size="13" text-anchor="start" font-weight="bold" fill="#555">SYSTEM</text>
+<text x="552" y="69" font-size="17" text-anchor="start" font-weight="bold" fill="#222222">Lead saved</text>
+<text x="552" y="95" font-size="14" text-anchor="start" font-weight="normal" fill="#444">Owners emailed, brand gets a</text>
+<text x="552" y="112" font-size="14" text-anchor="start" font-weight="normal" fill="#444">copy</text>
+</g>
+<g>
+<rect x="1054" y="20" width="250" height="128" rx="10" ry="6" fill="#f6ecd6" stroke="#222222" stroke-width="2.4"/>
+<line x1="1054" y1="46" x2="1304" y2="46" stroke="#222222" stroke-width="1.4"/>
+<text x="1064" y="39" font-size="13" text-anchor="start" font-weight="bold" fill="#555">ADMIN</text>
+<text x="1064" y="69" font-size="17" text-anchor="start" font-weight="bold" fill="#222222">Lead shows in To-do</text>
+<text x="1064" y="95" font-size="14" text-anchor="start" font-weight="normal" fill="#444">Kind: lead</text>
+</g>
+<g>
+<rect x="30" y="348" width="250" height="128" rx="10" ry="6" fill="#ffffff" stroke="#8a8a8a" stroke-width="2.4"/>
+<line x1="30" y1="374" x2="280" y2="374" stroke="#8a8a8a" stroke-width="1.4"/>
+<text x="40" y="367" font-size="13" text-anchor="start" font-weight="bold" fill="#555">ADMIN  (NOT BUILT)</text>
+<text x="40" y="397" font-size="17" text-anchor="start" font-weight="bold" fill="#8a8a8a">Create brand from lead</text>
+<text x="40" y="423" font-size="14" text-anchor="start" font-weight="normal" fill="#444">Button does not exist</text>
+</g>
+<g>
+<rect x="542" y="348" width="250" height="128" rx="10" ry="6" fill="#f6ecd6" stroke="#222222" stroke-width="2.4"/>
+<line x1="542" y1="374" x2="792" y2="374" stroke="#222222" stroke-width="1.4"/>
+<text x="552" y="367" font-size="13" text-anchor="start" font-weight="bold" fill="#555">ADMIN</text>
+<text x="552" y="397" font-size="17" text-anchor="start" font-weight="bold" fill="#222222">Marks contacted or</text>
+<text x="552" y="417" font-size="17" text-anchor="start" font-weight="bold" fill="#222222">closed</text>
+<text x="552" y="443" font-size="14" text-anchor="start" font-weight="normal" fill="#444">Only the status changes</text>
+</g>
+<g>
+<rect x="1054" y="348" width="250" height="128" rx="10" ry="6" fill="#f6ecd6" stroke="#222222" stroke-width="2.4"/>
+<line x1="1054" y1="374" x2="1304" y2="374" stroke="#222222" stroke-width="1.4"/>
+<text x="1064" y="367" font-size="13" text-anchor="start" font-weight="bold" fill="#555">ADMIN</text>
+<text x="1064" y="397" font-size="17" text-anchor="start" font-weight="bold" fill="#222222">Re-types brand by hand</text>
+<text x="1064" y="423" font-size="14" text-anchor="start" font-weight="normal" fill="#444">New brand form</text>
+</g>
+<g>
+<rect x="30" y="676" width="250" height="128" rx="10" ry="6" fill="#f6ecd6" stroke="#222222" stroke-width="2.4"/>
+<line x1="30" y1="702" x2="280" y2="702" stroke="#222222" stroke-width="1.4"/>
+<text x="40" y="695" font-size="13" text-anchor="start" font-weight="bold" fill="#555">ADMIN</text>
+<text x="40" y="725" font-size="17" text-anchor="start" font-weight="bold" fill="#222222">Brand created, link sent</text>
+<text x="40" y="751" font-size="14" text-anchor="start" font-weight="normal" fill="#444">Brand status: active</text>
+</g><rect x="309.0" y="26.0" width="204" height="106" rx="8" fill="#fffef8" stroke="#1b6e3a" stroke-width="2"/>
+<rect x="309.0" y="26.0" width="204" height="22" rx="8" fill="#1b6e3a"/>
+<text x="411.0" y="42.0" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">WIRED</text>
+<text x="317.0" y="66.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">status: lead = new</text>
+<text x="317.0" y="83.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">tells: owners and the brand</text>
+<text x="317.0" y="100.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">(email)</text>
+<text x="317.0" y="117.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">unlocks: item in To-do</text>
+<rect x="821.0" y="26.0" width="204" height="106" rx="8" fill="#fffef8" stroke="#1b6e3a" stroke-width="2"/>
+<rect x="821.0" y="26.0" width="204" height="22" rx="8" fill="#1b6e3a"/>
+<text x="923.0" y="42.0" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">WIRED</text>
+<text x="829.0" y="66.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">status: none</text>
+<text x="829.0" y="83.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">tells: admin sees it on</text>
+<text x="829.0" y="100.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">next visit</text>
+<text x="829.0" y="117.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">unlocks: follow-up</text>
+<rect x="565.0" y="200" width="204" height="123" rx="8" fill="#fffef8" stroke="#1b6e3a" stroke-width="2"/>
+<rect x="565.0" y="200" width="204" height="22" rx="8" fill="#1b6e3a"/>
+<text x="667.0" y="216" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">WIRED</text>
+<text x="573.0" y="240" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">status: new &gt;</text>
+<text x="573.0" y="257" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">contacted/closed</text>
+<text x="573.0" y="274" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">tells: nobody</text>
+<text x="573.0" y="291" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">unlocks: nothing else</text>
+<text x="573.0" y="308" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">unlocks</text>
+<rect x="821.0" y="354.0" width="204" height="123" rx="8" fill="#fffef8" stroke="#b3261e" stroke-width="2"/>
+<rect x="821.0" y="354.0" width="204" height="22" rx="8" fill="#b3261e"/>
+<text x="923.0" y="370.0" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">NOT WIRED</text>
+<text x="829.0" y="394.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">status: no link lead to</text>
+<text x="829.0" y="411.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">brand</text>
+<text x="829.0" y="428.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">tells: nobody</text>
+<text x="829.0" y="445.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">unlocks: staff copy every</text>
+<text x="829.0" y="462.0" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">field</text>
+<rect x="53.0" y="528" width="204" height="106" rx="8" fill="#fffef8" stroke="#1b6e3a" stroke-width="2"/>
+<rect x="53.0" y="528" width="204" height="22" rx="8" fill="#1b6e3a"/>
+<text x="155.0" y="544" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">WIRED</text>
+<text x="61.0" y="568" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">status: brand = active</text>
+<text x="61.0" y="585" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">tells: brand (set-password</text>
+<text x="61.0" y="602" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">email)</text>
+<text x="61.0" y="619" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">unlocks: brand can sign in</text>
+<rect x="53.0" y="200" width="204" height="89" rx="8" fill="#fffef8" stroke="#5d5d5d" stroke-width="2"/>
+<rect x="53.0" y="200" width="204" height="22" rx="8" fill="#5d5d5d"/>
+<text x="155.0" y="216" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">MISSING</text>
+<text x="61.0" y="240" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">status: lead &gt; brand</text>
+<text x="61.0" y="257" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">unlocks: would save the</text>
+<text x="61.0" y="274" font-size="13" text-anchor="start" font-weight="normal" fill="#222222">re-typing</text></svg>
