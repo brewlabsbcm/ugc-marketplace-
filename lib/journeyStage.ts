@@ -30,8 +30,6 @@ export interface CreatorDeliverables {
   staticsExpected?: number;
 }
 
-export const NO_DELIVERABLES: CreatorDeliverables = { scripts: [], videos: [], videosExpected: 1 };
-
 /** A deliverable's slot; rows from before migration 0050 have none (1). */
 export const slotOf = (d: Pick<Deliverable, 'slot'>) => d.slot ?? 1;
 

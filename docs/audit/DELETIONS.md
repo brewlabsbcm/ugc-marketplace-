@@ -24,3 +24,30 @@ Rule used: if it was not certain that something is unused, it was moved to `docs
 Side effects handled:
 - `.gitignore` rules for the private logged-in screenshots (`before/*.png`, `*.jpg`) now point at the new folders. Those screenshots show test-account emails; they stay on disk, untracked and ignored. Checked that none were staged.
 - `tsc --noEmit` still passes after the move.
+
+## Step 2: unused exports deleted (code, no behaviour change)
+
+Each name was searched for across app, components, lib, scripts, content, middleware and tests with a whole-word match. Every one had no importer other than its own definition. After the change: `tsc --noEmit` passes, 25 test files and 200 tests pass, `next build` passes (run with dummy Supabase env so it cannot reach the live project). Restore with `git show pre-audit:<path>`.
+
+| Path | Deleted | Why it was safe |
+|---|---|---|
+| app/actions/health.ts | `resolveAllSystemEvents` | A server action no screen calls. Removing it also removes an owner-only endpoint nobody uses. |
+| lib/emails/creator.ts | `shortlistedEmail`, `paymentCompletedEmail` | Templates never sent (the flow sends other emails). |
+| lib/teamUpdates.ts | `invoiceSentUpdate` | The invoice Slack message is built inline elsewhere. |
+| lib/data/brief.ts | `getApplicationsForBrief` (46 lines) | Replaced by the actions-tab queries. Also dropped the import of `CreatorDeliverables` it left unused. |
+| lib/data/campaigns.ts | `listInvoices` | No caller. |
+| lib/data/admin.ts | `getNotesFor` | `admin_notes` has no writer, so this read nothing useful. Table itself is kept for now (database decision). |
+| lib/data/operations.ts | `getMessagesForBriefs` | No caller. |
+| lib/data/options.ts | `OPTION_LIST_LABELS` | No caller. |
+| lib/journeyStage.ts | `NO_DELIVERABLES` | No caller. |
+| lib/languages.ts | `isRtlLanguage` | No caller. |
+| lib/utils.ts | `makeId` and its counter | No caller. |
+| lib/agreement.ts | `AGREEMENT_EFFECTIVE_DATE` | No caller (the agreement text carries its own date). |
+| lib/auth/messages.ts | `OWNER_ONLY_MESSAGE` | No caller. |
+| lib/animation/gsapConfig.ts | `EASE` | No caller (`EASE_SOFT` is kept and used). |
+| lib/animation/useReveal.ts | `useRevealGroup` | No caller. |
+| components/shared/MultiSelect.tsx | `SingleSelect` | No caller. |
+| lib/types.ts | `CreatorInsert`, `CreatorUpdate`, `BrandInsert`, `BriefInsert`, `BriefCreator`, `AgreementAcceptance`, `BriefApplication`, `CampaignFinance` | Unused types. |
+| lib/schemas/brief.ts, lib/schemas/campaign.ts | `BriefDetailsInput`, `OfferLine` | Unused types. |
+
+Kept on purpose (unused by the UI but covered by tests; deleting means rewriting tests): `brandBriefStatus`, `brandNextStep`, `brandBriefPhase` in lib/nextStep.ts, and `EMPTY_TRACKING` in lib/tracker.ts. They go with the lifecycle rebuild in Phase 6.

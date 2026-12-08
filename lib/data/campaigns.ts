@@ -478,34 +478,6 @@ export function toInvoiceDocument(invoice: Invoice, campaignName: string, decryp
   };
 }
 
-/** For Payments: every invoice, newest first, filtered by state and period. */
-export async function listInvoices(opts: { states: Invoice['status'][]; from?: string; to?: string; brandId?: string; campaignId?: string; q?: string; page: number; perPage?: number }) {
-  const admin = createAdminClient();
-  const per = opts.perPage ?? 10;
-  let query = admin
-    .from('invoices')
-    .select('*', { count: 'exact' })
-    .in('status', opts.states)
-    .order('sent_at', { ascending: false })
-    .range((opts.page - 1) * per, opts.page * per - 1);
-  if (opts.from) query = query.gte('sent_at', opts.from);
-  if (opts.to) query = query.lt('sent_at', opts.to);
-  if (opts.campaignId) query = query.eq('campaign_id', opts.campaignId);
-  if (opts.brandId) {
-    const { data: cs } = await admin.from('campaigns').select('id').eq('brand_id', opts.brandId);
-    query = query.in('campaign_id', (cs ?? []).map((c) => c.id).concat('00000000-0000-0000-0000-000000000000'));
-  }
-  const q = cleanSearch(opts.q);
-  if (q) {
-    const { data: cr } = await admin.from('creators').select('id').ilike('full_name', `%${q}%`).limit(50);
-    const ids = (cr ?? []).map((c) => c.id);
-    query = ids.length ? query.or(`number.ilike.%${q}%,creator_id.in.(${ids.join(',')})`) : query.ilike('number', `%${q}%`);
-  }
-  const { data, count, error } = await query;
-  if (error) return { rows: [] as Invoice[], total: 0, missing: isMissingSchema(error) };
-  return { rows: (data ?? []) as Invoice[], total: count ?? 0, missing: false };
-}
-
 /**
  * Closes offers past their deadline: the deal becomes expired and its open
  * offer gets that outcome. Runs daily (/api/cron/offers) and before a

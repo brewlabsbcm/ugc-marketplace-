@@ -66,8 +66,6 @@ export const briefDetailsSchema = z.object({
     .default([]),
 });
 
-export type BriefDetailsInput = z.infer<typeof briefDetailsSchema>;
-
 /** The whole brief form, the same for a brand sending a brief and for BCN
  *  starting one for a brand (Briefs → New brief): title, what they need,
  *  and every detail above. */

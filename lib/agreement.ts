@@ -7,8 +7,6 @@
  */
 export const CURRENT_AGREEMENT_VERSION = 2;
 
-export const AGREEMENT_EFFECTIVE_DATE = '1 October 2026';
-
 export const LLPIN = 'AAT-1710';
 
 export const BCM_ADDRESS =

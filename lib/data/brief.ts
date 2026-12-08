@@ -21,7 +21,7 @@ import type {
   BriefApproval,
 } from '@/lib/types';
 import type { Database } from '@/lib/database.types';
-import { groupDeliverables, owesVideo, type CreatorDeliverables, type CreatorJourney, type ShortlistEntry } from '@/lib/journeyStage';
+import { groupDeliverables, owesVideo, type CreatorJourney, type ShortlistEntry } from '@/lib/journeyStage';
 import { overdueDays, payFor, productCost, trackerStage, type Who } from '@/lib/tracker';
 
 const IN_REVIEW_STATUSES = new Set(['pending_admin', 'pending_brand']);
@@ -582,53 +582,6 @@ export interface AdminApplicationRow {
   briefTitle: string;
   brandId: string;
   brandName: string;
-}
-
-/** Every pending self-serve application (migration 0025) to one specific
- *  brief, lives inside that brief's own Actions tab (BriefActions.tsx)
- *  now, next to the shortlist it feeds into, rather than on a separate
- *  cross-brief /admin/approvals page admin had to cross-reference against
- *  whichever brief each row belonged to. */
-export async function getApplicationsForBrief(briefId: string): Promise<AdminApplicationRow[]> {
-  const supabase = createAdminClient();
-
-  const pending = (columns: string) =>
-    supabase.from('brief_applications').select(columns).eq('brief_id', briefId).eq('status', 'pending').order('applied_at', { ascending: true });
-  const [first, { data: brief, error: briefError }] = await Promise.all([
-    pending('id, brief_id, creator_id, message, status, applied_at, suggested_fee, fee_reason'),
-    supabase.from('briefs').select('title, brand_id').eq('id', briefId).single(),
-  ]);
-  // Before migration 0058 there's no suggested fee: read without it.
-  const { data: rows, error } = first.error && isMissingSchema(first.error) ? await pending('id, brief_id, creator_id, message, status, applied_at') : first;
-  if (error) throw error;
-  const applications = (rows ?? []) as unknown as { id: string; brief_id: string; creator_id: string; message: string | null; status: BriefApplicationStatus; applied_at: string; suggested_fee?: number | null; fee_reason?: string | null }[];
-  if (briefError) throw briefError;
-  if (applications.length === 0) return [];
-
-  const creatorIds = [...new Set(applications.map((a) => a.creator_id))];
-  const { data: creators, error: creatorsError } = await supabase
-    .from('creators')
-    .select('id, full_name')
-    .in('id', creatorIds);
-  if (creatorsError) throw creatorsError;
-
-  const { data: brand } = await supabase.from('brands').select('name').eq('id', brief.brand_id).maybeSingle();
-  const nameByCreatorId = new Map((creators as { id: string; full_name: string }[]).map((c) => [c.id, c.full_name]));
-
-  return applications.map((a) => ({
-    id: a.id,
-    briefId: a.brief_id,
-    briefTitle: brief.title,
-    brandId: brief.brand_id,
-    brandName: brand?.name ?? '',
-    creatorId: a.creator_id,
-    creatorName: nameByCreatorId.get(a.creator_id) ?? 'Unknown',
-    message: a.message,
-    suggestedFee: a.suggested_fee ?? null,
-    feeReason: a.fee_reason ?? null,
-    status: a.status,
-    appliedAt: a.applied_at,
-  }));
 }
 
 export interface BrandDashboardBrief {

@@ -60,16 +60,3 @@ export async function sendTestTeamUpdate(): Promise<{ ok: boolean; message: stri
     : { ok: false, message: 'Slack didn’t accept it. Check the webhook in Vercel; the attempt is in the log below.' };
 }
 
-/** Marks every open problem of one kind as dealt with. */
-export async function resolveAllSystemEvents(): Promise<{ ok: boolean; message: string }> {
-  const session = await getOwnerSession();
-  if (!session) return { ok: false, message: 'Only owners can do this.' };
-  const { data, error } = await createAdminClient()
-    .from('system_events')
-    .update({ resolved_at: new Date().toISOString(), resolved_by: session.email })
-    .is('resolved_at', null)
-    .select('id');
-  if (error) return { ok: false, message: 'We couldn’t save that. Try again.' };
-  revalidatePath(ROUTES.admin.health);
-  return { ok: true, message: `${data.length} problem${data.length === 1 ? '' : 's'} marked as resolved.` };
-}

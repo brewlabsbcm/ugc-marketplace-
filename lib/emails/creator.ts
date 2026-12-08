@@ -60,14 +60,6 @@ function campaignStep(fullName: string, subject: string, what: string, todo: str
 
 const campaign = (briefTitle: string) => `<strong>${escapeHtml(briefTitle)}</strong>`;
 
-export const shortlistedEmail = (fullName: string, briefTitle: string) =>
-  campaignStep(
-    fullName,
-    "You've been shortlisted for a new campaign",
-    `You've been shortlisted for ${campaign(briefTitle)}.`,
-    'Log in to see the campaign details.'
-  );
-
 export const mouReadyEmail = (fullName: string, briefTitle: string) =>
   campaignStep(
     fullName,
@@ -163,14 +155,6 @@ export const campaignCompletedEmail = (fullName: string, briefTitle: string) =>
     'Campaign complete',
     `${campaign(briefTitle)} is complete. Thanks for the work on this one.`,
     'Log in to check your payment details are up to date.'
-  );
-
-export const paymentCompletedEmail = (fullName: string, briefTitle: string) =>
-  campaignStep(
-    fullName,
-    'Payment sent',
-    `Your payment for ${campaign(briefTitle)} has been sent.`,
-    'Log in to see your payments and find new work.'
   );
 
 export const messageFromBcnEmail = (fullName: string, briefTitle: string) =>

@@ -49,7 +49,6 @@ export const offerLineSchema = z.object({
   .refine((o) => o.videos + o.statics > 0, { message: 'Each offer needs at least one video or static.', path: ['videos'] })
   .refine((o) => !o.videos || o.feePerVideo >= 1, { message: 'Set a fee per video.', path: ['feePerVideo'] })
   .refine((o) => !o.statics || o.feePerStatic >= 1, { message: 'Set a fee per static.', path: ['feePerStatic'] });
-export type OfferLine = z.input<typeof offerLineSchema>;
 
 export const sendOffersSchema = z.object({
   briefId: z.string().uuid(),

@@ -79,7 +79,3 @@ export const creatorMessageUpdate = (creatorName: string, briefTitle: string, me
   link,
 });
 
-export const invoiceSentUpdate = (creatorName: string, briefTitle: string, link: string | null): TeamUpdate => ({
-  title: `${creatorName} sent their invoice for ${briefTitle}. Pay within 15 days, then mark it paid.`,
-  link,
-});

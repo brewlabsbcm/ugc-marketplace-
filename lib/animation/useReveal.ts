@@ -49,36 +49,3 @@ export function useReveal<T extends HTMLElement = HTMLDivElement>(delay = 0) {
   return ref;
 }
 
-/** Same reveal, staggered across a container's direct children. */
-export function useRevealGroup<T extends HTMLElement = HTMLDivElement>(stagger = 0.08) {
-  const ref = useRef<T | null>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const children = Array.from(el.children) as HTMLElement[];
-    if (!children.length) return;
-
-    if (prefersReducedMotion()) {
-      gsap.set(children, { opacity: 1, y: 0 });
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        gsap.fromTo(
-          children,
-          { opacity: 0, y: revealDistance() },
-          { opacity: 1, y: 0, duration: REVEAL_DURATION, stagger, ease: EASE_SOFT }
-        );
-        observer.unobserve(el);
-      },
-      { threshold: REVEAL_THRESHOLD, rootMargin: REVEAL_ROOT_MARGIN }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [stagger]);
-
-  return ref;
-}
