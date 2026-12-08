@@ -7,7 +7,7 @@ Branch: audit/cleanup (from overhaul/platform at tag pre-audit). Backup of ignor
 - [x] Phase 0: safety net
 - [x] Phase 1: audit (01, 02, 03, 04, BCN-Platform-Report.docx, BCN-Database.docx; Word export checked)
 - [x] Phase 2: flows (flows/BCN-Flows.html, BCN-Flows.md, BCN-Flows.docx, 22 diagrams)
-- [ ] Phase 3: cleanup
+- [x] Phase 3: cleanup (3 commits on audit/cleanup; log in docs/audit/DELETIONS.md; typecheck, 200 tests and build pass)
 - [ ] Phase 4: platform definition
 - [ ] Phase 5: fix plan
 - [ ] STOP: give owner summary, open questions, fix plan
@@ -38,3 +38,8 @@ Branch: audit/cleanup (from overhaul/platform at tag pre-audit). Backup of ignor
 - prototypes-review.md, docs-review.md (DONE)
 - rls-test-results.md (pglite RLS tests)
 - db-usage.md (every query, flows, N+1, transactions)
+
+## Published
+
+- Wireframe flow page (private artifact): https://claude.ai/artifact/HQ6JBZtWf542LCgwT6Pj9i
+- Word files: docs/audit/BCN-Platform-Report.docx (310 pages incl. appendices), BCN-Database.docx (69 pages), BCN-Flows.docx (33 pages). All three opened and exported through Word. The report must be rebuilt at the end because legacy docs moved to docs/_legacy (spec-report.json paths).
