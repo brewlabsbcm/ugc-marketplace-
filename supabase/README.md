@@ -100,7 +100,7 @@ single use and expires in an hour.
 Supabase Auth, magic links, or the `admins` table below.** Two hardcoded
 addresses (`dhruv@blackcoffee.media`, `nupur@blackcoffee.media`) sign in with
 email + password, checked against scrypt hashes stored in env vars. See the
-2026-08-21 entry in [`DECISIONS.md`](../DECISIONS.md) for why.
+2026-08-21 entry in [`DECISIONS.md`](../docs/_legacy/DECISIONS.md) for why.
 
 Set these in `.env.local` (and in Vercel's Environment Variables for any
 deployed environment — `.env.local` never leaves your machine):

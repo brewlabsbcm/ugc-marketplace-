@@ -324,4 +324,4 @@ Pick a quiet hour (late evening). Tell the team not to use admin for an hour. Ab
 - Database updates: `supabase/migrations/0053` to `0056`, described in `supabase/README.md`
 - Instagram: `lib/instagram.ts`, `app/api/instagram/*`, `app/api/cron/instagram/route.ts`
 - Region and weekly job: `vercel.json`
-- Why: `DECISIONS.md`, 14 November 2026
+- Why: `docs/_legacy/DECISIONS.md`, 14 November 2026

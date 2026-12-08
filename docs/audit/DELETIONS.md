@@ -51,3 +51,26 @@ Each name was searched for across app, components, lib, scripts, content, middle
 | lib/schemas/brief.ts, lib/schemas/campaign.ts | `BriefDetailsInput`, `OfferLine` | Unused types. |
 
 Kept on purpose (unused by the UI but covered by tests; deleting means rewriting tests): `brandBriefStatus`, `brandNextStep`, `brandBriefPhase` in lib/nextStep.ts, and `EMPTY_TRACKING` in lib/tracker.ts. They go with the lifecycle rebuild in Phase 6.
+
+## Step 3: orphan files, README and links
+
+| Path | Action | Why |
+|---|---|---|
+| components/admin/AdminDashboard.module.css (146 lines) | Deleted | No file imports it (scanned every source file for an import of each CSS and TS module; this was the only orphan). One comment in `admin.module.css` still names "AdminDashboard"; harmless. |
+| public/media/brand/bcm-logo.png (8 KB) | Moved to `docs/_legacy/bcm-logo.png` | Name appears nowhere in code. Moved, not deleted, because an email already sent could link to it by URL. If it is confirmed unused, delete it. |
+| README.md | Rewritten | Pointed at files that moved and listed the old prototypes. Now states the stack as built (Cloudflare Stream is not in the code) and links the new docs folders. |
+| .env.example | One line added | `FFMPEG_PATH` (used by `npm run reels`). Checked every `process.env.X` in code against the file: the others are all present, plus Vercel's own variables which are set by the platform. |
+| supabase/README.md, docs/architecture/GO_LIVE.md | Links fixed | They pointed at the old `DECISIONS.md` location. Migration files were not edited even though their comments name `DECISIONS.md`; applied migrations are history. |
+| docs/product, docs/security, docs/architecture, docs/flows | Created with a README each | The folder structure the brief asks for. |
+
+## Checked and deliberately not changed
+
+| Item | Why left |
+|---|---|
+| `lucide-react` (45 files) | It is used, so it is not an unused package. The owner's UI rule says no lucide; replacing icons changes what users see, so it is a Phase 6 job. |
+| All other npm packages | Every one has at least one import site. No unused package found. |
+| Duplicate `setBrandPassword` (brand-auth.ts, brand-settings.ts) | The two have different guards and only one stamps `password_set_at`; merging changes behaviour (it fixes security finding H6). Phase 6. |
+| Legacy routes (/admin/briefs, /admin/briefs/requests, /admin/finance, /admin/action-required, the agreements "invoice" kind) | Removing a route is a behaviour change, and health checks still point at some. Listed in the fix plan. |
+| `public/media/reels/*` (all) | Loaded by listing the folder at build time, not by name. All are in use. |
+| `admin_notes` table, dead status values (`invoices.approved/void`, `campaigns.draft` and others) | Database changes. Decisions are in the open questions. |
+| Migration files | Applied history. Never edited. |
