@@ -200,7 +200,7 @@ D1, D3, D6, D7, D12, D13, D14 (creator email on approve or reject is a to-confir
 Counts are by row group in this file, not by raw audit id, because several ids point at one problem.
 
 - A: 79 table rows in A1 and A2 (each row can hold several ids).
-- B: 35 table rows in B1, plus 18 open questions answered in B2.
+- B: 35 table rows in B1, plus 19 open questions answered in B2.
 - C: 13 conflict rows and 9 owner questions.
 
 ## Not done in this task
