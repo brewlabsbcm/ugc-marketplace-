@@ -50,3 +50,22 @@ Branch: audit/cleanup (from overhaul/platform at tag pre-audit). Backup of ignor
 - Waiting for the owner's answers to docs/audit/OPEN-QUESTIONS.md. Run 2 (Phase 6) must not start before that.
 - Run 2 order: update docs/flows/* with the answers; write the new CLAUDE.md, coding standards and security rules from those docs only; build per docs/audit/05-fix-plan.md (security first), one commit per flow; list production migrations; give test steps per panel.
 - Not verified, needs the owner: live Supabase schema (export steps in 04-database.md section 8), Vercel env vars, Supabase auth settings, which migrations are applied, Meta app approval, Resend domain, Slack webhook. BCN_AUDIT_BRIEF.md does not exist; the pasted brief in CLAUDE.md was used.
+
+## Prototype task (2026-12-08)
+
+Source of truth: docs/BCN_PROTOTYPE_PROMPT.md. Three clickable prototypes built in docs/prototypes/ (open index.html): Admin, Creator, Brand, plus coverage.html and conflicts.html (26 conflicts, 16 questions). Skill used: redesign-prototype (chosen by the owner), adapted for an app. No app code, database or env changes. Scripted click-throughs at 390 and 1440 pass, no horizontal overflow, no em dashes, emojis, dashed borders or raw colours outside shared/tokens.css.
+Status: STOPPED, waiting for the owner to approve the prototypes and answer the questions. Do not start building until then.
+Not committed: docs/BCN_PROTOTYPE_PROMPT.md and docs/prototypes/ are untracked on audit/cleanup.
+
+## Design direction task (2026-12-09)
+
+Source: docs/BCN_DESIGN_DIRECTION_PROMPT.md, Cal file at docs/DESIGN-cal.md (the brief said docs/design/CAL_DESIGN.md, which does not exist), accent #f2802e.
+Done: the three prototypes restyled (light and dark, motion, shadcn-style components, command menu for admin), current vs new view with nine rebuilt-from-code screens (docs/prototypes/compare.html, current/), design-system.html, design-report.html (deviations, shadcn gaps, technical consequences, design guideline files with proposed edits).
+Not done on purpose: no edits to design guideline files, no app code, no database, no env, landing pages untouched, nothing committed.
+Status: STOPPED, waiting for the owner to approve the look and answer the six decisions at the end of design-report.html. Do not start building the real app.
+Not committed: docs/prototypes/ (including current/ and the new pages) is untracked on audit/cleanup.
+
+## Triage task (2026-12-09)
+
+Source: owner asked to compare every audit finding and fix-plan item with docs/BCN_PROTOTYPE_PROMPT.md and the prototypes. Output: docs/audit/06-triage-vs-prototypes.md (A still needed, B replaced by new flows, C conflicting, 9 owner questions). Branch audit/triage-vs-prototypes, PR open, not merged.
+Then docs/BCN_BUILD_PROMPT.md arrived. Build NOT started: its safety rule says stop if .env.local points at production. .env.local points at the single Supabase project that memory and the audit record as live since 2026-11-14 (no staging project exists, audit F1). Waiting for the owner.
