@@ -60,7 +60,7 @@ export async function getJourneySteps(): Promise<JourneyStep[]> {
     admin.from('brands').select('status, password_set_at, created_at'),
     admin.from('briefs').select('id, created_at, review_status, origin'),
     admin.from('brief_approvals').select('created_at').eq('status', 'pending'),
-    admin.from('deliverables').select('status, submitted_at, admin_decided_at'),
+    admin.from('deliverables').select('type, status, submitted_at, admin_decided_at'),
     admin.from('brief_messages').select('brief_id, author, created_at').order('created_at', { ascending: false }).limit(2000),
     admin
       .from('brief_creators')
@@ -87,7 +87,7 @@ export async function getJourneySteps(): Promise<JourneyStep[]> {
     from: 'Creator',
     to: 'BCN',
     label: 'Videos to check',
-    detail: 'Creators submitted a video; BCN hasn’t passed it on or sent it back.',
+    detail: 'Creators submitted a video; BCN hasn’t approved it or sent it back.',
     count: signedOff.length,
     oldestAt: oldest(signedOff.map((d) => d.submitted_at)),
     limitDays: 2,
@@ -122,19 +122,6 @@ export async function getJourneySteps(): Promise<JourneyStep[]> {
   });
 
   // ---- Brand -> BCN ------------------------------------------------------
-  const brandsWaiting = (brands.data ?? []).filter((b) => b.status === 'inactive' && !b.password_set_at);
-  add({
-    key: 'brand-signups',
-    from: 'Brand',
-    to: 'BCN',
-    label: 'Brand sign-ups to approve',
-    detail: 'New brands that signed up and can’t log in until BCN turns them on.',
-    count: brandsWaiting.length,
-    oldestAt: oldest(brandsWaiting.map((b) => b.created_at)),
-    limitDays: 2,
-    href: ROUTES.admin.brands,
-  });
-
   const briefRequests = (briefs.data ?? []).filter((b) => b.review_status === 'pending');
   add({
     key: 'brief-requests',
@@ -170,21 +157,23 @@ export async function getJourneySteps(): Promise<JourneyStep[]> {
     key: 'brand-approvals',
     from: 'BCN',
     to: 'Brand',
-    label: 'Waiting on brand sign-off',
-    detail: 'Scripts and videos BCN sent to the brand for approval.',
+    label: 'Creators waiting for the brand’s yes',
+    detail: 'Creators BCN sent to the brand to approve.',
     count: approvals.data?.length ?? 0,
     oldestAt: oldest(approvals.data?.map((a) => a.created_at) ?? []),
     limitDays: 3,
     href: ROUTES.admin.briefs,
   });
 
-  const withBrand = (deliverables.data ?? []).filter((d) => d.status === 'pending_brand');
+  // Brands approve scripts, never videos. A video still marked this way is
+  // from the old flow, and the data checks say what to do with it.
+  const withBrand = (deliverables.data ?? []).filter((d) => d.status === 'pending_brand' && d.type === 'script');
   add({
-    key: 'videos-brand',
+    key: 'scripts-brand',
     from: 'BCN',
     to: 'Brand',
-    label: 'Videos with the brand',
-    detail: 'Passed to the brand, not yet approved or sent back.',
+    label: 'Scripts with the brand',
+    detail: 'Waiting for the brand to approve or ask for changes.',
     count: withBrand.length,
     oldestAt: oldest(withBrand.map((d) => d.admin_decided_at ?? d.submitted_at)),
     limitDays: 3,

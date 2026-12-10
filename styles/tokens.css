@@ -178,6 +178,10 @@
 
   /* Layout */
   --side-w: 232px;
+  /* The logo (components/home/Wordmark) reads the public pages' names. */
+  --lp-ink: var(--ink);
+  --lp-orange: var(--accent);
+  --lp-logo-h: 14px;
   --side-w-min: 64px;
   --top-h: 56px;
   --panel-w: 560px;

@@ -45,9 +45,12 @@ export async function probeServices(): Promise<HealthCheck[]> {
       const key = process.env.RESEND_API_KEY;
       if (!key) throw new Error('RESEND_API_KEY is not set');
       const res = await fetch('https://api.resend.com/domains', { headers: { Authorization: `Bearer ${key}` }, cache: 'no-store' });
+      const body = (await res.json().catch(() => null)) as { name?: string; data?: { name: string; status: string }[] } | null;
+      // A key that may only send is refused here and still sends: not a fault.
+      if (body?.name === 'restricted_api_key') return { sendOnly: true, data: undefined };
       if (res.status === 401 || res.status === 403) throw new Error('Resend refused the API key');
       if (!res.ok) throw new Error(`Resend answered ${res.status}`);
-      return (await res.json()) as { data?: { name: string; status: string }[] };
+      return { sendOnly: false, data: body?.data };
     }),
   ]);
 
@@ -74,10 +77,12 @@ export async function probeServices(): Promise<HealthCheck[]> {
     key: 'svc-resend',
     group: 'Services',
     label: 'Email (Resend)',
-    status: resend.error ? 'error' : !domain ? 'warning' : domain.status === 'verified' ? speed(resend.ms) : 'error',
+    status: resend.error ? 'error' : resend.value?.sendOnly ? speed(resend.ms) : !domain ? 'warning' : domain.status === 'verified' ? speed(resend.ms) : 'error',
     detail: resend.error
       ? resend.error
-      : !domain
+      : resend.value?.sendOnly
+        ? 'This key can only send, so the domain can’t be checked from here. Email results are listed under Email.'
+        : !domain
         ? `Reachable, but the sending domain ${fromDomain ?? '(none)'} isn’t in this Resend account`
         : domain.status === 'verified'
           ? `${domain.name} verified, answered in ${resend.ms} ms`

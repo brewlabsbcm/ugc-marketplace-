@@ -191,7 +191,7 @@ export async function getSystemHealth(): Promise<SystemHealth> {
     status: process.env.SLACK_UPDATES_WEBHOOK_URL ? 'ok' : 'warning',
     detail: process.env.SLACK_UPDATES_WEBHOOK_URL
       ? 'Connected: creator and brand updates post to the team channel'
-      : 'SLACK_UPDATES_WEBHOOK_URL isn’t set, so the team gets no updates (Admin → Inbox still lists what’s waiting)',
+      : 'SLACK_UPDATES_WEBHOOK_URL isn’t set, so the team gets no updates (Admin, To-do still lists what’s waiting)',
   });
   const igOn = Boolean(process.env.INSTAGRAM_APP_ID && process.env.INSTAGRAM_APP_SECRET);
   add({

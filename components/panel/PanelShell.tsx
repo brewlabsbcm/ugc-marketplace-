@@ -10,6 +10,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/co
 import { Badge } from '@/components/ui/badge';
 import { ThemeToggle } from '@/components/panel/ThemeToggle';
 import { CommandMenu, type CommandLink } from '@/components/panel/CommandMenu';
+import Wordmark from '@/components/home/Wordmark';
 import { cn } from '@/lib/utils';
 
 export interface NavItem {
@@ -112,6 +113,13 @@ export default function PanelShell({
     return () => document.body.removeAttribute('data-panel');
   }, []);
 
+  const home = (tabs?.[0] ?? (navItems.find((e) => !isGroup(e)) as NavItem | undefined))?.href ?? '/';
+  const logo = (
+    <Link href={home} onClick={() => setOpen(false)} aria-label={`blackcoffee network, ${portalLabel} home`} className="block rounded-sm">
+      <Wordmark />
+    </Link>
+  );
+
   const nav = (
     <nav aria-label={`${portalLabel} navigation`} className="flex flex-col gap-0.5 px-2">
       {navItems.map((entry) => {
@@ -199,8 +207,8 @@ export default function PanelShell({
         </a>
 
         <aside className="sticky top-0 hidden h-dvh flex-col border-r bg-card lg:flex">
-          <div className="flex h-[var(--top-h)] items-center gap-2 px-5">
-            <span className="text-base font-semibold tracking-tight">BCN</span>
+          <div className="flex h-[var(--top-h)] shrink-0 flex-col items-start justify-center gap-1 px-5">
+            {logo}
             <span className="text-xs text-muted-foreground">{portalLabel}</span>
           </div>
           {navExtra && <div className="px-2 pb-2">{navExtra}</div>}
@@ -217,8 +225,9 @@ export default function PanelShell({
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="flex w-[var(--side-w)] flex-col gap-0 p-0">
-                <SheetHeader className="h-[var(--top-h)] flex-row items-center gap-2 px-5 py-0">
-                  <SheetTitle className="text-base">BCN</SheetTitle>
+                <SheetHeader className="h-[var(--top-h)] shrink-0 items-start justify-center gap-1 px-5 py-0">
+                  <SheetTitle className="sr-only">Menu</SheetTitle>
+                  {logo}
                   <span className="text-xs text-muted-foreground">{portalLabel}</span>
                 </SheetHeader>
                 {navExtra && <div className="px-2 pb-2">{navExtra}</div>}
@@ -226,7 +235,7 @@ export default function PanelShell({
                 {who}
               </SheetContent>
             </Sheet>
-            <span className="text-sm font-semibold lg:hidden">BCN</span>
+            <div className="shrink-0 [--lp-logo-h:11px] lg:hidden">{logo}</div>
             <div className="ml-auto flex items-center gap-1">
               {commandMenu && <CommandMenu links={flattenLinks(navItems)} />}
               <ThemeToggle />
