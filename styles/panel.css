@@ -1,0 +1,95 @@
+/* Tailwind for the three panels. No preflight (the reset) is imported, so
+   nothing outside a class that is written in a panel component can change,
+   and the landing pages keep their own CSS. Colours come from the panel
+   tokens in styles/tokens.css, never from raw values here. */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is([data-theme='dark'] *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--surface-2);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-info: var(--info);
+  --color-ok-wash: var(--ok-wash);
+  --color-warn-wash: var(--warn-wash);
+  --color-danger-wash: var(--danger-wash);
+  --color-info-wash: var(--info-wash);
+  --color-lock-wash: var(--lock-wash);
+  --color-accent-wash: var(--accent-wash);
+  --color-accent-text: var(--accent-text);
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-lg);
+  --radius-xl: var(--r-xl);
+  --font-sans: var(--font);
+}
+
+/* The part of a reset panel markup needs: no bullets or indents on lists and
+   definition lists that are laid out with classes. Only elements carrying a
+   utility class, so older module-styled screens keep what they had. */
+@layer base {
+  [data-panel] :where(ul, ol, dl, dd, figure):where([class*='grid'], [class*='flex'], [class*='rounded'], [class*='gap-'], [class*='text-']) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+}
+
+/* shadcn components use border/outline utilities that rely on the reset. */
+[data-panel] *,
+[data-panel] *::before,
+[data-panel] *::after {
+  border-color: var(--border);
+}
+[data-panel] button:not(:disabled),
+[data-panel] [role='button']:not([aria-disabled='true']) {
+  cursor: pointer;
+}
+
+/* Motion: transform and opacity only, short, and off under reduced motion
+   (the --dur and --travel tokens collapse in styles/tokens.css). */
+@keyframes panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--travel));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes panel-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@utility panel-enter {
+  animation: panel-enter var(--dur-slow) var(--ease) both;
+}
+@utility panel-fade {
+  animation: panel-fade var(--dur-fade) var(--ease-inout) both;
+}

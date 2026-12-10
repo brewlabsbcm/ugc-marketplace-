@@ -11,7 +11,7 @@ export const BILL_TO = {
 };
 
 const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
-const FORMAT: Record<string, string> = { reel: 'Instagram Reel', story: 'Story', static_post: 'Static post', youtube_short: 'YouTube Short', long_form_video: 'Long video', other: 'Video' };
+const FORMAT: Record<string, string> = { reel: 'Instagram Reel', story: 'Story', static_post: 'Static post', youtube_short: 'YouTube Short', long_form_video: 'Long video', other: 'Video', ad_rights: 'Ad rights', posting: 'Posting on their page', paid_revision: 'Paid revision' };
 
 /**
  * A creator's invoice to BCN, laid out like a standard invoice (the one
@@ -87,7 +87,7 @@ export default function InvoiceDocument({ data, preview }: { data: InvoiceDocume
         </thead>
         <tbody>
           {lines.map((l) => (
-            <tr key={`${l.brief_id}-${l.format === 'static_post' ? 'static' : 'video'}`}>
+            <tr key={`${l.brief_id}-${l.format ?? 'video'}`}>
               <td>
                 <b>{l.title}</b>
                 <br />

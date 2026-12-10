@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import DashboardShell, { type NavItem } from '@/components/shared/DashboardShell';
+import PanelShell, { type NavItem } from '@/components/panel/PanelShell';
 import { signOut } from '@/app/actions/auth';
 import { requireCreator } from '@/lib/auth/current';
 import { countWaitingOffers } from '@/lib/data/creatorMoney';
@@ -57,7 +57,7 @@ export default async function CreatorPortalLayout({ children }: { children: Reac
   const menu: NavItem[] = [...nav, { label: 'Account', href: ROUTES.creator.settings, icon: 'settings' }];
 
   return (
-    <DashboardShell
+    <PanelShell
       portalLabel="Creator"
       navItems={menu}
       tabs={nav}
@@ -67,6 +67,6 @@ export default async function CreatorPortalLayout({ children }: { children: Reac
       glass
     >
       {children}
-    </DashboardShell>
+    </PanelShell>
   );
 }

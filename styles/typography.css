@@ -32,21 +32,24 @@
   --step-5: clamp(3rem, 2rem + 5vw, 6rem);
 }
 
-h1,
-h2,
-h3,
-h4 {
-  font-family: var(--font-display);
-  font-weight: 600;
-  line-height: 1.03;
-  letter-spacing: -0.022em;
-  margin: 0;
-  text-wrap: balance;
-}
+/* In the `base` layer so a size or spacing class on a heading or paragraph applies. */
+@layer base {
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    line-height: 1.03;
+    letter-spacing: -0.022em;
+    margin: 0;
+    text-wrap: balance;
+  }
 
-p {
-  margin: 0;
-  text-wrap: pretty;
+  p {
+    margin: 0;
+    text-wrap: pretty;
+  }
 }
 
 .display {

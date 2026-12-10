@@ -15,10 +15,8 @@ import styles from './campaigns.module.css';
 export interface CampaignFormValues {
   brandId: string;
   name: string;
-  ownerEmail: string;
   startsOn: string;
   dueOn: string;
-  budget: string;
 }
 
 /**
@@ -46,10 +44,8 @@ export default function CampaignForm({
   const [v, setV] = useState<CampaignFormValues>({
     brandId: initial?.brandId ?? '',
     name: initial?.name ?? '',
-    ownerEmail: initial?.ownerEmail ?? sessionEmail,
     startsOn: initial?.startsOn ?? '',
     dueOn: initial?.dueOn ?? '',
-    budget: initial?.budget ?? '',
   });
   const set = (k: keyof CampaignFormValues) => (e: { target: { value: string } }) => setV((cur) => ({ ...cur, [k]: e.target.value }));
 
@@ -94,11 +90,7 @@ export default function CampaignForm({
         <FormField label="Campaign name" value={v.name} onChange={set('name')} disabled={isPending} placeholder="e.g. Winter glow launch" />
       </div>
       <div className={styles.fieldRow}>
-        <SelectField label="Run by" value={v.ownerEmail} onChange={set('ownerEmail')} disabled={isPending} options={staff.map((s) => ({ value: s.email, label: s.name }))} />
         <FormField label="Deadline" type="date" min={v.startsOn > todayIST() ? v.startsOn : todayIST()} value={v.dueOn} onChange={set('dueOn')} disabled={isPending} />
-      </div>
-      <div className={styles.fieldRow}>
-        <FormField label="Creator budget (₹, optional)" inputMode="numeric" value={v.budget} onChange={set('budget')} disabled={isPending} placeholder="e.g. 1,20,000" />
       </div>
       {error && (
         <p role="alert" className={styles.error}>

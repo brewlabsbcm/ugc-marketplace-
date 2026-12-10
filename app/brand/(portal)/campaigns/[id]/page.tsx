@@ -19,7 +19,7 @@ function briefState(b: BrandCampaignBrief): { label: string; tone: 'neutral' | '
   if (b.reviewStatus === 'pending') return { label: 'With BCN', tone: 'warning' };
   if (b.reviewStatus === 'declined') return { label: 'Declined', tone: 'danger' };
   if (b.creators === 0) return { label: 'Picking creators', tone: 'info' };
-  if (b.videosWanted > 0 && b.videosApproved >= b.videosWanted) return { label: 'All videos approved', tone: 'success' };
+  if (b.videosWanted > 0 && b.videosApproved >= b.videosWanted) return { label: 'Delivered', tone: 'success' };
   return { label: 'Videos in progress', tone: 'info' };
 }
 
@@ -37,18 +37,11 @@ export default async function BrandCampaignPage({ params, searchParams }: { para
       pageTitle={campaign.name}
       pageSub={
         <>
-          <StatusPill status={campaign.status} tone={campaignTone(campaign.status)} label={BRAND_CAMPAIGN_LABEL[campaign.status]} />
+          <StatusPill status={campaign.status} tone={campaign.delivered ? 'success' : campaignTone(campaign.status)} label={campaign.delivered ? 'Delivered' : BRAND_CAMPAIGN_LABEL[campaign.status]} />
           {campaign.dueOn ? ` Due ${new Date(campaign.dueOn).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}
         </>
       }
       back={{ href: ROUTES.brand.campaigns, label: 'Campaigns' }}
-      actions={
-        open ? (
-          <Button href={`${ROUTES.brand.createBrief}?campaign=${campaign.id}`} size="small">
-            Add a brief
-          </Button>
-        ) : undefined
-      }
     >
       <section className={styles.stats} aria-label="Progress">
         <div>

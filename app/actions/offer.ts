@@ -7,11 +7,13 @@ import { getApprovedCreator } from '@/lib/auth/current';
 import { SESSION_ENDED_MESSAGE } from '@/lib/auth/messages';
 import { campaignHoldMessage, effectiveState } from '@/lib/data/campaigns';
 import { invoiceLines } from '@/lib/invoiceLines';
-import { offerWork, workSum, workTotal } from '@/lib/pieces';
+import { lineColumns, offerWork, workSum, workTotal } from '@/lib/pieces';
+import { exceedsMaximum } from '@/lib/domain/money';
+import { getMaximum } from '@/lib/data/briefLimits';
 import { logBriefEvent } from '@/lib/activity';
 import { notifyTeam, adminLink } from '@/lib/notifyTeam';
 import { suggestFeeSchema, invoiceNumberSchema } from '@/lib/schemas/campaign';
-import { readablePayout, encryptPayoutValue } from '@/lib/payoutCrypto';
+import { readablePayout, encryptPayoutValue, PayoutKeyError, PAYOUT_NOT_READY_MESSAGE } from '@/lib/payoutCrypto';
 import { ROUTES } from '@/lib/routes';
 import type { ActionResult } from '@/app/actions/auth';
 
@@ -104,8 +106,10 @@ export async function suggestFee(input: { briefId: string; feePerVideo?: number 
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const { briefId, feePerVideo, feePerStatic, reason } = parsed.data;
 
-  const { admin, deal, open, brief } = await myDeal(briefId, creator.id);
+  const { admin, deal, open, history, brief } = await myDeal(briefId, creator.id);
   if (!deal || !brief || effectiveState(deal) !== 'offered' || !open || open.from_party !== 'bcn') return { ok: false, message: 'This offer is no longer open.' };
+  // One ask per job, whatever BCN answered with (docs/BCN_PROTOTYPE_PROMPT.md, Money).
+  if (history.some((o) => o.from_party === 'creator' && o.outcome !== 'withdrawn' && o.outcome !== 'superseded')) return { ok: false, message: 'You have already asked once. Accept this offer or decline it.' };
   const held = await campaignHoldMessage(brief.campaign_id);
   if (held) return { ok: false, message: held };
   if (deal.offer_final || open.is_final) return { ok: false, message: 'This is BCN’s final offer: accept or decline.' };
@@ -137,6 +141,7 @@ export async function suggestFee(input: { briefId: string; feePerVideo?: number 
     fee_per_video: feePerVideo,
     statics: asked.statics,
     fee_per_static: asked.statics ? feePerStatic : 0,
+    ...lineColumns(asked),
     reason,
     created_by: creator.full_name,
   });
@@ -146,9 +151,10 @@ export async function suggestFee(input: { briefId: string; feePerVideo?: number 
     await admin.from('deal_offers').update({ outcome: null, decided_at: null }).eq('id', open.id);
     return failed('offer', 'We couldn’t send your fee. Try again.', error);
   }
-  await logBriefEvent({ briefId, creatorId: creator.id, actor: creator.full_name, summary: `${creator.full_name} asked for ${workSum(asked)}` });
+  const above = exceedsMaximum(workTotal(asked), await getMaximum(admin, briefId));
+  await logBriefEvent({ briefId, creatorId: creator.id, actor: creator.full_name, summary: `${creator.full_name} asked for ${workSum(asked)}${above ? ' (above the maximum)' : ''}` });
   await notifyTeam({
-    title: `${creator.full_name} suggested a different fee for ${brief.title}`,
+    title: `${creator.full_name} suggested a different fee for ${brief.title}${above ? ' (above your maximum)' : ''}`,
     fields: [['Offered', workSum(offered)], ['Asks', workSum(asked)]],
     quote: reason,
     link: await adminLink(`${ROUTES.admin.campaigns}/${brief.campaign_id}`),
@@ -189,6 +195,13 @@ export async function sendInvoice(input: { campaignId: string; number: string })
   const gstRate = payout?.gst_registered ? 18 : 0;
   const gstAmount = Math.round((subtotal * gstRate) / 100);
   const account = payout?.account_number ?? '';
+  let panEnc: string | null = null;
+  try {
+    panEnc = payout?.pan_number ? encryptPayoutValue(payout.pan_number) : null;
+  } catch (e) {
+    if (e instanceof PayoutKeyError) return { ok: false, message: PAYOUT_NOT_READY_MESSAGE };
+    throw e;
+  }
 
   const { error } = await admin.from('invoices').insert({
     campaign_id: campaign.id,
@@ -202,7 +215,7 @@ export async function sendInvoice(input: { campaignId: string; number: string })
     seller: {
       legal_name: payout?.legal_name ?? creator.full_name,
       // PAN is printed on the invoice, so it's kept, encrypted like the original.
-      pan_enc: payout?.pan_number ? encryptPayoutValue(payout.pan_number) : null,
+      pan_enc: panEnc,
       gstin: payout?.gst_registered ? payout.gstin : null,
       address: [payout?.billing_address_line1, payout?.billing_address_line2, payout?.billing_city, payout?.billing_state, payout?.billing_pincode].filter(Boolean).join(', '),
       email: creator.email,

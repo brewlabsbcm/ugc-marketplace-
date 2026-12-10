@@ -1,6 +1,5 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { isAllowedAdminEmail } from '@/lib/admin/credentials';
 
 /**
  * One email, one role: an address used by an admin (built-in or team),
@@ -33,8 +32,6 @@ const exactly = (email: string) => email.replace(/[\\%_]/g, (c) => `\\${c}`);
 export async function findEmailUse(rawEmail: string, except: EmailUseExcept = {}): Promise<EmailUse | null> {
   const email = rawEmail.trim().toLowerCase();
   if (!email) return null;
-  if (isAllowedAdminEmail(email)) return { role: 'admin', name: null };
-
   const admin = createAdminClient();
   const [staff, brand, creator] = await Promise.all([
     admin.from('staff_accounts').select('id, name').eq('email', email).limit(1).maybeSingle(),

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
+import { runnerDeniedForBrief } from '@/lib/admin/runner';
 import { logBriefEvent } from '@/lib/activity';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
 import { isHttpUrl } from '@/lib/safeUrl';
@@ -68,6 +69,7 @@ export async function saveCreatorDetails(
 ): Promise<TrackerActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  { const denied = await runnerDeniedForBrief(createAdminClient(), session, briefId); if (denied) return denied; }
 
   const parsed = detailsSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
@@ -116,6 +118,7 @@ export async function markProductReturned(
 ): Promise<TrackerActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  { const denied = await runnerDeniedForBrief(createAdminClient(), session, briefId); if (denied) return denied; }
 
   const admin = createAdminClient();
   const { data: saved, error } = await admin
@@ -168,6 +171,8 @@ function handleFrom(line: string): string {
 export async function matchCreatorList(briefId: string, text: string): Promise<{ ok: boolean; message: string; matches: ListMatch[] }> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED, matches: [] };
+  const denied = await runnerDeniedForBrief(createAdminClient(), session, briefId);
+  if (denied) return { ...denied, matches: [] };
 
   const lines = [...new Set(text.split(/[\n,]+/).map((l) => l.trim()).filter(Boolean))].slice(0, 300);
   if (lines.length === 0) return { ok: false, message: 'Paste at least one handle or name.', matches: [] };

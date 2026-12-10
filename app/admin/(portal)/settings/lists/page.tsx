@@ -1,4 +1,5 @@
 import AdminShell from '@/components/admin/AdminShell';
+import { can } from '@/lib/permissions';
 import SettingsTabs from '@/components/admin/SettingsTabs';
 import ListsEditor, { type ListItemRow } from '@/components/admin/ListsEditor';
 import { requireAdmin } from '@/lib/admin/guard';
@@ -46,7 +47,7 @@ export default async function AdminListsPage() {
 
   return (
     <AdminShell pageTitle="Settings">
-      <SettingsTabs active="lists" owner={session.role === 'owner'} />
+      <SettingsTabs active="lists" owner={can(session.role, 'staff.manage')} />
       <div className={adminStyles.stack}>
         <ListsEditor
           list="category"

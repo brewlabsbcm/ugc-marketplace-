@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Moon, Sun } from 'lucide-react';
+import { Moon, Sun } from '@/components/shared/glyphs';
 import { prefersReducedMotion } from '@/lib/animation/gsapConfig';
 import { saveTheme, type LandingTheme } from './theme';
 import styles from './LandingHeader.module.css';

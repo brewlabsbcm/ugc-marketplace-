@@ -5,6 +5,7 @@ import { sendEmail } from '@/lib/email';
 import { agreementReminderEmail, offerClosingEmail, workDueEmail } from '@/lib/emails/creator';
 import { todayIST } from '@/lib/dates';
 import { paidWork } from '@/lib/pieces';
+import { dueDate } from '@/lib/domain/schedule';
 
 type Admin = ReturnType<typeof createAdminClient>;
 const DAY = 86_400_000;
@@ -72,6 +73,17 @@ export async function sendReminders(): Promise<{ offers: number; agreements: num
     .select('brief_id, creator_id, mou_sent_at, signed_mou_uploaded_at, mou_received_at, finalized_at, completed_at, video_due_date')
     .in('brief_id', briefIds)
     .eq('decision', 'accepted');
+
+  // The day before the agreement's own due date, once, whether or not three days have passed.
+  const { data: plans } = await admin.from('brief_plan').select('brief_id, final_delivery_on').in('brief_id', briefIds);
+  const dueSoon = new Set((plans ?? []).filter((p) => dueDate('agreement', p.final_delivery_on) === istDay(1)).map((p) => p.brief_id));
+  for (const l of links ?? []) {
+    if (!dueSoon.has(l.brief_id) || !l.mou_sent_at || l.mou_received_at || l.signed_mou_uploaded_at || isDropped(l.brief_id, l.creator_id)) continue;
+    const title = briefById.get(l.brief_id)!.title;
+    if ((await sentCount(admin, l.creator_id, l.brief_id, agreementReminderEmail('', title).subject, new Date(Date.now() - DAY).toISOString())) > 0) continue;
+    const contact = await getCreatorContact(admin, l.creator_id);
+    if (contact?.email && (await send(admin, l.creator_id, l.brief_id, agreementReminderEmail(contact.fullName, title)))) sent.agreements++;
+  }
 
   // Agreements sent and not signed.
   for (const l of links ?? []) {

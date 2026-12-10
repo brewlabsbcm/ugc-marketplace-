@@ -53,7 +53,7 @@ export async function applyToOpportunity(briefId: string, message?: string, sugg
 
   const supabase = createClient();
   const row = { brief_id: briefId, creator_id: creator.id, message: message?.trim() || null };
-  const withFee: Database['public']['Tables']['brief_applications']['Insert'] = fee ? { ...row, suggested_fee: fee, fee_reason: reason } : row;
+  const withFee: Database['public']['Tables']['brief_applications']['Insert'] = fee ? { ...row, suggested_fee: fee, fee_reason: reason, asked_count: 1 } : row;
   let { error } = await supabase.from('brief_applications').insert(withFee);
   // Before migration 0058 there are no fee columns: keep the suggestion in the message.
   if (error && fee && ['PGRST204', '42703'].includes(error.code ?? '')) {

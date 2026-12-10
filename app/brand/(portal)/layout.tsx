@@ -1,15 +1,16 @@
 import type { ReactNode } from 'react';
-import DashboardShell, { type NavItem } from '@/components/shared/DashboardShell';
+import PanelShell, { type NavItem } from '@/components/panel/PanelShell';
 import { signOut } from '@/app/actions/auth';
 import { requireBrand } from '@/lib/auth/current';
-import { getBrandApprovals } from '@/lib/data/approvals';
+import { getBrandApprovals, getBrandScripts } from '@/lib/data/approvals';
 import { ROUTES } from '@/lib/routes';
 
 /** The brand portal's frame. Approvals shows how many are waiting: the one
  *  thing a brand must act on, visible from anywhere. */
 export default async function BrandPortalLayout({ children }: { children: ReactNode }) {
   const brand = await requireBrand();
-  const waiting = (await getBrandApprovals().catch(() => [])).filter((a) => a.status === 'pending').length;
+  const [approvals, scripts] = await Promise.all([getBrandApprovals().catch(() => []), getBrandScripts(brand.id).catch(() => [])]);
+  const waiting = approvals.filter((a) => a.status === 'pending' && a.stageLabel === 'Creator').length + scripts.filter((s) => s.status === 'pending').length;
 
   const nav: NavItem[] = [
     { label: 'Campaigns', href: ROUTES.brand.campaigns, icon: 'brief', under: ['/brand/campaigns', '/brand/briefs', '/brand/dashboard'] },
@@ -19,7 +20,7 @@ export default async function BrandPortalLayout({ children }: { children: ReactN
   ];
 
   return (
-    <DashboardShell
+    <PanelShell
       portalLabel="Brand"
       navItems={nav}
       tabs={nav}
@@ -29,6 +30,6 @@ export default async function BrandPortalLayout({ children }: { children: ReactN
       glass
     >
       {children}
-    </DashboardShell>
+    </PanelShell>
   );
 }

@@ -2,22 +2,13 @@
 
 import { todayIST } from '@/lib/dates';
 import { useState, useTransition } from 'react';
-import { X } from 'lucide-react';
+import { X } from '@/components/ui/icons';
 import FormField from '@/components/shared/FormField';
 import MultiSelect from '@/components/shared/MultiSelect';
 import { toast } from '@/lib/toast';
 import { useDraft } from '@/lib/useDraft';
 import { useUnsavedChanges } from '@/lib/useUnsavedChanges';
 import Button from '@/components/shared/Button';
-import { useConfirm } from '@/components/shared/useConfirm';
-import {
-  submitBriefAsBrand,
-  saveBrandBrief,
-  deleteBrandDraft,
-  uploadBriefReference,
-  removeBriefReference,
-  type BrandBriefCreateInput,
-} from '@/app/actions/brand-portal';
 import { createBrief, uploadBriefReferenceAsAdmin } from '@/app/actions/brief';
 import { CONTENT_FORMATS, CONTENT_FORMAT_LABELS, parseWholeNumber } from '@/lib/schemas/brief';
 import { SOCIAL_PLATFORMS } from '@/lib/schemas/creator';
@@ -31,88 +22,47 @@ import { formatDate } from '@/lib/utils';
 const MAX_LINKS = 5;
 const MAX_FILES = 5;
 
-export interface BrandBriefDraft {
-  id: string;
-  reviewStatus: 'draft' | 'pending';
-  /** BCN sent it back with questions before accepting it (migration 0049). */
-  returnNote?: string | null;
-  returnedAt?: string | null;
-  title: string;
-  message: string;
-  deliverables: string | null;
-  creatorsNeeded: number | null;
-  videosNeeded: number | null;
-  staticsNeeded: number | null;
-  contentFormat: ContentFormat[] | null;
-  deadline: string | null;
-  requiredPlatform: SocialPlatform[] | null;
-  productNeeded: boolean;
-  productDetails: string | null;
-  productUnits: number | null;
-  productReturn: boolean;
-  referenceLinks: string[];
-  files: { id: string; name: string }[];
-}
-
-const num = (n: number | null) => (n === null ? '' : n.toLocaleString('en-IN'));
 /** "brand.com/x" is fine to type; it's saved as https://brand.com/x. */
 const withScheme = (link: string) => (/^https?:\/\//i.test(link) ? link : `https://${link}`);
 
 /**
- * A brand's brief: write it, save it as a draft as often as you like, and
- * send it to BCN when it's ready. The same form edits a draft, or a brief
- * BCN hasn't accepted yet. Product and references are optional.
- * RLS and the guard trigger (migrations 0026/0043) are the real boundary:
- * a brand can only save its own brief as a draft or pending, and can't
- * change what it asked for once BCN has accepted it.
- *
- * BCN's Briefs → New brief uses this same form (`admin`), so a brief BCN
- * starts asks for exactly what a brand's does: a brand to pick first, and
- * one Create button instead of draft and send.
+ * BCN's New brief form. Brands ask for a campaign in one box; BCN writes the
+ * brief here. Product and references are optional.
  */
 export default function CreateBriefForm({
-  existing,
   onCancel,
   onDone,
   admin,
-  campaignId,
   campaignDue,
 }: {
-  existing?: BrandBriefDraft;
-  /** Brand side: add the new brief to this campaign of the brand's. */
-  campaignId?: string;
   /** The campaign's deadline: the brief can't be due after it, and starts from it. */
   campaignDue?: string | null;
   onCancel: () => void;
-  /** With the brief's id (and, in admin, the brand picked), once saved. */
+  /** With the brief's id and its campaign, once saved. */
   onDone: (briefId?: string, brandId?: string, campaignId?: string) => void;
-  /** In admin: the brands to pick from; with campaignId, the brief goes into that campaign and its brand is fixed. */
-  admin?: { brands: { id: string; name: string }[]; initialBrandId?: string; campaignId?: string };
+  /** The brands to pick from; with campaignId, the brief goes into that campaign and its brand is fixed. */
+  admin: { brands: { id: string; name: string }[]; initialBrandId?: string; campaignId?: string };
 }) {
-  const [brandId, setBrandId] = useState(admin?.initialBrandId ?? '');
-  const [title, setTitle] = useState(existing?.title ?? '');
-  const [message, setMessage] = useState(existing?.message ?? '');
-  const [deliverables, setDeliverables] = useState(existing?.deliverables ?? '');
-  const [creatorsNeeded, setCreatorsNeeded] = useState(num(existing?.creatorsNeeded ?? null));
-  const [videosNeeded, setVideosNeeded] = useState(num(existing?.videosNeeded ?? null));
-  const [staticsNeeded, setStaticsNeeded] = useState(num(existing?.staticsNeeded ?? null));
-  const [contentFormats, setContentFormats] = useState<Set<ContentFormat>>(new Set(existing?.contentFormat ?? []));
-  const [deadline, setDeadline] = useState(existing?.deadline ?? (existing ? '' : (campaignDue ?? '')));
-  const [requiredPlatforms, setRequiredPlatforms] = useState<Set<SocialPlatform>>(new Set(existing?.requiredPlatform ?? []));
-  const [productNeeded, setProductNeeded] = useState(existing?.productNeeded ?? false);
-  const [productDetails, setProductDetails] = useState(existing?.productDetails ?? '');
-  const [productUnits, setProductUnits] = useState(num(existing?.productUnits ?? null));
-  const [productReturn, setProductReturn] = useState(existing?.productReturn ?? false);
+  const [brandId, setBrandId] = useState(admin.initialBrandId ?? '');
+  const [title, setTitle] = useState('');
+  const [message, setMessage] = useState('');
+  const [deliverables, setDeliverables] = useState('');
+  const [creatorsNeeded, setCreatorsNeeded] = useState('');
+  const [videosNeeded, setVideosNeeded] = useState('');
+  const [staticsNeeded, setStaticsNeeded] = useState('');
+  const [contentFormats, setContentFormats] = useState<Set<ContentFormat>>(new Set());
+  const [deadline, setDeadline] = useState(campaignDue ?? '');
+  const [requiredPlatforms, setRequiredPlatforms] = useState<Set<SocialPlatform>>(new Set());
+  const [productNeeded, setProductNeeded] = useState(false);
+  const [productDetails, setProductDetails] = useState('');
+  const [productUnits, setProductUnits] = useState('');
+  const [productReturn, setProductReturn] = useState(false);
   const [scriptLink, setScriptLink] = useState('');
-  const [links, setLinks] = useState<string[]>(existing?.referenceLinks ?? []);
+  const [links, setLinks] = useState<string[]>([]);
   const [linkDraft, setLinkDraft] = useState('');
-  const [savedFiles, setSavedFiles] = useState(existing?.files ?? []);
   const [newFiles, setNewFiles] = useState<File[]>([]);
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
-  const [confirm, confirmDialog] = useConfirm();
-
-  const isDraft = !existing || existing.reviewStatus === 'draft';
 
   // What's typed is kept on this device until it's saved, so a reload or a
   // dropped connection doesn't lose a half-written brief. (Files can't be
@@ -123,11 +73,11 @@ export default function CreateBriefForm({
     productNeeded, productDetails, productUnits, productReturn, links, scriptLink,
   };
   const clearDraft = useDraft(
-    admin ? `admin-brief-new${admin.campaignId ? `-${admin.campaignId}` : ''}` : existing ? `brief-${existing.id}` : 'brand-brief-new',
+    `admin-brief-new${admin.campaignId ? `-${admin.campaignId}` : ''}`,
     draftValues,
     (d) => {
       if (!d) return;
-      if (admin && d.brandId) setBrandId(d.brandId);
+      if (d.brandId) setBrandId(d.brandId);
       setTitle(d.title ?? '');
       setMessage(d.message ?? '');
       setDeliverables(d.deliverables ?? '');
@@ -146,7 +96,7 @@ export default function CreateBriefForm({
       setScriptLink(d.scriptLink ?? '');
     }
   );
-  const dirty = title.trim() !== (existing?.title ?? '') || message.trim() !== (existing?.message ?? '');
+  const dirty = title.trim() !== '' || message.trim() !== '';
   useUnsavedChanges(dirty && !isPending);
 
   const addLink = () => {
@@ -156,7 +106,7 @@ export default function CreateBriefForm({
     setLinkDraft('');
   };
 
-  const input = (): BrandBriefCreateInput => ({
+  const input = () => ({
     title,
     message,
     deliverables,
@@ -174,16 +124,12 @@ export default function CreateBriefForm({
     referenceLinks: linkDraft.trim() && links.length < MAX_LINKS ? [...links, withScheme(linkDraft.trim())] : links,
   });
 
-  const save = (send: boolean) => {
+  const save = () => {
     setError('');
     startTransition(async () => {
       let result;
       try {
-        result = admin
-          ? await createBrief({ brandId, campaignId: admin.campaignId, scriptLink, ...input() })
-          : existing
-            ? await saveBrandBrief(existing.id, input(), send)
-            : await submitBriefAsBrand(input(), send, campaignId);
+        result = await createBrief({ brandId, campaignId: admin.campaignId, scriptLink, ...input() });
       } catch {
         setError('We couldn’t reach the server. Your brief is still here; check your connection and try again.');
         toast.failed();
@@ -199,68 +145,23 @@ export default function CreateBriefForm({
         const data = new FormData();
         data.set('briefId', result.briefId);
         data.set('file', file);
-        const uploaded = admin ? await uploadBriefReferenceAsAdmin(data) : await uploadBriefReference(data);
+        const uploaded = await uploadBriefReferenceAsAdmin(data);
         if (!uploaded.ok) {
           setError(`Your brief is saved, but a file didn’t attach: ${uploaded.message}`);
           toast.warning('Brief saved, one file didn’t attach', uploaded.message);
           return;
         }
       }
-      toast.success(admin ? 'Brief saved' : send ? 'Brief sent to BCN' : 'Draft saved');
-      onDone(result.briefId, brandId || undefined, (result as { campaignId?: string }).campaignId);
+      toast.success('Brief saved');
+      onDone(result.briefId, brandId || undefined, result.campaignId);
     });
   };
 
-  const askSend = () =>
-    title.trim().length < 2
-      ? save(true) // shows "Title is required." without asking
-      : confirm(
-          {
-            title: `Send "${title.trim()}" to BCN?`,
-            message:
-              'You get an email confirming BCN has it. You can edit it until BCN accepts it.',
-            confirmLabel: 'Send to BCN',
-          },
-          () => save(true)
-        );
-
-  const askDelete = () =>
-    existing &&
-    confirm(
-      {
-        title: 'Delete this draft?',
-        message: 'This can’t be undone.',
-        confirmLabel: 'Delete draft',
-        danger: true,
-      },
-      () =>
-        startTransition(async () => {
-          const result = await toast.action(() => deleteBrandDraft(existing.id), 'Draft deleted');
-          if (result?.ok) {
-            clearDraft();
-            onDone();
-          }
-        })
-    );
-
-  const removeSavedFile = (fileId: string) =>
-    startTransition(async () => {
-      const result = await toast.action(() => removeBriefReference(fileId), 'File removed');
-      if (result?.ok) setSavedFiles((prev) => prev.filter((f) => f.id !== fileId));
-    });
-
-  const fileCount = savedFiles.length + newFiles.length;
+  const fileCount = newFiles.length;
 
   return (
     <div className={`${styles.editBrief} u-mb-5`}>
-      {existing?.returnNote && (
-        <div className={styles.returnNote}>
-          <strong>BCN sent this back with a few questions:</strong>
-          <p>{existing.returnNote}</p>
-          <span>Update the brief below, then send it to BCN again.</span>
-        </div>
-      )}
-      {admin && !admin.campaignId && (
+      {!admin.campaignId && (
         <div className={`${styles.selectField} u-mb-4`}>
           <label className={styles.selectLabel} htmlFor="new-brief-brand">
             Brand
@@ -292,7 +193,7 @@ export default function CreateBriefForm({
       </div>
 
       <label className={styles.filterLabel} htmlFor="new-brief-message">
-        {admin ? 'Brief' : 'What do you need?'}
+        Brief
       </label>
       <textarea
         id="new-brief-message"
@@ -378,13 +279,13 @@ export default function CreateBriefForm({
         <legend className={styles.formGroupTitle}>Product</legend>
         <label className={styles.checkboxRow}>
           <input type="checkbox" checked={productNeeded} onChange={(e) => setProductNeeded(e.target.checked)} />
-          {admin ? 'Creators need the product' : 'Creators need our product'}
+          Creators need the product
         </label>
         {productNeeded && (
           <>
             <div className={`${styles.formGrid} u-mt-3`}>
               <FormField
-                label="Units you can send"
+                label="Units to send"
                 type="number"
                 inputMode="numeric"
                 min={1}
@@ -455,16 +356,6 @@ export default function CreateBriefForm({
 
         {fileCount > 0 && (
           <ul className={`${styles.refList} u-mt-3`}>
-            {savedFiles.map((f) => (
-              <li key={f.id}>
-                <a href={`/api/brief-references/${f.id}`} target="_blank" rel="noreferrer">
-                  {f.name}
-                </a>
-                <button type="button" aria-label={`Remove ${f.name}`} onClick={() => removeSavedFile(f.id)}>
-                  <X size={14} />
-                </button>
-              </li>
-            ))}
             {newFiles.map((f) => (
               <li key={`${f.name}-${f.size}`}>
                 <span>{f.name}</span>
@@ -492,11 +383,9 @@ export default function CreateBriefForm({
         )}
       </fieldset>
 
-      {admin && (
-        <div className="u-mt-4">
-          <FormField label="Script link (optional)" type="url" value={scriptLink} onChange={(e) => setScriptLink(e.target.value)} disabled={isPending} placeholder="Shared with each creator once they sign" />
-        </div>
-      )}
+      <div className="u-mt-4">
+          <FormField label="Starting script link (optional)" type="url" value={scriptLink} onChange={(e) => setScriptLink(e.target.value)} disabled={isPending} placeholder="Each creator’s script starts from this once they sign" />
+      </div>
 
       <div className="u-maxw-xs u-mt-4">
         <FormField label="Deadline" type="date" min={todayIST()} max={campaignDue ?? undefined} value={deadline} onChange={(e) => setDeadline(e.target.value)} disabled={isPending} />
@@ -505,39 +394,14 @@ export default function CreateBriefForm({
 
       {error && <p className={styles.authNoteError}>{error}</p>}
 
-      {!admin && (
-        <p className={`${styles.meta} u-mt-4`}>{isDraft ? 'BCN sees this once you send it. You can edit it until BCN accepts it.' : 'BCN is reviewing this. Your changes reach them straight away.'}</p>
-      )}
-
       <div className={`${styles.actions} u-mt-4`}>
-        {admin ? (
-          <Button variant="primary" size="small" disabled={isPending} onClick={() => save(true)}>
-            {isPending ? 'Saving' : 'Save and add creators'}
-          </Button>
-        ) : isDraft ? (
-          <>
-            <Button variant="primary" size="small" disabled={isPending} onClick={askSend}>
-              {isPending ? 'Saving' : 'Send to BCN'}
-            </Button>
-            <Button variant="secondary" size="small" disabled={isPending} onClick={() => save(false)}>
-              Save draft
-            </Button>
-          </>
-        ) : (
-          <Button variant="primary" size="small" disabled={isPending} onClick={() => save(false)}>
-            {isPending ? 'Saving' : 'Save changes'}
-          </Button>
-        )}
+        <Button variant="primary" size="small" disabled={isPending} onClick={save}>
+          {isPending ? 'Saving' : 'Save and add creators'}
+        </Button>
         <Button variant="ghost" size="small" disabled={isPending} onClick={onCancel}>
           Cancel
         </Button>
-        {existing?.reviewStatus === 'draft' && (
-          <Button variant="ghost" size="small" disabled={isPending} onClick={askDelete}>
-            Delete draft
-          </Button>
-        )}
       </div>
-      {confirmDialog}
     </div>
   );
 }

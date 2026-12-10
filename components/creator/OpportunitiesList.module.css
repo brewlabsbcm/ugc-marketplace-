@@ -19,7 +19,7 @@
 }
 
 .noticeLink {
-  color: var(--bcm-accent);
+  color: var(--bcm-accent-ink, var(--bcm-accent));
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -73,7 +73,7 @@
 
 .clear {
   font-size: var(--step--1);
-  color: var(--bcm-accent);
+  color: var(--bcm-accent-ink, var(--bcm-accent));
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -164,7 +164,7 @@
 .status {
   justify-self: start;
   font-size: var(--step--1);
-  color: var(--bcm-accent);
+  color: var(--bcm-accent-ink, var(--bcm-accent));
 }
 
 .fact {

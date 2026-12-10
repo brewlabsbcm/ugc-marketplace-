@@ -1,6 +1,6 @@
 'use client';
 
-import { Plus, X } from 'lucide-react';
+import { Plus, X } from '@/components/ui/icons';
 import styles from './SocialProfilesField.module.css';
 
 const MAX_LINKS = 3;

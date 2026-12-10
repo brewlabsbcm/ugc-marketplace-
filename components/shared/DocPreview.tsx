@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ExternalLink, FileText } from 'lucide-react';
+import { ExternalLink, FileText } from '@/components/ui/icons';
 import { findDocLinks } from '@/lib/docPreview';
 import { safeHref } from '@/lib/safeUrl';
 import styles from './DocPreview.module.css';

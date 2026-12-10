@@ -62,13 +62,13 @@ export const ROUTES = {
   },
 
   brand: {
-    signup: '/brand/signup',
     createPassword: '/brand/create-password',
     home: '/brand/home',
     dashboard: '/brand/dashboard',
     campaigns: '/brand/campaigns',
     videos: '/brand/videos',
-    createBrief: '/brand/briefs/new',
+    request: '/brand/request',
+    createBrief: '/brand/request',
     approvals: '/brand/approvals',
     settings: '/brand/settings',
   },
@@ -77,7 +77,7 @@ export const ROUTES = {
 /** Where each kind of account lands after signing in, and where a signed-in
  *  person is sent from any login or sign-up page. */
 export const HOME_FOR_ROLE = {
-  admin: ROUTES.admin.dashboard,
+  admin: ROUTES.admin.inbox,
   brand: ROUTES.brand.campaigns,
   creator: ROUTES.creator.dashboard,
 } as const;

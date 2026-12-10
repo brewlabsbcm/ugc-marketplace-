@@ -141,7 +141,7 @@
 
 .menuItem:hover {
   background: var(--bcm-roast-hi);
-  color: var(--bcm-accent);
+  color: var(--bcm-accent-ink, var(--bcm-accent));
 }
 
 .sub {

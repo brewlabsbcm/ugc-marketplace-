@@ -1,0 +1,27 @@
+/* Presentation shell. Uses the same tokens as the prototypes. */
+html, body { height: 100%; }
+body { background: var(--surface-2); overflow: hidden; }
+.sh { display: flex; flex-direction: column; height: 100vh; }
+.sh-bar { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-2) var(--s-4); background: var(--paper); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.sh-brand { font-weight: var(--fw-semibold); letter-spacing: var(--track-display); }
+.sh-brand small { color: var(--ink-3); font-weight: var(--fw-regular); margin-left: 6px; letter-spacing: 0; }
+.sh-tabs { position: relative; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.sh-tabs button { position: relative; isolation: isolate; background: none; border: 0; color: var(--ink-3); padding: 0 var(--s-3); height: 32px; border-radius: var(--r-md); font-weight: var(--fw-medium); white-space: nowrap; }
+.sh-tabs button::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: currentColor; opacity: 0; transition: opacity var(--dur-fast) var(--ease); z-index: -1; }
+.sh-tabs button:hover { color: var(--ink); }
+.sh-tabs button:hover::after { opacity: 0.07; }
+.sh-tabs button[aria-selected='true'] { background: var(--surface-2); color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); }
+.sh-tools { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-4); background: var(--surface); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.sh-tools .grow { flex: 1 1 auto; }
+.sh-tools a { font-size: var(--fs-sm); }
+.sh-stage { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; justify-content: center; align-items: flex-start; padding: var(--s-4); }
+.sh-stage.doc { padding: 0; align-items: stretch; width: 100%; max-width: none; margin: 0; }
+.sh-stage.doc iframe { width: 100%; height: 100%; border: 0; background: var(--paper); }
+.frame { background: var(--surface); box-shadow: var(--shadow-lg); border-radius: var(--r-lg); overflow: hidden; transform-origin: top center; }
+.frame iframe { width: 100%; height: 100%; border: 0; display: block; background: var(--paper); }
+.frame.phone { border: 10px solid var(--ink); border-radius: 34px; }
+.sh-note { font-size: var(--fs-xs); color: var(--ink-3); }
+@media (max-width: 560px) {
+  .sh-stage { padding: 0; }
+  .frame.phone { border: 0; border-radius: 0; width: 100% !important; height: 100% !important; box-shadow: none; }
+}

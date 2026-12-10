@@ -5,6 +5,8 @@ import SummaryStrip from '@/components/shared/SummaryStrip';
 import StatusPill from '@/components/shared/StatusPill';
 import { requireCreator } from '@/lib/auth/current';
 import { getMyBriefs, type MyBriefView } from '@/lib/data/deliverable';
+import { getMyAdRights } from '@/lib/data/creatorRights';
+import AdRights from '@/components/creator/AdRights';
 import { creatorCampaignPath, ROUTES } from '@/lib/routes';
 import { formatDate } from '@/lib/utils';
 import styles from '@/components/creator/Earnings.module.css';
@@ -32,8 +34,9 @@ const STAGE: Record<Stage, { label: string; tone: 'success' | 'info' | 'warning'
 /** What each campaign pays, what's been paid and what's still due, and
  *  which campaigns need an invoice from them. */
 export default async function CreatorEarningsPage() {
-  await requireCreator();
-  const briefs = (await getMyBriefs()).filter((b) => b.decision === 'accepted');
+  const creator = await requireCreator();
+  const [all, rights] = await Promise.all([getMyBriefs(), getMyAdRights(creator.id)]);
+  const briefs = all.filter((b) => b.decision === 'accepted');
 
   const total = (filter: (b: MyBriefView) => boolean) => briefs.filter(filter).reduce((sum, b) => sum + (b.pay ?? 0), 0);
   const paid = total((b) => Boolean(b.journey.paymentCompletedAt));
@@ -119,6 +122,7 @@ export default async function CreatorEarningsPage() {
           </table>
         </div>
       )}
+      <AdRights rights={rights} />
     </CreatorShell>
   );
 }

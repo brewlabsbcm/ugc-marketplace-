@@ -73,6 +73,26 @@ export default function OpportunityDetail({ opportunity: o }: { opportunity: Opp
             <>
               <span className={styles.amount}>{formatINR(o.budget)}</span>
               <span className={styles.terms}>{o.negotiable === false ? 'Fixed' : 'Negotiable'}</span>
+              {o.breakdown && (
+                <dl className={styles.facts}>
+                  <div>
+                    <dt>Content</dt>
+                    <dd>{formatINR(o.breakdown.content)}</dd>
+                  </div>
+                  {o.breakdown.adRights > 0 && (
+                    <div>
+                      <dt>Ad rights, {o.breakdown.adRightsMonths} month{o.breakdown.adRightsMonths === 1 ? '' : 's'}</dt>
+                      <dd>{formatINR(o.breakdown.adRights)}</dd>
+                    </div>
+                  )}
+                  {o.breakdown.posting > 0 && (
+                    <div>
+                      <dt>Posting on your page</dt>
+                      <dd>{formatINR(o.breakdown.posting)}</dd>
+                    </div>
+                  )}
+                </dl>
+              )}
             </>
           ) : (
             <span className={styles.terms}>To be discussed</span>

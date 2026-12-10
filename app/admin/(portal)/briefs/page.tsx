@@ -2,6 +2,7 @@ import AdminShell from '@/components/admin/AdminShell';
 import BriefsList, { type BriefsTab } from '@/components/admin/BriefsList';
 import SectionTabs from '@/components/admin/SectionTabs';
 import { requireAdmin } from '@/lib/admin/guard';
+import { visibleCampaignIds } from '@/lib/admin/scope';
 import { getAllBriefs, getReturnedBriefs } from '@/lib/data/brief';
 import { ROUTES } from '@/lib/routes';
 
@@ -17,7 +18,8 @@ export default async function AdminBriefsPage({ searchParams: searchParamsPromis
   const session = await requireAdmin();
 
   const [briefs, returned] = await Promise.all([getAllBriefs(), getReturnedBriefs()]);
-  const active = briefs.filter((b) => b.review_status === 'approved');
+  const only = await visibleCampaignIds(session);
+  const active = briefs.filter((b) => b.review_status === 'approved' && (only === null || (b.campaign_id && only.includes(b.campaign_id))));
   const requests = briefs.filter((b) => b.origin === 'brand' && b.review_status === 'pending').length;
   const tab = TABS.find((t) => t === searchParams.tab) ?? 'all';
 

@@ -24,8 +24,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       title="Log in"
       footer={
         <>
-          New here? <Link href={ROUTES.becomeCreatorApply}>Apply as a creator</Link> or{' '}
-          <Link href={ROUTES.brand.signup}>sign up as a brand</Link>.
+          New here? <Link href={ROUTES.becomeCreatorApply}>Apply as a creator</Link>. Brands: write to us on the website and we will set up your account.
         </>
       }
     >

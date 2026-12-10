@@ -8,6 +8,7 @@ import { useConfirm } from '@/components/shared/useConfirm';
 import { setLeadStatus } from '@/app/actions/leads';
 import type { Lead } from '@/lib/data/operations';
 import { cx, formatDate } from '@/lib/utils';
+import { ROUTES } from '@/lib/routes';
 import styles from './admin.module.css';
 import { toast } from '@/lib/toast';
 
@@ -148,6 +149,22 @@ export default function LeadsList({ leads }: { leads: Lead[] }) {
                       )}
                     </dl>
                     <div className={`${styles.actions} u-mt-4`}>
+                      {!lead.converted_brand_id ? (
+                        <Button variant="primary" size="small" href={`${ROUTES.admin.brands}/new?lead=${lead.id}`}>
+                          Create brand
+                        </Button>
+                      ) : (
+                        <>
+                          {lead.services.includes('Campaign request') && (
+                            <Button variant="primary" size="small" href={`${ROUTES.admin.newCampaign}?brand=${lead.converted_brand_id}`}>
+                              Start a campaign
+                            </Button>
+                          )}
+                        <Button variant="secondary" size="small" href={`${ROUTES.admin.brands}/${lead.converted_brand_id}`}>
+                          Open brand
+                        </Button>
+                        </>
+                      )}
                       <Button variant="secondary" size="small" href={`mailto:${lead.email}?subject=${encodeURIComponent(`BCN x ${lead.brand_name}`)}`}>
                         Email them
                       </Button>

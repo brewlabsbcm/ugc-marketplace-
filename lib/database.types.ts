@@ -341,6 +341,9 @@ export interface Database {
       };
       brief_applications: {
         Row: {
+          asked_count: number;
+          above_maximum: boolean;
+          final_offer_total: number | null;
           id: string;
           brief_id: string;
           creator_id: string;
@@ -353,6 +356,9 @@ export interface Database {
           fee_reason: string | null;
         };
         Insert: {
+          asked_count?: number;
+          above_maximum?: boolean;
+          final_offer_total?: number | null;
           id?: string;
           brief_id: string;
           creator_id: string;
@@ -519,6 +525,10 @@ export interface Database {
       };
       brief_creator_tracking: {
         Row: {
+          ad_rights_months: number | null;
+          ad_rights_fee: number;
+          posting_fee: number;
+          extra_fee: number;
           brief_id: string;
           creator_id: string;
           rate_per_video: number | null;
@@ -540,6 +550,10 @@ export interface Database {
           accepted_at: string | null;
         };
         Insert: {
+          ad_rights_months?: number | null;
+          ad_rights_fee?: number;
+          posting_fee?: number;
+          extra_fee?: number;
           brief_id: string;
           creator_id: string;
           rate_per_video?: number | null;
@@ -562,6 +576,10 @@ export interface Database {
           accepted_at?: string | null;
         };
         Update: {
+          ad_rights_months?: number | null;
+          ad_rights_fee?: number;
+          posting_fee?: number;
+          extra_fee?: number;
           rate_per_video?: number | null;
           rate_per_static?: number | null;
           statics?: number;
@@ -671,38 +689,41 @@ export interface Database {
           id: string;
           email: string;
           name: string;
-          role: 'owner' | 'team';
+          role: 'super_admin' | 'finance_hr' | 'executor';
           password_hash: string | null;
           active: boolean;
           invited_by: string | null;
           created_at: string;
           password_set_at: string | null;
           last_sign_in_at: string | null;
+          session_valid_after: string | null;
         };
         Insert: {
           id?: string;
           email: string;
           name: string;
-          role: 'owner' | 'team';
+          role: 'super_admin' | 'finance_hr' | 'executor';
           password_hash?: string | null;
           active?: boolean;
           invited_by?: string | null;
           created_at?: string;
           password_set_at?: string | null;
           last_sign_in_at?: string | null;
+          session_valid_after?: string | null;
         };
         Update: {
           id?: string;
           email?: string;
           name?: string;
-          role?: 'owner' | 'team';
+          role?: 'super_admin' | 'finance_hr' | 'executor';
           password_hash?: string | null;
           active?: boolean;
           invited_by?: string | null;
           created_at?: string;
           password_set_at?: string | null;
           last_sign_in_at?: string | null;
-        };
+          session_valid_after?: string | null;
+      };
         Relationships: [];
       };
       system_events: {
@@ -747,6 +768,30 @@ export interface Database {
         };
         Relationships: [];
       };
+      brief_money: {
+        Row: { brief_id: string; videos: number; content_fee_per_video: number; ad_rights_months: 1 | 3 | 6 | 12 | null; ad_rights_fee: number; posting_fee: number; updated_at: string };
+        Insert: { brief_id: string; videos: number; content_fee_per_video: number; ad_rights_months?: 1 | 3 | 6 | 12 | null; ad_rights_fee?: number; posting_fee?: number; updated_at?: string };
+        Update: { videos?: number; content_fee_per_video?: number; ad_rights_months?: 1 | 3 | 6 | 12 | null; ad_rights_fee?: number; posting_fee?: number; updated_at?: string };
+        Relationships: [];
+      };
+      brief_limits: {
+        Row: { brief_id: string; max_per_creator: number; updated_at: string };
+        Insert: { brief_id: string; max_per_creator: number; updated_at?: string };
+        Update: { max_per_creator?: number; updated_at?: string };
+        Relationships: [];
+      };
+      brief_plan: {
+        Row: { brief_id: string; final_delivery_on: string; approve_creators: boolean; approve_scripts: boolean; updated_at: string };
+        Insert: { brief_id: string; final_delivery_on: string; approve_creators?: boolean; approve_scripts?: boolean; updated_at?: string };
+        Update: { final_delivery_on?: string; approve_creators?: boolean; approve_scripts?: boolean; updated_at?: string };
+        Relationships: [];
+      };
+      campaign_transfers: {
+        Row: { id: string; campaign_id: string; from_email: string; to_email: string; state: 'pending' | 'accepted' | 'declined' | 'cancelled'; forced: boolean; note: string | null; created_at: string; answered_at: string | null };
+        Insert: { id?: string; campaign_id: string; from_email: string; to_email: string; state?: 'pending' | 'accepted' | 'declined' | 'cancelled'; forced?: boolean; note?: string | null; created_at?: string; answered_at?: string | null };
+        Update: { state?: 'pending' | 'accepted' | 'declined' | 'cancelled'; answered_at?: string | null };
+        Relationships: [];
+      };
       leads: {
         Row: {
           id: string;
@@ -761,6 +806,7 @@ export interface Database {
           status: 'new' | 'contacted' | 'closed';
           created_at: string;
           updated_at: string | null;
+          converted_brand_id: string | null;
         };
         Insert: {
           id?: string;
@@ -775,8 +821,9 @@ export interface Database {
           status?: 'new' | 'contacted' | 'closed';
           created_at?: string;
           updated_at?: string | null;
+          converted_brand_id?: string | null;
         };
-        Update: { status?: 'new' | 'contacted' | 'closed'; updated_at?: string | null };
+        Update: { status?: 'new' | 'contacted' | 'closed'; updated_at?: string | null; converted_brand_id?: string | null };
         Relationships: [];
       };
       brief_pricing: {
@@ -940,6 +987,10 @@ export interface Database {
       };
       brief_creators: {
         Row: {
+          extra_days: number;
+          product_problem: 'late' | 'lost' | 'damaged' | null;
+          product_problem_note: string | null;
+          product_problem_at: string | null;
           brief_id: string;
           creator_id: string;
           decision: BriefDecision;
@@ -965,6 +1016,10 @@ export interface Database {
           video_due_date: string | null;
         };
         Insert: {
+          extra_days?: number;
+          product_problem?: 'late' | 'lost' | 'damaged' | null;
+          product_problem_note?: string | null;
+          product_problem_at?: string | null;
           brief_id: string;
           creator_id: string;
           decision?: BriefDecision;
@@ -990,6 +1045,10 @@ export interface Database {
           video_due_date?: string | null;
         };
         Update: {
+          extra_days?: number;
+          product_problem?: 'late' | 'lost' | 'damaged' | null;
+          product_problem_note?: string | null;
+          product_problem_at?: string | null;
           brief_id?: string;
           creator_id?: string;
           decision?: BriefDecision;
@@ -1018,6 +1077,8 @@ export interface Database {
       };
       deliverables: {
         Row: {
+          extra_round_allowed: boolean;
+          paid_revisions: number;
           id: string;
           brief_id: string;
           creator_id: string;
@@ -1034,6 +1095,8 @@ export interface Database {
           brand_decided_at: string | null;
         };
         Insert: {
+          extra_round_allowed?: boolean;
+          paid_revisions?: number;
           id?: string;
           brief_id: string;
           creator_id: string;
@@ -1050,6 +1113,8 @@ export interface Database {
           brand_decided_at?: string | null;
         };
         Update: {
+          extra_round_allowed?: boolean;
+          paid_revisions?: number;
           id?: string;
           brief_id?: string;
           creator_id?: string;
@@ -1184,8 +1249,15 @@ export interface Database {
         Update: { creator_budget?: number | null; brand_fee?: number | null; updated_at?: string; updated_by?: string | null };
         Relationships: [];
       };
+      ad_rights_extensions: {
+        Row: { id: string; brief_id: string; creator_id: string; months: number; fee: number; state: 'proposed' | 'accepted' | 'declined' | 'withdrawn'; proposed_by: string; proposed_at: string; answered_at: string | null; paid_on: string | null; reference: string | null; recorded_by: string | null };
+        Insert: { id?: string; brief_id: string; creator_id: string; months: number; fee: number; proposed_by: string };
+        Update: { state?: 'proposed' | 'accepted' | 'declined' | 'withdrawn'; answered_at?: string | null; paid_on?: string | null; reference?: string | null; recorded_by?: string | null };
+        Relationships: [];
+      };
       video_comments: {
         Row: {
+          dismissed_at?: string | null;
           id: string;
           deliverable_id: string;
           brief_id: string;
@@ -1203,11 +1275,14 @@ export interface Database {
           body: string;
           created_at?: string;
         };
-        Update: Record<string, never>;
+        Update: { dismissed_at?: string | null };
         Relationships: [];
       };
       deal_offers: {
         Row: {
+          ad_rights_months: number | null;
+          ad_rights_fee: number;
+          posting_fee: number;
           id: string;
           brief_id: string;
           creator_id: string;
@@ -1224,6 +1299,9 @@ export interface Database {
           decided_at: string | null;
         };
         Insert: {
+          ad_rights_months?: number | null;
+          ad_rights_fee?: number;
+          posting_fee?: number;
           id?: string;
           brief_id: string;
           creator_id: string;
@@ -1244,6 +1322,8 @@ export interface Database {
       };
       campaign_creators: {
         Row: {
+          product_to_return?: boolean;
+          product_returned_at?: string | null;
           campaign_id: string;
           creator_id: string;
           agreement_file_path: string | null;
@@ -1273,6 +1353,8 @@ export interface Database {
           created_at?: string;
         };
         Update: {
+          product_to_return?: boolean;
+          product_returned_at?: string | null;
           agreement_file_path?: string | null;
           agreement_sent_at?: string | null;
           signed_file_path?: string | null;
@@ -1400,10 +1482,16 @@ export interface Database {
         Returns: { allowed: boolean; retry_after_seconds: number }[];
       };
       creator_can_invoice: { Args: { p_campaign: string; p_creator: string }; Returns: boolean };
-      accept_application: { Args: { p_application: string; p_videos: number; p_fee_video: number; p_statics: number; p_fee_static: number; p_actor: string }; Returns: undefined };
+      accept_application: { Args: { p_application: string; p_videos: number; p_fee_video: number; p_statics: number; p_fee_static: number; p_actor: string; p_ad_months?: number | null; p_ad_fee?: number; p_posting?: number }; Returns: undefined };
       brief_slot_holders: { Args: { p_brief: string }; Returns: { creator_id: string; agreed: boolean }[] };
+      request_campaign_transfer: { Args: { p_campaign: string; p_actor: string; p_to: string; p_note: string | null }; Returns: string };
+      answer_campaign_transfer: { Args: { p_transfer: string; p_actor: string; p_answer: string }; Returns: string };
       drop_creator: { Args: { p_campaign: string; p_creator: string; p_amount: number; p_reason: string; p_actor: string }; Returns: undefined };
       accept_deal: { Args: { p_brief: string; p_creator: string; p_offer: string; p_withdraw: string | null; p_actor: string }; Returns: undefined };
+      brand_answer_script: { Args: { p_deliverable: string; p_brand: string; p_approve: boolean; p_note: string | null }; Returns: undefined };
+      open_paid_revision: { Args: { p_deliverable: string; p_fee: number; p_note: string; p_actor: string }; Returns: undefined };
+      resume_campaign: { Args: { p_campaign: string }; Returns: number };
+      cancel_campaign_with_settlement: { Args: { p_campaign: string; p_settlements: Json; p_reason: string; p_actor: string }; Returns: undefined };
       campaign_blockers: {
         Args: { p_campaign: string };
         Returns: { open_offers: number; unpaid_creators: number; unapproved_videos: number }[];

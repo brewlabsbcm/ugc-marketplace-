@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import AdminShell from '@/components/admin/AdminShell';
 import AdminNewBrief from '@/components/admin/AdminNewBrief';
-import { requireAdmin } from '@/lib/admin/guard';
+import { requireCapability } from '@/lib/admin/guard';
 import { getBrands } from '@/lib/data/brand';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ROUTES } from '@/lib/routes';
@@ -13,7 +13,7 @@ export const metadata = { title: 'New brief · blackcoffee network' };
  *  own page. */
 export default async function NewBriefPage({ searchParams: searchParamsPromise }: { searchParams: Promise<{ brand?: string; campaign?: string }> }) {
   const searchParams = await searchParamsPromise;
-  await requireAdmin();
+  await requireCapability('campaigns.create');
 
   const brands = (await getBrands()).filter((b) => b.status === 'active').sort((a, b) => a.name.localeCompare(b.name));
   // ?campaign= (Add a brief, on a campaign): the brief goes into it, for its brand.

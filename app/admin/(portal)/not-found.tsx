@@ -9,7 +9,7 @@ export default function AdminNotFound() {
       kind="not-found"
       eyebrow="404"
       title="We couldn’t find that."
-      actions={<Button href={ROUTES.admin.dashboard}>Go to the dashboard</Button>}
+      actions={<Button href={ROUTES.admin.inbox}>Go to your to-do</Button>}
     >
       <p>It may have been removed, or the link is out of date.</p>
     </ErrorState>

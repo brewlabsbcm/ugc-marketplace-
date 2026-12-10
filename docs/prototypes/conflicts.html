@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>BCN prototypes: conflicts and questions</title>
+<script>(function(){try{var q=new URLSearchParams(location.search).get('theme');var t=q||localStorage.getItem('bcn-theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)}catch(e){document.documentElement.setAttribute('data-theme','light')}})()</script>
+<link rel="stylesheet" href="shared/fonts.css">
+<link rel="stylesheet" href="shared/tokens.css">
+<link rel="stylesheet" href="shared/base.css">
+</head>
+<body>
+<div class="doc">
+<div class="page-head"><h1>Conflicts and questions</h1><p class="muted">Where the brief (docs/BCN_PROTOTYPE_PROMPT.md) disagrees with the current app, the audit or CLAUDE.md. The brief won every time. Nothing was changed in the app, the database or any environment variable.</p></div>
+<nav class="jump"><a href="#conflicts">Conflicts</a><a href="#questions">Questions</a><a href="#choices">Things I had to place</a></nav>
+<h2 id="conflicts">Conflicts with the current app and docs (26)</h2>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:18%">Topic</th><th style="width:34%">The brief says</th><th>Current app and docs say</th></tr></thead><tbody>
+<tr><td>Brand accounts</td><td>Brands cannot register. Only admin creates a brand account.</td><td class="muted">A public sign-up exists at /brand/signup, linked from the login page, and creates an inactive brand (app/actions/brand-auth.ts:45, app/login/page.tsx:28). CLAUDE.md says the same as the brief, so the code is what differs.</td></tr>
+<tr><td>Admin roles</td><td>Three roles: Super Admin, Finance + HR, Executor.</td><td class="muted">Two roles, owner and team (lib/admin/roles.ts:8). CLAUDE.md lists four: owners, business founders, HR with finance, executors. The brief folds founders into Super Admin.</td></tr>
+<tr><td>Executors own work only</td><td>Executors see and run only their own campaigns.</td><td class="muted">Nothing limits a team member to their own work. Any team member can record payments and return invoices (audit WR-02).</td></tr>
+<tr><td>Who sees bank and PAN, records payments</td><td>Super Admin and Finance + HR.</td><td class="muted">PAN and bank are owner only. Any team member can record payments (lib/admin/roles.ts permissions list).</td></tr>
+<tr><td>Who can drop a creator</td><td>Super Admin, and an executor on their own campaign.</td><td class="muted">Owner only (lib/admin/roles.ts).</td></tr>
+<tr><td>Staff sign-in and passwords</td><td>All passwords hashed in the database. None in environment variables. Password plus emailed code.</td><td class="muted">Two built-in owner accounts whose hashes sit in environment variables, plus a staff_accounts table (docs/audit/01-current-state.md section 2).</td></tr>
+<tr><td>Money model</td><td>Three lines: content fee per video, ad rights (1, 3, 6 or 12 months), posting. A maximum we can pay per creator, never shown to creators or brands.</td><td class="muted">A fee per video and a fee per static (lib/schemas/campaign.ts offerLineSchema), no ad rights or posting line, and no maximum per creator. Ad rights do not exist in the schema (audit WR-05).</td></tr>
+<tr><td>Brand price and margin</td><td>No brand price, margin or brand billing anywhere.</td><td class="muted">The brief stores the brand&#x27;s own budget as briefs.max_budget and an estimated pay, and a migration comment calls the gap BCN&#x27;s margin (supabase/migrations/0040 and 0041). Creators cannot read it, but the data exists. If the brief is final, these columns should go. Production data not touched.</td></tr>
+<tr><td>Campaign budget</td><td>The old campaign budget field is removed (listed as proposed).</td><td class="muted">campaignSchema holds a budget, &quot;what BCN can spend on creators&quot; (lib/schemas/campaign.ts).</td></tr>
+<tr><td>Static posts</td><td>Not mentioned. Money is per video only.</td><td class="muted">Briefs, offers and deals can ask for statics with their own fee (migration 0062, statics_needed, feePerStatic). See question 1.</td></tr>
+<tr><td>Owner dropdown</td><td>No owner dropdown. The creator of a campaign owns it. Transfers need acceptance.</td><td class="muted">The campaign form has an owner field (ownerEmail in lib/schemas/campaign.ts) and briefs have an owner select (components/admin/BriefOwnerSelect.tsx).</td></tr>
+<tr><td>Who writes a brief</td><td>Admin writes briefs. Brands only send one text box through Request a campaign.</td><td class="muted">Brands write briefs, save drafts, upload references and BCN sends them back or declines them (app/brand/(portal)/briefs/new, app/actions/brand-portal.ts).</td></tr>
+<tr><td>Enquiries</td><td>Enquiries live inside Brands.</td><td class="muted">A separate Leads page with status only, and the To-do list (app/admin/(portal)/leads).</td></tr>
+<tr><td>Offer window</td><td>Always 48 hours.</td><td class="muted">Configurable from 12 hours to 14 days, default 48 (lib/schemas/campaign.ts sendOffersSchema).</td></tr>
+<tr><td>Negotiation</td><td>The creator asks for a different total once. BCN accepts, makes a final offer or passes.</td><td class="muted">Creator suggests a fee, BCN can accept, counter, keep as final or withdraw (campaign.ts answerCounter, per the audit). Number of rounds: Not verified.</td></tr>
+<tr><td>Brand approvals</td><td>Brand approves creators and, optionally, scripts. Brands never approve a video.</td><td class="muted">Creator-profile approvals exist. The old video approval stage (pending_brand) is still read in about 12 places but never set (audit section 8). Script approval does not exist.</td></tr>
+<tr><td>Script</td><td>A script text per creator, started from the brief notes, edited in one place.</td><td class="muted">A script is a link BCN shares (audit, brief.ts:563).</td></tr>
+<tr><td>Video rounds and unlocking</td><td>Video unlocks when the script is ready and the product is delivered. Maximum 2 change rounds.</td><td class="muted">The order of agreement, shipping and video steps is enforced only in app code and not fully (audit section 8, items 1 and 2). Resubmitting is allowed whenever changes were requested, with no limit (migration 0050).</td></tr>
+<tr><td>Closing and cancelling</td><td>Close when every creator is paid or dropped and no offer is open. Cancel midway with a settlement per creator.</td><td class="muted">Completion needs an agreed deal and no blockers. Cancel is allowed only before anyone agreed (migration 0060).</td></tr>
+<tr><td>Pause</td><td>Everyone is told and all due dates freeze.</td><td class="muted">Pausing pauses offer expiry only (lib/data/campaigns.ts per the audit). Due dates: Not verified.</td></tr>
+<tr><td>Due dates</td><td>Every step has its own date worked back from the final delivery date.</td><td class="muted">There is an auto-due helper (lib/data/autoDue.ts). Whether it works back from the delivery date: Not verified.</td></tr>
+<tr><td>Mark creator complete</td><td>Not mentioned.</td><td class="muted">A manual &quot;mark complete&quot; and &quot;undo&quot; exist (CreatorJourney). The prototype derives it from being paid. See question 12.</td></tr>
+<tr><td>Creator apply</td><td>Verify the email with a code before the account is created.</td><td class="muted">The account is created at submit and a rollback runs on failure (app/actions/application.ts:41). No code step.</td></tr>
+<tr><td>Approve and reject emails</td><td>Creators get an email on approval or rejection (proposed).</td><td class="muted">Approval sends a password link. Rejection sends nothing, by an earlier decision (review.ts, audit section 7).</td></tr>
+<tr><td>Admin Home</td><td>No filler stat cards. To-do only.</td><td class="muted">A dashboard of counts exists (app/admin/(portal)/dashboard).</td></tr>
+<tr><td>Stack line in CLAUDE.md</td><td>Video hosting is out of scope. Pasted links stay.</td><td class="muted">CLAUDE.md names Cloudflare Stream. It appears nowhere in code (audit section 3). Code and the brief agree.</td></tr>
+</tbody></table></div>
+<div class="note">File paths and line numbers come from my reads of lib/admin/roles.ts, lib/schemas/campaign.ts, lib/schemas/brief.ts and the money migrations in this task, and from docs/audit/01-current-state.md for the rest. Anything I could not confirm is marked "Not verified".</div>
+<h2 id="questions">Questions for you (16)</h2><p class="muted">Each has a recommendation. I have not decided any of them in the prototypes except where the text says "as prototyped".</p>
+<ol class="q">
+<li><strong>Static posts and photos</strong><span>Today a brief can ask for statics, each with its own fee. The brief has one content fee per video only.</span><span class="opts">A. Statics stay: the content fee line says &quot;per video or static&quot; with one amount. B. Statics are removed. C. A fourth money line, which the brief says not to have. Recommend A.</span></li>
+<li><strong>Posting: proof and payment timing</strong><span>Posting on the creator&#x27;s own page is a paid line, but no step checks that it was posted.</span><span class="opts">A. The creator pastes the post link and BCN ticks it before the invoice unlocks. B. No check. Recommend A.</span></li>
+<li><strong>When do ad rights start?</strong><span>The prototype starts the clock at final approval of the video and shows the end date.</span><span class="opts">A. Final approval. B. The date the brand first runs it. C. Date the creator posts. Recommend A, it is the only date BCN controls.</span></li>
+<li><strong>Finance + HR: Creators and Brands screens</strong><span>The role table says nothing about them. The prototype shows Finance + HR the Creators list (they need bank details) and hides Brands.</span><span class="opts">A. As prototyped. B. Also show Brands, view only. C. Hide both. Recommend A.</span></li>
+<li><strong>Who can pause or cancel</strong><span>The prototype lets only the campaign owner (and Super Admins) pause or cancel, never the brand. A brand asks BCN through messages.</span><span class="opts">A. As prototyped. B. An &quot;Ask BCN to pause&quot; button on the brand side. Recommend A to keep the brand panel small.</span></li>
+<li><strong>Bulk actions and your own agreement file</strong><span>Today admin can act on many creators at once (send agreements, share scripts) and can upload a custom agreement PDF. Neither is in the prototype.</span><span class="opts">A. Add row ticks on the brief tab for bulk send and bulk remind, and an &quot;Upload own agreement&quot; option. B. Drop both. Recommend A for bulk, and keep own PDF as a small option.</span></li>
+<li><strong>Part payment amounts</strong><span>When BCN drops a creator after two failed rounds, or cancels a campaign, the prototype lets BCN type the amount.</span><span class="opts">A. Free amount, as prototyped. B. Fixed choices: nothing, 25 percent, 50 percent of the content fee. Recommend A, with the rule written in the settlement panel.</span></li>
+<li><strong>Paid revision</strong><span>BCN can open a paid revision after the brand comments. The prototype shows a toast only.</span><span class="opts">Who sets the extra amount, and does the creator accept it as an offer? Recommend: same ask once and accept pattern as an ad rights extension.</span></li>
+<li><strong>GST on creator invoices</strong><span>The invoice form today holds legal name, GST and billing address. TDS and GST are out of scope.</span><span class="opts">A. Keep the existing fields untouched. B. Remove GST from the form. Recommend A until the scope changes.</span></li>
+<li><strong>Offer clock with brand approval</strong><span>With the creator approval switch on, offers go out after the brand approves. The 48 hours starts when BCN sends the offer, not when the brand approves.</span><span class="opts">Confirm. The alternative is to start it at brand approval, which risks offers expiring before BCN sends them.</span></li>
+<li><strong>Campaign goes live when created</strong><span>Today a campaign can be draft, requested or live. The prototype makes it live as soon as the executor creates it.</span><span class="opts">A. Live on create. B. Keep a draft step. Recommend A.</span></li>
+<li><strong>Marking a creator complete by hand</strong><span>The prototype removes it. A creator is finished when paid or dropped.</span><span class="opts">A. Removed. B. Keep a manual undo for mistakes. Recommend A.</span></li>
+<li><strong>More than one video per creator</strong><span>A brief can ask for several videos each. The invoice unlocks only after all are approved. The prototype shows one video step per creator.</span><span class="opts">A. One step per video inside the panel, each approved separately. B. One combined step. Recommend A.</span></li>
+<li><strong>Who can become Super Admin</strong><span>The brief names Dhruv, Nupur, Sid and Kirtan. The prototype lets a Super Admin invite another Super Admin.</span><span class="opts">A. Allowed. B. Fixed list only, changed by editing the data. Recommend A with an extra confirm.</span></li>
+<li><strong>Transfer to someone without the executor role</strong><span>The prototype lets you transfer to any active Super Admin or Executor, not to Finance + HR (they cannot run campaigns).</span><span class="opts">Confirm.</span></li>
+<li><strong>The five &quot;to confirm&quot; items</strong><span>They are marked in all three prototypes: reassign without acceptance, create brand from an enquiry, creator approval and rejection emails, brand emails for approvals and new videos, removal of the campaign budget field.</span><span class="opts">Say yes or no to each.</span></li>
+</ol>
+<h2 id="choices">Things I had to place that the brief did not say</h2>
+<ul class="stack-s" style="list-style:disc;padding-left:24px">
+<li>Brand pause and cancel are done by BCN only (question 5).</li>
+<li>The campaign page shows a Past list for creators who backed out, expired, were dropped or were passed on, so slots reopen visibly.</li>
+<li>Messages with the brand live at the bottom of the campaign page and appear in the To-do list. Messages with a creator live in that creator&#x27;s side panel.</li>
+<li>A brand&#x27;s &quot;Request a campaign&quot; and a landing page enquiry share one Enquiries list in Brands, with a label for the source.</li>
+<li>A new campaign page with no creators shows an empty state with &quot;Fill slots&quot; as the one button.</li>
+<li>The prototype date is fixed at 17 December 2026 so late and soon states are always visible.</li>
+<li>Sample names, brands and amounts are invented. No real person or brand appears.</li>
+</ul>
+</div>
+</body>
+</html>

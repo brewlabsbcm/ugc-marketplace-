@@ -89,6 +89,8 @@ export async function submitDeliverable(
     });
     if (isMissingSchema(error)) return { ok: false, message: 'BCN is still setting this up. Try again soon.' };
     if (error?.code === '42501') return { ok: false, message: 'BCN shares your script first. The upload opens once they do.' };
+    // Migration 0068 refuses a video sent out of order, in words the creator can act on.
+    if (error?.code === 'P0001') return { ok: false, message: error.message };
     if (error) return failed('video', error.code === '23514' ? error.message : 'We couldn’t send that. Try again.', error);
   }
 

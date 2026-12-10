@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { Mail, MessageSquareText, Activity } from 'lucide-react';
+import { Mail, MessageSquareText, Activity } from '@/components/ui/icons';
 import Button from '@/components/shared/Button';
 import { addBriefNote } from '@/app/actions/brief';
 import type { TimelineEntry } from '@/lib/data/operations';

@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getCreatorPayByBrief } from '@/lib/data/pricing';
 import { todayIST } from '@/lib/dates';
+import { creatorView } from '@/lib/domain/money';
 import { briefWork, type Work } from '@/lib/pieces';
 import type { BriefApplicationStatus, ContentFormat, SocialPlatform } from '@/lib/types';
 
@@ -53,6 +54,20 @@ export interface OpportunityView {
   negotiable?: boolean;
   /** Migration 0058: the fee they suggested when applying, if any. */
   suggestedFee?: number | null;
+  /** The three money lines and the total (migration 0066), when BCN has set them. The maximum is never here. */
+  breakdown?: { content: number; adRights: number; adRightsMonths: number | null; posting: number; total: number } | null;
+}
+
+/** What creators may see of a brief's money. Read with the service role from brief_money only; brief_limits is never touched here. */
+async function breakdownsByBrief(briefIds: string[]): Promise<Map<string, NonNullable<OpportunityView['breakdown']>>> {
+  const out = new Map<string, NonNullable<OpportunityView['breakdown']>>();
+  if (!briefIds.length) return out;
+  const { data, error } = await createAdminClient().from('brief_money').select('brief_id, videos, content_fee_per_video, ad_rights_months, ad_rights_fee, posting_fee').in('brief_id', briefIds);
+  if (error) return out; // before migration 0066 there is no such table
+  for (const r of data ?? []) {
+    out.set(r.brief_id, creatorView({ videos: r.videos, contentFeePerVideo: r.content_fee_per_video, adRightsMonths: r.ad_rights_months as 1 | 3 | 6 | 12 | null, adRightsFee: r.ad_rights_fee, postingFee: r.posting_fee }));
+  }
+  return out;
 }
 
 /** Statics per creator by brief. Read with the service role and every column, so it is simply empty before migration 0062. */
@@ -146,8 +161,10 @@ export async function getOpportunities(): Promise<OpportunityView[]> {
     staticsByBrief(openBriefs.map((b) => b.id)),
   ]);
   const fixed = new Set((negotiable ?? []).filter((p) => p.negotiable === false).map((p) => p.brief_id));
+  const breakdowns = await breakdownsByBrief(openBriefs.map((b) => b.id));
 
   return (openBriefs as OpportunityRow[]).map((b) => ({
+    breakdown: breakdowns.get(b.id) ?? null,
     briefId: b.id,
     title: b.title,
     message: b.message,
@@ -196,7 +213,9 @@ export async function getOpportunityDetail(briefId: string): Promise<Opportunity
   ]);
 
   const b = brief as OpportunityRow;
+  const breakdown = (await breakdownsByBrief([b.id])).get(b.id) ?? null;
   return {
+    breakdown,
     briefId: b.id,
     title: b.title,
     message: b.message,

@@ -14,11 +14,18 @@ describe('payout encryption', () => {
     expect(decryptPayoutValue(saved)).toBe('123456789012');
   });
 
-  it('keeps working without a key, and reads older plain rows', async () => {
+  it('refuses to save without a key instead of storing plain text, and still reads older plain rows', async () => {
     vi.stubEnv('PAYOUT_ENCRYPTION_KEY', '');
-    const { encryptPayoutValue, decryptPayoutValue } = await import('./payoutCrypto');
-    expect(encryptPayoutValue('ABCDE1234F')).toBe('ABCDE1234F');
+    const { encryptPayoutValue, decryptPayoutValue, payoutEncryptionReady, PayoutKeyError } = await import('./payoutCrypto');
+    expect(() => encryptPayoutValue('ABCDE1234F')).toThrow(PayoutKeyError);
+    expect(payoutEncryptionReady()).toBe(false);
     expect(decryptPayoutValue('ABCDE1234F')).toBe('ABCDE1234F');
+  });
+
+  it('refuses a key of the wrong length', async () => {
+    vi.stubEnv('PAYOUT_ENCRYPTION_KEY', Buffer.alloc(16, 1).toString('base64'));
+    const { encryptPayoutValue, PayoutKeyError } = await import('./payoutCrypto');
+    expect(() => encryptPayoutValue('123456789012')).toThrow(PayoutKeyError);
   });
 
   it('returns nothing rather than garbage with the wrong key', async () => {

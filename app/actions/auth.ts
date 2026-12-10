@@ -1,5 +1,6 @@
 'use server';
 
+import { sendStaffPasswordReset } from '@/lib/admin/staffReset';
 import { setFlash } from '@/lib/flash';
 import { z } from 'zod';
 import { cookies, headers } from 'next/headers';
@@ -55,8 +56,12 @@ export async function sendPasswordResetLink(_prev: ActionResult | null, formData
 
   const genericSuccess: ActionResult = {
     ok: true,
-    message: 'If that email has an account, a reset link is on its way. It works once, for one hour. Check spam if it hasn’t arrived in a few minutes.',
+    message: 'If that email has an account, a reset link is on its way. It works once. Check spam if it hasn’t arrived in a few minutes.',
   };
+
+  // Staff first: same reply, but the link goes to the staff set-password page.
+  const staff = await sendStaffPasswordReset(parsed.data);
+  if (staff.wasStaff) return staff.sent ? genericSuccess : { ok: false, message: 'We couldn’t send the link just now. Try again in a minute.' };
 
   const admin = createAdminClient();
   const [{ data: creator }, { data: brand }] = await Promise.all([

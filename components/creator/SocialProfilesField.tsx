@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import { Plus, X } from '@/components/ui/icons';
 import { ADDITIONAL_PLATFORMS, PRIMARY_PLATFORM } from '@/lib/social';
 import { PLATFORM_LABELS } from '@/lib/options';
 import { cx } from '@/lib/utils';

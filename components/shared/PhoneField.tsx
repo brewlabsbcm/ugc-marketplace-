@@ -1,7 +1,7 @@
 'use client';
 
 import { forwardRef, useId } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown } from '@/components/shared/glyphs';
 import { DIAL_CODES, joinPhone, splitPhone } from '@/lib/phone';
 import styles from './PhoneField.module.css';
 

@@ -4,6 +4,7 @@ import { ADMIN_SESSION_ENDED } from '@/lib/auth/messages';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
+import { can } from '@/lib/permissions';
 import { isMissingSchema, NEEDS_0042 } from '@/lib/data/schemaGuard';
 import { ROUTES } from '@/lib/routes';
 
@@ -16,6 +17,7 @@ export interface LeadActionResult {
 export async function setLeadStatus(leadId: string, status: 'new' | 'contacted' | 'closed'): Promise<LeadActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  if (!can(session.role, 'enquiries.view')) return { ok: false, message: 'Your role cannot manage enquiries.' };
 
   const { error } = await createAdminClient()
     .from('leads')

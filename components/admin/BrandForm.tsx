@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Mail } from 'lucide-react';
+import { Mail } from '@/components/ui/icons';
 import FormField from '@/components/shared/FormField';
 import PhoneField from '@/components/shared/PhoneField';
 import Button from '@/components/shared/Button';
@@ -25,12 +25,15 @@ export default function BrandForm({
   brandId,
   initialValues,
   hasPassword,
+  leadId,
 }: {
   mode: 'create' | 'edit';
   brandId?: string;
   initialValues?: { name: string; contactEmail: string; contactPhone: string; status: BrandStatus };
   /** Edit only: whether the brand has set a password yet. */
   hasPassword?: boolean;
+  /** Create only: the enquiry this form was filled from. */
+  leadId?: string;
 }) {
   const router = useRouter();
   const [name, setName] = useState(initialValues?.name ?? '');
@@ -52,7 +55,7 @@ export default function BrandForm({
   const save = () =>
     startSaving(async () => {
       if (mode === 'create') {
-        const result = await toast.action(() => createBrand({ name, contactEmail, contactPhone, sendInvite }));
+        const result = await toast.action(() => createBrand({ name, contactEmail, contactPhone, sendInvite, leadId }));
         if (result?.ok && result.brandId) router.push(`${ROUTES.admin.brands}/${result.brandId}`);
         return;
       }

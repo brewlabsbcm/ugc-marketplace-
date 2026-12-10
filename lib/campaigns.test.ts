@@ -62,13 +62,11 @@ describe('suggestNumber', () => {
 });
 
 describe('campaign schemas', () => {
-  it('a campaign may have one budget for creators, and refuses anything that is not money', () => {
+  it('a campaign has no budget and no owner field: the creator owns it, money lives on briefs', () => {
     const base = { brandId: '11111111-1111-4111-8111-111111111111', name: 'Winter glow' };
-    expect(campaignSchema.parse({ ...base, budget: '₹1,50,000' }).budget).toBe(150000);
-    expect(campaignSchema.parse({ ...base, budget: '' }).budget).toBeNull();
-    expect(campaignSchema.parse(base).budget).toBeNull();
-    expect(campaignSchema.safeParse({ ...base, budget: 'dscsc' }).success).toBe(false);
-    expect(campaignSchema.safeParse({ ...base, budget: '0' }).success).toBe(false);
+    const parsed = campaignSchema.parse({ ...base, budget: '₹1,50,000', ownerEmail: 'someone@else.test' });
+    expect('budget' in parsed).toBe(false);
+    expect('ownerEmail' in parsed).toBe(false);
   });
   it('reads the fee to open a brief at, typed with commas and ₹, and refuses anything else', () => {
     const id = '11111111-1111-4111-8111-111111111111';
@@ -83,7 +81,7 @@ describe('campaign schemas', () => {
     expect(sendOffersSchema.safeParse({ ...base, offers: [{ creatorId: '11111111-1111-4111-8111-111111111111', videos: 0, feePerVideo: 6000 }] }).success).toBe(false);
     expect(sendOffersSchema.safeParse({ ...base, offers: [{ creatorId: '11111111-1111-4111-8111-111111111111', videos: 2, feePerVideo: 0 }] }).success).toBe(false);
     const ok = sendOffersSchema.parse({ ...base, offers: [{ creatorId: '11111111-1111-4111-8111-111111111111', videos: '3', feePerVideo: '8000' }] });
-    expect(ok.hours).toBe(48);
+    expect(ok.hours).toBeUndefined(); // every offer lasts OFFER_HOURS (48), set by the server
   });
   it('a suggested fee needs a reason', () => {
     expect(suggestFeeSchema.safeParse({ briefId: '11111111-1111-4111-8111-111111111111', feePerVideo: 7500, reason: 'more' }).success).toBe(false);

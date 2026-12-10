@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown } from '@/components/ui/icons';
 import MessageThread from '@/components/shared/MessageThread';
 import { sendCreatorMessage } from '@/app/actions/creator-messages';
 import type { CreatorMessage } from '@/lib/data/creatorMessages';

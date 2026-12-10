@@ -43,7 +43,7 @@ export default function CreatorQueue({ rows }: { rows: CreatorRow[] }) {
           }
         : {
             title: `Reject ${chosen.length} application${chosen.length === 1 ? '' : 's'}?`,
-            message: 'Their login is turned off. They are not emailed.',
+            message: 'Each is emailed that BCN can’t take them on right now, and their login is turned off.',
             confirmLabel: `Reject ${chosen.length}`,
             danger: true,
           },
@@ -86,7 +86,7 @@ export default function CreatorQueue({ rows }: { rows: CreatorRow[] }) {
           }
         : {
             title: `Reject ${c.full_name}?`,
-            message: `${c.full_name} isn’t emailed. Their login is turned off; you can approve them later.`,
+            message: `${c.full_name} is emailed that BCN can’t take them on right now. You can approve them later.`,
             confirmLabel: 'Reject',
             danger: true,
           },

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useTransition } from 'react';
-import { AlertTriangle, ExternalLink, X } from 'lucide-react';
+import { AlertTriangle, ExternalLink, X } from '@/components/ui/icons';
 import Button from '@/components/shared/Button';
 import BrandAvatar from '@/components/shared/BrandAvatar';
 import { useConfirm } from '@/components/shared/useConfirm';
@@ -13,6 +13,10 @@ import { formatFollowers, socialProfileUrl } from '@/lib/sampleLinks';
 import { safeHref } from '@/lib/safeUrl';
 import { ROUTES } from '@/lib/routes';
 import type { SheetRow } from './CampaignSheet';
+import CreatorSituations from './CreatorSituations';
+import { DropCreator } from './campaigns/DropCreator';
+import { scheduleFor } from '@/lib/creatorSchedule';
+import type { CreatorExtras } from '@/lib/data/creatorExtras';
 import styles from './admin.module.css';
 import { toast } from '@/lib/toast';
 
@@ -32,7 +36,21 @@ export default function CreatorPanel({
   canSeePayments,
   campaignHref,
   onClose,
+  situation,
 }: {
+  /** Dates, problems and what BCN can do about them. */
+  situation: {
+    extras: CreatorExtras | null;
+    finalDelivery: string | null;
+    paused: boolean;
+    open: boolean;
+    scriptNeedsBrand: boolean;
+    canDrop: boolean;
+    canPay: boolean;
+    /** The owner or a Super Admin. Others read. */
+    canRun: boolean;
+    campaignId: string;
+  };
   row: SheetRow;
   briefId: string;
   brandId: string;
@@ -50,6 +68,8 @@ export default function CreatorPanel({
   const [error, setError] = useState('');
   const { entry: e, stage } = row;
   const instagram = e.instagramHandle ? socialProfileUrl('instagram', e.instagramHandle) : null;
+  const schedule = scheduleFor(e, { finalDelivery: situation.finalDelivery, extraDays: situation.extras?.extraDays ?? 0, paused: situation.paused, needsProduct: productNeeded });
+  const dropped = e.decision === 'rejected';
 
   useEffect(() => {
     closeRef.current?.focus();
@@ -134,10 +154,19 @@ export default function CreatorPanel({
             {error && <p className={styles.queueError}>{error}</p>}
           </section>
 
+          {e.decision === 'accepted' && situation.extras?.terms && (
+            <section>
+              <p className={styles.filterLabel}>Agreed (put these in the agreement)</p>
+              <p className={styles.muted}>{situation.extras.terms}</p>
+            </section>
+          )}
+
           {e.decision === 'accepted' && (
             <section>
               <p className={styles.filterLabel}>Steps</p>
+              {!situation.canRun && <p className={styles.muted}>Only the campaign’s owner or a Super Admin can change these.</p>}
               <CreatorJourneyDetail
+                readOnly={!situation.canRun}
                 briefId={briefId}
                 creatorId={e.creatorId}
                 brandId={brandId}
@@ -151,19 +180,40 @@ export default function CreatorPanel({
                 tracking={e.tracking}
                 canSeePayments={canSeePayments}
                 paymentsHref={`${campaignHref}?tab=payments`}
+                scriptNeedsBrand={situation.scriptNeedsBrand}
               />
             </section>
           )}
 
-          <section>
-            <p className={styles.filterLabel}>Note</p>
-            <NoteField key={e.creatorId} briefId={briefId} brandId={brandId} creatorId={e.creatorId} tracking={e.tracking} />
-          </section>
+          {e.decision === 'accepted' && situation.extras && (
+            <section>
+              <CreatorSituations
+                briefId={briefId}
+                creatorId={e.creatorId}
+                extras={situation.extras}
+                schedule={schedule}
+                productShipped={productNeeded && e.journey.shippingStatus !== 'not_shipped'}
+                open={situation.canRun && situation.open && !e.journey.completedAt}
+                canRun={situation.canRun}
+                canPay={situation.canPay}
+              />
+            </section>
+          )}
+
+          {situation.canRun && (
+            <section>
+              <p className={styles.filterLabel}>Note</p>
+              <NoteField key={e.creatorId} briefId={briefId} brandId={brandId} creatorId={e.creatorId} tracking={e.tracking} />
+            </section>
+          )}
         </div>
 
         <footer className={styles.drawerFoot}>
           <span style={{ marginRight: 'auto' }}>
-            {e.decision !== 'accepted' && (
+            {!dropped && e.decision === 'accepted' && situation.canDrop && situation.open && !e.journey.paymentCompletedAt && (
+              <DropCreator campaignId={situation.campaignId} creatorId={e.creatorId} name={e.fullName} total={`₹${(situation.extras?.total ?? row.pay ?? 0).toLocaleString('en-IN')}`} contentFee={situation.extras?.contentFee ?? 0} productSent={productNeeded && e.journey.shippingStatus !== 'not_shipped'} />
+            )}
+            {e.decision !== 'accepted' && situation.canRun && (
               <Button variant="danger" size="small" disabled={isPending} onClick={remove}>
                 Remove from campaign
               </Button>

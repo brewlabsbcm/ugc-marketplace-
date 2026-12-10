@@ -59,6 +59,7 @@ export async function getTrackingByCreator(
         dealFee: r.rate_per_video ?? null,
         dealStatics: r.statics ?? 0,
         dealStaticFee: r.rate_per_static ?? null,
+        dealOtherFees: (r.ad_rights_fee ?? 0) + (r.posting_fee ?? 0) + (r.extra_fee ?? 0),
         dealState: r.offer_state ?? null,
       },
     ])

@@ -41,6 +41,3 @@ export function languageLabel(value: string): string {
   return BY_VALUE.get(value)?.label ?? value;
 }
 
-export function isRtlLanguage(value: string): boolean {
-  return BY_VALUE.get(value)?.rtl ?? false;
-}

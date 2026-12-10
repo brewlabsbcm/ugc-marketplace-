@@ -3,7 +3,7 @@
 import { todayIST } from '@/lib/dates';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check } from 'lucide-react';
+import { Check } from '@/components/ui/icons';
 import FormField from '@/components/shared/FormField';
 import MultiSelect from '@/components/shared/MultiSelect';
 import Button from '@/components/shared/Button';
@@ -13,7 +13,6 @@ import BriefStatusPill from './BriefStatusPill';
 import {
   updateBrief,
   deleteBrief,
-  returnBriefToBrand,
   declineBriefRequest,
   type BriefFormInput,
   type BriefSaveIntent,
@@ -146,8 +145,6 @@ export default function BriefForm({
   const [openToAllCategories, setOpenToAllCategories] = useState((initialValues.targetCategoryIds ?? []).length === 0);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [returnOpen, setReturnOpen] = useState(false);
-  const [returnNote, setReturnNote] = useState('');
   const [declineOpen, setDeclineOpen] = useState(false);
   const [declineReason, setDeclineReason] = useState('');
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -199,24 +196,6 @@ export default function BriefForm({
         if (intent === 'accept' && nextHref) router.push(nextHref);
         else router.refresh();
       }
-    });
-  };
-
-  const sendBack = () => {
-    setError('');
-    setNotice('');
-    setBusy('return');
-    startSaving(async () => {
-      const result = await toast.action(() => returnBriefToBrand(briefId, brandId, returnNote));
-      if (!result) return;
-      setBusy(null);
-      if (!result.ok) {
-        setError(result.message);
-        return;
-      }
-      setReturnOpen(false);
-      setReturnNote('');
-      router.push(ROUTES.admin.briefRequests);
     });
   };
 
@@ -291,7 +270,7 @@ export default function BriefForm({
         {returned ? (
           <div className={`${styles.warningBox} u-mt-3 u-block`}>
             <strong>With the brand since {formatDate(returned.at)}.</strong> You sent it back with: &ldquo;{returned.note}&rdquo;.
-            It comes back to Requests when they send it again.
+            Brands no longer edit briefs, so reply to them under Messages.
           </div>
         ) : isDeclined ? (
           <p className={`${styles.muted} u-mt-3`}>
@@ -442,11 +421,6 @@ export default function BriefForm({
                 Decline
               </Button>
             )}
-            {isRequest && (
-              <Button variant="secondary" size="small" disabled={isPending} onClick={() => setReturnOpen(true)}>
-                Send back to brand
-              </Button>
-            )}
             <Button variant="secondary" size="small" disabled={isPending} onClick={() => run('save')}>
               {busy === 'save' ? 'Saving' : 'Save changes'}
             </Button>
@@ -472,25 +446,6 @@ export default function BriefForm({
         onCancel={() => setDeclineOpen(false)}
       >
         <textarea className={`${styles.textarea} u-mb-4`} rows={3} value={declineReason} onChange={(e) => setDeclineReason(e.target.value)} placeholder="Reason" aria-label="Reason for the brand" />
-      </ConfirmDialog>
-
-      <ConfirmDialog
-        open={returnOpen}
-        title="Send this request back to the brand?"
-        message="They are emailed your note and can edit and send it again."
-        confirmLabel="Send back"
-        isPending={busy === 'return'}
-        onConfirm={sendBack}
-        onCancel={() => setReturnOpen(false)}
-      >
-        <textarea
-          className={`${styles.textarea} u-mb-4`}
-          rows={4}
-          value={returnNote}
-          onChange={(e) => setReturnNote(e.target.value)}
-          placeholder="What the brand needs to clear up, e.g. Which sizes can you send?"
-          aria-label="Your questions for the brand"
-        />
       </ConfirmDialog>
 
       {/* Deleting the whole brief is kept apart from the steps above, so it

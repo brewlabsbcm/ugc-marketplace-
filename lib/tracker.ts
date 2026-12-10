@@ -36,6 +36,8 @@ export interface TrackerFields {
    *  back (migration 0051). */
   productReturnedAt: string | null;
   note: string | null;
+  /** Ad rights, posting and paid revisions on the deal, added up. */
+  dealOtherFees?: number;
   /** The deal this creator accepted: videos and fee per video (campaign offers). The one source of what they are paid. */
   dealVideos?: number | null;
   dealFee?: number | null;
@@ -209,7 +211,7 @@ export function trackerStage(entry: Entry, productNeeded: boolean): TrackerStage
     const withBrand = verdicts.find((x) => x.v.status === 'pending_brand' || x.verdict === 'pending');
     if (withBrand) return stage('brand', `${videos.expected > 1 ? `${pieceLabel(d, slotOf(withBrand.v))} with` : 'With'} brand for approval`, 'brand');
     const reshoot = d.videos.find((v) => v.status === 'rejected');
-    if (reshoot) return stage('reshoot', videos.expected > 1 ? `Reshoot ${pieceLabel(d, slotOf(reshoot))}` : 'Reshoot', 'creator');
+    if (reshoot) return stage('reshoot', videos.expected > 1 ? `Changes asked on ${pieceLabel(d, slotOf(reshoot))}` : 'Changes asked', 'creator');
     if (videos.allApproved) return stage('approved', videos.expected > 1 ? `All ${piecesNoun(d)} approved` : `${pieceLabel(d, slotOf(d.videos[0]))} approved`, 'bcn', 'complete');
     return stage('shooting', `${videos.approved} of ${videos.expected} ${piecesNoun(d)} approved, shooting the rest`, 'creator');
   }
@@ -221,7 +223,11 @@ export function trackerStage(entry: Entry, productNeeded: boolean): TrackerStage
   }
 
   if (productNeeded && j.shippingStatus === 'not_shipped') return stage('ship', 'Ship the product', 'bcn', 'ship');
-  if (d.scripts.length === 0) return stage('script', 'Share the script', 'bcn', 'script');
+  if (!d.scripts.some((x) => x.status === 'approved')) {
+    if (d.scripts.some((x) => x.status === 'pending_brand')) return stage('brand', 'Script with the brand', 'brand');
+    if (d.scripts.some((x) => x.status === 'rejected')) return stage('script', 'Fix the script the brand sent back', 'bcn', 'script');
+    return stage('script', 'Share the script', 'bcn', 'script');
+  }
   if (productNeeded && j.shippingStatus === 'shipped') return stage('transit', 'Product on the way', 'creator', 'delivered');
   return stage('shooting', 'Shooting', 'creator');
 }
@@ -235,7 +241,7 @@ export function payFor(entry: { journey: { commercialRate: string | null }; trac
   // The agreed deal is the truth: videos times fee per video.
   const t = entry.tracking;
   if (t?.dealState === 'accepted') {
-    const total = workTotal(paidWork({ videos: t.dealVideos ?? null, rate_per_video: t.dealFee ?? null, statics: t.dealStatics, rate_per_static: t.dealStaticFee }));
+    const total = workTotal(paidWork({ videos: t.dealVideos ?? null, rate_per_video: t.dealFee ?? null, statics: t.dealStatics, rate_per_static: t.dealStaticFee })) + (t.dealOtherFees ?? 0);
     if (total > 0) return total;
   }
   const recorded = entry.journey.commercialRate?.replace(/[₹,\s]/g, '');

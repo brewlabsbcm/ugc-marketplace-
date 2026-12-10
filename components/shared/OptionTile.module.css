@@ -46,7 +46,7 @@
   flex-shrink: 0;
   width: 16px;
   height: 16px;
-  color: var(--bcm-accent);
+  color: var(--bcm-accent-ink, var(--bcm-accent));
   opacity: 0;
   transition: opacity var(--duration-fast) var(--ease);
 }

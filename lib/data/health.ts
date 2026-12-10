@@ -1,6 +1,8 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { emailCodesEnabled } from '@/lib/admin/loginCode';
+import { captchaEnabled } from '@/lib/captcha';
+import { payoutEncryptionReady } from '@/lib/payoutCrypto';
 
 export type HealthStatus = 'ok' | 'warning' | 'error';
 
@@ -53,6 +55,12 @@ const MIGRATIONS: [string, string][] = [
   ['m0060', '0060 campaign control'],
   ['m0062', '0062 dates, deal rules and statics'],
   ['m0063', '0063 slots, dropping a creator, brief script'],
+  ['m0064', '0064 three roles, staff in the database'],
+  ['m0065', '0065 enquiry to brand'],
+  ['m0066', '0066 money lines, hidden maximum, transfers, asks, revision limit'],
+  ['m0067', '0067 security hardening (bank change stamp, closed helpers)'],
+  ['m0068', '0068 video unlock rules'],
+  ['m0069', '0069 money lines on deals, script and creator approval, pause, cancel, ad rights'],
 ];
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -133,6 +141,7 @@ export async function getSystemHealth(): Promise<SystemHealth> {
       ['briefs_hidden_from_anon', 'Briefs hidden from the public', 'Anyone can read briefs with the public key'],
       ['brand_price_hidden', 'Brand price hidden from creators', 'Signed-in users can read max_budget'],
       ['creator_rates_hidden', 'Creator rates hidden from brands', 'Signed-in users can read brief_creators.commercial_rate'],
+      ['hidden_maximum_closed', 'Maximum per creator hidden', 'Signed-in users can read brief_limits'],
       ['buckets_private', 'File storage private', 'A file bucket is public'],
     ];
     for (const [k, label, bad] of security) {
@@ -200,10 +209,20 @@ export async function getSystemHealth(): Promise<SystemHealth> {
     key: 'payout_key',
     group: 'Security',
     label: 'Bank details encrypted',
-    status: process.env.PAYOUT_ENCRYPTION_KEY ? 'ok' : 'warning',
-    detail: process.env.PAYOUT_ENCRYPTION_KEY
+    // Required: without a valid key bank details are refused, never saved as plain text.
+    status: payoutEncryptionReady() ? 'ok' : 'error',
+    detail: payoutEncryptionReady()
       ? 'New bank details are saved encrypted (run scripts/encrypt-payouts.mjs once for older ones)'
-      : 'PAYOUT_ENCRYPTION_KEY isn’t set, so bank account and PAN numbers are saved as plain text',
+      : 'PAYOUT_ENCRYPTION_KEY is missing or not 32 bytes, so creators cannot save bank details and invoices cannot be raised',
+  });
+  add({
+    key: 'captcha',
+    group: 'Security',
+    label: 'Bot check on the apply form',
+    status: captchaEnabled() ? 'ok' : 'warning',
+    detail: captchaEnabled()
+      ? 'On: sending an application code needs a Cloudflare Turnstile check'
+      : 'TURNSTILE_SECRET_KEY and NEXT_PUBLIC_TURNSTILE_SITE_KEY aren’t set, so the apply form relies on the rate limit alone',
   });
   add({
     key: 'site_url',

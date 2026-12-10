@@ -15,9 +15,11 @@ import {
   Noto_Sans_Gurmukhi,
   Noto_Sans_Kannada,
   Noto_Sans_Arabic,
+  Inter,
 } from 'next/font/google';
 import { AppToaster } from '@/components/shared/AppToaster';
 import './globals.css';
+import '../styles/panel.css';
 
 const body = Hanken_Grotesk({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-body-loaded', display: 'swap' });
 const display = Bricolage_Grotesque({ subsets: ['latin'], variable: '--font-display-loaded', display: 'swap' });
@@ -57,8 +59,11 @@ const gurmukhi = Noto_Sans_Gurmukhi({ subsets: ['gurmukhi'], variable: '--font-g
 const kannada = Noto_Sans_Kannada({ subsets: ['kannada'], variable: '--font-kannada', display: 'swap' });
 const arabic = Noto_Sans_Arabic({ subsets: ['arabic'], variable: '--font-arabic', display: 'swap' });
 
+/** The three panels use Inter, kept as one token (--font in styles/tokens.css). */
+const inter = Inter({ subsets: ['latin'], variable: '--font-inter-loaded', display: 'swap' });
+
 const fontVariables = [
-  body, display, mono, landingDisplay, landingSans,
+  inter, body, display, mono, landingDisplay, landingSans,
   devanagari, tamil, telugu, bengali, gujarati, malayalam, gurmukhi, kannada, arabic,
 ].map((f) => f.variable).join(' ');
 
@@ -72,9 +77,15 @@ export const viewport: Viewport = {
   themeColor: '#0b0908',
 };
 
+const THEME_BOOT = `try{var t=localStorage.getItem('bcn-theme');if(t!=='light'&&t!=='dark'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.setAttribute('data-theme',t)}catch(e){}`;
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={fontVariables}>
+    <html lang="en" className={fontVariables} suppressHydrationWarning>
+      <head>
+        {/* Sets the panel theme before first paint so there is no flash. The landing pages ignore it. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+      </head>
       <body>
         {children}
         <AppToaster />

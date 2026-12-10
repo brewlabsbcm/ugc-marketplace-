@@ -81,7 +81,7 @@ export function creatorNextStep({ journey, deliverables }: CreatorCampaign): Nex
       needsYou: false,
     };
   }
-  if (deliverables.scripts.length > 0 && nextSlot) {
+  if (deliverables.scripts.some((x) => x.status === 'approved') && nextSlot) {
     return {
       title: many ? `Make and send ${pieceLabel(deliverables, nextSlot)}` : `Make and send your ${pieceLabel(deliverables, nextSlot).toLowerCase()}`,
       detail:

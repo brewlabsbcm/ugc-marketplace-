@@ -44,7 +44,7 @@
 
 .secondary:hover {
   border-color: var(--bcm-accent);
-  color: var(--bcm-accent);
+  color: var(--bcm-accent-ink, var(--bcm-accent));
 }
 
 .ghost {

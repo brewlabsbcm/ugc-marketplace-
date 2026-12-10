@@ -1,4 +1,4 @@
-import { ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from '@/components/ui/icons';
 import InstagramStats from './InstagramStats';
 import InstagramDisconnect from './InstagramDisconnect';
 import type { InstagramSummary } from '@/lib/data/instagram';

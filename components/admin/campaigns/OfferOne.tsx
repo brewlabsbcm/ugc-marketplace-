@@ -10,7 +10,9 @@ import { previewCreator } from '@/app/actions/admin-creator';
 import { acceptApplication, sendOffers } from '@/app/actions/campaign';
 import { toast } from '@/lib/toast';
 import { parseRupees } from '@/lib/schemas/campaign';
-import { briefWork, workSum, workText, workTotal, type PaidWork, type Work } from '@/lib/pieces';
+import { briefWork, workSum, workText, workTotal, type PaidWork } from '@/lib/pieces';
+import { offerDefaults } from '@/lib/offerDefaults';
+import ExtraLines, { type ExtraLineValues } from './ExtraLines';
 import type { CreatorRow } from '@/lib/data/admin';
 import type { BriefView, CreatorCard } from '@/lib/data/campaigns';
 import styles from './campaigns.module.css';
@@ -42,22 +44,6 @@ export function CreatorName({ creator, message, actions }: { creator: CreatorCar
   );
 }
 
-/** Fees for `work` that add up to `total` exactly where that is possible: whole rupees, statics rounded to the hundred. */
-function split(total: number | null, w: Work): { fee: string; staticFee: string } {
-  if (!total) return { fee: '', staticFee: '' };
-  if (w.videos && !w.statics) return { fee: String(Math.floor(total / w.videos)), staticFee: '' };
-  if (w.statics && !w.videos) return { fee: '', staticFee: String(Math.floor(total / w.statics)) };
-  const each = Math.floor(total / (w.videos + w.statics));
-  const startAt = each >= 500 ? Math.floor(each / 100) * 100 : each;
-  // The nearest static fee at or under an even share that leaves whole rupees per video.
-  for (let k = 0; k <= w.videos; k++) {
-    const staticFee = startAt - k;
-    const rest = total - w.statics * staticFee;
-    if (staticFee >= 1 && rest >= w.videos && rest % w.videos === 0) return { fee: String(rest / w.videos), staticFee: String(staticFee) };
-  }
-  return { fee: String(Math.max(1, Math.floor((total - w.statics * Math.max(1, each)) / w.videos))), staticFee: String(Math.max(1, each)) };
-}
-
 const whole = (v: string) => (/^\d{1,2}$/.test(v.trim()) ? Number(v.trim()) : v.trim() === '' ? 0 : Number.NaN);
 
 /**
@@ -83,13 +69,16 @@ export function OfferOnePanel({
   const [confirm, confirmDialog] = useConfirm();
   const each = briefWork(view.brief);
   const price = application?.price ?? view.budget;
-  const start = split(price, each);
+  const start = offerDefaults({ total: price, work: each, money: view.money });
+  const str = (n: number) => (n ? String(n) : '');
   const [videos, setVideos] = useState(each.videos ? String(each.videos) : '0');
   const [statics, setStatics] = useState(each.statics ? String(each.statics) : '0');
-  const [fee, setFee] = useState(start.fee);
-  const [staticFee, setStaticFee] = useState(start.staticFee);
+  const [fee, setFee] = useState(str(start.feePerVideo));
+  const [staticFee, setStaticFee] = useState(str(start.feePerStatic));
+  const [extra, setExtra] = useState<ExtraLineValues>({ months: start.adRightsMonths ? String(start.adRightsMonths) : '', adFee: str(start.adRightsFee), posting: str(start.postingFee) });
 
-  const w: PaidWork = { videos: whole(videos), statics: whole(statics), feePerVideo: parseRupees(fee) ?? (fee.trim() ? Number.NaN : 0), feePerStatic: parseRupees(staticFee) ?? (staticFee.trim() ? Number.NaN : 0) };
+  const amount = (v: string) => parseRupees(v) ?? (v.trim() ? Number.NaN : 0);
+  const w: PaidWork = { videos: whole(videos), statics: whole(statics), feePerVideo: amount(fee), feePerStatic: amount(staticFee), adRightsMonths: extra.months ? Number(extra.months) : null, adRightsFee: amount(extra.adFee), postingFee: amount(extra.posting) };
   const problem =
     Number.isNaN(w.videos) || Number.isNaN(w.statics) || w.videos > 20 || w.statics > 20
       ? 'Use a number up to 20'
@@ -99,7 +88,11 @@ export function OfferOnePanel({
           ? 'The fee must be a number'
           : (w.videos && w.feePerVideo < 1) || (w.statics && w.feePerStatic < 1)
             ? 'Set the fee for each'
-            : null;
+            : Number.isNaN(w.adRightsFee) || Number.isNaN(w.postingFee)
+              ? 'The fee must be a number'
+              : w.adRightsMonths && !w.adRightsFee
+                ? 'Set the ad rights fee'
+                : null;
   const total = problem ? 0 : workTotal(w);
   const accepting = Boolean(application && application.price !== null && !problem && total === application.price);
   const full = view.slots.free === 0;
@@ -107,8 +100,9 @@ export function OfferOnePanel({
 
   const go = () =>
     startTransition(async () => {
+      const line = { ...w, adRightsMonths: (w.adRightsMonths ?? null) as 1 | 3 | 6 | 12 | null };
       const result = await toast.action(() =>
-        accepting ? acceptApplication({ applicationId: application!.id, ...w }) : sendOffers({ briefId: view.brief.id, offers: [{ creatorId: creator.id, ...w }] })
+        accepting ? acceptApplication({ applicationId: application!.id, ...line }) : sendOffers({ briefId: view.brief.id, offers: [{ creatorId: creator.id, ...line }] })
       );
       if (result?.ok) {
         onClose();
@@ -168,8 +162,12 @@ export function OfferOnePanel({
           {box('Fee per video (₹)', fee, setFee)}
           {box('Statics', statics, setStatics)}
           {box('Fee per static (₹)', staticFee, setStaticFee)}
-          <span className={problem ? styles.meta : styles.money}>{problem ?? `${inr(total)} in all`}</span>
         </div>
+        <ExtraLines id="one" value={extra} onChange={setExtra} />
+        <p className={problem ? styles.meta : styles.money} aria-live="polite">
+          {problem ?? `${inr(total)} in all`}
+          {view.maximum != null && !problem && total > view.maximum ? <span className={styles.error}> · above your maximum of {inr(view.maximum)}</span> : null}
+        </p>
         {application && application.price !== null && !problem && !accepting && (
           <p className={styles.meta}>This is not the {inr(application.price)} they asked for, so it goes to them as an offer.</p>
         )}

@@ -61,12 +61,6 @@ export const brandSignedUpUpdate = (companyName: string, email: string, phone: s
   link,
 });
 
-export const briefRequestUpdate = (brandName: string, title: string, message: string, again: boolean, link: string | null): TeamUpdate => ({
-  title: `${brandName} ${again ? 'updated and resent' : 'sent'} a campaign request: ${title}`,
-  quote: message,
-  link,
-});
-
 export const brandMessageUpdate = (brandName: string, title: string, message: string, link: string | null): TeamUpdate => ({
   title: `${brandName} wrote on ${title}`,
   quote: message,
@@ -79,7 +73,3 @@ export const creatorMessageUpdate = (creatorName: string, briefTitle: string, me
   link,
 });
 
-export const invoiceSentUpdate = (creatorName: string, briefTitle: string, link: string | null): TeamUpdate => ({
-  title: `${creatorName} sent their invoice for ${briefTitle}. Pay within 15 days, then mark it paid.`,
-  link,
-});

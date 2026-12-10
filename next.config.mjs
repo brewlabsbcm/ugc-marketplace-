@@ -15,7 +15,7 @@ const supabaseOrigin = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
 const supabaseSocket = supabaseOrigin.replace(/^http/, 'ws');
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''} https://vercel.live`,
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''} https://vercel.live https://challenges.cloudflare.com`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://vercel.live https://vercel.com",
   // Admin's creator preview plays sample work in place (CreatorPreview.tsx):
@@ -24,7 +24,7 @@ const csp = [
   // Plus agreement PDFs shown in place (FilePreview): our own route, which
   // redirects to Supabase Storage, and a picked file before it's uploaded;
   // and scripts shown in place (DocPreview).
-  `frame-src 'self' blob:${supabaseOrigin ? ` ${supabaseOrigin}` : ''} https://www.youtube-nocookie.com https://www.instagram.com https://drive.google.com https://docs.google.com https://player.vimeo.com https://vercel.live`,
+  `frame-src 'self' blob:${supabaseOrigin ? ` ${supabaseOrigin}` : ''} https://www.youtube-nocookie.com https://www.instagram.com https://drive.google.com https://docs.google.com https://player.vimeo.com https://vercel.live https://challenges.cloudflare.com`,
   "font-src 'self' data:",
   `connect-src 'self'${supabaseOrigin ? ` ${supabaseOrigin} ${supabaseSocket}` : ''} https://vercel.live${isDev ? ' ws:' : ''}`,
   "object-src 'none'",
@@ -60,6 +60,10 @@ const nextConfig = {
         source: '/:path*',
         headers: [
           { key: 'Content-Security-Policy', value: csp },
+          // Browsers only ever use https for this site (audit M-9). No preload flag: that is the owner's call.
+          { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
+          // Browsers only use https for this site from now on (audit M-9).
+          { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight } from '@/components/ui/icons';
 import { useActionState, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import FormField from '@/components/shared/FormField';

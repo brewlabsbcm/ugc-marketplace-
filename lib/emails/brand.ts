@@ -18,7 +18,7 @@ export function brandWelcomeEmail(companyName: string, setupLink: string) {
     subject: 'Your blackcoffee network account is ready',
     html: wrap(
       companyName,
-      `<p style="margin:0;">BCN has approved your account. Set a password to log in and send your first brief. BCN reviews every brief before creators see it.</p>`,
+      `<p style="margin:0;">BCN has set up your account. Set a password to log in. There you can follow your campaigns, approve what BCN sends you, comment on videos and ask for a new campaign.</p>`,
       emailButton('Set my password', setupLink)
     ),
   };
@@ -63,3 +63,28 @@ export function brandVideoSubmittedEmail(companyName: string, briefTitle: string
   };
 }
 
+/** A script is waiting for the brand (only on briefs where the brand approves scripts). */
+export function brandScriptApprovalEmail(companyName: string, briefTitle: string, creatorName: string) {
+  return {
+    subject: `A script to approve: ${briefTitle}`,
+    html: wrap(
+      companyName,
+      `<p style="margin:0 0 12px;">BCN wrote the script for ${escapeHtml(creatorName)} on <b>${escapeHtml(briefTitle)}</b>.</p>
+       <p style="margin:0;">Read it, then approve it or say what to change. ${escapeHtml(creatorName)} starts once you approve.</p>`,
+      emailButton('Read the script', `${configuredSiteOrigin()}${ROUTES.brand.approvals}`)
+    ),
+  };
+}
+
+/** Told when BCN pauses, resumes or cancels one of the brand's campaigns. */
+export function brandCampaignStatusEmail(companyName: string, campaignName: string, what: 'paused' | 'resumed' | 'cancelled') {
+  const line = {
+    paused: `<b>${escapeHtml(campaignName)}</b> is on hold. Dates are frozen until it carries on.`,
+    resumed: `<b>${escapeHtml(campaignName)}</b> has started again. Dates moved by the time it was on hold.`,
+    cancelled: `<b>${escapeHtml(campaignName)}</b> has been cancelled.`,
+  }[what];
+  return {
+    subject: `${campaignName}: ${what === 'paused' ? 'on hold' : what === 'resumed' ? 'started again' : 'cancelled'}`,
+    html: wrap(companyName, `<p style="margin:0;">${line}</p>`, emailButton('Open your campaigns', `${configuredSiteOrigin()}${ROUTES.brand.campaigns}`)),
+  };
+}

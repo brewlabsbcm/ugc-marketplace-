@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getAdminSession } from '@/lib/admin/guard';
+import { can } from '@/lib/permissions';
 import { getPayments, PERIOD_LABEL, type PaymentsTab, type Period } from '@/lib/data/payments';
 
 /**
@@ -10,6 +11,8 @@ import { getPayments, PERIOD_LABEL, type PaymentsTab, type Period } from '@/lib/
 export async function GET(request: NextRequest) {
   const session = await getAdminSession();
   if (!session) return new NextResponse('Sign in again.', { status: 401 });
+  // The same people who may open the Payments page.
+  if (!can(session.role, 'payments.record')) return new NextResponse(null, { status: 404 });
 
   const sp = request.nextUrl.searchParams;
   const tab = (['to_pay', 'returned', 'paid'] as PaymentsTab[]).find((t) => t === sp.get('tab')) ?? 'paid';

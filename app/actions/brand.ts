@@ -7,6 +7,7 @@ import { sendBrandSetupLink } from '@/lib/brandSetup';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
+import { can } from '@/lib/permissions';
 import { ROUTES } from '@/lib/routes';
 import { emailTakenAdminMessage, findEmailUse } from '@/lib/emailUse';
 
@@ -24,6 +25,8 @@ const brandDetailsSchema = z.object({
 
 const createBrandSchema = brandDetailsSchema.omit({ status: true }).extend({
   sendInvite: z.boolean(),
+  /** The enquiry this brand is made from; it is marked converted. */
+  leadId: z.string().uuid().optional(),
 });
 
 /**
@@ -37,6 +40,7 @@ export async function createBrand(
 ): Promise<BrandActionResult & { brandId?: string }> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  if (!can(session.role, 'brands.create')) return { ok: false, message: 'Your role cannot create brands.' };
 
   const parsed = createBrandSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
@@ -73,6 +77,16 @@ export async function createBrand(
     return { ok: false, message: 'We couldn’t save the brand. Nothing was saved; try again.' };
   }
 
+  if (parsed.data.leadId) {
+    // Best effort: the brand exists either way; the enquiry just stops showing as open.
+    await admin
+      .from('leads')
+      .update({ converted_brand_id: brand.id, status: 'contacted', updated_at: new Date().toISOString() })
+      .eq('id', parsed.data.leadId)
+      .is('converted_brand_id', null);
+    revalidatePath(ROUTES.admin.leads);
+  }
+
   let message = `${parsed.data.name} added.`;
   if (parsed.data.sendInvite) {
     const sent = await sendBrandSetupLink(admin, parsed.data.contactEmail, parsed.data.name);
@@ -93,6 +107,7 @@ export async function createBrand(
 export async function sendBrandAccessLink(brandId: string): Promise<BrandActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  if (!can(session.role, 'brands.create')) return { ok: false, message: 'Your role cannot manage brands.' };
 
   const admin = createAdminClient();
   const { data: brand } = await admin
@@ -120,6 +135,7 @@ export async function updateBrand(
 ): Promise<BrandActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  if (!can(session.role, 'brands.create')) return { ok: false, message: 'Your role cannot manage brands.' };
 
   const parsed = brandDetailsSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };

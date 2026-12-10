@@ -1,8 +1,8 @@
 'use client';
 
 import { todayIST } from '@/lib/dates';
-import { useEffect, useState, useTransition, type ReactNode } from 'react';
-import { Check, BadgeIndianRupee, FileSignature, Package, FileText, Video, CheckCircle2, type LucideIcon } from 'lucide-react';
+import { createContext, useContext, useEffect, useState, useTransition, type ReactNode } from 'react';
+import { Check, BadgeIndianRupee, FileSignature, Package, FileText, Video, CheckCircle2, type Icon } from '@/components/ui/icons';
 import Button from '@/components/shared/Button';
 import StepTracker, { type Step } from '@/components/shared/StepTracker';
 import DeliverableReview from './DeliverableReview';
@@ -18,7 +18,6 @@ import {
   undoCreatorCompleted,
   setVideoDueDate,
 } from '@/app/actions/journey';
-import { sendBriefApprovalRequest } from '@/app/actions/approvals';
 import { useConfirm } from '@/components/shared/useConfirm';
 import StatusPill from '@/components/shared/StatusPill';
 import FilePreview from '@/components/shared/FilePreview';
@@ -33,7 +32,7 @@ import styles from './admin.module.css';
 import { safeHref } from '@/lib/safeUrl';
 import { toast } from '@/lib/toast';
 
-const SEQUENCE = ['Submitted', 'BCN review', 'Brand approval', 'Approved'];
+const SEQUENCE = ['Submitted', 'BCN review', 'Approved'];
 const SHIPPING_LABEL: Record<ShippingStatus, string> = {
   not_shipped: 'Not shipped',
   shipped: 'Shipped',
@@ -57,15 +56,14 @@ function stepsForDeliverable(d: Deliverable): Step[] {
     return [
       { label: 'Submitted', state: 'done' },
       { label: 'BCN review', state: 'current' },
-      { label: 'Brand approval', state: 'pending' },
       { label: 'Approved', state: 'pending' },
     ];
   }
+  // Left with the brand by the old flow: it is BCN's to finish now.
   if (d.status === 'pending_brand') {
     return [
       { label: 'Submitted', state: 'done' },
-      { label: 'BCN review', state: 'done' },
-      { label: 'Brand approval', state: 'current' },
+      { label: 'BCN review', state: 'current' },
       { label: 'Approved', state: 'pending' },
     ];
   }
@@ -81,7 +79,7 @@ function statusText(d: Deliverable): string {
     case 'pending_admin':
       return 'Submitted, waiting for review';
     case 'pending_brand':
-      return 'With the brand for final approval';
+      return 'Waiting for BCN to finish it';
     case 'approved':
       return 'Approved';
     case 'rejected':
@@ -92,7 +90,7 @@ function statusText(d: Deliverable): string {
 /** An icon in front of every stage name, purely a scanning aid, same
  *  pattern Payment's label already used on its own; pulled out once here
  *  instead of repeating the inline style per row. */
-function StageLabel({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
+function StageLabel({ icon: Icon, children }: { icon: Icon; children: ReactNode }) {
   return (
     <>
       <Icon size={14} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: '0.35rem' }} />
@@ -134,6 +132,9 @@ function RowIcon({ status }: { status: RowStatus }) {
  * always open and review it regardless of script state (the creator-side
  * gate on actually submitting one, in DeliverableSection.tsx, is untouched).
  */
+/** Someone who doesn't run the campaign opens every row but changes nothing. */
+const ReadOnly = createContext(false);
+
 function JourneyRow({
   label,
   status,
@@ -145,6 +146,7 @@ function JourneyRow({
   summary?: ReactNode;
   children: ReactNode;
 }) {
+  const readOnly = useContext(ReadOnly);
   const [open, setOpen] = useState(status === 'current');
 
   useEffect(() => {
@@ -159,7 +161,11 @@ function JourneyRow({
         {!open && <span className={styles.journeyRowSummary}>{summary}</span>}
       </button>
 
-      {open && <div className={styles.journeyRowBody}>{children}</div>}
+      {open && (
+        <fieldset disabled={readOnly} className={styles.journeyRowBody} style={{ border: 0, margin: 0, minWidth: 0 }}>
+          {children}
+        </fieldset>
+      )}
     </div>
   );
 }
@@ -169,129 +175,6 @@ interface StageProps {
   creatorId: string;
   brandId: string;
   journey: Journey;
-}
-
-/**
- * The "Send to brand for approval" affordance, admin shares a link/
- * details for this specific stage, the brand sees it in their own
- * Approvals tab and approves or requests changes with a note. Only wired
- * up on Script and Video now (the two stages a brand actually has real
- * creative feedback to give on), it used to be offered on every stage
- * (Commercials, MOU, Finalize, Shipping, Completed, Payment too), which
- * was mostly internal bookkeeping with no real brand decision attached;
- * removed from those. Genuinely new (migration 0035), not a revival of
- * the brand deliverable review or shortlist accept/reject removed
- * earlier, both stay gone.
- */
-function SendApprovalControl({
-  briefId,
-  creatorId,
-  brandId,
-  stageLabel,
-  approvals,
-  defaultLink = '',
-}: {
-  briefId: string;
-  creatorId: string;
-  brandId: string;
-  stageLabel: string;
-  approvals: BriefApproval[];
-  /** Filled in for the brand to look at, e.g. the creator's video link. */
-  defaultLink?: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const [link, setLink] = useState(defaultLink);
-  const [details, setDetails] = useState('');
-  const [error, setError] = useState('');
-  const [isPending, startTransition] = useTransition();
-  const [confirm, confirmDialog] = useConfirm();
-
-  // `approvals` is sorted newest-first (see getApprovalsByCreator), so the
-  // first match for this stage is the latest request raised for it.
-  // "Video" is Video 1, from before a creator could owe more than one.
-  const latest = approvals.find((a) => a.stage_label === stageLabel || (stageLabel === 'Video 1' && a.stage_label === 'Video'));
-
-  const send = () => {
-    setError('');
-    startTransition(async () => {
-      const result = await toast.action(() => sendBriefApprovalRequest(briefId, creatorId, brandId, stageLabel, link, details));
-      if (!result) return;
-      if (!result.ok) setError(result.message);
-      else {
-        setOpen(false);
-        setLink(defaultLink);
-        setDetails('');
-      }
-    });
-  };
-
-  return (
-    <div style={{ marginTop: '0.8rem', borderTop: '1px solid var(--bcm-line)', paddingTop: '0.6rem' }}>
-      {latest?.status === 'pending' && (
-        <StatusPill status="pending" tone="warning" label="With the brand for sign-off" />
-      )}
-      {latest?.status === 'approved' && (
-        <p className={`${styles.journeyStatusText} u-mt-0`}>
-          Brand approved {formatDate(latest.responded_at!)}
-        </p>
-      )}
-      {latest?.status === 'changes_requested' && (
-        <p className={styles.journeyFeedback}>
-          Brand requested changes{latest.brand_note ? `: "${latest.brand_note}"` : '.'}
-        </p>
-      )}
-
-      {(!latest || latest.status !== 'pending') &&
-        (!open ? (
-          <Button variant="secondary" size="small" onClick={() => setOpen(true)}>
-            Send to brand for approval
-          </Button>
-        ) : (
-          <>
-            <div className={styles.actions}>
-              <input
-                className={`${styles.filterSelect} u-flex-1`}
-                placeholder="Link for the brand (optional)"
-                value={link}
-                onChange={(e) => setLink(e.target.value)}
-                disabled={isPending}
-              />
-            </div>
-            <div className={`${styles.actions} u-mt-2`}>
-              <input
-                className={`${styles.filterSelect} u-flex-1`}
-                placeholder="Details for the brand (optional)"
-                value={details}
-                onChange={(e) => setDetails(e.target.value)}
-                disabled={isPending}
-              />
-              <Button
-                variant="secondary"
-                size="small"
-                disabled={isPending}
-                onClick={() =>
-                  confirm(
-                    {
-                      title: `Send the ${stageLabel.toLowerCase()} to the brand?`,
-                      message: 'It appears in the brand\'s Approvals tab for them to approve or ask for changes.',
-                      confirmLabel: 'Send to brand',
-                    },
-                    send
-                  )
-                }
-              >
-                {isPending ? 'Sending' : 'Send'}
-              </Button>
-              <Button variant="secondary" size="small" disabled={isPending} onClick={() => setOpen(false)}>
-                Cancel
-              </Button>
-            </div>
-          </>
-        ))}
-      {error && <p className={styles.queueError}>{error}</p>}
-      {confirmDialog}
-    </div>
-  );
 }
 
 /**
@@ -943,7 +826,12 @@ export default function CreatorJourneyDetail({
   tracking,
   canSeePayments,
   paymentsHref,
+  scriptNeedsBrand = false,
+  readOnly = false,
 }: StageProps & {
+  /** The brand approves scripts on this brief. */
+  scriptNeedsBrand?: boolean;
+  readOnly?: boolean;
   deliverables: ShortlistEntry['deliverables'];
   shippingAddress: ShortlistEntry['shippingAddress'];
   approvals: ShortlistEntry['approvals'];
@@ -960,7 +848,9 @@ export default function CreatorJourneyDetail({
   /** The campaign's Payments tab, where the invoice is checked and paid. */
   paymentsHref: string;
 }) {
-  const scriptShared = deliverables.scripts.length > 0;
+  const scriptShared = deliverables.scripts.some((d) => d.status === 'approved');
+  const scriptWithBrand = deliverables.scripts.some((d) => d.status === 'pending_brand');
+  const scriptSentBack = deliverables.scripts.some((d) => d.status === 'rejected');
   const videos = videoSummary(deliverables);
   const slots = pieceSlots(deliverables);
   const many = slots.length > 1;
@@ -1011,7 +901,6 @@ export default function CreatorJourneyDetail({
   status.payment = stageDone.payment ? 'done' : journey.completedAt ? 'current' : 'pending';
 
   const props: StageProps = { briefId, creatorId, brandId, journey };
-  const approvalProps = { briefId, creatorId, brandId, approvals };
 
   const agreementSummary = journey.finalizedAt
     ? `Signed ${formatDate(journey.finalizedAt)}`
@@ -1024,6 +913,7 @@ export default function CreatorJourneyDetail({
           : undefined;
 
   return (
+    <ReadOnly.Provider value={readOnly}>
     <div>
       <JourneyRow
         label={<StageLabel icon={FileSignature}>Agreement</StageLabel>}
@@ -1055,7 +945,7 @@ export default function CreatorJourneyDetail({
         label={<StageLabel icon={FileText}>{many ? 'Scripts' : 'Script'}</StageLabel>}
         status={status.script}
         summary={
-          scriptShared ? (many ? `${deliverables.scripts.length} shared` : 'Shared') : undefined
+          scriptSentBack ? 'The brand wants changes' : scriptWithBrand ? 'With the brand' : scriptShared ? (many ? `${deliverables.scripts.length} shared` : 'Shared') : undefined
         }
       >
         {many && (
@@ -1069,13 +959,13 @@ export default function CreatorJourneyDetail({
             <ScriptShare
               script={deliverables.scripts.find((d) => slotOf(d) === slot) ?? null}
               slot={slot}
+              brandApproves={scriptNeedsBrand}
               creatorId={creatorId}
               brandId={brandId}
               briefId={briefId}
             />
           </div>
         ))}
-        <SendApprovalControl {...approvalProps} stageLabel="Script" />
       </JourneyRow>
 
       <JourneyRow
@@ -1123,5 +1013,6 @@ export default function CreatorJourneyDetail({
         <PaymentFields {...props} pay={pay} tracking={tracking} canSeePayments={canSeePayments} paymentsHref={paymentsHref} />
       </JourneyRow>
     </div>
+    </ReadOnly.Provider>
   );
 }

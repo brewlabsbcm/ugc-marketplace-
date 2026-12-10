@@ -5,7 +5,8 @@ import BrandForm from '@/components/admin/BrandForm';
 import BriefList from '@/components/admin/BriefList';
 import BrandOverviewCard from '@/components/admin/BrandOverviewCard';
 import { getBrandOverview } from '@/lib/data/brandOverview';
-import { requireAdmin } from '@/lib/admin/guard';
+import { requireCapability } from '@/lib/admin/guard';
+import { visibleCampaignIds } from '@/lib/admin/scope';
 import { getBrandById } from '@/lib/data/brand';
 import { getBriefsForBrand } from '@/lib/data/brief';
 import styles from '@/components/admin/admin.module.css';
@@ -14,10 +15,11 @@ export const metadata = { title: 'Brand · blackcoffee network' };
 
 export default async function EditBrandPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
   const params = await paramsPromise;
-  await requireAdmin();
+  const session = await requireCapability('brands.create');
 
-  const [brand, briefs] = await Promise.all([getBrandById(params.id), getBriefsForBrand(params.id)]);
+  const [brand, all, only] = await Promise.all([getBrandById(params.id), getBriefsForBrand(params.id), visibleCampaignIds(session)]);
   if (!brand) notFound();
+  const briefs = only === null ? all : all.filter((b) => b.campaign_id && only.includes(b.campaign_id));
   const overview = await getBrandOverview(brand, briefs);
 
   return (

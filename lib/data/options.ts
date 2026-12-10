@@ -27,8 +27,6 @@ export const getContentStyles = cache(async (): Promise<ContentStyle[]> => {
 /** The lists kept in `option_items` (migration 0053). */
 export type OptionListKey = 'language' | 'equipment';
 
-export const OPTION_LIST_LABELS: Record<OptionListKey, string> = { language: 'Languages', equipment: 'Equipment' };
-
 /** What each list held before it moved to the database: used until
  *  migration 0053 is applied, and as its seed. */
 export const OPTION_LIST_DEFAULTS: Record<OptionListKey, { value: string; label: string; rtl?: boolean }[]> = {

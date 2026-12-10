@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
+import { can } from '@/lib/permissions';
 import { ADMIN_SESSION_ENDED } from '@/lib/auth/messages';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
 import { ROUTES } from '@/lib/routes';
@@ -45,8 +46,16 @@ function done(message: string): ListActionResult {
   return { ok: true, message };
 }
 
+/** The lists feed the public forms and briefs: Super Admins and Executors change them, Finance + HR does not. */
+async function listsRefusal(): Promise<{ ok: false; message: string } | null> {
+  const session = await getAdminSession();
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  return can(session.role, 'campaigns.create') ? null : { ok: false, message: 'Your role cannot change these lists.' };
+}
+
 export async function addListItem(list: ListKey, rawLabel: string): Promise<ListActionResult> {
-  if (!(await getAdminSession())) return { ok: false, message: ADMIN_SESSION_ENDED };
+  const refused = await listsRefusal();
+  if (refused) return refused;
   const parsedList = listSchema.safeParse(list);
   const parsed = labelSchema.safeParse(rawLabel);
   if (!parsedList.success) return { ok: false, message: 'That list doesn’t exist.' };
@@ -83,7 +92,8 @@ function tableFor(list: ListKey) {
 }
 
 export async function renameListItem(list: ListKey, id: string, rawLabel: string): Promise<ListActionResult> {
-  if (!(await getAdminSession())) return { ok: false, message: ADMIN_SESSION_ENDED };
+  const refused = await listsRefusal();
+  if (refused) return refused;
   const parsed = labelSchema.safeParse(rawLabel);
   if (!listSchema.safeParse(list).success || !z.string().uuid().safeParse(id).success) return { ok: false, message: 'That item doesn’t exist.' };
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
@@ -95,7 +105,8 @@ export async function renameListItem(list: ListKey, id: string, rawLabel: string
 }
 
 export async function setListItemActive(list: ListKey, id: string, active: boolean): Promise<ListActionResult> {
-  if (!(await getAdminSession())) return { ok: false, message: ADMIN_SESSION_ENDED };
+  const refused = await listsRefusal();
+  if (refused) return refused;
   if (!listSchema.safeParse(list).success || !z.string().uuid().safeParse(id).success) return { ok: false, message: 'That item doesn’t exist.' };
 
   const { error } = await createAdminClient().from(tableFor(list)).update({ is_active: active }).eq('id', id);
@@ -107,7 +118,8 @@ export async function setListItemActive(list: ListKey, id: string, active: boole
 /** Moves an item one place up or down by swapping its order with the
  *  neighbour's. */
 export async function moveListItem(list: ListKey, id: string, direction: 'up' | 'down'): Promise<ListActionResult> {
-  if (!(await getAdminSession())) return { ok: false, message: ADMIN_SESSION_ENDED };
+  const refused = await listsRefusal();
+  if (refused) return refused;
   if (!listSchema.safeParse(list).success || !z.string().uuid().safeParse(id).success) return { ok: false, message: 'That item doesn’t exist.' };
 
   const admin = createAdminClient();

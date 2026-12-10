@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import { allowOneMoreRound } from '@/app/actions/exceptions';
 import Button from '@/components/shared/Button';
 import { useConfirm } from '@/components/shared/useConfirm';
 import { adminReviewDeliverable } from '@/app/actions/brief';
@@ -26,7 +28,7 @@ const STATUS_TEXT: Record<Deliverable['status'], string> = {
  * BCN's approval is final (16 Nov 2026): Approve finishes the video and
  * emails the creator. The brand sees a video as soon as it's submitted and
  * can comment; those comments show here, with a reply and a one-tap way to
- * pass one on to the creator as the reason for a reshoot.
+ * pass one on to the creator as the change to make.
  */
 export default function DeliverableReview({
   deliverable,
@@ -50,6 +52,7 @@ export default function DeliverableReview({
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
   const [confirm, confirmDialog] = useConfirm();
+  const router = useRouter();
   const id = deliverable?.id;
 
   const load = useCallback(async () => {
@@ -76,6 +79,8 @@ export default function DeliverableReview({
       else {
         setFeedback('');
         onReviewed?.();
+        // The panel's stage and steps come from the server: fetch them again.
+        router.refresh();
       }
     });
   };
@@ -90,6 +95,14 @@ export default function DeliverableReview({
     });
 
   const canDecide = deliverable.status === 'pending_admin' || deliverable.status === 'pending_brand';
+  // Two rounds of changes, then BCN allows one more or settles it (the database holds the same rule).
+  const round = deliverable.revision - (deliverable.paid_revisions ?? 0);
+  const roundsUsed = round > 3 || (round === 3 && !deliverable.extra_round_allowed);
+  const allowMore = () =>
+    startTransition(async () => {
+      const result = await toast.action(() => allowOneMoreRound(deliverable.id));
+      if (result?.ok) router.refresh();
+    });
 
   return (
     <div className="u-mt-3">
@@ -120,7 +133,7 @@ export default function DeliverableReview({
                   {c.body}{' '}
                   {c.author === 'brand' && canDecide && (
                     <button type="button" className={styles.linkButton} onClick={() => setFeedback(c.body)}>
-                      Use as the reshoot note
+                      Use as the note to the creator
                     </button>
                   )}
                 </span>
@@ -145,15 +158,23 @@ export default function DeliverableReview({
 
       {error && <p className={styles.queueError}>{error}</p>}
 
+      {canDecide && roundsUsed && (
+        <p className={styles.journeyFeedback}>
+          Both rounds of changes are used.{' '}
+          {round === 3 ? 'Approve it, allow one more round, or drop them with part payment (below).' : 'Approve it, or drop them with part payment (below).'}
+        </p>
+      )}
       {canDecide && (
         <div className={styles.actions}>
-          <input
-            className={`${styles.filterSelect} u-flex-1`}
-            placeholder="What to change, if asking for a reshoot"
-            value={feedback}
-            onChange={(e) => setFeedback(e.target.value)}
-            disabled={isPending}
-          />
+          {!roundsUsed && (
+            <input
+              className={`${styles.filterSelect} u-flex-1`}
+              placeholder="What to change, if asking for changes"
+              value={feedback}
+              onChange={(e) => setFeedback(e.target.value)}
+              disabled={isPending}
+            />
+          )}
           <Button
             variant="secondary"
             size="small"
@@ -171,6 +192,13 @@ export default function DeliverableReview({
           >
             Approve
           </Button>
+          {roundsUsed ? (
+            round === 3 && (
+              <Button variant="secondary" size="small" disabled={isPending} onClick={allowMore}>
+                Allow one more round
+              </Button>
+            )
+          ) : (
           <Button
             variant="danger"
             size="small"
@@ -189,8 +217,9 @@ export default function DeliverableReview({
               )
             }
           >
-            Ask for reshoot
+            Ask for changes
           </Button>
+          )}
         </div>
       )}
       {confirmDialog}

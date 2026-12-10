@@ -32,6 +32,8 @@ export interface BrandCampaign {
   creators: number;
   videosWanted: number;
   videosApproved: number;
+  /** Every video is approved: the brand's work is done, whatever BCN still has to pay. */
+  delivered: boolean;
 }
 
 /** How a campaign's status reads to a brand. */
@@ -64,11 +66,17 @@ export async function getBrandCampaigns(brandId: string): Promise<{ campaigns: B
   const none = ['00000000-0000-0000-0000-000000000000'];
   const [{ data: deals }, { data: approved }] = await Promise.all([
     admin.from('brief_creator_tracking').select('*').in('brief_id', briefIds.length ? briefIds : none).eq('offer_state', 'accepted'),
-    admin.from('deliverables').select('brief_id').in('brief_id', briefIds.length ? briefIds : none).eq('type', 'video').eq('status', 'approved'),
+    admin.from('deliverables').select('brief_id, creator_id').in('brief_id', briefIds.length ? briefIds : none).eq('type', 'video').eq('status', 'approved'),
   ]);
 
+  // A creator BCN dropped is not one of the brand's creators any more.
+  const { data: dropRows } = await admin.from('campaign_creators').select('campaign_id, creator_id').in('campaign_id', campaigns.map((c) => c.id)).not('dropped_at', 'is', null);
+  const dropped = new Set((dropRows ?? []).map((d) => `${d.campaign_id}:${d.creator_id}`));
+  const kept = (deals ?? []).filter((d) => !dropped.has(`${(briefs ?? []).find((b) => b.id === d.brief_id)?.campaign_id}:${d.creator_id}`));
+
   const briefView = (b: NonNullable<typeof briefs>[number]): BrandCampaignBrief => {
-    const own = (deals ?? []).filter((d) => d.brief_id === b.id);
+    const own = kept.filter((d) => d.brief_id === b.id);
+    const done = campaigns.find((c) => c.id === b.campaign_id)?.status === 'completed';
     // Counts only: a brand never sees the fee on a deal.
     const placed = own.reduce((s, d) => s + (d.videos ?? 1) + (d.statics ?? 0), 0);
     const each = briefWork(b);
@@ -79,8 +87,9 @@ export async function getBrandCampaigns(brandId: string): Promise<{ campaigns: B
       reviewStatus: b.review_status,
       deadline: b.deadline,
       creators: new Set(own.map((d) => d.creator_id)).size,
-      videosWanted: Math.max(b.videos_wanted ?? asked, placed),
-      videosApproved: (approved ?? []).filter((a) => a.brief_id === b.id).length,
+      // Once closed, what was wanted is what the creators who stayed agreed to make.
+      videosWanted: done ? placed : Math.max(b.videos_wanted ?? asked, placed),
+      videosApproved: (approved ?? []).filter((a) => a.brief_id === b.id && own.some((d) => d.creator_id === a.creator_id)).length,
     };
   };
 
@@ -90,7 +99,7 @@ export async function getBrandCampaigns(brandId: string): Promise<{ campaigns: B
       // A campaign BCN has set up shows straight away, even before its first brief.
       .map((c) => {
         const own = (briefs ?? []).filter((b) => b.campaign_id === c.id).map(briefView);
-        const creatorIds = new Set((deals ?? []).filter((d) => own.some((b) => b.id === d.brief_id)).map((d) => d.creator_id));
+        const creatorIds = new Set(kept.filter((d) => own.some((b) => b.id === d.brief_id)).map((d) => d.creator_id));
         return {
           id: c.id,
           name: c.name,
@@ -101,6 +110,7 @@ export async function getBrandCampaigns(brandId: string): Promise<{ campaigns: B
           creators: creatorIds.size,
           videosWanted: own.reduce((s, b) => s + b.videosWanted, 0),
           videosApproved: own.reduce((s, b) => s + Math.min(b.videosApproved, b.videosWanted || b.videosApproved), 0),
+          delivered: (c.status === 'live' || c.status === 'completed') && own.length > 0 && own.every((b) => b.videosWanted > 0 && b.videosApproved >= b.videosWanted),
         };
       })
       .filter((c) => c.briefs.length > 0 || c.status !== 'draft'),

@@ -1,3 +1,11 @@
+import { clsx, type ClassValue } from 'clsx';
+import { twMerge } from 'tailwind-merge';
+
+/** shadcn/ui class merger: clsx plus Tailwind conflict resolution. */
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
+
 export function cx(...classes: Array<string | false | null | undefined>): string {
   return classes.filter(Boolean).join(' ');
 }
@@ -28,10 +36,4 @@ export function formatDate(iso: string): string {
     month: 'short',
     year: 'numeric',
   });
-}
-
-let counter = 0;
-export function makeId(prefix: string): string {
-  counter += 1;
-  return `${prefix}_${Date.now().toString(36)}${counter.toString(36)}`;
 }

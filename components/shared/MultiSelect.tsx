@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { Check, ChevronDown, Search, X } from 'lucide-react';
+import { Check, ChevronDown, Search, X } from '@/components/shared/glyphs';
 import type { Option } from './OptionTile';
 import { cx } from '@/lib/utils';
 import styles from './MultiSelect.module.css';
@@ -293,21 +293,3 @@ export default function MultiSelect({
   );
 }
 
-/** One choice from a list, same look. For short lists a SelectField is
- *  simpler; this is for long or searchable ones. */
-export function SingleSelect({
-  value,
-  onChange,
-  ...props
-}: Omit<Parameters<typeof MultiSelect>[0], 'value' | 'onChange' | 'max'> & {
-  value: string | null | undefined;
-  onChange: (next: string) => void;
-}) {
-  return (
-    <MultiSelect
-      {...props}
-      value={value ? [value] : []}
-      onChange={(next) => onChange(next.filter((v) => v !== value)[0] ?? '')}
-    />
-  );
-}

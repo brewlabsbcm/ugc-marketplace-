@@ -30,7 +30,6 @@ import { HOME_FOR_ROLE, ROUTES, isPathForRole, loginUrl, type AccountRole } from
 /** Pages only for people who aren't signed in. */
 const SIGNED_OUT_ONLY = new Set<string>([
   ROUTES.login,
-  ROUTES.brand.signup,
   ROUTES.forgotPassword,
   ROUTES.becomeCreatorApply,
 ]);

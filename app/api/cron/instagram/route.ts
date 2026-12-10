@@ -1,7 +1,8 @@
+import { isCronRequest } from '@/lib/auth/cronSecret';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { readSnapshot, refreshToken, snapshotColumns } from '@/lib/instagram';
-import { decryptPayoutValue, encryptPayoutValue } from '@/lib/payoutCrypto';
+import { decryptPayoutValue, encryptPayoutValue, payoutEncryptionReady } from '@/lib/payoutCrypto';
 import { recordSystemEvent } from '@/lib/health/events';
 
 export const maxDuration = 300;
@@ -13,8 +14,7 @@ export const maxDuration = 300;
  * with the CRON_SECRET; anyone else gets a 404.
  */
 export async function GET(request: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) return new NextResponse(null, { status: 404 });
+  if (!isCronRequest(request)) return new NextResponse(null, { status: 404 });
 
   const admin = createAdminClient();
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
@@ -45,7 +45,8 @@ export async function GET(request: NextRequest) {
       .from('creator_instagram')
       .update({
         ...snapshotColumns(snapshot),
-        ...(renewed ? { access_token_enc: encryptPayoutValue(renewed.token), token_expires_at: renewed.expiresAt } : {}),
+        // Without the key the old token is kept as it is: nothing is saved in plain text.
+        ...(renewed && payoutEncryptionReady() ? { access_token_enc: encryptPayoutValue(renewed.token), token_expires_at: renewed.expiresAt } : {}),
       })
       .eq('id', row.id);
     refreshed += 1;

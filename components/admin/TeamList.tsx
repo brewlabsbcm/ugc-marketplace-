@@ -37,8 +37,8 @@ export default function TeamList({ staff, ready, me }: { staff: StaffListEntry[]
   const changeRole = (s: StaffListEntry, role: AdminRole) =>
     confirm(
       {
-        title: `Make ${s.name} ${role === 'owner' ? 'an owner' : 'a team member'}?`,
-        message: role === 'owner' ? 'They can see creators’ PAN and bank details, and add or remove admins.' : 'They can no longer see creators’ PAN and bank details or manage admins.',
+        title: `Make ${s.name} ${ROLE_LABEL[role]}?`,
+        message: 'Their open sessions end, so they sign in again with the new access.',
         confirmLabel: 'Change role',
       },
       () => run(() => updateStaffMember(s.id!, { role }))
@@ -142,7 +142,7 @@ function AddAdmin({ onClose }: { onClose: () => void }) {
   const [isPending, startTransition] = useTransition();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState<AdminRole>('team');
+  const [role, setRole] = useState<AdminRole>('executor');
   const [error, setError] = useState('');
 
   const add = () => {

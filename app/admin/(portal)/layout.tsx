@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import DashboardShell, { type NavEntry } from '@/components/shared/DashboardShell';
-import AdminSearch from '@/components/admin/AdminSearch';
+import PanelShell, { type NavEntry } from '@/components/panel/PanelShell';
 import { adminSignOut } from '@/app/actions/admin-auth';
 import { requireAdmin } from '@/lib/admin/guard';
 import { ROLE_LABEL } from '@/lib/admin/staff';
+import { can } from '@/lib/permissions';
+import { getTodoCount } from '@/lib/data/todo';
 import { ROUTES } from '@/lib/routes';
 
 /**
@@ -13,13 +14,13 @@ import { ROUTES } from '@/lib/routes';
  */
 export default async function AdminPortalLayout({ children }: { children: ReactNode }) {
   const session = await requireAdmin();
+  const todoCount = await getTodoCount(session);
 
   // Brand -> campaign -> briefs (DECISIONS.md 2026-11-14): briefs live inside
   // campaigns, so a brief's page highlights Campaigns. "Inbox" is "To do":
   // everything waiting on BCN.
-  const nav: NavEntry[] = [
-    { label: 'Home', href: ROUTES.admin.dashboard, icon: 'dashboard' },
-    { label: 'To do', href: ROUTES.admin.inbox, icon: 'inbox' },
+  const allNav: NavEntry[] = [
+    { label: 'To-do', href: ROUTES.admin.inbox, icon: 'inbox', badge: todoCount },
     {
       label: 'Campaigns',
       href: ROUTES.admin.campaigns,
@@ -73,23 +74,31 @@ export default async function AdminPortalLayout({ children }: { children: ReactN
       under: [ROUTES.admin.settings],
       children: [
         { label: 'Account', href: ROUTES.admin.settings },
-        ...(session.role === 'owner' ? [{ label: 'Team and roles', href: ROUTES.admin.team }] : []),
+        ...(can(session.role, 'staff.manage') ? [{ label: 'Team and roles', href: ROUTES.admin.team }] : []),
         { label: 'Lists', href: ROUTES.admin.lists },
-        ...(session.role === 'owner' ? [{ label: 'System health', href: ROUTES.admin.health }] : []),
+        ...(can(session.role, 'platform.health') ? [{ label: 'System health', href: ROUTES.admin.health }] : []),
       ],
     },
   ];
 
+  // Each role sees only the sections it may open (lib/permissions.ts).
+  const allowed: Record<string, boolean> = {
+    Creators: can(session.role, 'creators.approve'),
+    Brands: can(session.role, 'brands.create'),
+    Payments: can(session.role, 'payments.record'),
+  };
+  const nav = allNav.filter((e) => !('items' in e) && (allowed[e.label] ?? true));
+
   return (
-    <DashboardShell
+    <PanelShell
+      commandMenu
       portalLabel="Admin"
       navItems={nav}
-      navExtra={<AdminSearch />}
       sessionName={session.name}
       sessionRole={`${ROLE_LABEL[session.role]} · ${session.email}`}
       onLogout={adminSignOut}
     >
       {children}
-    </DashboardShell>
+    </PanelShell>
   );
 }

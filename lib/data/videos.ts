@@ -11,14 +11,15 @@ import type { Deliverable, VideoComment } from '@/lib/types';
  * Uses the service role, because the tables involved aren't readable by a
  * brand or creator login in full.
  */
-export async function getFinalVideos(scope: { brandId?: string; creatorId?: string; campaignId?: string; q?: string } = {}): Promise<BrandVideos[]> {
+export async function getFinalVideos(scope: { brandId?: string; creatorId?: string; campaignId?: string; q?: string; campaignIds?: string[] | null } = {}): Promise<BrandVideos[]> {
   const admin = createAdminClient();
 
   // Which briefs are in scope first, so the video query stays small.
   let briefQuery = admin.from('briefs').select('id, title, brand_id, campaign_id');
   if (scope.brandId) briefQuery = briefQuery.eq('brand_id', scope.brandId);
   if (scope.campaignId) briefQuery = briefQuery.eq('campaign_id', scope.campaignId);
-  const { data: briefs, error: briefError } = await briefQuery.limit(5000);
+  const { data: all, error: briefError } = await briefQuery.limit(5000);
+  const briefs = scope.campaignIds ? (all ?? []).filter((b) => b.campaign_id && scope.campaignIds!.includes(b.campaign_id)) : all;
   if (briefError || !briefs?.length) return [];
 
   let videoQuery = admin

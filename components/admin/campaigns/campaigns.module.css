@@ -576,7 +576,7 @@
 
 .pasteBox summary {
   cursor: pointer;
-  color: var(--bcm-accent);
+  color: var(--bcm-accent-ink, var(--bcm-accent));
 }
 
 /* a brief's slots: one box per creator it asks for */
@@ -624,7 +624,7 @@
 .slotNew {
   border-color: var(--bcm-accent);
   background: var(--bcm-accent-wash);
-  color: var(--bcm-accent);
+  color: var(--bcm-accent-ink, var(--bcm-accent));
 }
 
 .slotMeter {

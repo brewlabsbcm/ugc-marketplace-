@@ -163,7 +163,7 @@
 }
 
 .socialLink {
-  color: var(--bcm-accent);
+  color: var(--bcm-accent-ink, var(--bcm-accent));
   text-decoration: underline;
   text-underline-offset: 0.15em;
 }
@@ -687,7 +687,7 @@
 
 .flowStep[data-state='current'] .flowDot {
   border-color: var(--bcm-accent);
-  color: var(--bcm-accent);
+  color: var(--bcm-accent-ink, var(--bcm-accent));
 }
 
 .flowStep[data-state='done'] .flowDot {
@@ -865,7 +865,7 @@
 .pickAdd {
   font-size: var(--step--1);
   font-weight: 600;
-  color: var(--bcm-accent);
+  color: var(--bcm-accent-ink, var(--bcm-accent));
   flex-shrink: 0;
 }
 
@@ -920,7 +920,7 @@
 
 .applicantLink {
   font-size: var(--step--1);
-  color: var(--bcm-accent);
+  color: var(--bcm-accent-ink, var(--bcm-accent));
   width: fit-content;
 }
 
@@ -1064,7 +1064,7 @@
   gap: 0.25rem;
   font-size: var(--step--1);
   font-weight: 600;
-  color: var(--bcm-accent);
+  color: var(--bcm-accent-ink, var(--bcm-accent));
   white-space: nowrap;
 }
 
@@ -1176,7 +1176,7 @@
 }
 
 .inboxOpen {
-  color: var(--bcm-accent);
+  color: var(--bcm-accent-ink, var(--bcm-accent));
   font-weight: 600;
 }
 
@@ -1252,7 +1252,7 @@
 }
 
 .timelineItem[data-kind='note'] .timelineIcon {
-  color: var(--bcm-accent);
+  color: var(--bcm-accent-ink, var(--bcm-accent));
 }
 
 .timelineText {

@@ -3,10 +3,11 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getCreatorPayByBrief } from '@/lib/data/pricing';
 import { getVideoDueDates, isMissingSchema } from '@/lib/data/schemaGuard';
 import { rankInbox, type InboxItem, type RankedInboxItem } from '@/lib/inbox';
-import { ROUTES } from '@/lib/routes';
+import { addCreatorsPath, ROUTES } from '@/lib/routes';
 import { getUnreadCreatorMessages } from '@/lib/data/creatorMessages';
 import { groupDeliverables, owesVideo, slotOf, pieceLabel, videoSlots } from '@/lib/journeyStage';
 import { dealWork } from '@/lib/pieces';
+import { dueDate, type StepKey } from '@/lib/domain/schedule';
 import type { Deliverable } from '@/lib/types';
 
 /**
@@ -19,9 +20,7 @@ import type { Deliverable } from '@/lib/types';
  */
 export async function getInboxItems(): Promise<RankedInboxItem[]> {
   const [briefItems, extraItems] = await Promise.all([getBriefItems(), getNewcomerAndMoneyItems()]);
-  // A creator who has sent an invoice waits on Invoices, not on the old "Pay" step.
-  const invoiced = new Set(extraItems.filter((i) => i.kind === 'invoice').map((i) => i.creatorId));
-  return rankInbox([...briefItems.filter((i) => !(i.kind === 'pay' && invoiced.has(i.creatorId))), ...extraItems]);
+  return rankInbox([...briefItems, ...extraItems, ...(await getOwedItems())]);
 }
 
 async function getBriefItems(): Promise<InboxItem[]> {
@@ -54,6 +53,13 @@ async function getBriefItems(): Promise<InboxItem[]> {
     admin.from('brief_creator_tracking').select('*').eq('offer_state', 'accepted'),
   ]);
   const dealOf = new Map((deals.data ?? []).map((d) => [`${d.brief_id}:${d.creator_id}`, d]));
+  // Step dates and campaign state: nothing is late while a campaign is on hold, and a closed one asks nothing of anyone.
+  const [{ data: campaignRows }, { data: planRows }] = await Promise.all([
+    admin.from('campaigns').select('id, status'),
+    admin.from('brief_plan').select('brief_id, final_delivery_on'),
+  ]);
+  const campaignStatus = new Map((campaignRows ?? []).map((c) => [c.id, c.status]));
+  const finalOn = new Map((planRows ?? []).map((p) => [p.brief_id, p.final_delivery_on]));
   for (const r of [links, deliverables, applications, approvals]) if (r.error) throw r.error;
   if (messages.error && !isMissingSchema(messages.error)) throw messages.error;
 
@@ -145,33 +151,41 @@ async function getBriefItems(): Promise<InboxItem[]> {
     if (!b || (b.origin === 'brand' && b.review_status !== 'approved')) continue;
     const name = nameOf.get(l.creator_id) ?? 'A creator';
     const key = `${l.brief_id}:${l.creator_id}`;
-    const at = { creatorId: l.creator_id, ...base(l.brief_id, 'actions') };
+    // The row's button lands on that creator's panel, not just the brief.
+    const at = { creatorId: l.creator_id, ...base(l.brief_id, 'actions'), href: `${base(l.brief_id, 'actions').href}&creator=${l.creator_id}` };
+    const state = campaignStatus.get(b.campaign_id) ?? 'live';
+    if (state === 'completed' || state === 'cancelled') continue;
+    const paused = state === 'paused';
+    const final = finalOn.get(l.brief_id) ?? null;
+    /** Due on the step's own date when the brief has one; never while paused. */
+    const by = (step: StepKey) => (paused ? { dueAt: '2999-01-01T00:00:00Z' } : final ? { dueAt: `${dueDate(step, final)}T00:00:00+05:30` } : {});
     const owed = groupDeliverables(deliverableRows.get(key) ?? [], dealWork(dealOf.get(key), b));
-    const script = owed.scripts.length > 0;
+    const script = owed.scripts.some((x) => x.status === 'approved');
+    const sentBack = owed.scripts.find((x) => x.status === 'rejected');
     const many = videoSlots(owed) > 1;
     const due = dueDates.get(key);
 
-    if (l.payment_completed_at) continue;
-    if (l.completed_at) {
-      items.push({ key: `pay:${key}`, kind: 'pay', title: `Pay ${name}`, detail: 'Campaign complete.', since: l.completed_at, ...at });
-      continue;
-    }
+    // Paying happens from their invoice (below), so a finished creator asks nothing more here.
+    if (l.payment_completed_at || l.completed_at) continue;
     if (!l.mou_sent_at && !l.mou_received_at) {
-      items.push({ key: `send_agreement:${key}`, kind: 'send_agreement', title: `Send ${name} their agreement`, detail: null, since: l.decided_at ?? l.created_at, ...at });
+      items.push({ key: `send_agreement:${key}`, kind: 'send_agreement', title: `Send ${name} their agreement`, detail: null, since: l.decided_at ?? l.created_at, ...at, ...by('agreement') });
     } else if (l.signed_mou_uploaded_at && !l.mou_received_at) {
       items.push({ key: `check_signed:${key}`, kind: 'check_signed', title: `Check ${name}'s signed agreement`, detail: null, since: l.signed_mou_uploaded_at, ...at });
     } else if (l.mou_sent_at && !l.mou_received_at) {
       const chaseFrom = new Date(new Date(l.mou_sent_at).getTime() + 5 * 86_400_000);
-      if (chaseFrom.getTime() < Date.now()) {
+      if (!paused && chaseFrom.getTime() < Date.now()) {
         items.push({ key: `chase_agreement:${key}`, kind: 'chase_agreement', title: `Chase ${name}: agreement not signed`, detail: null, since: l.mou_sent_at, ...at });
       }
     }
     // Only when there is a product to ship.
     if (b.product_needed && l.finalized_at && l.shipping_status === 'not_shipped') {
-      items.push({ key: `ship:${key}`, kind: 'ship', title: `Ship ${name}'s product`, detail: null, since: l.finalized_at, ...at });
+      items.push({ key: `ship:${key}`, kind: 'ship', title: `Ship ${name}'s product`, detail: null, since: l.finalized_at, ...at, ...by('product') });
     }
-    if (l.mou_received_at && !script) {
-      items.push({ key: `script:${key}`, kind: 'script', title: `Share ${name}'s script`, detail: null, since: l.mou_received_at, ...at });
+    if (l.mou_received_at && owed.scripts.length === 0) {
+      items.push({ key: `script:${key}`, kind: 'script', title: `Share ${name}'s script`, detail: null, since: l.mou_received_at, ...at, ...by('script') });
+    }
+    if (sentBack) {
+      items.push({ key: `script_back:${key}`, kind: 'brand_changes', title: `${b.brandName} wants ${name}'s script changed`, detail: sentBack.feedback ? `“${sentBack.feedback}”` : null, since: sentBack.brand_decided_at ?? sentBack.submitted_at, ...at });
     }
     // Each video waiting on BCN is its own item ("Video 2" when they owe several).
     const toReview = owed.videos.filter((v) => v.status === 'pending_admin');
@@ -185,7 +199,7 @@ async function getBriefItems(): Promise<InboxItem[]> {
         ...at,
       });
     }
-    if (toReview.length === 0 && script && owesVideo(owed) && due && due < today) {
+    if (!paused && toReview.length === 0 && script && owesVideo(owed) && due && due <= today) {
       items.push({
         key: `chase_video:${key}`,
         kind: 'chase_video',
@@ -217,6 +231,8 @@ async function getBriefItems(): Promise<InboxItem[]> {
       since: a.responded_at ?? a.created_at,
       creatorId: a.creator_id,
       ...base(a.brief_id, 'actions'),
+      // A declined creator: pick someone else. Anything else: that creator's panel.
+      href: a.stage_label === 'Creator' && b.campaign_id ? addCreatorsPath(b.campaign_id, a.brief_id) : `${base(a.brief_id, 'actions').href}&creator=${a.creator_id}`,
     });
   }
 
@@ -241,27 +257,33 @@ async function getBriefItems(): Promise<InboxItem[]> {
         since: x.responded_at ?? x.created_at,
         creatorId: x.creator_id,
         ...base(x.brief_id, 'brief'),
+        // Lands on the offer form with that creator already picked.
+        href: b.campaign_id ? `${addCreatorsPath(b.campaign_id, x.brief_id)}?creator=${x.creator_id}` : base(x.brief_id, 'brief').href,
       });
     }
   }
 
   // A brand's comment on a video, until BCN replies, approves it or sends it back.
-  const commentRows = await admin.from('video_comments').select('deliverable_id, brief_id, author, body, created_at').order('created_at', { ascending: false });
+  const commentRows = await admin.from('video_comments').select('*').order('created_at', { ascending: false });
   if (!commentRows.error) {
-    const lastByVideo = new Map<string, { brief_id: string; author: string; body: string; created_at: string }>();
+    const lastByVideo = new Map<string, { brief_id: string; author: string; body: string; created_at: string; dismissed_at?: string | null }>();
     for (const c of commentRows.data ?? []) if (!lastByVideo.has(c.deliverable_id)) lastByVideo.set(c.deliverable_id, c);
     for (const [deliverableId, c] of lastByVideo) {
       const d = (deliverables.data ?? []).find((x) => x.id === deliverableId);
-      if (c.author !== 'brand' || !d || (d.status !== 'pending_admin' && d.status !== 'pending_brand') || !briefById.has(c.brief_id)) continue;
+      // A comment after approval waits until BCN ignores it, replies or opens a paid revision.
+      if (c.author !== 'brand' || !d || c.dismissed_at || d.status === 'rejected' || !briefById.has(c.brief_id)) continue;
+      // Written before BCN approved it: BCN had it in front of them then.
+      if (d.status === 'approved' && d.admin_decided_at && c.created_at < d.admin_decided_at) continue;
       const b = briefById.get(c.brief_id)!;
       items.push({
         key: `brand_comment:${deliverableId}`,
         kind: 'brand_comment',
-        title: `${b.brandName} commented on ${nameOf.get(d.creator_id) ?? 'a creator'}'s video`,
+        title: `${b.brandName} commented on ${nameOf.get(d.creator_id) ?? 'a creator'}'s ${d.status === 'approved' ? 'approved video' : 'video'}`,
         detail: `“${c.body.length > 140 ? `${c.body.slice(0, 140)}…` : c.body}”`,
         since: c.created_at,
         creatorId: d.creator_id,
         ...base(c.brief_id, 'actions'),
+        href: `${base(c.brief_id, 'actions').href}&creator=${d.creator_id}`,
       });
     }
   }
@@ -305,7 +327,7 @@ async function getNewcomerAndMoneyItems(): Promise<InboxItem[]> {
   const items: InboxItem[] = [];
   const [applicants, leads, signups, deals, invoices] = await Promise.all([
     admin.from('creators').select('id, full_name, city, created_at').in('status', ['applied', 'in_review']).order('created_at'),
-    admin.from('leads').select('id, name, brand_name, budget, message, created_at').eq('status', 'new').order('created_at'),
+    admin.from('leads').select('*').eq('status', 'new').order('created_at'),
     admin.from('brands').select('id, name, contact_email, created_at').eq('status', 'inactive').is('password_set_at', null).not('auth_user_id', 'is', null),
     admin.from('brief_creator_tracking').select('brief_id, creator_id, offer_expires_at, updated_at').eq('offer_state', 'countered'),
     admin.from('invoices').select('id, campaign_id, creator_id, number, total, sent_at').in('status', ['sent', 'approved']),
@@ -316,7 +338,18 @@ async function getNewcomerAndMoneyItems(): Promise<InboxItem[]> {
     items.push({ key: `application:${c.id}`, kind: 'application', title: `${c.full_name} applied as a creator`, detail: c.city, brandName: 'Creator application', ...none, creatorId: c.id, href: `${ROUTES.admin.creators}/${c.id}`, since: c.created_at });
   }
   for (const l of leads.data ?? []) {
-    items.push({ key: `lead:${l.id}`, kind: 'lead', title: `${l.brand_name} wrote in`, detail: [l.name, l.budget, l.message?.slice(0, 120)].filter(Boolean).join(' · '), brandName: 'Website lead', ...none, href: ROUTES.admin.leads, since: l.created_at });
+    // A brand that already has an account asking for more work is a request, not a stranger writing in.
+    const asked = Boolean(l.converted_brand_id);
+    items.push({
+      key: `lead:${l.id}`,
+      kind: asked ? 'request' : 'lead',
+      title: asked ? `${l.brand_name} asked for a campaign` : `${l.brand_name} wrote in`,
+      detail: [asked ? null : l.name, l.budget, l.message?.slice(0, 120)].filter(Boolean).join(' · '),
+      brandName: asked ? 'Campaign request' : 'Website lead',
+      ...none,
+      href: ROUTES.admin.leads,
+      since: l.created_at,
+    });
   }
   for (const b of signups.data ?? []) {
     items.push({ key: `brand_signup:${b.id}`, kind: 'brand_signup', title: `${b.name} signed up and needs switching on`, detail: b.contact_email, brandName: 'Brand sign-up', ...none, brandId: b.id, href: `${ROUTES.admin.brands}/${b.id}`, since: b.created_at });
@@ -374,4 +407,76 @@ async function getNewcomerAndMoneyItems(): Promise<InboxItem[]> {
     });
   }
   return items;
+}
+
+/**
+ * Money and goods still owed outside invoices: what a dropped creator is due,
+ * ad rights extensions the creator agreed to, and products to come back.
+ */
+async function getOwedItems(): Promise<InboxItem[]> {
+  const admin = createAdminClient();
+  const [settlements, returns, extensions] = await Promise.all([
+    admin.from('campaign_creators').select('campaign_id, creator_id, settlement_amount, dropped_at').not('dropped_at', 'is', null).is('settlement_paid_on', null).gt('settlement_amount', 0),
+    admin.from('campaign_creators').select('campaign_id, creator_id, dropped_at').eq('product_to_return', true).is('product_returned_at', null),
+    admin.from('ad_rights_extensions').select('id, brief_id, creator_id, fee, answered_at').eq('state', 'accepted').is('paid_on', null),
+  ]);
+  const owed = settlements.error ? [] : (settlements.data ?? []);
+  const back = returns.error ? [] : (returns.data ?? []);
+  const rights = extensions.error ? [] : (extensions.data ?? []);
+  if (!owed.length && !back.length && !rights.length) return [];
+
+  const [{ data: briefs }, { data: campaigns }] = await Promise.all([
+    admin.from('briefs').select('id, title, brand_id, campaign_id'),
+    admin.from('campaigns').select('id, name, brand_id'),
+  ]);
+  const creatorIds = [...new Set([...owed, ...back, ...rights].map((r) => r.creator_id))];
+  const [{ data: creators }, { data: brands }] = await Promise.all([admin.from('creators').select('id, full_name').in('id', creatorIds), admin.from('brands').select('id, name')]);
+  const name = (id: string) => creators?.find((c) => c.id === id)?.full_name ?? 'A creator';
+  const brandOf = (id: string | undefined) => brands?.find((b) => b.id === id)?.name ?? '';
+  // A campaign's items carry its first brief, so they reach the campaign's owner.
+  const onCampaign = (campaignId: string) => {
+    const c = campaigns?.find((x) => x.id === campaignId);
+    return { brandName: brandOf(c?.brand_id), briefTitle: c?.name ?? '', briefId: briefs?.find((b) => b.campaign_id === campaignId)?.id ?? campaignId, brandId: c?.brand_id ?? '', campaignId };
+  };
+  const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+
+  return [
+    ...owed.map((r) => ({
+      key: `settlement:${r.campaign_id}:${r.creator_id}`,
+      kind: 'pay' as const,
+      title: `Pay ${name(r.creator_id)}'s settlement, ${inr(r.settlement_amount ?? 0)}`,
+      detail: 'Dropped from the campaign.',
+      since: r.dropped_at!,
+      creatorId: r.creator_id,
+      href: `${ROUTES.admin.campaigns}/${r.campaign_id}?tab=payments`,
+      ...onCampaign(r.campaign_id),
+    })),
+    ...back.map((r) => ({
+      key: `product_back:${r.campaign_id}:${r.creator_id}`,
+      kind: 'product_back' as const,
+      title: `${name(r.creator_id)} has a product to send back`,
+      detail: null,
+      since: r.dropped_at ?? new Date().toISOString(),
+      creatorId: r.creator_id,
+      href: `${ROUTES.admin.campaigns}/${r.campaign_id}`,
+      ...onCampaign(r.campaign_id),
+    })),
+    ...rights.map((r) => {
+      const b = briefs?.find((x) => x.id === r.brief_id);
+      return {
+        key: `extension:${r.id}`,
+        kind: 'pay' as const,
+        title: `Pay ${name(r.creator_id)} ${inr(r.fee)} for the ad rights extension`,
+        detail: null,
+        since: r.answered_at ?? new Date().toISOString(),
+        creatorId: r.creator_id,
+        href: `${ROUTES.admin.brands}/${b?.brand_id}/briefs/${r.brief_id}?tab=creators&creator=${r.creator_id}`,
+        brandName: brandOf(b?.brand_id),
+        briefTitle: b?.title ?? '',
+        briefId: r.brief_id,
+        brandId: b?.brand_id ?? '',
+        campaignId: b?.campaign_id,
+      };
+    }),
+  ];
 }

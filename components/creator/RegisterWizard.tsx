@@ -7,17 +7,17 @@ import type { InstagramSummary } from '@/lib/data/instagram';
 import Link from 'next/link';
 import { Controller, useForm, type FieldPath } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowLeft, ArrowRight, Check, Mail, PartyPopper, Pencil, ShieldCheck, UserCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Mail, PartyPopper, Pencil, ShieldCheck, UserCheck } from '@/components/ui/icons';
 import Button from '@/components/shared/Button';
 import FormField from '@/components/shared/FormField';
 import SelectField from '@/components/shared/SelectField';
 import PhoneField from '@/components/shared/PhoneField';
 import MultiSelect from '@/components/shared/MultiSelect';
 import { OptionTileGroup, type Option } from '@/components/shared/OptionTile';
-import { useConfirm } from '@/components/shared/useConfirm';
 import SocialProfilesField from './SocialProfilesField';
 import SampleLinksField from './SampleLinksField';
 import { submitApplication } from '@/app/actions/application';
+import { Turnstile } from '@/components/shared/Turnstile';
 import { emailHasAccount } from '@/app/actions/email-check';
 import { EMAIL_TAKEN_MESSAGE } from '@/lib/auth/messages';
 import { creatorApplicationSchema, type CreatorApplication, type CreatorApplicationInput } from '@/lib/schemas/creator';
@@ -69,10 +69,12 @@ export default function RegisterWizard({
   const instagramResult = useSearchParams().get('instagram') ?? undefined;
   const [step, setStep] = useState(0);
   const [submitError, setSubmitError] = useState('');
+  const [needsCode, setNeedsCode] = useState(false);
+  const [code, setCode] = useState('');
+  const [captcha, setCaptcha] = useState('');
   const [submitted, setSubmitted] = useState<{ name: string; email: string } | null>(null);
   const [restored, setRestored] = useState(false);
   const [isPending, startTransition] = useTransition();
-  const [confirm, confirmDialog] = useConfirm();
 
   const {
     register,
@@ -175,10 +177,17 @@ export default function RegisterWizard({
     startTransition(async () => {
       let result;
       try {
-        result = await submitApplication(application);
+        result = await submitApplication(application, needsCode ? code : '', captcha);
       } catch {
         setSubmitError('We couldn’t reach the server. Check your connection and press Send again; your answers are still here.');
         toast.failed();
+        return;
+      }
+      if (result.needsCode) {
+        // The email is not proven yet: show the code field with the server's message.
+        setNeedsCode(true);
+        setCode('');
+        setSubmitError(result.message);
         return;
       }
       if (!result.ok) {
@@ -210,16 +219,9 @@ export default function RegisterWizard({
   return (
     <form
       className={styles.wizard}
+      // No "are you sure": the review step is the check, and the button says what it does.
       onSubmit={handleSubmit(
-        (application) =>
-          confirm(
-            {
-              title: 'Send your application?',
-              message: 'BCN reviews it and emails you the result. You can’t change it while it’s in review.',
-              confirmLabel: 'Send application',
-            },
-            () => send(application)
-          ),
+        (application) => send(application),
         (formErrors) => {
           // Something on an earlier step is wrong: go back to it.
           const firstBad = STEP_FIELDS.findIndex((fields) => fields.some((f) => f.split('.')[0] in formErrors));
@@ -450,6 +452,20 @@ export default function RegisterWizard({
           )}
         </div>
 
+        {isReview && !needsCode && <Turnstile onToken={setCaptcha} />}
+
+        {isReview && needsCode && (
+          <FormField
+            label="6-digit code from your email"
+            id="apply-code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={7}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
+        )}
+
         {submitError && (
           <p className={styles.submitError} role="alert">
             {submitError}
@@ -472,7 +488,7 @@ export default function RegisterWizard({
           )}
           {isReview ? (
             <Button type="submit" variant="primary" disabled={isPending}>
-              {isPending ? 'Sending' : 'Send application'}
+              {isPending ? 'Sending' : needsCode ? 'Verify and send application' : 'Email me a code'}
             </Button>
           ) : (
             <Button variant="primary" onClick={goNext}>
@@ -481,7 +497,6 @@ export default function RegisterWizard({
           )}
         </div>
       </section>
-      {confirmDialog}
     </form>
   );
 }

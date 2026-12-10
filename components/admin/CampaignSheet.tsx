@@ -2,10 +2,13 @@
 
 import { useMemo, useState, useTransition, type ReactNode } from 'react';
 import { useUrlState } from '@/lib/useUrlState';
-import { AlertTriangle, Download, Plus, Search } from 'lucide-react';
+import { AlertTriangle, Download, Plus, Search } from '@/components/ui/icons';
 import Button from '@/components/shared/Button';
 import { useConfirm } from '@/components/shared/useConfirm';
 import CreatorPanel from './CreatorPanel';
+import { scheduleFor } from '@/lib/creatorSchedule';
+import { currentRow } from '@/lib/domain/schedule';
+import type { CreatorExtras } from '@/lib/data/creatorExtras';
 import SheetBulkBar from './SheetBulkBar';
 import { markCreatorCompleted, updateShipping } from '@/app/actions/journey';
 import { useRouter } from 'next/navigation';
@@ -45,7 +48,7 @@ const VIDEO_STATUS: Record<string, string> = {
   pending_admin: 'In review',
   pending_brand: 'In review',
   approved: 'Approved',
-  rejected: 'Reshoot',
+  rejected: 'Changes asked',
 };
 
 /** A cell Excel won't run as a formula, quoted for CSV. */
@@ -86,7 +89,13 @@ export default function CampaignSheet({
   shortlist,
   canSeePayments,
   campaignHref,
+  extras = {},
+  plan,
 }: {
+  /** Per creator: extra days, product problems, ad rights, brand comments. */
+  extras?: Record<string, CreatorExtras>;
+  /** The campaign and brief facts the side panel needs. */
+  plan: { campaignId: string; finalDelivery: string | null; paused: boolean; open: boolean; scriptNeedsBrand: boolean; canDrop: boolean; canPay: boolean; canRun: boolean };
   briefId: string;
   brandId: string;
   briefTitle: string;
@@ -427,7 +436,7 @@ export default function CampaignSheet({
                           {v.approved}/{v.expected} approved
                           {v.submitted > 0 && (
                             <span className={styles.sheetSub}>
-                              {[v.inReview && `${v.inReview} in review`, v.rejected && `${v.rejected} reshoot`]
+                              {[v.inReview && `${v.inReview} in review`, v.rejected && `${v.rejected} being changed`]
                                 .filter(Boolean)
                                 .join(' · ') || (v.allApproved ? 'All in' : `${v.expected - v.submitted} to send`)}
                             </span>
@@ -474,13 +483,17 @@ export default function CampaignSheet({
                     </td>
                   )}
                   <td>
-                    {row.overdue > 0 ? (
-                      <span className={styles.overdueBadge}>{row.overdue}d late</span>
-                    ) : e.journey.videoDueDate && !e.journey.completedAt ? (
-                      formatDate(e.journey.videoDueDate)
-                    ) : (
-                      <span className={styles.muted}>None</span>
-                    )}
+                    {(() => {
+                      // The step they are on, with its date: red on the day and after.
+                      const step = e.journey.completedAt ? null : currentRow(scheduleFor(e, { finalDelivery: plan.finalDelivery, extraDays: extras[e.creatorId]?.extraDays ?? 0, paused: plan.paused, needsProduct: productNeeded }));
+                      if (!step) return <span className={styles.muted}>None</span>;
+                      return (
+                        <>
+                          {step.state === 'late' ? <span className={styles.overdueBadge}>{formatDate(step.due)}</span> : formatDate(step.due)}
+                          <span className={styles.sheetSub}>{step.state === 'frozen' ? 'On hold' : step.state === 'late' ? `${step.label} late` : step.state === 'reminder' ? `${step.label} due tomorrow` : step.label}</span>
+                        </>
+                      );
+                    })()}
                   </td>
                   <td>
                     {e.journey.paymentCompletedAt ? (
@@ -516,6 +529,7 @@ export default function CampaignSheet({
           canSeePayments={canSeePayments}
           campaignHref={campaignHref}
           onClose={() => setOpenId(null)}
+          situation={{ ...plan, extras: extras[open.entry.creatorId] ?? null }}
         />
       )}
     </div>

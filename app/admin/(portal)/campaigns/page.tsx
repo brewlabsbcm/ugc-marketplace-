@@ -6,6 +6,8 @@ import Pager from '@/components/shared/Pager';
 import StatusPill from '@/components/shared/StatusPill';
 import Tabs from '@/components/shared/Tabs';
 import { requireAdmin } from '@/lib/admin/guard';
+import { visibleCampaignIds } from '@/lib/admin/scope';
+import { can } from '@/lib/permissions';
 import { CAMPAIGNS_PER_PAGE, NEEDS_0057, getBrandOptions, listCampaigns, type CampaignListRow, type CampaignTab } from '@/lib/data/campaigns';
 import { getStaffList } from '@/lib/data/staff';
 import { campaignStage, STAGE_LABEL } from '@/lib/campaignStage';
@@ -36,12 +38,13 @@ function Meter({ done, of, label, accent }: { done: number; of: number; label: s
 
 /** Every brand's campaigns, 10 to a page, searched and filtered by the database. */
 export default async function CampaignsPage({ searchParams: sp }: { searchParams: Promise<{ tab?: string; q?: string; brand?: string; owner?: string; page?: string }> }) {
-  await requireAdmin();
+  const session = await requireAdmin();
   const params = await sp;
+  const only = await visibleCampaignIds(session);
   const tab = TABS.find((t) => t.id === params.tab)?.id ?? 'live';
   const page = Math.max(1, Number(params.page) || 1);
   const [{ rows, total, counts, missing }, brands, { staff }] = await Promise.all([
-    listCampaigns({ tab, q: params.q, brandId: params.brand || undefined, owner: params.owner || undefined, page }),
+    listCampaigns({ tab, q: params.q, brandId: params.brand || undefined, owner: params.owner || undefined, page, only }),
     getBrandOptions(),
     getStaffList(),
   ]);
@@ -58,9 +61,11 @@ export default async function CampaignsPage({ searchParams: sp }: { searchParams
     <AdminShell
       pageTitle="Campaigns"
       actions={
-        <Button href={ROUTES.admin.newCampaign} size="small">
-          New campaign
-        </Button>
+        can(session.role, 'campaigns.create') ? (
+          <Button href={ROUTES.admin.newCampaign} size="small">
+            New campaign
+          </Button>
+        ) : undefined
       }
     >
       {missing ? (
@@ -79,14 +84,16 @@ export default async function CampaignsPage({ searchParams: sp }: { searchParams
                 </option>
               ))}
             </select>
-            <select className={styles.select} name="owner" defaultValue={params.owner ?? ''} aria-label="Run by">
-              <option value="">Anyone at BCN</option>
-              {staff.map((s) => (
-                <option key={s.email} value={s.email}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
+            {only === null && (
+              <select className={styles.select} name="owner" defaultValue={params.owner ?? ''} aria-label="Run by">
+                <option value="">Anyone at BCN</option>
+                {staff.map((s) => (
+                  <option key={s.email} value={s.email}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            )}
             <Button type="submit" variant="secondary" size="small">
               Filter
             </Button>

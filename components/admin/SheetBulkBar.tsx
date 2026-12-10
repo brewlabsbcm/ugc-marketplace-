@@ -2,7 +2,7 @@
 
 import { todayIST } from '@/lib/dates';
 import { useState, useTransition } from 'react';
-import { Download } from 'lucide-react';
+import { Download } from '@/components/ui/icons';
 import Button from '@/components/shared/Button';
 import { useConfirm } from '@/components/shared/useConfirm';
 import { shareScriptToMany } from '@/app/actions/brief';

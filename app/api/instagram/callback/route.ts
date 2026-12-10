@@ -5,7 +5,7 @@ import { getApprovedCreator } from '@/lib/auth/current';
 import { exchangeCode, readSnapshot, snapshotColumns } from '@/lib/instagram';
 import { createSignedValue, readSignedValue, shortCookieOptions } from '@/lib/admin/session';
 import { IG_CLAIM_COOKIE, IG_CLAIM_SECONDS, IG_STATE_COOKIE } from '@/lib/instagramCookies';
-import { encryptPayoutValue } from '@/lib/payoutCrypto';
+import { encryptPayoutValue, payoutEncryptionReady } from '@/lib/payoutCrypto';
 import { recordSystemEvent } from '@/lib/health/events';
 import { siteOrigin } from '@/lib/siteUrl';
 import { ROUTES } from '@/lib/routes';
@@ -45,6 +45,8 @@ export async function GET(request: NextRequest) {
   if (snapshot.accountType && !['BUSINESS', 'MEDIA_CREATOR', 'CREATOR'].includes(snapshot.accountType.toUpperCase())) {
     return finish('personal');
   }
+
+  if (!payoutEncryptionReady()) return finish('failed');
 
   const admin = createAdminClient();
   const columns = {

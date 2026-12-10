@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Check } from 'lucide-react';
+import { ArrowLeft, Check } from '@/components/shared/glyphs';
 import LandingRoot from '@/components/home/LandingRoot';
 import ThemeToggle from '@/components/home/ThemeToggle';
 import Wordmark from '@/components/home/Wordmark';

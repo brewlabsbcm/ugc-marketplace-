@@ -5,9 +5,11 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getVideoDueDates, isMissingSchema } from '@/lib/data/schemaGuard';
 import { getAgreedPayByBrief, getCreatorPayByBrief } from '@/lib/data/pricing';
 import { parseWholeNumber } from '@/lib/schemas/brief';
-import { dealWork } from '@/lib/pieces';
+import { dealWork, paidWork, workSum, workTotal } from '@/lib/pieces';
 import type { CreatorDeliverables } from '@/lib/data/brief';
-import { groupDeliverables, type CreatorJourney } from '@/lib/journeyStage';
+import { groupDeliverables, videoSlots, type CreatorJourney } from '@/lib/journeyStage';
+import { creatorSchedule, type ScheduleRow } from '@/lib/domain/schedule';
+import { todayIST } from '@/lib/dates';
 import type { Deliverable, BriefDecision } from '@/lib/types';
 
 /**
@@ -40,6 +42,16 @@ export interface MyBriefView {
   /** When their invoice for this campaign came in (migration 0048), and
    *  whether it's a link (else a stored file). */
   invoice: { receivedAt: string | null; isLink: boolean };
+  /** What they agreed to, line by line. */
+  terms: string | null;
+  /** Their steps and dates (lib/domain/schedule.ts); empty with no date set. */
+  schedule: ScheduleRow[];
+  /** BCN has the campaign on hold. */
+  paused: boolean;
+  /** Why a video can't be sent yet, or null when it can. The same rule the database holds (migration 0068). */
+  videoLock: string | null;
+  /** BCN marked the product late, lost or damaged. */
+  productProblem: 'late' | 'lost' | 'damaged' | null;
 }
 
 export interface VideoVersion {
@@ -165,12 +177,60 @@ export async function getMyBriefs(): Promise<MyBriefView[]> {
     }
   }
 
+  // Dates and campaign state, read for these briefs only: a creator's session can't read either.
+  const [{ data: briefCampaigns }, { data: planRows }, { data: extraRows }] = await Promise.all([
+    admin.from('briefs').select('id, campaign_id, deadline').in('id', briefIds),
+    admin.from('brief_plan').select('brief_id, final_delivery_on').in('brief_id', briefIds),
+    admin.from('brief_creators').select('*').eq('creator_id', progress[0].creator_id).in('brief_id', briefIds),
+  ]);
+  const campaignIds = [...new Set((briefCampaigns ?? []).map((x) => x.campaign_id).filter(Boolean))] as string[];
+  const { data: campaignRows } = campaignIds.length ? await admin.from('campaigns').select('id, status').in('id', campaignIds) : { data: [] };
+
   return briefs.map((b) => {
     const link = linkByBrief.get(b.id);
     const deal = invoiceByBrief.get(b.id);
     const deliverables = groupDeliverables(rowsByBrief.get(b.id) ?? [], dealWork(deal?.offer_state === 'accepted' ? deal : null, b));
     const recordedPay = link?.commercial_rate ? parseWholeNumber(link.commercial_rate) : null;
+    const where = (briefCampaigns ?? []).find((x) => x.id === b.id);
+    const paused = (campaignRows ?? []).find((c) => c.id === where?.campaign_id)?.status === 'paused';
+    const extra = (extraRows ?? []).find((x) => x.brief_id === b.id);
+    const scriptReady = deliverables.scripts.some((s) => s.status === 'approved');
+    const agreed = Boolean(link?.mou_received_at);
+    const needsProduct = b.product_needed ?? false;
+    const videoDue = dueDates.get(`${b.id}:${progress[0].creator_id}`) ?? null;
+    const submitted = deliverables.videos.filter((v) => v.status !== 'rejected').length;
+    const schedule = link?.completed_at
+      ? []
+      : creatorSchedule({
+          finalDelivery: (planRows ?? []).find((p) => p.brief_id === b.id)?.final_delivery_on ?? where?.deadline ?? null,
+          extraDays: extra?.extra_days ?? 0,
+          videoDue,
+          today: todayIST(),
+          paused,
+          needsProduct,
+          done: {
+            agreement: agreed || Boolean(link?.finalized_at),
+            product: link?.shipping_status === 'delivered',
+            script: scriptReady,
+            video: submitted >= videoSlots(deliverables),
+          },
+        });
+    const videoLock = paused
+      ? 'The campaign is on hold. BCN will tell you when it carries on.'
+      : !agreed
+        ? 'Unlocks when your agreement is signed and checked.'
+        : !scriptReady
+          ? 'Unlocks when your script is ready.'
+          : needsProduct && link?.shipping_status !== 'delivered'
+            ? 'Unlocks when the product has reached you.'
+            : null;
+    const agreedWork = deal?.offer_state === 'accepted' ? paidWork(deal) : null;
     return {
+      terms: agreedWork && workTotal(agreedWork) > 0 ? workSum(agreedWork) : null,
+      schedule,
+      paused,
+      videoLock,
+      productProblem: extra?.product_problem ?? null,
       briefId: b.id,
       title: b.title,
       message: b.message,

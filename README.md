@@ -1,16 +1,20 @@
-# blackcoffee network
+# BCN (blackcoffee network)
 
-The platform behind BCN's managed UGC network: creators apply and deliver work, brands send briefs and sign off videos and the BCN team runs everything in between.
+The platform behind BCN's managed UGC network. Creators apply and deliver videos, brands send briefs and approve work, and the BCN team runs everything in between.
 
-Next.js 15 (App Router, server actions) · Supabase (Postgres with row-level security, Auth, Storage) · Resend (email) · Slack (team updates) · Vercel.
+## Stack
+
+Next.js 15 (App Router, server actions), React 19, TypeScript, CSS Modules and Tailwind with shadcn/ui, GSAP, Supabase (Postgres with row-level security, Auth, Storage), Zod, react-hook-form, Resend (email), Slack (team updates), Upstash (rate limit), Vercel. Videos are shared as links; there is no video hosting.
 
 ## Run it
 
 ```bash
 npm install
-cp .env.example .env.local   # fill in from Supabase, Resend and the admin secrets
+cp .env.example .env.local   # fill in; every variable is explained in the file
 npm run dev                  # http://localhost:3000
 ```
+
+Point `.env.local` at a development or staging Supabase project, never at production.
 
 | Command | What it does |
 |---|---|
@@ -19,34 +23,33 @@ npm run dev                  # http://localhost:3000
 | `npm run typecheck` | TypeScript check |
 | `npm test` | Unit tests (Vitest) |
 | `npm run secrets:check` | Looks for keys in tracked files (also runs before every commit) |
-| `node scripts/test-accounts.mjs create <email>` | `[TEST]` owner, team admin, brand, creator and campaign on plus-addresses of `<email>`; `remove` deletes them |
+| `npm run types:db` | Regenerates `lib/database.types.ts` from the linked Supabase project |
+| `node scripts/test-accounts.mjs create <email>` | Staging only: `[TEST]` staff, brand, creator and campaign on plus-addresses of `<email>`; `remove` deletes them |
 
-Don't run `npm run dev` and `npm start` from the same folder at once: both write `.next`, and the second breaks the first.
+Do not run `npm run dev` and `npm start` from the same folder at once: both write `.next`.
 
 ## Where things are
 
 ```
 app/                 routes; (portal) folders hold each portal's pages under one layout
   actions/           server actions, one file per area
+  api/               route handlers (webhooks, cron, agreements, Instagram)
 components/
-  shared/            the design system: shell, fields, MultiSelect, tables, toasts, errors
+  shared/            shell, fields, MultiSelect, tables, toasts, errors
   admin/ brand/ creator/ home/
 lib/
-  auth/              who is signed in (cached per request), sign-in messages
+  auth/              who is signed in, sign-in messages
+  admin/             admin session, roles, credentials
   data/              reads, one file per area
-  health/            System health: journeys between users, live probes
+  health/            system health: journeys between users, live probes
   schemas/           Zod, shared by forms and actions
   emails/            every email, on one layout
+  supabase/          server clients (user and service role)
 supabase/migrations/ the schema, in order (see supabase/README.md)
 scripts/             one-off and maintenance scripts
-docs/                product PDFs; docs/archive holds earlier reports
-prototype/           the 13 November audit and design prototype (open prototype/index.html)
+docs/                see below
 ```
 
-## Read before changing anything
+## Docs
 
-- [RULES.md](./RULES.md): what every change must follow.
-- [DECISIONS.md](./DECISIONS.md): why things are the way they are, newest at the bottom.
-- [DESIGN_GUIDE.md](./DESIGN_GUIDE.md): tokens and components.
-- [SITEMAP.md](./SITEMAP.md): every route and who can reach it.
-- [supabase/README.md](./supabase/README.md): setting up a database and running migrations.
+Start at [docs/README.md](./docs/README.md). What is still open is in [docs/BUILD_REPORT.md](./docs/BUILD_REPORT.md). The rules for working in this repo are in [CLAUDE.md](./CLAUDE.md).

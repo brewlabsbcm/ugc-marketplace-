@@ -25,6 +25,6 @@
   font-weight: 700;
   font-size: clamp(1.6rem, 4vw, 3.2rem);
   line-height: 1.1;
-  color: var(--bcm-accent);
+  color: var(--bcm-accent-ink, var(--bcm-accent));
   max-width: 20ch;
 }

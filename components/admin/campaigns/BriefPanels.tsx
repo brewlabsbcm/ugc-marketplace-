@@ -19,7 +19,8 @@ const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 export function OpenPanel({ view, onClose }: { view: BriefView; onClose: () => void }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [budget, setBudget] = useState(view.budget ? String(view.budget) : '');
+  const lineTotal = view.money ? view.money.videos * view.money.content_fee_per_video + view.money.ad_rights_fee + view.money.posting_fee : null;
+  const [budget, setBudget] = useState(lineTotal ? String(lineTotal) : view.budget ? String(view.budget) : '');
   const [negotiable, setNegotiable] = useState(view.negotiable);
   const wasOpen = view.brief.open_for_applications;
   const save = () =>
@@ -52,11 +53,19 @@ export function OpenPanel({ view, onClose }: { view: BriefView; onClose: () => v
         </>
       }
     >
-      <label>
-        <span className={styles.label}>Budget per creator (₹)</span>
-        <input className={styles.input} inputMode="numeric" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="e.g. 8,000" autoFocus />
-      </label>
-      <p className={styles.meta}>{budget.trim() && !parseRupees(budget) ? 'The budget must be a number, like 8,000.' : `For ${workText(briefWork(view.brief))}.`}</p>
+      {lineTotal ? (
+        <p className={styles.meta}>
+          Creators see <strong>{inr(lineTotal)}</strong>, from Money and dates, for {workText(briefWork(view.brief))}.
+        </p>
+      ) : (
+        <>
+          <label>
+            <span className={styles.label}>Budget per creator (₹)</span>
+            <input className={styles.input} inputMode="numeric" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="e.g. 8,000" autoFocus />
+          </label>
+          <p className={styles.meta}>{budget.trim() && !parseRupees(budget) ? 'The budget must be a number, like 8,000.' : `For ${workText(briefWork(view.brief))}.`}</p>
+        </>
+      )}
       <div className={styles.modeRow} role="radiogroup" aria-label="Can creators suggest their own price">
         <OptionTile option={{ value: 'negotiable', label: 'Open to their price' }} selected={negotiable} multiple={false} onToggle={() => setNegotiable(true)} />
         <OptionTile option={{ value: 'fixed', label: 'Fixed' }} selected={!negotiable} multiple={false} onToggle={() => setNegotiable(false)} />
@@ -139,10 +148,12 @@ export function AnswerPanel({ view, deal, onClose }: { view: BriefView; deal: De
   const [note, setNote] = useState('');
   const [final, setFinal] = useState(true);
   const others = view.deals.filter((d) => d.state === 'accepted' && d.creator.id !== deal.creator.id);
+  const askAbove = ask && view.maximum != null && workTotal(offerWork(ask)) > view.maximum;
+  const counterAbove = kind === 'counter' && counterReady && view.maximum != null && workTotal(counter) > view.maximum;
 
   const send = () =>
     startTransition(async () => {
-      const input = kind === 'counter' ? { kind, ...(counter.videos ? { feePerVideo: fee } : {}), ...(counter.statics ? { feePerStatic: staticFee } : {}), note, final } : { kind };
+      const input = kind === 'counter' ? { kind, ...(counter.videos ? { feePerVideo: fee } : {}), ...(counter.statics ? { feePerStatic: staticFee } : {}), note, final } : kind === 'accept' ? { kind, acceptAboveMaximum: Boolean(askAbove) } : { kind };
       const result = await toast.action(() => answerCounter(view.brief.id, deal.creator.id, input as Parameters<typeof answerCounter>[2]));
       if (result?.ok) {
         onClose();
@@ -180,6 +191,7 @@ export function AnswerPanel({ view, deal, onClose }: { view: BriefView; deal: De
         <div className={styles.sectionTitle}>Offers</div>
         <div className={styles.thread}>
           {deal.history.map((o) => (
+
             <div key={o.id} className={o.from_party === 'bcn' ? styles.offer : `${styles.offer} ${styles.offerThem}`}>
               <div className={styles.offerTop}>
                 <span>{o.from_party === 'bcn' ? (o.is_final ? 'BCN, final offer' : 'BCN offered') : `${deal.creator.name.split(' ')[0]} asked for`}</span>
@@ -216,7 +228,7 @@ export function AnswerPanel({ view, deal, onClose }: { view: BriefView; deal: De
               <input type="radio" name="answer" checked={kind === 'accept'} onChange={() => setKind('accept')} />
               <div>
                 <b>Accept {inr(workTotal(offerWork(ask)))}</b>
-                <span>{workSum(offerWork(ask))}</span>
+                <span>{askAbove ? `Above your maximum of ${inr(view.maximum ?? 0)}. ` : ''}{workSum(offerWork(ask))}</span>
               </div>
             </label>
           )}
@@ -245,6 +257,7 @@ export function AnswerPanel({ view, deal, onClose }: { view: BriefView; deal: De
                     )}
                   </div>
                   <p className={styles.money}>{counterReady ? `${inr(workTotal(counter))} in all` : 'Set the fee'}</p>
+                  {counterAbove && <p className={styles.meta}>This is above your maximum of {inr(view.maximum ?? 0)}. A counter cannot go above it.</p>}
                   <label>
                     <span className={styles.label}>Note (optional)</span>
                     <textarea className={styles.textarea} value={note} onChange={(e) => setNote(e.target.value)} />

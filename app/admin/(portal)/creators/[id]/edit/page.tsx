@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import AdminShell from '@/components/admin/AdminShell';
 import CreatorEditForm from '@/components/admin/CreatorEditForm';
-import { requireAdmin } from '@/lib/admin/guard';
+import { requireAdmin, requireCapability } from '@/lib/admin/guard';
 import { getCreatorForEdit } from '@/lib/data/admin';
 import { getCategories, getContentStyles, getOptionList } from '@/lib/data/options';
 import { ROUTES } from '@/lib/routes';
@@ -11,7 +11,7 @@ export const metadata = { title: 'Edit creator · blackcoffee network' };
 
 export default async function EditCreatorPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
   const params = await paramsPromise;
-  await requireAdmin();
+  await requireCapability('creators.approve');
 
   const [creator, categories, contentStyles, languageOptions, equipmentOptions] = await Promise.all([
     getCreatorForEdit(params.id),

@@ -1,4 +1,4 @@
-import { Play } from 'lucide-react';
+import { Play } from '@/components/shared/glyphs';
 import type { Reel } from './reels';
 import styles from './HeroRing.module.css';
 

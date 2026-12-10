@@ -179,7 +179,7 @@ describe('two videos per creator', () => {
     expect(trackerStage(two([video('approved'), video('pending_admin', undefined, 2)]), false).label).toBe('Review Video 2');
     const sent = two([video('pending_admin', undefined, 2)], [approval('pending', '2026-10-11T00:00:00Z', 'Video 2')]);
     expect(trackerStage(sent, false)).toMatchObject({ key: 'brand', who: 'brand', label: 'Video 2 with brand for approval' });
-    expect(trackerStage(two([video('rejected', undefined, 2), video('approved')]), false).label).toBe('Reshoot Video 2');
+    expect(trackerStage(two([video('rejected', undefined, 2), video('approved')]), false).label).toBe('Changes asked on Video 2');
   });
 
   it("reads an old 'Video' approval as Video 1's only", () => {

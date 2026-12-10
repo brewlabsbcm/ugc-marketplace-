@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
+import { runnerDeniedForBrief } from '@/lib/admin/runner';
+import { maySeeCampaign } from '@/lib/admin/scope';
 import { getActiveBrand } from '@/lib/auth/current';
 import { ADMIN_SESSION_ENDED, SESSION_ENDED_MESSAGE } from '@/lib/auth/messages';
 import { logBriefEvent } from '@/lib/activity';
@@ -68,6 +70,7 @@ export async function addBcnVideoComment(deliverableId: string, body: string): P
   const admin = createAdminClient();
   const { data: video } = await admin.from('deliverables').select('id, brief_id').eq('id', deliverableId).eq('type', 'video').maybeSingle();
   if (!video) return { ok: false, message: 'That video is no longer there.' };
+  { const denied = await runnerDeniedForBrief(admin, session, video.brief_id); if (denied) return denied; }
   const { data: brief } = await admin.from('briefs').select('brand_id').eq('id', video.brief_id).maybeSingle();
 
   const { error } = await admin.from('video_comments').insert({ deliverable_id: video.id, brief_id: video.brief_id, author: 'bcn', author_name: 'BCN', body: parsed.data });
@@ -81,7 +84,11 @@ export async function addBcnVideoComment(deliverableId: string, body: string): P
 
 /** The thread on one video, for BCN's review panel. */
 export async function listVideoComments(deliverableId: string): Promise<VideoComment[]> {
-  if (!(await getAdminSession())) return [];
+  const session = await getAdminSession();
+  if (!session || !z.string().uuid().safeParse(deliverableId).success) return [];
+  const { data: video } = await createAdminClient().from('deliverables').select('brief_id').eq('id', deliverableId).maybeSingle();
+  const { data: brief } = video ? await createAdminClient().from('briefs').select('campaign_id').eq('id', video.brief_id).maybeSingle() : { data: null };
+  if (!(await maySeeCampaign(session, brief?.campaign_id))) return [];
   const { data, error } = await createAdminClient().from('video_comments').select('*').eq('deliverable_id', deliverableId).order('created_at');
   return error ? [] : (data ?? []);
 }

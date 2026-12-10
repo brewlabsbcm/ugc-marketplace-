@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { approvedEmail } from '@/lib/emails/creator';
 import { sendEmail } from '@/lib/email';
+import { can } from '@/lib/permissions';
 import { getAdminSession } from '@/lib/admin/guard';
 import { adminCreatorEditSchema, type AdminCreatorEditInput } from '@/lib/schemas/creator';
 import { ROUTES } from '@/lib/routes';
@@ -14,7 +15,9 @@ import { getCreatorForEdit, type CreatorRow } from '@/lib/data/admin';
 
 /** A creator's profile for the side panel on a brief. Admins only. */
 export async function previewCreator(creatorId: string): Promise<CreatorRow | null> {
-  if (!(await getAdminSession())) return null;
+  const viewer = await getAdminSession();
+  // Profiles and sample work are for choosing creators.
+  if (!viewer || !can(viewer.role, 'creators.approve')) return null;
   return getCreatorForEdit(creatorId);
 }
 
@@ -35,6 +38,7 @@ export async function updateCreatorProfile(
 ): Promise<AdminCreatorEditResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  if (!can(session.role, 'creators.approve')) return { ok: false, message: 'Only Super Admins and Executors can change creators.' };
 
   const parsed = adminCreatorEditSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
@@ -93,6 +97,7 @@ export async function updateCreatorProfile(
 export async function inviteCreator(creatorId: string): Promise<AdminCreatorEditResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  if (!can(session.role, 'creators.approve')) return { ok: false, message: 'Only Super Admins and Executors can change creators.' };
 
   const admin = createAdminClient();
   const { data: creator } = await admin

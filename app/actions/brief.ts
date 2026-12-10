@@ -4,20 +4,22 @@ import { failed } from '@/lib/health/events';
 import { httpUrl, isHttpUrl } from '@/lib/safeUrl';
 import { briefDateProblem, deadlineProblem } from '@/lib/dates';
 import { dealWork, pieceName } from '@/lib/pieces';
+import { dealState } from '@/lib/data/dealState';
 import { notifyIfReadyToInvoice } from '@/lib/data/creatorMoney';
 import { ADMIN_SESSION_ENDED } from '@/lib/auth/messages';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
+import { runnerDenied, runnerDeniedForBrief } from '@/lib/admin/runner';
+import { can } from '@/lib/permissions';
 import { getCreatorContact } from '@/lib/data/admin';
 import { queueEmail } from '@/lib/email';
 import { revisionRequestedEmail, videoApprovedEmail } from '@/lib/emails/creator';
 import { shareBriefScript, shareScriptFor } from '@/lib/data/scripts';
-import { brandBriefReviewedEmail, briefMessageToBrandEmail, briefReturnedEmail } from '@/lib/emails/brief';
+import { brandBriefReviewedEmail, briefMessageToBrandEmail } from '@/lib/emails/brief';
 import { logBriefEvent } from '@/lib/activity';
 import { isMissingSchema, NEEDS_0042 } from '@/lib/data/schemaGuard';
-import { getStaffMember } from '@/lib/admin/staff';
 import { briefDetailsSchema, briefRequestColumns, briefRequestSchema } from '@/lib/schemas/brief';
 import { checkReferenceFile, storeReferenceFile, MAX_REFERENCE_FILES } from '@/lib/briefReferences';
 import { ROUTES } from '@/lib/routes';
@@ -111,6 +113,8 @@ export async function createBrief(input: NewBriefInput): Promise<BriefActionResu
 
   const { brandId, campaignId, scriptLink, ...form } = parsed.data;
   const admin = createAdminClient();
+  if (!can(session.role, 'campaigns.create')) return { ok: false, message: 'Your role cannot write briefs.' };
+  if (campaignId) { const denied = await runnerDenied(admin, session, campaignId); if (denied) return denied; }
   const { data: campaign } = campaignId ? await admin.from('campaigns').select('brand_id, status, due_on, starts_on').eq('id', campaignId).maybeSingle() : { data: null };
   if (campaignId && !campaign) return { ok: false, message: 'That campaign no longer exists.' };
   if (campaign && campaign.brand_id !== brandId) return { ok: false, message: 'That campaign belongs to another brand.' };
@@ -147,6 +151,7 @@ export async function uploadBriefReferenceAsAdmin(formData: FormData): Promise<B
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
   const briefId = String(formData.get('briefId') ?? '');
+  { const denied = await runnerDeniedForBrief(createAdminClient(), session, briefId); if (denied) return denied; }
   const checked = await checkReferenceFile(formData.get('file'));
   if (!checked.ok) return checked;
 
@@ -172,57 +177,13 @@ export async function uploadBriefReferenceAsAdmin(formData: FormData): Promise<B
 }
 
 /**
- * Sends a brand's request back to them before accepting it, with BCN's
- * questions (migration 0049): it goes back to the brand's drafts with the
- * note on it, the note also goes on the brief's thread so they can reply,
- * and the brand is emailed. Admin still sees it under Requests as "With
- * the brand"; when the brand sends it again it's a new request.
- */
-export async function returnBriefToBrand(briefId: string, brandId: string, note: string): Promise<BriefActionResult> {
-  const session = await getAdminSession();
-  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
-  const text = note.trim();
-  if (text.length < 5) return { ok: false, message: 'Write what the brand needs to clear up.' };
-  if (text.length > 2000) return { ok: false, message: 'Keep the note under 2,000 characters.' };
-
-  const admin = createAdminClient();
-  const { data: updated, error } = await admin
-    .from('briefs')
-    .update({ review_status: 'draft', returned_at: new Date().toISOString(), return_note: text })
-    .eq('id', briefId)
-    .eq('origin', 'brand')
-    .eq('review_status', 'pending')
-    .select('title')
-    .maybeSingle();
-  if (isMissingSchema(error)) return { ok: false, message: 'This needs migration 0049. Apply it in the Supabase SQL Editor first.' };
-  if (error || !updated) return { ok: false, message: 'Only a request still waiting for review can be sent back.' };
-
-  const { error: messageError } = await admin
-    .from('brief_messages')
-    .insert({ brief_id: briefId, author: 'bcn', author_email: session.email, body: text });
-  if (messageError && !isMissingSchema(messageError)) console.error('[brief] could not save the send-back note:', messageError.message);
-
-  const { data: brand } = await admin.from('brands').select('name, contact_email').eq('id', brandId).maybeSingle();
-  if (brand?.contact_email) {
-    const { subject, html } = briefReturnedEmail(brand.name, updated.title, text);
-    queueEmail(brand.contact_email, subject, html, { context: { briefId, brandId } });
-  }
-  await logBriefEvent({ briefId, actor: session.email, summary: `Sent the request back to the brand: "${text}"` });
-
-  revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
-  revalidatePath(ROUTES.admin.briefs);
-  revalidatePath(ROUTES.brand.dashboard);
-  revalidatePath(ROUTES.brand.home);
-  return { ok: true, message: 'Sent back. The brand sees your note on their draft.' };
-}
-
-/**
  * Declines a brand's request, with a reason they are emailed. The campaign
  * made for it goes with it, unless it holds other work.
  */
 export async function declineBriefRequest(briefId: string, brandId: string, reason: string): Promise<BriefActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  { const denied = await runnerDeniedForBrief(createAdminClient(), session, briefId); if (denied) return denied; }
   const text = reason.trim();
   if (text.length < 5) return { ok: false, message: 'Give the brand a reason.' };
   if (text.length > 2000) return { ok: false, message: 'Keep the reason under 2,000 characters.' };
@@ -276,6 +237,7 @@ export async function updateBrief(
 ): Promise<BriefActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  { const denied = await runnerDeniedForBrief(createAdminClient(), session, briefId); if (denied) return denied; }
 
   const parsed = briefInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
@@ -355,6 +317,7 @@ export async function removeFromShortlist(
 ): Promise<BriefActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  { const denied = await runnerDeniedForBrief(createAdminClient(), session, briefId); if (denied) return denied; }
 
   // Removing the row deletes their deal, offers, agreement and videos with it. Not once there is work or an offer out.
   const { data: deal } = await createAdminClient().from('brief_creator_tracking').select('offer_state').eq('brief_id', briefId).eq('creator_id', creatorId).maybeSingle();
@@ -377,6 +340,7 @@ export async function removeFromShortlist(
 export async function deleteBrief(briefId: string, brandId: string): Promise<BriefActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  { const denied = await runnerDeniedForBrief(createAdminClient(), session, briefId); if (denied) return denied; }
 
   const admin = createAdminClient();
   // Deleting a brief deletes everything under it. Not once a creator has agreed, an offer is out, or any work has been sent.
@@ -392,27 +356,11 @@ export async function deleteBrief(briefId: string, brandId: string): Promise<Bri
   return { ok: true, message: 'Deleted.' };
 }
 
-/** Which admin runs this brief (migration 0042). Empty clears it. */
-export async function setBriefOwner(briefId: string, brandId: string, ownerEmail: string): Promise<BriefActionResult> {
-  const session = await getAdminSession();
-  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
-  const owner = ownerEmail.trim().toLowerCase();
-  if (owner && !(await getStaffMember(owner))) return { ok: false, message: 'Pick someone on the BCN team.' };
-
-  const { error } = await createAdminClient().from('briefs').update({ owner_email: owner || null }).eq('id', briefId);
-  if (isMissingSchema(error)) return { ok: false, message: NEEDS_0042 };
-  if (error) return failed('brief', 'Could not save that.', error);
-
-  await logBriefEvent({ briefId, actor: session.email, summary: owner ? `${owner} now runs this brief` : 'Nobody runs this brief now' });
-  revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
-  revalidatePath(ROUTES.admin.briefs);
-  return { ok: true, message: owner ? 'Saved.' : 'Cleared.' };
-}
-
 /** An internal note on the brief's timeline. Only admins see it. */
 export async function addBriefNote(briefId: string, brandId: string, note: string): Promise<BriefActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  { const denied = await runnerDeniedForBrief(createAdminClient(), session, briefId); if (denied) return denied; }
   const text = note.trim();
   if (!text) return { ok: false, message: 'Write a note first.' };
 
@@ -431,6 +379,7 @@ export async function addBriefNote(briefId: string, brandId: string, note: strin
 export async function sendBriefMessage(briefId: string, brandId: string, body: string): Promise<BriefActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  { const denied = await runnerDeniedForBrief(createAdminClient(), session, briefId); if (denied) return denied; }
   const text = body.trim();
   if (!text) return { ok: false, message: 'Write a message first.' };
   if (text.length > 4000) return { ok: false, message: 'Keep it under 4,000 characters.' };
@@ -476,6 +425,7 @@ export async function adminReviewDeliverable(
 ): Promise<BriefActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  { const denied = await runnerDeniedForBrief(createAdminClient(), session, briefId); if (denied) return denied; }
 
   if (decision !== 'approved' && decision !== 'rejected') return { ok: false, message: 'Approve it or ask for changes.' };
   const trimmedFeedback = decision === 'rejected' ? feedback?.trim() || null : null;
@@ -534,6 +484,11 @@ export async function adminReviewDeliverable(
       actor: session.email,
       summary: `Approved ${name}'s ${which}`,
     });
+    // Their last piece approved means their work is done: no second click to say so.
+    const state = await dealState(briefId, updated.creator_id);
+    if (state.agreed && state.approvedAll) {
+      await admin.from('brief_creators').update({ completed_at: new Date().toISOString() }).eq('brief_id', briefId).eq('creator_id', updated.creator_id).is('completed_at', null);
+    }
     await notifyIfReadyToInvoice(briefId, updated.creator_id);
   } else {
     if (contact?.email) {
@@ -580,6 +535,7 @@ export async function shareScript(
 ): Promise<BriefActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  { const denied = await runnerDeniedForBrief(createAdminClient(), session, briefId); if (denied) return denied; }
   if (!Number.isInteger(slot) || slot < 1 || slot > 40) return { ok: false, message: 'Pick what it is for.' };
 
   const parsed = scriptContentSchema.safeParse(content);
@@ -590,7 +546,8 @@ export async function shareScript(
 
   revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
   revalidatePath(ROUTES.creator.briefs);
-  return { ok: true, message: 'Shared.' };
+  // Says where it went: to the creator, or to the brand first.
+  return { ok: true, message: result.message };
 }
 
 /** One script for several creators on a brief, usually everyone on it:
@@ -603,6 +560,7 @@ export async function shareScriptToMany(
 ): Promise<BriefActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  { const denied = await runnerDeniedForBrief(createAdminClient(), session, briefId); if (denied) return denied; }
   if (creatorIds.length === 0) return { ok: false, message: 'Pick at least one creator.' };
 
   const parsed = scriptContentSchema.safeParse(content);

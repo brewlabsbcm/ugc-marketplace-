@@ -31,5 +31,7 @@ export async function setBrandPassword(newPassword: string): Promise<BrandSettin
     return { ok: false, message: 'We couldn’t change your password. Try again.' };
   }
 
+  // A new password ends every other open session of this account.
+  await supabase.auth.signOut({ scope: 'others' });
   return { ok: true, message: 'Password changed.' };
 }

@@ -2,7 +2,9 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import AdminShell from '@/components/admin/AdminShell';
 import AddCreators from '@/components/admin/campaigns/AddCreators';
+import MoneyFirst from '@/components/admin/campaigns/MoneyFirst';
 import { requireAdmin } from '@/lib/admin/guard';
+import { requireCampaignView } from '@/lib/admin/scope';
 import { getCampaign, getRosterLite } from '@/lib/data/campaigns';
 import { briefWork, workText } from '@/lib/pieces';
 import { adminBriefPath, ROUTES } from '@/lib/routes';
@@ -13,8 +15,9 @@ export const metadata = { title: 'Add creators · blackcoffee network' };
 
 /** A brief's second step: offer some slots to creators BCN chooses, open the rest to apply. */
 export default async function AddCreatorsPage({ params, searchParams }: { params: Promise<{ id: string; briefId: string }>; searchParams: Promise<{ creator?: string }> }) {
-  await requireAdmin();
+  const session = await requireAdmin();
   const [{ id, briefId }, sp] = await Promise.all([params, searchParams]);
+  await requireCampaignView(session, id);
   const { detail } = await getCampaign(id);
   const view = detail?.briefs.find((b) => b.brief.id === briefId);
   if (!detail || !view) notFound();
@@ -41,7 +44,10 @@ export default async function AddCreatorsPage({ params, searchParams }: { params
         <Link href={`${briefHref}?tab=brief`}>Brief</Link>
         <span aria-current="step">Creators</span>
       </nav>
+      <MoneyFirst view={view} />
+      {/* A new key once money is saved, so the offer rows start from the new amounts. */}
       <AddCreators
+        key={view.money ? `${view.money.content_fee_per_video}-${view.money.ad_rights_fee}-${view.money.posting_fee}` : 'none'}
         view={view}
         roster={roster}
         unavailable={unavailable}

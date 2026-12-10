@@ -18,6 +18,7 @@ interface AdminSessionPayload {
 function getSigningKey(): Promise<CryptoKey> {
   const secret = process.env.ADMIN_SESSION_SECRET;
   if (!secret) throw new Error('ADMIN_SESSION_SECRET is not set.');
+  if (secret.length < 32) throw new Error('ADMIN_SESSION_SECRET must be at least 32 characters.');
 
   return crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [
     'sign',

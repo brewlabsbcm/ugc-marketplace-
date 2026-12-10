@@ -35,7 +35,8 @@ export default function OfferCard({ offer }: { offer: MyOffer }) {
   const askReady = (!asked.videos || asked.feePerVideo > 0) && (!asked.statics || asked.feePerStatic > 0);
   const waitingOnBcn = offer.state === 'countered';
   const mine = [...offer.history].reverse().find((o) => o.from_party === 'creator' && o.outcome === null);
-  const canSuggest = offer.negotiable && !offer.final && !waitingOnBcn;
+  const askedBefore = offer.history.some((o) => o.from_party === 'creator' && o.outcome !== 'withdrawn' && o.outcome !== 'superseded');
+  const canSuggest = offer.negotiable && !offer.final && !waitingOnBcn && !askedBefore;
 
   const run = (fn: () => Promise<{ ok: boolean; message?: string }>) =>
     startTransition(async () => {

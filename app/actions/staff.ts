@@ -4,8 +4,9 @@ import { z } from 'zod';
 import { headers } from 'next/headers';
 import { siteOrigin } from '@/lib/siteUrl';
 import { revalidatePath } from 'next/cache';
-import { getOwnerSession } from '@/lib/admin/guard';
-import { hashPassword, isAllowedAdminEmail } from '@/lib/admin/credentials';
+import { getSuperAdminSession } from '@/lib/admin/guard';
+import { hashPassword } from '@/lib/admin/credentials';
+import { STAFF_ROLES, type StaffRole } from '@/lib/permissions';
 import { createStaffInviteToken, verifyStaffInviteToken } from '@/lib/admin/session';
 import { ROLE_LABEL } from '@/lib/admin/roles';
 import { staffInviteEmail } from '@/lib/emails/admin';
@@ -21,10 +22,10 @@ export interface StaffActionResult {
   message: string;
 }
 
-const NEEDS_0047 = 'This needs migration 0047. Apply it in the Supabase SQL Editor first.';
-const roleSchema = z.enum(['owner', 'team']);
+const NEEDS_0064 = 'This needs migration 0064. Apply it first.';
+const roleSchema = z.enum(STAFF_ROLES as unknown as [StaffRole, ...StaffRole[]]);
 
-async function sendInvite(email: string, name: string, role: 'owner' | 'team', version: string, invitedBy: string) {
+async function sendInvite(email: string, name: string, role: StaffRole, version: string, invitedBy: string) {
   const token = await createStaffInviteToken(email, version);
   const origin = await siteOrigin();
   const link = `${origin}${ROUTES.admin.setPassword}?token=${encodeURIComponent(token)}`;
@@ -38,14 +39,13 @@ const addSchema = z.object({
   role: roleSchema,
 });
 
-/** Owners add a team member or another owner; they get an email to set a password. */
+/** A Super Admin adds staff with a role; they get an invite link to set a password. */
 export async function addStaffMember(input: z.input<typeof addSchema>): Promise<StaffActionResult> {
-  const session = await getOwnerSession();
-  if (!session) return { ok: false, message: 'Only owners can manage the team.' };
+  const session = await getSuperAdminSession();
+  if (!session) return { ok: false, message: 'Only a Super Admin can manage the team.' };
   const parsed = addSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const { name, email, role } = parsed.data;
-  if (isAllowedAdminEmail(email)) return { ok: false, message: 'They are already an owner.' };
   const inUse = await findEmailUse(email);
   if (inUse) {
     return {
@@ -56,7 +56,7 @@ export async function addStaffMember(input: z.input<typeof addSchema>): Promise<
 
   const { error } = await createAdminClient().from('staff_accounts').insert({ name, email, role, invited_by: session.email });
   if (error) {
-    if (isMissingSchema(error)) return { ok: false, message: NEEDS_0047 };
+    if (isMissingSchema(error)) return { ok: false, message: NEEDS_0064 };
     return { ok: false, message: error.code === '23505' ? 'That email is already on the team.' : 'Could not add them.' };
   }
   const sent = await sendInvite(email, name, role, 'new', session.name);
@@ -69,8 +69,8 @@ export async function addStaffMember(input: z.input<typeof addSchema>): Promise<
 
 /** A fresh set-password link: for an invite that expired, or a forgotten password. */
 export async function resendStaffInvite(id: string): Promise<StaffActionResult> {
-  const session = await getOwnerSession();
-  if (!session) return { ok: false, message: 'Only owners can manage the team.' };
+  const session = await getSuperAdminSession();
+  if (!session) return { ok: false, message: 'Only a Super Admin can manage the team.' };
   const { data: row } = await createAdminClient()
     .from('staff_accounts')
     .select('email, name, role, active, password_set_at')
@@ -84,8 +84,8 @@ export async function resendStaffInvite(id: string): Promise<StaffActionResult> 
 const updateSchema = z.object({ role: roleSchema.optional(), active: z.boolean().optional() });
 
 export async function updateStaffMember(id: string, change: z.input<typeof updateSchema>): Promise<StaffActionResult> {
-  const session = await getOwnerSession();
-  if (!session) return { ok: false, message: 'Only owners can manage the team.' };
+  const session = await getSuperAdminSession();
+  if (!session) return { ok: false, message: 'Only a Super Admin can manage the team.' };
   const parsed = updateSchema.safeParse(change);
   if (!parsed.success || (parsed.data.role === undefined && parsed.data.active === undefined)) {
     return { ok: false, message: 'Nothing to change.' };
@@ -94,7 +94,8 @@ export async function updateStaffMember(id: string, change: z.input<typeof updat
   const { data: row } = await admin.from('staff_accounts').select('email').eq('id', id).maybeSingle();
   if (!row) return { ok: false, message: 'Not found.' };
   if (row.email === session.email) return { ok: false, message: 'You can’t change your own access.' };
-  const { error } = await admin.from('staff_accounts').update(parsed.data).eq('id', id);
+  // A role change or removal also ends that person's open sessions.
+  const { error } = await admin.from('staff_accounts').update({ ...parsed.data, session_valid_after: new Date().toISOString() }).eq('id', id);
   if (error) return { ok: false, message: 'Could not save that.' };
   revalidatePath(ROUTES.admin.team);
   return { ok: true, message: 'Saved.' };
@@ -118,7 +119,7 @@ export async function setStaffPassword(input: z.input<typeof passwordSchema>): P
   const invite = await verifyStaffInviteToken(parsed.data.token);
   const expired: StaffActionResult = {
     ok: false,
-    message: 'This link has expired or was already used. Ask an owner for a new one.',
+    message: 'This link has expired or was already used. Ask a Super Admin for a new one, or use Forgot password.',
   };
   if (!invite) return expired;
   const admin = createAdminClient();
@@ -131,7 +132,8 @@ export async function setStaffPassword(input: z.input<typeof passwordSchema>): P
 
   const { error } = await admin
     .from('staff_accounts')
-    .update({ password_hash: hashPassword(parsed.data.password), password_set_at: new Date().toISOString() })
+    // Setting a password ends every session issued before now.
+    .update({ password_hash: hashPassword(parsed.data.password), password_set_at: new Date().toISOString(), session_valid_after: new Date().toISOString() })
     .eq('id', row.id);
   if (error) return { ok: false, message: 'Could not save your password. Try again.' };
   return { ok: true, message: 'Password set. You can sign in now.' };

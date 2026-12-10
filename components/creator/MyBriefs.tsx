@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight } from '@/components/ui/icons';
 import Button from '@/components/shared/Button';
 import ScriptView from './ScriptView';
 import DeliverableSection from './DeliverableSection';
@@ -35,6 +35,7 @@ function ProductShipping({ b, hasAddress }: { b: MyBriefView; hasAddress: boolea
     <div className={styles.infoBox}>
       <p className={styles.infoTitle}>Product</p>
       {b.product.details && <p>{b.product.details}</p>}
+      {b.productProblem && <p className={styles.infoAction}>{b.productProblem === 'late' ? 'It is running late. BCN moved your dates.' : `It was ${b.productProblem}. BCN is sending another and moved your dates.`}</p>}
       <p className={styles.groupHint}>
         {status}
         {b.journey.shippingTracking && shipping !== 'not_shipped' && (
@@ -55,6 +56,26 @@ function ProductShipping({ b, hasAddress }: { b: MyBriefView; hasAddress: boolea
           </Link>
         </p>
       )}
+    </div>
+  );
+}
+
+/** Their steps with a date each: red once late, frozen while on hold. */
+function YourDates({ b }: { b: MyBriefView }) {
+  if (!b.schedule.length) return null;
+  return (
+    <div className={styles.infoBox}>
+      <p className={styles.infoTitle}>{b.paused ? 'Your dates (on hold)' : 'Your dates'}</p>
+      <ul className="grid gap-1 text-sm">
+        {b.schedule.map((r) => (
+          <li key={r.step} className="flex justify-between gap-3">
+            <span>{r.step === 'agreement' ? 'Sign the agreement' : r.step === 'product' ? 'Product reaches you' : r.step === 'script' ? 'Script ready' : 'Send your video'}</span>
+            <span className={cx('tabular-nums', r.state === 'late' && 'font-semibold text-[var(--danger)]', r.state === 'done' && 'text-muted-foreground')}>
+              {r.state === 'done' ? 'Done' : `${formatDate(r.due)}${r.state === 'late' ? ' · late' : r.state === 'reminder' ? ' · tomorrow' : ''}`}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -101,7 +122,8 @@ export function CampaignDetail({
       <div className={cx(styles.cardNext, step.needsYou && styles.cardNextYou)}>
         <strong>{step.needsYou ? `Next: ${step.title}` : step.title}</strong>
         {step.detail}
-        {b.journey.videoDueDate && owesVideo(b.deliverables) && !b.journey.completedAt && (
+        {b.paused && <span className={styles.dueLine}>On hold. Nothing is due until BCN carries on.</span>}
+        {!b.paused && b.journey.videoDueDate && owesVideo(b.deliverables) && !b.journey.completedAt && (
           <span
             className={styles.dueLine}
             data-overdue={b.journey.videoDueDate < new Date().toISOString().slice(0, 10)}
@@ -112,6 +134,14 @@ export function CampaignDetail({
       </div>
 
       <ChecklistRow steps={deriveChecklist(b, true, b.product.needed)} />
+      {b.terms && (
+        <div className={styles.infoBox}>
+          <p className={styles.infoTitle}>What you agreed</p>
+          <p className={styles.earningsAmount}>{b.pay !== null ? `₹${b.pay.toLocaleString('en-IN')}` : ''}</p>
+          <p className={styles.groupHint}>{b.terms}</p>
+        </div>
+      )}
+      <YourDates b={b} />
 
       <Earnings b={b} />
       <ProductShipping b={b} hasAddress={hasAddress} />
@@ -164,8 +194,8 @@ export function CampaignDetail({
                         label={pieceLabel(b.deliverables, slot)}
                         deliverable={video}
                         history={video ? b.videoHistory[video.id] ?? [] : []}
-                        locked={b.deliverables.scripts.length === 0}
-                        lockedMessage="Opens once BCN shares the script."
+                        locked={b.videoLock !== null && (!video || video.status === 'rejected') && (b.paused || !video)}
+                        lockedMessage={b.videoLock ?? undefined}
                       />
                     </div>
                   );

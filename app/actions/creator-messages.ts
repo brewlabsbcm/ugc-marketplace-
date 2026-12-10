@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getApprovedCreator } from '@/lib/auth/current';
 import { getAdminSession } from '@/lib/admin/guard';
+import { runnerDeniedForBrief } from '@/lib/admin/runner';
 import { ADMIN_SESSION_ENDED, SESSION_ENDED_MESSAGE } from '@/lib/auth/messages';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
 import { logBriefEvent } from '@/lib/activity';
@@ -56,6 +57,7 @@ export async function sendCreatorMessage(briefId: string, body: string): Promise
 export async function replyToCreator(briefId: string, creatorId: string, brandId: string, body: string): Promise<MessageResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  { const denied = await runnerDeniedForBrief(createAdminClient(), session, briefId); if (denied) return denied; }
   const parsed = bodySchema.safeParse(body);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
@@ -91,7 +93,9 @@ export async function replyToCreator(briefId: string, creatorId: string, brandId
 
 /** Marks a creator's messages on a campaign as read, without replying. */
 export async function markCreatorThreadRead(briefId: string, creatorId: string): Promise<MessageResult> {
-  if (!(await getAdminSession())) return { ok: false, message: ADMIN_SESSION_ENDED };
+  const session = await getAdminSession();
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  if (await runnerDeniedForBrief(createAdminClient(), session, briefId)) return { ok: false, message: 'Only the campaign’s owner or a Super Admin can do this.' };
   const { error } = await createAdminClient()
     .from('creator_messages')
     .update({ read_at: new Date().toISOString() })

@@ -1,8 +1,11 @@
 import { notFound } from 'next/navigation';
+import { can, canDropOrCancel, canRunCampaign } from '@/lib/permissions';
+import { getCreatorExtras } from '@/lib/data/creatorExtras';
 import AdminShell from '@/components/admin/AdminShell';
 import Button from '@/components/shared/Button';
 import BriefSlots from '@/components/admin/campaigns/BriefSlots';
-import { BriefApplicants, BriefOffers } from '@/components/admin/campaigns/BriefOffers';
+import { BriefOffers } from '@/components/admin/campaigns/BriefOffers';
+import Applicants from '@/components/admin/campaigns/Applicants';
 import BriefForm from '@/components/admin/BriefForm';
 import BriefTabs, { type BriefTab } from '@/components/admin/BriefTabs';
 import BriefThread from '@/components/admin/BriefThread';
@@ -11,6 +14,7 @@ import CampaignSheet from '@/components/admin/CampaignSheet';
 import CreatorThreads from '@/components/admin/CreatorThreads';
 import { getBriefCreatorThreads } from '@/lib/data/creatorMessages';
 import { requireAdmin } from '@/lib/admin/guard';
+import { requireCampaignView } from '@/lib/admin/scope';
 import { getCategories } from '@/lib/data/options';
 import { getBrief } from '@/lib/data/brief';
 import { getBriefMessages, getBriefTimeline, getReferenceFiles } from '@/lib/data/operations';
@@ -36,7 +40,7 @@ export default async function EditBriefPage({
   const params = await paramsPromise;
   const searchParams = await searchParamsPromise;
   const session = await requireAdmin();
-  const isOwner = session.role === 'owner';
+  const isOwner = can(session.role, 'payments.bank_and_pan');
 
   const [found, categories, messages, timeline, referenceFiles, creatorThreads] = await Promise.all([
     getBrief(params.briefId, { includeInvoice: isOwner }),
@@ -52,10 +56,13 @@ export default async function EditBriefPage({
   if (found.brief.review_status === 'draft' && !found.brief.returned_at) notFound();
 
   const { brief, brand, shortlist } = found;
-  const [{ detail }, { staff }] = await Promise.all([getCampaign(brief.campaign_id), getStaffList()]);
+  await requireCampaignView(session, brief.campaign_id);
+  const [{ detail }, { staff }, extras] = await Promise.all([getCampaign(brief.campaign_id), getStaffList(), getCreatorExtras(brief.id)]);
   const campaign = detail?.campaign ?? null;
   const view = detail?.briefs.find((b) => b.brief.id === brief.id) ?? null;
-  const canAct = campaign?.status === 'live' && brief.review_status === 'approved';
+  // Finance + HR looks; only the owner or a Super Admin changes things.
+  const runs = canRunCampaign(session.role, session.email, { ownerId: campaign?.owner_email ?? null });
+  const canAct = runs && campaign?.status === 'live' && brief.review_status === 'approved';
   const countered = view?.deals.filter((d) => d.state === 'countered').length ?? 0;
   const addHref = addCreatorsPath(brief.campaign_id, brief.id);
   const creatorMessageCount = Object.values(creatorThreads.byCreator).reduce((n, list) => n + list.length, 0);
@@ -98,6 +105,17 @@ export default async function EditBriefPage({
           shortlist={shortlist}
           canSeePayments={isOwner}
           campaignHref={`${ROUTES.admin.campaigns}/${brief.campaign_id}`}
+          extras={extras}
+          plan={{
+            campaignId: brief.campaign_id,
+            finalDelivery: view?.plan?.final_delivery_on ?? brief.deadline,
+            paused: campaign?.status === 'paused',
+            open: campaign?.status === 'live' || campaign?.status === 'paused',
+            scriptNeedsBrand: Boolean(view?.plan?.approve_scripts),
+            canDrop: canDropOrCancel(session.role, session.email, { ownerId: campaign?.owner_email ?? null }),
+            canPay: can(session.role, 'payments.record'),
+            canRun: runs,
+          }}
         />
         </Fragment>
       ),
@@ -108,7 +126,7 @@ export default async function EditBriefPage({
             key: 'applicants' as const,
             label: `Applicants (${view.applicants.length})`,
             badge: view.applicants.length,
-            content: <BriefApplicants key="applicants" view={view} canAct={canAct} />,
+            content: <Applicants key="applicants" view={view} canAct={canAct} />,
           },
         ]
       : []),

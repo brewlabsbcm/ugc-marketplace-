@@ -11,16 +11,17 @@ import { parseRupees } from '@/lib/schemas/campaign';
 import styles from './campaigns.module.css';
 
 /** Takes a creator who agreed off the campaign, with what is owed. Owners only (the action checks). */
-export function DropCreator({ campaignId, creatorId, name, total }: { campaignId: string; creatorId: string; name: string; total: string }) {
+export function DropCreator({ campaignId, creatorId, name, total, contentFee = 0, productSent = false }: { campaignId: string; creatorId: string; name: string; total: string; contentFee?: number; productSent?: boolean }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState('0');
   const [reason, setReason] = useState('');
+  const [back, setBack] = useState(productSent);
   const ready = parseRupees(amount) !== null && reason.trim().length >= 5;
   const save = () =>
     startTransition(async () => {
-      const r = await toast.action(() => dropCreator({ campaignId, creatorId, amount, reason }));
+      const r = await toast.action(() => dropCreator({ campaignId, creatorId, amount, reason, productToReturn: productSent && back }));
       if (r?.ok) {
         setOpen(false);
         router.refresh();
@@ -57,6 +58,20 @@ export function DropCreator({ campaignId, creatorId, name, total }: { campaignId
           <input className={`${styles.input} ${styles.full}`} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />
           {parseRupees(amount) === null && <span className={styles.meta}>Use a number. Zero is fine.</span>}
         </label>
+        {contentFee > 0 && (
+          <span className={styles.briefActions}>
+            {[0, 0.25, 0.5].map((share) => (
+              <Button key={share} size="small" variant="ghost" onClick={() => setAmount(String(Math.round(contentFee * share)))}>
+                {share === 0 ? 'Nothing' : `Part payment ₹${Math.round(contentFee * share).toLocaleString('en-IN')}`}
+              </Button>
+            ))}
+          </span>
+        )}
+        {productSent && (
+          <label className={styles.inlineCheck}>
+            <input type="checkbox" checked={back} onChange={(e) => setBack(e.target.checked)} /> They have to send the product back
+          </label>
+        )}
         <label>
           <span className={styles.label}>Reason (only BCN sees this)</span>
           <textarea className={styles.textarea} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />

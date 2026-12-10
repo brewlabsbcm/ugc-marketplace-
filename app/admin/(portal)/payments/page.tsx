@@ -1,6 +1,8 @@
 import Link from 'next/link';
+import { can } from '@/lib/permissions';
 import AdminShell from '@/components/admin/AdminShell';
 import Button from '@/components/shared/Button';
+import { Button as PanelButton } from '@/components/ui/button';
 import DataTable from '@/components/shared/DataTable';
 import InvoiceDocument from '@/components/shared/InvoiceDocument';
 import Pager from '@/components/shared/Pager';
@@ -8,7 +10,7 @@ import StatusPill from '@/components/shared/StatusPill';
 import SummaryStrip from '@/components/shared/SummaryStrip';
 import Tabs from '@/components/shared/Tabs';
 import { PayPanel } from '@/components/admin/campaigns/CampaignActions';
-import { requireAdmin } from '@/lib/admin/guard';
+import { requireAdmin, requireCapability } from '@/lib/admin/guard';
 import { NEEDS_0057, getBrandOptions, toInvoiceDocument, withoutPaymentDetails } from '@/lib/data/campaigns';
 import { getPayments, recentBankChanges, PERIOD_LABEL, type PaymentRow, type PaymentsTab, type Period } from '@/lib/data/payments';
 import { decryptPayoutValue } from '@/lib/payoutCrypto';
@@ -44,7 +46,7 @@ type Search = {
  * what's on screen.
  */
 export default async function PaymentsPage({ searchParams }: { searchParams: Promise<Search> }) {
-  const owner = (await requireAdmin()).role === 'owner';
+  const owner = can((await requireCapability('payments.record')).role, 'payments.bank_and_pan');
   const sp = await searchParams;
   const tab = TABS.find((t) => t.id === sp.tab)?.id ?? 'to_pay';
   const period = (Object.keys(PERIOD_LABEL) as Period[]).find((p) => p === sp.period) ?? 'fy';
@@ -84,9 +86,12 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
     <AdminShell
       pageTitle="Payments"
       actions={
-        <Button href={`${ROUTES.admin.payments}/export?${query({ page: undefined })}`} variant="secondary" size="small">
-          Download CSV
-        </Button>
+        // A plain link: Next's own links fetch ahead, which built the file on every visit.
+        <PanelButton asChild variant="outline" size="sm">
+          <a href={`${ROUTES.admin.payments}/export?${query({ page: undefined })}`} download>
+            Download CSV
+          </a>
+        </PanelButton>
       }
     >
       {view.missing ? (

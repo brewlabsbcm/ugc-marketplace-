@@ -26,6 +26,7 @@ export type InboxKind =
   | 'brand_changes'
   | 'brand_comment'
   | 'send_offer'
+  | 'product_back'
   | 'pay';
 
 /** How long each kind can wait before it's overdue, in days after it
@@ -56,6 +57,8 @@ export const INBOX_GRACE_DAYS: Record<InboxKind, number> = {
   brand_comment: 1,
   // The brand said yes to a creator: BCN offers next.
   send_offer: 1,
+  // A dropped creator's product, on its way back.
+  product_back: 7,
   // Creators are told payment follows within 15 days.
   pay: 15,
 };
@@ -67,7 +70,7 @@ export const INBOX_GROUPS: { key: string; label: string; kinds: InboxKind[] }[] 
   { key: 'creators', label: 'Creator messages', kinds: ['creator_message'] },
   { key: 'casting', label: 'Casting and offers', kinds: ['applicants', 'no_pay', 'counter_offer', 'send_offer'] },
   { key: 'agreements', label: 'Agreements', kinds: ['send_agreement', 'check_signed', 'chase_agreement'] },
-  { key: 'production', label: 'Shipping & script', kinds: ['ship', 'script'] },
+  { key: 'production', label: 'Shipping & script', kinds: ['ship', 'script', 'product_back'] },
   { key: 'videos', label: 'Videos', kinds: ['video_review', 'chase_video'] },
   { key: 'payments', label: 'Invoices', kinds: ['invoice', 'pay'] },
 ];

@@ -7,8 +7,10 @@ import { after } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { creatorApplicationSchema, type CreatorApplication } from '@/lib/schemas/creator';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { verifyCaptcha } from '@/lib/captcha';
 import { sendEmail } from '@/lib/email';
-import { applicationReceivedEmail } from '@/lib/emails/creator';
+import { applicationReceivedEmail, applicationCodeEmail } from '@/lib/emails/creator';
+import { checkEmailCode, issueEmailCode } from '@/lib/auth/emailCode';
 import { newCreatorApplicationUpdate } from '@/lib/teamUpdates';
 import { adminLink, notifyTeam } from '@/lib/notifyTeam';
 import { ROUTES } from '@/lib/routes';
@@ -19,6 +21,8 @@ import { EMAIL_TAKEN_MESSAGE } from '@/lib/auth/messages';
 export interface SubmitResult {
   ok: boolean;
   message: string;
+  /** The form should now ask for the emailed code. */
+  needsCode?: boolean;
 }
 
 // 5 submissions per 10 minutes per IP, generous enough to cover someone
@@ -38,7 +42,7 @@ const RATE_LIMIT_WINDOW_SECONDS = 600;
  * old magic-link-then-insert version relied on. See the 2026-09-16 entry in
  * DECISIONS.md for why the old auto-login-on-apply approach was dropped.
  */
-export async function submitApplication(input: CreatorApplication): Promise<SubmitResult> {
+export async function submitApplication(input: CreatorApplication, code = '', captchaToken = ''): Promise<SubmitResult> {
   const ip = getClientIp(await headers());
   const rateLimit = await checkRateLimit(`apply:${ip}`, RATE_LIMIT, RATE_LIMIT_WINDOW_SECONDS);
   if (!rateLimit.allowed) {
@@ -62,6 +66,30 @@ export async function submitApplication(input: CreatorApplication): Promise<Subm
   if (await findEmailUse(application.email)) {
     after(() => notifyRegistered(application.email));
     return { ok: false, message: EMAIL_TAKEN_MESSAGE };
+  }
+
+  // The email must be proven before any account exists. First call: email a
+  // 6-digit code and ask for it. Second call (with the code): check it, then
+  // create the account below. Nothing is saved until the code is right.
+  if (!code.trim()) {
+    if (!(await verifyCaptcha(captchaToken, ip))) return { ok: false, message: 'Please complete the check below, then try again.' };
+    const sends = await checkRateLimit(`apply-code:${application.email}`, 5, 3600);
+    if (!sends.allowed) return { ok: false, message: 'Too many codes requested for this email. Try again in an hour.' };
+    const newCode = await issueEmailCode('apply', application.email);
+    const mail = applicationCodeEmail(application.fullName.split(' ')[0] ?? '', newCode);
+    const sent = await sendEmail(application.email, mail.subject, mail.html).catch(() => false);
+    if (!sent) return { ok: false, message: 'We couldn’t email your code. Check the address and try again in a minute.' };
+    return { ok: false, needsCode: true, message: `We emailed a 6-digit code to ${application.email}. It works for 10 minutes.` };
+  }
+  const check = await checkEmailCode('apply', application.email, code);
+  if (check !== 'ok') {
+    const message =
+      check === 'wrong'
+        ? 'That code did not match. Check the email and try again.'
+        : check === 'locked'
+          ? 'Too many wrong codes. Send a new code.'
+          : 'That code has expired. Send a new code.';
+    return { ok: false, needsCode: true, message };
   }
 
   const { data: created, error: createError } = await admin.auth.admin.createUser({

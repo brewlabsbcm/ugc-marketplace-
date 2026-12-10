@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { Lock } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Lock } from '@/components/ui/icons';
 import Button from '@/components/shared/Button';
 import StatusPill from '@/components/shared/StatusPill';
 import { submitDeliverable } from '@/app/actions/deliverable';
@@ -54,6 +55,7 @@ export default function DeliverableSection({
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
   const [confirm, confirmDialog] = useConfirm();
+  const router = useRouter();
 
   const submit = () => {
     setError('');
@@ -61,7 +63,11 @@ export default function DeliverableSection({
       const result = await toast.action(() => submitDeliverable(briefId, content, slot));
       if (!result) return;
       if (!result.ok) setError(result.message);
-      else if (deliverable?.status !== 'rejected') setContent('');
+      else {
+        if (deliverable?.status !== 'rejected') setContent('');
+        // The page above (stage, next step) has to move on too.
+        router.refresh();
+      }
     });
   };
 
@@ -94,7 +100,8 @@ export default function DeliverableSection({
 
       {deliverable?.status === 'rejected' && (
         <p className={styles.feedbackBox}>
-          BCN asked for changes{deliverable.feedback ? `: ${deliverable.feedback}` : '.'}
+          {(deliverable.paid_revisions ?? 0) > 0 ? 'BCN asked for one more change, and pays for it' : 'BCN asked for changes'}
+          {deliverable.feedback ? `: ${deliverable.feedback}` : '.'}
         </p>
       )}
 

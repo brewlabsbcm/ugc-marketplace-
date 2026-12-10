@@ -1,4 +1,4 @@
-import { BadgeCheck } from 'lucide-react';
+import { BadgeCheck } from '@/components/ui/icons';
 import type { InstagramSummary } from '@/lib/data/instagram';
 import { formatFollowers } from '@/lib/sampleLinks';
 import { formatDate } from '@/lib/utils';

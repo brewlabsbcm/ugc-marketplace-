@@ -86,13 +86,24 @@ function getUpstashLimiter(limit: number, windowSeconds: number): Ratelimit | nu
 }
 
 /**
+ * Sign-in, password and code keys fail closed (audit M-8): when no shared
+ * counter answers, the attempt is refused for a short while rather than
+ * counted on one server's memory, which an attacker can sidestep.
+ */
+const STRICT_PREFIXES = ['login:', 'reset:', 'staff-password:', 'apply-code:'];
+const CLOSED: RateLimitResult = { allowed: false, retryAfterSeconds: 30 };
+function isStrictKey(key: string): boolean {
+  return STRICT_PREFIXES.some((p) => key.startsWith(p));
+}
+
+/**
  * `key` should already combine the caller identity (IP) with the action
  * being limited (e.g. `apply:203.0.113.4`), one bucket per action per
  * identity, not a single global counter.
  */
 export async function checkRateLimit(key: string, limit: number, windowSeconds: number): Promise<RateLimitResult> {
   const upstash = getUpstashLimiter(limit, windowSeconds);
-  if (!upstash) return databaseRateLimit(key, limit, windowSeconds);
+  if (!upstash) return databaseRateLimit(key, limit, windowSeconds, isStrictKey(key));
 
   try {
     const result = await upstash.limit(key);
@@ -105,11 +116,12 @@ export async function checkRateLimit(key: string, limit: number, windowSeconds: 
     // limiter rather than either extreme: not "fail open" (no limiting at
     // all) and not "fail closed" (blocking every request because Redis had
     // one bad moment).
+    if (isStrictKey(key)) return CLOSED;
     return inMemoryRateLimit(key, limit, windowSeconds);
   }
 }
 
-async function databaseRateLimit(key: string, limit: number, windowSeconds: number): Promise<RateLimitResult> {
+async function databaseRateLimit(key: string, limit: number, windowSeconds: number, strict: boolean): Promise<RateLimitResult> {
   try {
     const { data, error } = await createAdminClient().rpc('rate_limit_hit', {
       p_key: key,
@@ -117,10 +129,10 @@ async function databaseRateLimit(key: string, limit: number, windowSeconds: numb
       p_window_seconds: windowSeconds,
     });
     const row = data?.[0];
-    if (error || !row) return inMemoryRateLimit(key, limit, windowSeconds);
+    if (error || !row) return strict ? CLOSED : inMemoryRateLimit(key, limit, windowSeconds);
     return { allowed: row.allowed, retryAfterSeconds: row.retry_after_seconds };
   } catch {
-    return inMemoryRateLimit(key, limit, windowSeconds);
+    return strict ? CLOSED : inMemoryRateLimit(key, limit, windowSeconds);
   }
 }
 

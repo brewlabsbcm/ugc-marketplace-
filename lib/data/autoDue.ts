@@ -3,6 +3,7 @@ import type { createAdminClient } from '@/lib/supabase/admin';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
 import { todayIST } from '@/lib/dates';
 import { addDays, DEFAULT_TURNAROUND_DAYS, profileTurnaroundDays } from '@/lib/tracker';
+import { daysBetween, dueDate } from '@/lib/domain/schedule';
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -44,11 +45,21 @@ export async function setAutoDueDate(
       .maybeSingle();
     if (!data || data.video_due_date) return null;
   }
-  const days = await turnaroundDays(admin, briefId, creatorId);
+  // A brief with a final delivery date: the video date is worked back from it
+  // (lib/domain/schedule.ts), plus any extra days BCN gave this creator.
+  const [{ data: plan }, { data: link }] = await Promise.all([
+    admin.from('brief_plan').select('final_delivery_on').eq('brief_id', briefId).maybeSingle(),
+    admin.from('brief_creators').select('*').eq('brief_id', briefId).eq('creator_id', creatorId).maybeSingle(),
+  ]);
+  let days = await turnaroundDays(admin, briefId, creatorId);
+  const planned = plan ? dueDate('video', plan.final_delivery_on, 0, link?.extra_days ?? 0) : null;
+  // A plan date already behind us would flag them late the moment they could start: give their usual turnaround instead.
+  const usePlan = planned !== null && planned > todayIST();
   // Never later than the campaign itself, while that date is still ahead.
   const { data: brief } = await admin.from('briefs').select('campaign_id').eq('id', briefId).maybeSingle();
   const { data: campaign } = brief?.campaign_id ? await admin.from('campaigns').select('due_on').eq('id', brief.campaign_id).maybeSingle() : { data: null };
-  const own = addDays(new Date(), days);
+  const own = usePlan ? planned : addDays(new Date(), days);
+  if (usePlan) days = daysBetween(todayIST(), planned);
   const date = campaign?.due_on && campaign.due_on >= todayIST() && campaign.due_on < own ? campaign.due_on : own;
   const { error } = await admin
     .from('brief_creators')

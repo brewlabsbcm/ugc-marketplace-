@@ -13,6 +13,8 @@ import { briefWork, workText, workTotal, type PaidWork } from '@/lib/pieces';
 import type { BriefView, RosterCreator } from '@/lib/data/campaigns';
 import SlotBar from './SlotBar';
 import { CreatorName } from './OfferOne';
+import ExtraLines from './ExtraLines';
+import { offerDefaults } from '@/lib/offerDefaults';
 import styles from './campaigns.module.css';
 
 const PER_PAGE = 10;
@@ -24,11 +26,15 @@ interface Line {
   fee: string;
   statics: string;
   staticFee: string;
+  months: string;
+  adFee: string;
+  posting: string;
 }
 
 /** A whole number in a small box: anything else is not a number, never "cleaned" into one. */
 const whole = (v: string) => (/^\d{1,2}$/.test(v.trim()) ? Number(v.trim()) : v.trim() === '' ? 0 : Number.NaN);
-const lineWork = (l: Line): PaidWork => ({ videos: whole(l.videos), statics: whole(l.statics), feePerVideo: parseRupees(l.fee) ?? (l.fee.trim() ? Number.NaN : 0), feePerStatic: parseRupees(l.staticFee) ?? (l.staticFee.trim() ? Number.NaN : 0) });
+const amount = (v: string) => parseRupees(v) ?? (v.trim() ? Number.NaN : 0);
+const lineWork = (l: Line) => ({ videos: whole(l.videos), statics: whole(l.statics), feePerVideo: amount(l.fee), feePerStatic: amount(l.staticFee), adRightsMonths: (l.months ? Number(l.months) : null) as 1 | 3 | 6 | 12 | null, adRightsFee: amount(l.adFee), postingFee: amount(l.posting) }) satisfies PaidWork;
 
 /** What is wrong with an offer line, or null when it can be sent. */
 function lineProblem(l: Line): string | null {
@@ -38,6 +44,8 @@ function lineProblem(l: Line): string | null {
   if (Number.isNaN(w.feePerVideo) || Number.isNaN(w.feePerStatic)) return 'The fee must be a number';
   if (w.videos && w.feePerVideo < 1) return 'Set a fee per video';
   if (w.statics && w.feePerStatic < 1) return 'Set a fee per static';
+  if (Number.isNaN(w.adRightsFee) || Number.isNaN(w.postingFee)) return 'The fee must be a number';
+  if (w.adRightsMonths && !w.adRightsFee) return 'Set the ad rights fee';
   return null;
 }
 
@@ -79,25 +87,31 @@ export default function AddCreators({
   // A profile the brand is looking at already holds a slot, so offering them takes no other.
   const holds = useMemo(() => new Set(view.reviews.filter((r) => r.status !== 'changes_requested' && !view.deals.some((d) => d.creator.id === r.creator.id)).map((r) => r.creator.id)), [view]);
 
-  // The budget is for the whole job, so it fills a fee by itself only when the job is all one kind.
+  // Starts from the brief's money lines, or from what an applicant asked for.
   const fresh = (id: string): Line => {
-    const total = applicantBy.get(id)?.suggestedFee ?? view.budget ?? 0;
+    const d = offerDefaults({ total: applicantBy.get(id)?.suggestedFee ?? (view.money ? null : view.budget), work: each, money: view.money });
+    const str = (n: number) => (n ? String(n) : '');
     return {
       videos: each.videos ? String(each.videos) : '',
-      fee: total && each.videos && !each.statics ? String(Math.floor(total / each.videos)) : '',
+      fee: str(d.feePerVideo),
       statics: each.statics ? String(each.statics) : '',
-      staticFee: total && each.statics && !each.videos ? String(Math.floor(total / each.statics)) : '',
+      staticFee: str(d.feePerStatic),
+      months: d.adRightsMonths ? String(d.adRightsMonths) : '',
+      adFee: str(d.adRightsFee),
+      posting: str(d.postingFee),
     };
   };
 
-  const [mode, setMode] = useState<'offer' | 'ask'>('offer');
+  // When the brand approves creators on this brief, asking comes first.
+  const mustAsk = Boolean(view.plan?.approve_creators);
+  const [mode, setMode] = useState<'offer' | 'ask'>(mustAsk && !view.reviews.some((r) => r.status === 'approved') ? 'ask' : 'offer');
   const [note, setNote] = useState('');
   const why = (c: RosterCreator): string | null => {
     if (unavailable[c.id]) return unavailable[c.id];
     if (onBrief.has(c.id)) return 'Already on this brief';
     if (mode === 'offer' && !c.hasLogin) return 'Not invited yet';
     const r = reviewBy.get(c.id);
-    if (!r) return null;
+    if (!r) return mode === 'offer' && mustAsk ? 'Ask the brand first' : null;
     if (mode === 'offer') return r.status === 'pending' ? 'With the brand' : r.status === 'changes_requested' ? 'The brand declined' : null;
     return r.status === 'pending' ? 'With the brand' : r.status === 'approved' ? 'The brand approved' : null;
   };
@@ -107,7 +121,9 @@ export default function AddCreators({
   const [paste, setPaste] = useState('');
   const [pasteNote, setPasteNote] = useState('');
   const [restOpen, setRestOpen] = useState(view.brief.open_for_applications || view.unfinished);
-  const [budget, setBudget] = useState(view.budget ? String(view.budget) : '');
+  // With money lines saved, the budget creators see is their total: it is not asked for again.
+  const lineTotal = view.money ? view.money.videos * view.money.content_fee_per_video + view.money.ad_rights_fee + view.money.posting_fee : null;
+  const [budget, setBudget] = useState(lineTotal ? String(lineTotal) : view.budget ? String(view.budget) : '');
   const [negotiable, setNegotiable] = useState(view.negotiable);
 
   const byId = new Map(roster.map((c) => [c.id, c]));
@@ -252,6 +268,7 @@ export default function AddCreators({
           </details>
           {pasteNote && <p className={styles.meta}>{pasteNote}</p>}
         </div>
+        {mustAsk && <p className={styles.meta}>This brand approves creators before they are offered the work.</p>}
         {mode === 'ask' && active.length > 0 && (
           <label className={styles.pickTools}>
             <span className={styles.label}>Note for the brand (optional)</span>
@@ -296,13 +313,25 @@ export default function AddCreators({
                       <span className={styles.label}>Fee per static (₹)</span>
                       <input className={styles.input} inputMode="numeric" value={line.staticFee} onChange={(e) => setField(c.id, 'staticFee', e.target.value)} />
                     </label>
-                    <span className={lineProblem(line) ? styles.meta : styles.money}>{lineProblem(line) ?? `${inr(workTotal(lineWork(line)))} in all`}</span>
+                  </div>
+                )}
+                {line && !blocked && mode === 'offer' && (
+                  <div className={styles.offerLine} style={{ display: 'grid' }}>
+                    <ExtraLines id={`add-${c.id}`} value={line} onChange={(v) => setPicked((cur) => ({ ...cur, [c.id]: { ...cur[c.id], ...v } }))} />
+                    <span className={lineProblem(line) ? styles.meta : styles.money}>
+                      {lineProblem(line) ?? `${inr(workTotal(lineWork(line)))} in all`}
+                      {view.maximum != null && !lineProblem(line) && workTotal(lineWork(line)) > view.maximum ? <span className={styles.error}> · above your maximum of {inr(view.maximum)}</span> : null}
+                    </span>
                   </div>
                 )}
               </li>
             );
           })}
-          {rows.length === 0 && <li className={styles.empty}>No creators match.</li>}
+          {rows.length === 0 && (
+            <li className={styles.empty}>
+              {roster.length === 0 ? 'No approved creators yet. They apply on the website and you approve them under Creators. You can open the slots below meanwhile.' : q ? 'No creators match.' : 'Everyone approved is already on this brief.'}
+            </li>
+          )}
         </ul>
         {pages > 1 && (
           <div className={styles.pickPager}>
@@ -341,11 +370,19 @@ export default function AddCreators({
           </div>
           {restOpen && (
             <div className={styles.fieldRow}>
-              <label>
-                <span className={styles.label}>Budget per creator (₹)</span>
-                <input className={`${styles.input} ${styles.full}`} inputMode="numeric" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="e.g. 8,000" />
-                <span className={styles.meta}>{budget.trim() && !parseRupees(budget) ? 'Use a number, like 8,000.' : `For ${workText(each)}. Creators see this.`}</span>
-              </label>
+              {lineTotal ? (
+                <div>
+                  <span className={styles.label}>Creators see</span>
+                  <p className={styles.money}>{inr(lineTotal)}</p>
+                  <span className={styles.meta}>From Money and dates, for {workText(each)}.</span>
+                </div>
+              ) : (
+                <label>
+                  <span className={styles.label}>Budget per creator (₹)</span>
+                  <input className={`${styles.input} ${styles.full}`} inputMode="numeric" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="e.g. 8,000" />
+                  <span className={styles.meta}>{budget.trim() && !parseRupees(budget) ? 'Use a number, like 8,000.' : `For ${workText(each)}. Creators see this.`}</span>
+                </label>
+              )}
               <label>
                 <span className={styles.label}>Price</span>
                 <select className={`${styles.select} ${styles.full}`} value={negotiable ? 'y' : 'n'} onChange={(e) => setNegotiable(e.target.value === 'y')}>

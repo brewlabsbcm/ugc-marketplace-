@@ -1,7 +1,7 @@
 'use client';
 
 import { useTransition } from 'react';
-import { RefreshCw, Send } from 'lucide-react';
+import { RefreshCw, Send } from '@/components/ui/icons';
 import { useRouter } from 'next/navigation';
 import Button from '@/components/shared/Button';
 import { sendTestTeamUpdate } from '@/app/actions/health';

@@ -1,4 +1,10 @@
 import Link from 'next/link';
+import { can, canDropOrCancel, canRunCampaign } from '@/lib/permissions';
+import { canForceReassign } from '@/lib/domain/ownership';
+import { getStaffList } from '@/lib/data/staff';
+import Ownership from '@/components/admin/campaigns/Ownership';
+import CancelAndSettle from '@/components/admin/campaigns/CancelAndSettle';
+import ProductBack from '@/components/admin/campaigns/ProductBack';
 import { notFound } from 'next/navigation';
 import AdminShell from '@/components/admin/AdminShell';
 import Button from '@/components/shared/Button';
@@ -13,12 +19,13 @@ import { SlotMeter } from '@/components/admin/campaigns/SlotBar';
 import { DropCreator, SettlementPanel } from '@/components/admin/campaigns/DropCreator';
 import { CancelButton, CompleteButton, MakeLiveButton, PauseButton, PayPanel, ReopenButton, ResumeButton } from '@/components/admin/campaigns/CampaignActions';
 import { requireAdmin } from '@/lib/admin/guard';
+import { requireCampaignView } from '@/lib/admin/scope';
 import { NEEDS_0057, getCampaign, toInvoiceDocument, withoutPaymentDetails, type PersonView } from '@/lib/data/campaigns';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { decryptPayoutValue } from '@/lib/payoutCrypto';
 import { campaignStage, inr } from '@/lib/campaignStage';
 import { formatDate } from '@/lib/utils';
-import { briefWork, workSum, workText } from '@/lib/pieces';
+import { briefWork, paidWork, workSum, workText } from '@/lib/pieces';
 import { slotsText } from '@/lib/slots';
 import { addCreatorsPath, adminBriefPath, ROUTES } from '@/lib/routes';
 import styles from '@/components/admin/campaigns/campaigns.module.css';
@@ -34,7 +41,8 @@ const THIRTY_DAYS = 30 * 24 * 3_600_000;
  * invoice and payment. It can't be marked completed while anything is left.
  */
 export default async function CampaignPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
-  const owner = (await requireAdmin()).role === 'owner';
+  const adminSession = await requireAdmin();
+  const owner = can(adminSession.role, 'payments.bank_and_pan');
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const { detail, missing } = await getCampaign(id);
   if (missing)
@@ -44,6 +52,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
       </AdminShell>
     );
   if (!detail) notFound();
+  await requireCampaignView(adminSession, id);
 
   const { campaign: c, brand, stats, blockers, briefs, people, budget } = detail;
   const tab: Tab = (['overview', 'creators', 'videos', 'payments'] as const).find((t) => t === sp.tab) ?? 'overview';
@@ -52,6 +61,38 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   const live = c.status === 'live';
   const ready = blockers.open_offers + blockers.unapproved_videos + blockers.unpaid_creators === 0 && people.some((p) => p.total > 0 || p.dropped);
   const briefHref = (briefId: string) => adminBriefPath(brand.id, briefId);
+  // Finance + HR looks; only the owner or a Super Admin changes things.
+  const runs = canRunCampaign(adminSession.role, adminSession.email, { ownerId: c.owner_email ?? null });
+  const pays = can(adminSession.role, 'payments.record');
+  const mayCancel = canDropOrCancel(adminSession.role, adminSession.email, { ownerId: c.owner_email ?? null });
+  const [{ staff }, { data: transfer }, { data: videoRows }, { data: dealRows }] = await Promise.all([
+    getStaffList(),
+    createAdminClient().from('campaign_transfers').select('id, from_email, to_email').eq('campaign_id', c.id).eq('state', 'pending').maybeSingle(),
+    briefs.length ? createAdminClient().from('deliverables').select('creator_id, status').eq('type', 'video').in('brief_id', briefs.map((b) => b.brief.id)) : Promise.resolve({ data: [] as { creator_id: string; status: string }[] }),
+    briefs.length ? createAdminClient().from('brief_creator_tracking').select('*').eq('offer_state', 'accepted').in('brief_id', briefs.map((b) => b.brief.id)) : Promise.resolve({ data: [] }),
+  ]);
+  const invoicedLive = (p: PersonView) => Boolean(p.invoice && ['sent', 'approved', 'paid'].includes(p.invoice.status));
+  const agreedPeople = people.filter((p) => !p.dropped && p.lines.some((l) => l.state === 'accepted'));
+  const settle = agreedPeople
+    .filter((p) => !invoicedLive(p))
+    .map((p) => {
+      const mine = (dealRows ?? []).filter((d) => d.creator_id === p.creator.id).map(paidWork);
+      return {
+        id: p.creator.id,
+        name: p.creator.name,
+        state: ((videoRows ?? []).some((v) => v.creator_id === p.creator.id) ? 'video_sent' : p.agreement?.signed_at ? 'signed_no_video' : 'not_signed') as 'video_sent' | 'signed_no_video' | 'not_signed',
+        content: mine.reduce((s, w) => s + w.videos * w.feePerVideo + w.statics * w.feePerStatic + (w.extraFee ?? 0), 0),
+        adRights: mine.reduce((s, w) => s + (w.adRightsFee ?? 0), 0),
+        posting: mine.reduce((s, w) => s + (w.postingFee ?? 0), 0),
+        productSent: false,
+      };
+    });
+  if (settle.length) {
+    const { data: shipped } = await createAdminClient().from('brief_creators').select('creator_id').neq('shipping_status', 'not_shipped').in('brief_id', briefs.map((b) => b.brief.id));
+    const sent = new Set((shipped ?? []).map((s) => s.creator_id));
+    for (const s of settle) s.productSent = sent.has(s.id);
+  }
+  const returns = people.filter((p) => p.agreement?.product_to_return && !p.agreement.product_returned_at);
   const unfinished = briefs.find((b) => b.unfinished);
   const offered = stats?.offered ?? detail.offered;
   const s = stats;
@@ -81,13 +122,12 @@ export default async function CampaignPage({ params, searchParams }: { params: P
           <Link className={styles.name} href={`${ROUTES.admin.brands}/${brand.id}`}>
             {brand.name}
           </Link>
-          {c.owner_email ? ` · run by ${c.owner_email.split('@')[0]}` : ''}
           {c.due_on ? ` · due ${formatDate(c.due_on)}` : ''}
         </>
       }
       back={{ href: ROUTES.admin.campaigns, label: 'Campaigns' }}
       actions={
-        <>
+        runs && <>
           {c.status !== 'completed' && c.status !== 'cancelled' && (
             <Button href={`${base}/edit`} variant="secondary" size="small">
               Edit
@@ -99,9 +139,37 @@ export default async function CampaignPage({ params, searchParams }: { params: P
             </Button>
           )}
           {['draft', 'requested', 'live', 'paused'].includes(c.status) && !people.some((p) => p.total > 0 || p.dropped) && <CancelButton campaignId={c.id} />}
+          {mayCancel && (c.status === 'live' || c.status === 'paused') && people.some((p) => p.total > 0 || p.dropped) && (
+            <CancelAndSettle campaignId={c.id} creators={settle} invoiced={agreedPeople.filter(invoicedLive).map((p) => p.creator.name)} />
+          )}
         </>
       }
     >
+      {c.status !== 'completed' && c.status !== 'cancelled' && (
+        <Ownership
+          campaignId={c.id}
+          owner={c.owner_email?.toLowerCase() ?? null}
+          me={adminSession.email.toLowerCase()}
+          people={staff.filter((s) => s.status === 'active' && can(s.role, 'campaigns.create')).map((s) => ({ email: s.email.toLowerCase(), name: s.name }))}
+          pending={transfer ? { id: transfer.id, from: transfer.from_email, to: transfer.to_email } : null}
+          canReassign={canForceReassign(adminSession.role)}
+        />
+      )}
+      {returns.length > 0 && (
+        <div className={styles.gate}>
+          <div>
+            <b>Product to come back</b>
+            <p className={styles.meta}>{returns.map((p) => p.creator.name).join(', ')}</p>
+          </div>
+          {runs && (
+            <span className={styles.gateActions}>
+              {returns.map((p) => (
+                <ProductBack key={p.creator.id} campaignId={c.id} creatorId={p.creator.id} name={p.creator.name} />
+              ))}
+            </span>
+          )}
+        </div>
+      )}
       {c.status === 'requested' ? (
         <div className={styles.gate}>
           <div>
@@ -136,9 +204,9 @@ export default async function CampaignPage({ params, searchParams }: { params: P
             <div className={styles.gate}>
               <div>
                 <b>Paused{c.paused_at ? ` on ${formatDate(c.paused_at)}` : ''}</b>
-                <p className={styles.meta}>{c.pause_reason ? `“${c.pause_reason}”. ` : ''}Offers and submissions are on hold. Open offers get this time back when you resume.</p>
+                <p className={styles.meta}>{c.pause_reason ? `“${c.pause_reason.replace(/[.\s]+$/, '')}”. ` : ''}Offers and submissions are on hold. Open offers get this time back when you resume.</p>
               </div>
-              <ResumeButton campaignId={c.id} />
+              {runs && <ResumeButton campaignId={c.id} />}
             </div>
           )}
           {c.status === 'completed' && (
@@ -146,10 +214,31 @@ export default async function CampaignPage({ params, searchParams }: { params: P
               <div>
                 <b>Completed{c.completed_at ? ` on ${formatDate(c.completed_at)}` : ''}</b>
               </div>
-              <ReopenButton campaignId={c.id} />
+              {runs && <ReopenButton campaignId={c.id} />}
             </div>
           )}
-          {c.status === 'live' && (
+          {c.status === 'cancelled' && (
+            <div className={styles.gate}>
+              <div>
+                <b>Cancelled{c.cancelled_at ? ` on ${formatDate(c.cancelled_at)}` : ''}</b>
+                {people.some((p) => p.dropped && p.dropped.amount > 0 && !p.dropped.paidOn) && <p className={styles.meta}>Settlements are waiting under Payments.</p>}
+              </div>
+            </div>
+          )}
+          {c.status === 'live' && briefs.length === 0 && (
+            <div className={styles.gate}>
+              <div>
+                <b>Add the first brief</b>
+                <p className={styles.meta}>What is needed, how many creators, then the money and final date.</p>
+              </div>
+              {runs && (
+                <Button href={`${ROUTES.admin.briefs}/new?campaign=${c.id}`} size="small">
+                  Add brief
+                </Button>
+              )}
+            </div>
+          )}
+          {c.status === 'live' && briefs.length > 0 && (
             <div className={styles.gate}>
               <div>
                 <b>{ready ? 'Ready to close' : 'Before you close'}</b>
@@ -174,7 +263,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
                   })()}
                 </ul>
               </div>
-              {live && (
+              {live && runs && (
                 <span className={styles.gateActions}>
                   <CompleteButton campaignId={c.id} ready={ready} />
                   <PauseButton campaignId={c.id} />
@@ -185,7 +274,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
         </>
       )}
 
-      {unfinished && (
+      {unfinished && runs && (
         <div className={styles.gate}>
           <b>{unfinished.brief.title}: add creators</b>
           <Button href={addCreatorsPath(c.id, unfinished.brief.id)} size="small">
@@ -299,11 +388,20 @@ export default async function CampaignPage({ params, searchParams }: { params: P
             { header: 'Agreement', cell: (p) => (p.dropped ? <StatusPill status="rejected" label="Dropped" /> : p.agreement?.signed_at ? <StatusPill status="approved" label="Signed" /> : p.total ? <StatusPill status="pending" label="Not signed" /> : 'None') },
             { header: 'Deliverables', cell: (p) => (p.dropped ? 'None' : p.videos ? `${p.approved} of ${p.videos} approved` : 'None') },
             {
+              header: 'Work',
+              cell: (p) =>
+                p.lines.map((l) => (
+                  <Button key={l.briefId} size="small" variant="secondary" href={`${briefHref(l.briefId)}?tab=creators&creator=${p.creator.id}`}>
+                    {p.lines.length > 1 ? `Open ${l.title}` : 'Open'}
+                  </Button>
+                )),
+            },
+            {
               header: 'Total',
               cell: (p) =>
                 p.dropped ? <span className={styles.meta}>{p.dropped.amount ? `${inr(p.dropped.amount)} owed` : 'Nothing owed'}</span> : p.total ? <span className={styles.money}>{inr(p.total)}</span> : <span className={styles.meta}>Not agreed</span>,
             },
-            ...(owner && (c.status === 'live' || c.status === 'paused')
+            ...(canDropOrCancel(adminSession.role, adminSession.email, { ownerId: c.owner_email ?? null }) && (c.status === 'live' || c.status === 'paused')
               ? [
                   {
                     header: 'Action',
@@ -351,8 +449,8 @@ export default async function CampaignPage({ params, searchParams }: { params: P
                 header: '',
                 cell: (p) =>
                   p.dropped ? (
-                    p.dropped.paidOn ? null : <SettlementPanel campaignId={c.id} creatorId={p.creator.id} name={p.creator.name} amount={inr(p.dropped.amount)} />
-                  ) : p.invoice?.status === 'sent' ? (
+                    p.dropped.paidOn || !pays ? null : <SettlementPanel campaignId={c.id} creatorId={p.creator.id} name={p.creator.name} amount={inr(p.dropped.amount)} />
+                  ) : p.invoice?.status === 'sent' && pays ? (
                     <PayPanel
                       invoiceId={p.invoice.id}
                       label="Check and pay"

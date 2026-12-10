@@ -1,5 +1,7 @@
 # Later: Mumbai database, new site, Instagram
 
+> **Check before using this (10 December 2026).** Database updates now run to 0069, and the `migrate` step in `scripts/db-move.mjs` applies only 0053 to 0056, so it has to be extended before a move. Admin passwords are no longer environment variables.
+
 > **On hold (14 November 2026).** The platform went live on the current setup instead: the Tokyo database, this GitHub repo and the existing Vercel project, with one database update (`supabase/updates/2026-11-14_go_live.sql`). Everything below (the Mumbai move, the Instagram app, CRON_SECRET) is for later. Before part E, put the weekly job back in `vercel.json`: `"crons": [{ "path": "/api/cron/instagram", "schedule": "0 3 * * 1" }]`. For the Mumbai move, also set `"regions"` there to `["bom1"]`.
 
 
@@ -157,7 +159,6 @@ Set each for **Production** and **Preview**. For values you copy from the old pr
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | New project: **publishable** key (`sb_publishable_...`), or the legacy **anon** key |
 | `SUPABASE_SERVICE_ROLE_KEY` | New project: **secret** key (`sb_secret_...`), or the legacy **service_role** key |
 | `PAYOUT_ENCRYPTION_KEY` | **Exactly the old value.** It decrypts creators' bank details. If you can't read it, check your password manager or ask Claude to read it from `.env.local`. **Never make a new one**: every saved bank account would become unreadable |
-| `ADMIN_DHRUV_PASSWORD_HASH`, `ADMIN_NUPUR_PASSWORD_HASH` | Copy from old. If unreadable: `npm run admin:hash-password -- "the-password"` and paste the output |
 | `ADMIN_SESSION_SECRET` | Any new long random value (see E1 for how to make one). Admins sign in again once |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | Copy from old |
 | `SLACK_UPDATES_WEBHOOK_URL` | Copy from old |
@@ -324,4 +325,4 @@ Pick a quiet hour (late evening). Tell the team not to use admin for an hour. Ab
 - Database updates: `supabase/migrations/0053` to `0056`, described in `supabase/README.md`
 - Instagram: `lib/instagram.ts`, `app/api/instagram/*`, `app/api/cron/instagram/route.ts`
 - Region and weekly job: `vercel.json`
-- Why: `DECISIONS.md`, 14 November 2026
+

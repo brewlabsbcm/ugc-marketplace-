@@ -6,7 +6,7 @@ import { sendEmail } from '@/lib/email';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { brandInquiryOwnersEmail, brandInquiryReceivedEmail } from '@/lib/emails/brand-inquiry';
 import { adminLink } from '@/lib/notifyTeam';
-import { getOwnerEmails } from '@/lib/admin/staff';
+import { getEnquiryRecipientEmails } from '@/lib/admin/staff';
 import { ROUTES } from '@/lib/routes';
 import { brandInquirySchema, type BrandInquiryInput } from '@/lib/schemas/brand-inquiry';
 import type { SubmitResult } from '@/app/actions/application';
@@ -62,7 +62,7 @@ export async function submitBrandInquiry(input: BrandInquiryInput): Promise<Subm
 
   const ownersEmail = brandInquiryOwnersEmail(inquiry, await adminLink(ROUTES.admin.leads));
   const delivered = await Promise.all(
-    (await getOwnerEmails()).map((to) =>
+    (await getEnquiryRecipientEmails()).map((to) =>
       sendEmail(to, ownersEmail.subject, ownersEmail.html, { replyTo: inquiry.email, internal: true })
     )
   );

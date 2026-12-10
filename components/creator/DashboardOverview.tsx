@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { LayoutGrid, CircleAlert, CheckCircle2 } from 'lucide-react';
+import { LayoutGrid, CircleAlert, CheckCircle2 } from '@/components/ui/icons';
 import StatusPill from '@/components/shared/StatusPill';
 import NextStepCard from '@/components/shared/NextStepCard';
 import HowItWorks from '@/components/shared/HowItWorks';

@@ -4,10 +4,11 @@ import { z } from 'zod';
 import { passwordLink } from '@/lib/auth/passwordLink';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { can } from '@/lib/permissions';
 import { getAdminSession } from '@/lib/admin/guard';
 import { ROUTES } from '@/lib/routes';
 import { sendEmail } from '@/lib/email';
-import { approvedEmail } from '@/lib/emails/creator';
+import { approvedEmail, applicationRejectedEmail } from '@/lib/emails/creator';
 import { setLoginBlocked } from '@/lib/loginBlock';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
 import { ADMIN_SESSION_ENDED } from '@/lib/auth/messages';
@@ -38,11 +39,13 @@ const reviewSchema = z.object({
  * Emails the creator only when they're approved (not on a same-status
  * re-save): a creator has no password and no session at all until this
  * fires, and the email's link is their first and only way in. See
- * DECISIONS.md 2026-09-16. "In review" and "rejected" send nothing
- * (DECISIONS.md 2026-11-12).
+ * DECISIONS.md 2026-09-16. A rejected applicant is told once (docs/BCN_PROTOTYPE_PROMPT.md);
+ * "In review" sends nothing.
  */
 export async function reviewCreator(creatorId: string, status: CreatorStatus): Promise<ReviewResult> {
-  if (!(await getAdminSession())) return { ok: false, message: ADMIN_SESSION_ENDED };
+  const session = await getAdminSession();
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  if (!can(session.role, 'creators.approve')) return { ok: false, message: 'Only Super Admins and Executors can approve creators.' };
 
   const parsed = reviewSchema.safeParse({ creatorId, status });
   if (!parsed.success) return { ok: false, message: 'That isn’t a status a creator can be moved to.' };
@@ -86,6 +89,12 @@ export async function reviewCreator(creatorId: string, status: CreatorStatus): P
     return sent
       ? { ok: true, message: `${label} We emailed ${existing.full_name} a link to set their password.` }
       : { ok: true, message: `${label} The set-up email didn’t send; use “Invite” on their page to send it again.` };
+  }
+
+  // An applicant who is not taken is told once. Someone already on the roster being removed is not an application.
+  if (parsed.data.status === 'rejected' && (existing.status === 'applied' || existing.status === 'in_review') && existing.email) {
+    const mail = applicationRejectedEmail(existing.full_name);
+    await sendEmail(existing.email, mail.subject, mail.html);
   }
 
   revalidatePath(ROUTES.admin.creators);

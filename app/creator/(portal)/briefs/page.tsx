@@ -32,9 +32,10 @@ export default async function CreatorCampaignsPage() {
         </>
       }
     >
-      {campaigns.length > 0 && (
+      {/* One job, one row. A campaign card only when it holds several briefs, or the work ended. */}
+      {campaigns.some((c) => c.lines.length > 1 || c.ended) && (
         <section className={`${styles.list} ${styles.spaced}`} aria-label="Your campaigns">
-          {campaigns.map((c) => {
+          {campaigns.filter((c) => c.lines.length > 1 || c.ended).map((c) => {
             const videos = c.lines.reduce((s, l) => s + l.pieces, 0);
             const approved = c.lines.reduce((s, l) => s + Math.min(l.approved, l.pieces), 0);
             return (

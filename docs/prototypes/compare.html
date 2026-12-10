@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>BCN: current vs new</title>
+<script>(function(){try{var q=new URLSearchParams(location.search).get('theme');var t=q||localStorage.getItem('bcn-theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)}catch(e){document.documentElement.setAttribute('data-theme','light')}})()</script>
+<link rel="stylesheet" href="shared/fonts.css">
+<link rel="stylesheet" href="shared/tokens.css">
+<link rel="stylesheet" href="shared/base.css">
+<style>
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; }
+  .cmp-bar { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--line); background: var(--paper); }
+  .cmp-bar .grp { display: flex; align-items: center; gap: var(--s-2); }
+  .cmp-note { padding: var(--s-2) var(--s-4); font-size: var(--fs-xs); color: var(--ink-3); border-bottom: 1px solid var(--line); background: var(--surface-2); }
+  .cmp-stage { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; gap: var(--s-4); justify-content: center; align-items: flex-start; padding: var(--s-4); background: var(--surface-2); }
+  .cmp-col { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
+  .cmp-label { display: flex; align-items: center; gap: var(--s-2); font-weight: var(--fw-semibold); }
+  .cmp-label small { font-weight: var(--fw-regular); color: var(--ink-3); }
+  .cmp-box { background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--shadow); position: relative; }
+  .cmp-box iframe { border: 0; display: block; transform-origin: 0 0; background: var(--paper); }
+</style>
+</head>
+<body>
+<div class="cmp-bar">
+  <strong>Current vs new</strong>
+  <div class="seg" id="panel" role="group" aria-label="Panel"></div>
+  <div class="seg" id="screen" role="group" aria-label="Screen"></div>
+  <div class="seg" id="dev" role="group" aria-label="Screen size"><button data-v="desktop">Desktop</button><button data-v="mobile">Mobile</button></div>
+  <div class="seg" id="mode" role="group" aria-label="View"><button data-v="both">Side by side</button><button data-v="cur">Current</button><button data-v="new">New</button></div>
+  <div class="seg" id="theme" role="group" aria-label="Theme"><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
+</div>
+<div class="cmp-note" id="note"></div>
+<main class="cmp-stage" id="stage"></main>
+<script>
+(function () {
+  var P = {
+    admin: { l: 'Admin', screens: [
+      ['To-do', 'admin-todo.html', 'admin.html#/', 'components/admin/InboxList.tsx, admin.module.css'],
+      ['Campaign page', 'admin-campaign.html', 'admin.html#/campaigns/c1', 'components/admin/JourneyBoard.tsx and .module.css'],
+      ['Creators', 'admin-creators.html', 'admin.html#/creators', 'components/shared/DataTable.module.css, CreatorQueue.tsx']] },
+    creator: { l: 'Creator', screens: [
+      ['Offers', 'creator-offers.html', 'creator.html#/', 'components/creator/OfferCard.tsx, Offers.module.css'],
+      ['My work', 'creator-work.html', 'creator.html#/work', 'components/creator/MyBriefs.tsx'],
+      ['Earnings', 'creator-earnings.html', 'creator.html#/earnings', 'components/creator/Earnings.module.css']] },
+    brand: { l: 'Brand', screens: [
+      ['Campaigns', 'brand-campaigns.html', 'brand.html#/', 'components/brand/BrandCampaigns.module.css'],
+      ['Campaign page', 'brand-campaign.html', 'brand.html#/campaigns/bc1', 'components/brand/BrandBriefView.tsx'],
+      ['Approvals', 'brand-approvals.html', 'brand.html#/approvals', 'components/brand/BrandApprovals.tsx']] }
+  };
+  var st = { p: 'admin', s: 0, d: 'desktop', m: 'both', t: document.documentElement.getAttribute('data-theme') };
+  var $ = function (q) { return document.querySelector(q); };
+  (location.hash || '').replace('#', '').split('&').forEach(function (x) { var kv = x.split('='); if (kv[0] === 'p' && P[kv[1]]) st.p = kv[1]; if (kv[0] === 's') st.s = +kv[1] || 0; if (kv[0] === 'd') st.d = kv[1]; if (kv[0] === 'm') st.m = kv[1]; });
+  if (st.d === 'desktop' && st.p === 'creator' && !/d=/.test(location.hash)) st.d = 'mobile';
+  function seg(el, items, cur, key) { el.innerHTML = items.map(function (i) { return '<button data-k="' + key + '" data-v="' + i[0] + '" aria-pressed="' + (String(i[0]) === String(cur)) + '">' + i[1] + '</button>'; }).join(''); }
+  function render() {
+    seg($('#panel'), Object.keys(P).map(function (k) { return [k, P[k].l]; }), st.p, 'p');
+    seg($('#screen'), P[st.p].screens.map(function (s, i) { return [i, s[0]]; }), st.s, 's');
+    seg($('#dev'), [['desktop', 'Desktop'], ['mobile', 'Mobile']], st.d, 'd');
+    seg($('#mode'), [['both', 'Side by side'], ['cur', 'Current'], ['new', 'New']], st.m, 'm');
+    seg($('#theme'), [['light', 'Light'], ['dark', 'Dark']], st.t, 't');
+    var sc = P[st.p].screens[st.s];
+    $('#note').textContent = 'Current: rebuilt by hand from the app code (' + sc[3] + '), not a screenshot of the running app, similar sample content (names and figures are not identical). New: the live prototype screen. Both follow the theme above.';
+    var stage = $('#stage');
+    var mobile = st.d === 'mobile';
+    var cols = st.m === 'both' ? 2 : 1;
+    var avail = stage.clientWidth - 32 - (cols - 1) * 16;
+    var availH = stage.clientHeight - 32 - 30;
+    var w = mobile ? 390 : 1280, h = mobile ? 800 : 800;
+    var scale = Math.min(1, (avail / cols) / w);
+    if (mobile) scale = Math.min(scale, Math.max(0.5, availH / h));
+    else { scale = Math.min(scale, 1); h = Math.max(560, Math.round(availH / scale)); }
+    function box(label, tag, src) {
+      var url = src.replace(/(#.*)?$/, function (m) { return ''; });
+      var hash = src.indexOf('#') > -1 ? src.slice(src.indexOf('#')) : '';
+      var base = src.split('#')[0];
+      return '<div class="cmp-col"><div class="cmp-label">' + label + ' <small>' + tag + '</small></div><div class="cmp-box" style="width:' + Math.round(w * scale) + 'px;height:' + Math.round(h * scale) + 'px"><iframe title="' + label + '" style="width:' + w + 'px;height:' + h + 'px;transform:scale(' + scale + ')" src="' + (base.indexOf('/') < 0 && base.indexOf('admin.html') !== 0 ? '' : '') + src.split('#')[0] + '?theme=' + st.t + hash + '"></iframe></div></div>';
+    }
+    var html = '';
+    if (st.m !== 'new') html += box('Current', 'rebuilt from code', 'current/' + sc[1]);
+    if (st.m !== 'cur') html += box('New', 'Cal neutrals, BCN orange', sc[2]);
+    stage.innerHTML = html;
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-k]');
+    if (!b) return;
+    var k = b.dataset.k, v = b.dataset.v;
+    if (k === 'p') { st.p = v; st.s = 0; st.d = v === 'creator' ? 'mobile' : 'desktop'; } else if (k === 's') st.s = +v; else if (k === 'd') st.d = v; else if (k === 'm') st.m = v; else if (k === 't') { st.t = v; K.setTheme(v); }
+    history.replaceState(null, '', '#p=' + st.p + '&s=' + st.s + '&d=' + st.d + '&m=' + st.m);
+    render();
+  });
+  window.addEventListener('message', function (e) { if (e.data && e.data.bcnTheme && e.data.bcnTheme !== st.t) { st.t = e.data.bcnTheme; document.documentElement.setAttribute('data-theme', st.t); render(); } });
+  var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(render, 150); });
+  render();
+})();
+</script>
+<script src="shared/kit.js"></script>
+</body>
+</html>

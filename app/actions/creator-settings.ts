@@ -43,6 +43,9 @@ export async function setCreatorPassword(newPassword: string): Promise<SettingsA
     return { ok: false, message: 'We couldn’t set that password. Try again.' };
   }
 
+  // A new password ends every other open session of this account.
+  await supabase.auth.signOut({ scope: 'others' });
+
   const { error: stampError } = await supabase
     .from('creators')
     .update({ password_set_at: new Date().toISOString() })

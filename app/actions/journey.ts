@@ -7,6 +7,9 @@ import { ADMIN_SESSION_ENDED } from '@/lib/auth/messages';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
+import { runnerDeniedForBrief } from '@/lib/admin/runner';
+import { canSendAgreement, canStartProduct, type JourneyState } from '@/lib/domain/journey';
+import { isUuid } from '@/lib/validation/uuid';
 import { getCreatorContact } from '@/lib/data/admin';
 import { queueEmail } from '@/lib/email';
 import { logBriefEvent } from '@/lib/activity';
@@ -60,6 +63,46 @@ function revalidateBrief(brandId: string, briefId: string) {
   revalidatePath(`${ROUTES.admin.brands}/${brandId}/briefs/${briefId}`);
 }
 
+/**
+ * The step-order gates of lib/domain/journey.ts, read from the database for
+ * one creator on one brief. Used before the agreement is sent and before
+ * product shipping starts, so nothing unlocks early.
+ */
+async function journeyGate(
+  admin: ReturnType<typeof createAdminClient>,
+  briefId: string,
+  creatorId: string,
+  step: 'send_agreement' | 'start_product'
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  const [{ data: deal }, { data: link }, { data: brief }] = await Promise.all([
+    admin.from('brief_creator_tracking').select('offer_state').eq('brief_id', briefId).eq('creator_id', creatorId).maybeSingle(),
+    admin.from('brief_creators').select('mou_received_at').eq('brief_id', briefId).eq('creator_id', creatorId).maybeSingle(),
+    admin.from('briefs').select('campaign_id, product_needed').eq('id', briefId).maybeSingle(),
+  ]);
+  const { data: agreement } = brief?.campaign_id
+    ? await admin.from('campaign_creators').select('dropped_at').eq('campaign_id', brief.campaign_id).eq('creator_id', creatorId).maybeSingle()
+    : { data: null };
+  const state: JourneyState = {
+    offer: deal?.offer_state === 'accepted' ? 'accepted' : 'open',
+    agreementSent: true,
+    agreementSigned: Boolean(link?.mou_received_at),
+    agreementChecked: Boolean(link?.mou_received_at),
+    dropped: Boolean(agreement?.dropped_at),
+    needsProduct: Boolean(brief?.product_needed),
+    productDelivered: false,
+    scriptReady: false,
+    scriptNeedsBrand: false,
+    scriptBrandApproved: false,
+    videosTotal: 0,
+    videosApproved: 0,
+    bankDetailsOnFile: false,
+    invoiceSent: false,
+    paid: false,
+  };
+  const gate = step === 'send_agreement' ? canSendAgreement(state) : canStartProduct(state);
+  return gate.open ? { ok: true } : { ok: false, message: gate.reason };
+}
+
 /** Records a journey step on the brief's timeline, with the creator's name. */
 async function logStep(
   admin: ReturnType<typeof createAdminClient>,
@@ -80,6 +123,8 @@ export async function sendMou(
 ): Promise<JourneyActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  { const denied = await runnerDeniedForBrief(createAdminClient(), session, briefId); if (denied) return denied; }
+  { const gate = await journeyGate(createAdminClient(), briefId, creatorId, 'send_agreement'); if (!gate.ok) return gate; }
 
   const trimmedLink = mouLink.trim() || null;
   if (trimmedLink && (!isHttpUrl(trimmedLink) || trimmedLink.length > 1000)) return { ok: false, message: 'Paste the full link, starting with https://' };
@@ -136,6 +181,9 @@ export async function uploadAgreement(formData: FormData): Promise<JourneyAction
   const briefId = String(formData.get('briefId') ?? '');
   const creatorId = String(formData.get('creatorId') ?? '');
   const brandId = String(formData.get('brandId') ?? '');
+  if (!isUuid(briefId) || !isUuid(creatorId)) return { ok: false, message: 'That creator or brief was not found.' };
+  { const denied = await runnerDeniedForBrief(createAdminClient(), session, briefId); if (denied) return denied; }
+  { const gate = await journeyGate(createAdminClient(), briefId, creatorId, 'send_agreement'); if (!gate.ok) return gate; }
   const checked = await checkAgreementFile(formData.get('file'), 'agreement');
   if (!checked.ok) return checked;
 
@@ -185,6 +233,7 @@ export async function acceptSignedAgreement(
 ): Promise<JourneyActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  { const denied = await runnerDeniedForBrief(createAdminClient(), session, briefId); if (denied) return denied; }
 
   const admin = createAdminClient();
   const { data, error } = await admin
@@ -214,6 +263,7 @@ export async function requestNewSignedAgreement(
 ): Promise<JourneyActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  { const denied = await runnerDeniedForBrief(createAdminClient(), session, briefId); if (denied) return denied; }
   const trimmed = note.trim();
   if (!trimmed) return { ok: false, message: 'Say what needs fixing, so the creator knows.' };
   if (trimmed.length > 1000) return { ok: false, message: 'Keep the note under 1,000 characters.' };
@@ -237,6 +287,7 @@ export async function requestNewSignedAgreement(
 export async function receiveMou(briefId: string, creatorId: string, brandId: string): Promise<JourneyActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  { const denied = await runnerDeniedForBrief(createAdminClient(), session, briefId); if (denied) return denied; }
 
   const admin = createAdminClient();
   const { data: received, error } = await admin
@@ -266,13 +317,20 @@ export async function updateShipping(
 ): Promise<JourneyActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  { const denied = await runnerDeniedForBrief(createAdminClient(), session, briefId); if (denied) return denied; }
   if (!['not_shipped', 'shipped', 'delivered'].includes(status)) return { ok: false, message: 'Pick a shipping status.' };
   if (tracking.trim().length > 200) return { ok: false, message: 'Keep the tracking details under 200 characters.' };
+  if (status !== 'not_shipped') {
+    const gate = await journeyGate(createAdminClient(), briefId, creatorId, 'start_product');
+    if (!gate.ok) return gate;
+  }
 
   const now = new Date().toISOString();
   const patch: BriefCreatorUpdate = { shipping_status: status, shipping_tracking: tracking.trim() || null };
   if (status === 'shipped') patch.shipped_at = now;
   if (status === 'delivered') patch.delivered_at = now;
+  const { error: clearError } = status === 'delivered' ? await createAdminClient().from('brief_creators').update({ product_problem: null, product_problem_note: null, product_problem_at: null }).eq('brief_id', briefId).eq('creator_id', creatorId) : { error: null };
+  if (clearError && !isMissingSchema(clearError)) return failed('journey', 'Could not update shipping.', clearError);
 
   const admin = createAdminClient();
   const { error } = await admin
@@ -312,6 +370,7 @@ export async function markCreatorCompleted(
 ): Promise<JourneyActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  { const denied = await runnerDeniedForBrief(createAdminClient(), session, briefId); if (denied) return denied; }
 
   // "Done" tells the creator the work is finished: every video they owe has to be approved first.
   const state = await dealState(briefId, creatorId);
@@ -344,6 +403,7 @@ export async function undoCreatorCompleted(
 ): Promise<JourneyActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  { const denied = await runnerDeniedForBrief(createAdminClient(), session, briefId); if (denied) return denied; }
 
   const admin = createAdminClient();
   const { data, error } = await admin
@@ -373,6 +433,7 @@ export async function setVideoDueDate(
 ): Promise<JourneyActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  { const denied = await runnerDeniedForBrief(createAdminClient(), session, briefId); if (denied) return denied; }
   const admin = createAdminClient();
   const [{ data: link }, { data: brief }] = await Promise.all([
     admin.from('brief_creators').select('video_due_date').eq('brief_id', briefId).eq('creator_id', creatorId).maybeSingle(),

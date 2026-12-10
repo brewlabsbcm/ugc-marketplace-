@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { can } from '@/lib/permissions';
 import AdminShell from '@/components/admin/AdminShell';
 import SettingsTabs from '@/components/admin/SettingsTabs';
 import HealthEvents from '@/components/admin/HealthEvents';
@@ -45,7 +46,7 @@ const worst = (statuses: HealthStatus[]): HealthStatus =>
  */
 export default async function SystemHealthPage() {
   const session = await requireAdmin();
-  if (session.role !== 'owner') notFound();
+  if (!can(session.role, 'platform.health')) notFound();
 
   const [base, services, access, journeys, data] = await Promise.all([getSystemHealth(), probeServices(), probeAccess(), getJourneySteps(), probeDataIntegrity()]);
   const checks = [...services, ...access, ...data, ...base.checks.filter((c) => c.group !== 'Problems')];

@@ -4,13 +4,13 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Button from '@/components/shared/Button';
 import ConfirmDialog from '@/components/shared/ConfirmDialog';
-import BriefOwnerSelect from '@/components/admin/BriefOwnerSelect';
 import { closeBriefToApply } from '@/app/actions/campaign';
 import { toast } from '@/lib/toast';
 import { slotsText } from '@/lib/slots';
 import type { BriefView } from '@/lib/data/campaigns';
 import SlotBar from './SlotBar';
 import { OpenPanel } from './BriefPanels';
+import { MoneyPanel } from './MoneyPanel';
 import styles from './campaigns.module.css';
 
 const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
@@ -20,6 +20,7 @@ export default function BriefSlots({ view, campaignLive, owner, staff }: { view:
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [opening, setOpening] = useState(false);
+  const [moneyOpen, setMoneyOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   const [alsoDecline, setAlsoDecline] = useState(false);
   const b = view.brief;
@@ -39,10 +40,9 @@ export default function BriefSlots({ view, campaignLive, owner, staff }: { view:
           <h2 className={styles.briefTitle}>{view.slots.needed ? `${view.slots.agreed} of ${view.slots.needed} agreed` : `${view.slots.agreed} agreed`}</h2>
           <span className={styles.meta}>{[slotsText({ ...view.slots, agreed: 0 }), view.committed ? `${inr(view.committed)} agreed` : null].filter(Boolean).join(' · ')}</span>
         </div>
-        <label className={styles.runBy}>
-          <span>Run by</span>
-          <BriefOwnerSelect briefId={b.id} brandId={b.brand_id} owner={owner} staff={staff} />
-        </label>
+        {owner && (
+          <span className={styles.meta}>Owner {staff.find((p) => p.email === owner)?.name ?? owner}</span>
+        )}
       </div>
       <SlotBar view={view} restOpen={b.open_for_applications} />
       <div className={styles.slotsFoot}>
@@ -51,6 +51,9 @@ export default function BriefSlots({ view, campaignLive, owner, staff }: { view:
         </span>
         {campaignLive && (
           <span className={styles.briefActions}>
+            <Button variant="ghost" size="small" onClick={() => setMoneyOpen(true)}>
+              {view.money ? 'Money and dates' : 'Set money and dates'}
+            </Button>
             {b.open_for_applications ? (
               <>
                 <Button variant="ghost" size="small" onClick={() => setOpening(true)}>
@@ -72,6 +75,7 @@ export default function BriefSlots({ view, campaignLive, owner, staff }: { view:
       </div>
 
       {opening && <OpenPanel view={view} onClose={() => setOpening(false)} />}
+      {moneyOpen && <MoneyPanel view={view} onClose={() => setMoneyOpen(false)} />}
       <ConfirmDialog
         open={closing}
         title="Close applications?"

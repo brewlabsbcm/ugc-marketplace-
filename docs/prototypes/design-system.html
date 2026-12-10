@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>BCN design system (prototype)</title>
+<script>(function(){try{var q=new URLSearchParams(location.search).get('theme');var t=q||localStorage.getItem('bcn-theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)}catch(e){document.documentElement.setAttribute('data-theme','light')}})()</script>
+<link rel="stylesheet" href="shared/fonts.css">
+<link rel="stylesheet" href="shared/tokens.css">
+<link rel="stylesheet" href="shared/base.css">
+<style>
+  .sw { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s-3); }
+  .sw > div { border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; background: var(--surface); }
+  .sw i { display: block; height: 44px; border-bottom: 1px solid var(--line); }
+  .sw span { display: block; padding: var(--s-2) var(--s-3); font-size: var(--fs-xs); color: var(--ink-2); }
+  .sw b { display: block; color: var(--ink); font-weight: var(--fw-medium); }
+  .scale { display: flex; flex-direction: column; gap: var(--s-2); }
+  .scale > div { display: flex; align-items: center; gap: var(--s-3); font-size: var(--fs-xs); color: var(--ink-3); }
+  .scale i { display: block; background: var(--accent); height: 12px; border-radius: 2px; }
+  .demo-row { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; padding: var(--s-4); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
+  .r4 { width: 64px; height: 40px; border: 1px solid var(--line-strong); background: var(--surface-2); }
+  .shd { width: 96px; height: 56px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<div class="doc">
+<div class="page-head"><h1>Design system</h1><p class="muted">What the three prototypes use. Neutrals, spacing, radii, shadows and component feel come from the Cal file (docs/DESIGN-cal.md). The accent is the BCN logo orange. Everything on this page is drawn with the live tokens, so use the Light and Dark switch in the viewer to check both themes.</p>
+<nav class="jump"><a href="#colour">Colour</a><a href="#type">Type</a><a href="#space">Space, radii, shadows</a><a href="#components">Components</a><a href="#motion">Motion</a><a href="#speed">Speed and prefetch</a><a href="#slow">Slow to build</a></nav></div>
+
+<h2 id="colour">Colour</h2>
+<p class="muted">One accent. Orange #f2802e is a fill only: it carries dark text (7.1 to 1). Orange as text on a light page is 2.7 to 1, so text, links and the active icon use a darker tint (#a84a07, 5.8 to 1 on white) in light and a lighter tint (#f59a58, 8.7 to 1 on the dark canvas) in dark. Status colours are muted and appear only when something has a meaning.</p>
+<h3>Surfaces and text</h3>
+<div class="sw">
+  <div><i style="background:var(--paper)"></i><span><b>--paper</b>page canvas</span></div>
+  <div><i style="background:var(--surface)"></i><span><b>--surface</b>cards, sheets, inputs</span></div>
+  <div><i style="background:var(--surface-2)"></i><span><b>--surface-2</b>table head, segments</span></div>
+  <div><i style="background:var(--surface-3)"></i><span><b>--surface-3</b>tracks, avatars</span></div>
+  <div><i style="background:var(--line)"></i><span><b>--line</b>hairline</span></div>
+  <div><i style="background:var(--line-strong)"></i><span><b>--line-strong</b>input border</span></div>
+  <div><i style="background:var(--ink)"></i><span><b>--ink</b>headings, body</span></div>
+  <div><i style="background:var(--ink-2)"></i><span><b>--ink-2</b>secondary text</span></div>
+  <div><i style="background:var(--ink-3)"></i><span><b>--ink-3</b>captions, labels</span></div>
+</div>
+<h3>Accent</h3>
+<div class="sw">
+  <div><i style="background:var(--accent)"></i><span><b>--accent</b>fill: primary button, count, active bar, focus</span></div>
+  <div><i style="background:var(--accent-hi)"></i><span><b>--accent-hi</b>fill, hover tone</span></div>
+  <div><i style="background:var(--accent-wash)"></i><span><b>--accent-wash</b>selected option, "BCN" chip</span></div>
+  <div><i style="background:var(--accent-text)"></i><span><b>--accent-text</b>links, active icon, chip text</span></div>
+  <div><i style="background:var(--focus)"></i><span><b>--focus</b>focus ring colour</span></div>
+</div>
+<h3>Status (muted, meaning only)</h3>
+<div class="sw">
+  <div><i style="background:var(--ok-wash)"></i><span><b style="color:var(--ok)">--ok</b>approved, paid</span></div>
+  <div><i style="background:var(--warn-wash)"></i><span><b style="color:var(--warn)">--warn</b>due soon, needs you</span></div>
+  <div><i style="background:var(--danger-wash)"></i><span><b style="color:var(--danger)">--danger</b>late, rejected</span></div>
+  <div><i style="background:var(--info-wash)"></i><span><b style="color:var(--info)">--info</b>in progress</span></div>
+  <div><i style="background:var(--lock-wash)"></i><span><b style="color:var(--lock)">--lock</b>locked, nothing to do</span></div>
+  <div><i style="background:var(--confirm-wash)"></i><span><b style="color:var(--confirm)">--confirm</b>prototype only: To confirm</span></div>
+</div>
+<h3>Contrast, measured</h3>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pair</th><th>Light</th><th>Dark</th></tr></thead><tbody>
+<tr><td>Ink on canvas</td><td>18.9 : 1</td><td>18.2 : 1</td></tr>
+<tr><td>Secondary text (ink-3) on surface-2</td><td>5.6 : 1</td><td>6.1 : 1</td></tr>
+<tr><td>Dark text on the orange fill</td><td>7.1 : 1</td><td>7.1 : 1</td></tr>
+<tr><td>Accent text on canvas / on accent wash</td><td>5.8 : 1 / 5.1 : 1</td><td>8.7 : 1 / 7.6 : 1</td></tr>
+<tr><td>Orange used as text on canvas (not used)</td><td>2.7 : 1 (fails)</td><td>7.2 : 1</td></tr>
+<tr><td>Focus ring on canvas (needs 3 : 1)</td><td>4.4 : 1</td><td>8.7 : 1</td></tr>
+<tr><td>Status text on its wash (ok, warn, danger, info)</td><td>5.3 to 6.0 : 1</td><td>6.9 to 8.3 : 1</td></tr>
+</tbody></table></div>
+<p class="small muted">A scripted check read every visible text element on 92 screen states (both themes, 1440 and 390 wide) plus the sheet, command menu and date picker, and found none under 4.5 : 1 (3 : 1 for large text). It does not check text inside images or the viewer shell.</p>
+
+<h2 id="type">Type</h2>
+<div class="stack-s">
+  <div style="font-size:var(--fs-2xl);font-weight:var(--fw-semibold);letter-spacing:var(--track-display);line-height:1.15">Page title, 28px, 600, -0.03em</div>
+  <div style="font-size:var(--fs-xl);font-weight:var(--fw-semibold);letter-spacing:var(--track-title)">Section title, 20px, 600</div>
+  <div style="font-size:var(--fs-lg);font-weight:var(--fw-semibold)">Card title, 16px, 600</div>
+  <div>Body and table text, 14px, 400. 1,250 sq ft. Rs 11,500. The quick brown fox.</div>
+  <div class="small muted">Caption and table head, 13px and 12px, ink-3.</div>
+  <div class="small">Languages stay in their own script: हिन्दी, தமிழ், తెలుగు, বাংলা, ગુજરાતી, മലയാളം, ਪੰਜਾਬੀ, ಕನ್ನಡ, اردو</div>
+</div>
+<p class="small muted">Family: Inter, then the Noto Sans script subsets for Indic scripts and Arabic. Cal Sans is not publicly available, so Inter 600 with tight tracking stands in for it on titles.</p>
+
+<h2 id="space">Space, radii, shadows</h2>
+<div class="scale">
+  <div><i style="width:4px"></i>--s-1 4</div><div><i style="width:8px"></i>--s-2 8</div><div><i style="width:12px"></i>--s-3 12</div><div><i style="width:16px"></i>--s-4 16</div><div><i style="width:24px"></i>--s-5 24</div><div><i style="width:32px"></i>--s-6 32</div><div><i style="width:48px"></i>--s-7 48</div><div><i style="width:96px"></i>--s-8 96</div>
+</div>
+<div class="demo-row">
+  <div class="r4" style="border-radius:var(--r-xs)"></div><span class="small">4 badge accents</span>
+  <div class="r4" style="border-radius:var(--r-sm)"></div><span class="small">6 small</span>
+  <div class="r4" style="border-radius:var(--r-md)"></div><span class="small">8 buttons, inputs</span>
+  <div class="r4" style="border-radius:var(--r-lg)"></div><span class="small">12 cards</span>
+  <div class="r4" style="border-radius:var(--r-xl)"></div><span class="small">16 dialogs, command menu</span>
+  <div class="r4" style="border-radius:var(--r-pill)"></div><span class="small">pill chips</span>
+</div>
+<div class="demo-row">
+  <div class="shd" style="box-shadow:var(--shadow-sm)"></div><span class="small">--shadow-sm: cards, inputs</span>
+  <div class="shd" style="box-shadow:var(--shadow)"></div><span class="small">--shadow: tooltips, toasts</span>
+  <div class="shd" style="box-shadow:var(--shadow-lg)"></div><span class="small">--shadow-lg: sheets, dialogs, menus</span>
+</div>
+
+<h2 id="components">Components (shadcn/ui form)</h2>
+<p class="muted">The prototypes are plain HTML, so each shadcn component is drawn to match its look and structure, not imported. The real build would use the real component. Where it could not be matched the right column says so.</p>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:18%">shadcn component</th><th style="width:30%">Prototype class</th><th>Where it appears</th><th>Match</th></tr></thead><tbody>
+<tr><td>Button</td><td>.btn, .quiet, .ghost, .danger, .sm, .lg</td><td>Every screen. 40px high, 8px radius, orange fill, dark text</td><td>Same</td></tr>
+<tr><td>Badge</td><td>.chip (.ok .warn .bad .info .lock .accent)</td><td>Step, waiting on, status</td><td>Same</td></tr>
+<tr><td>Input, Textarea, Label, Form</td><td>input, textarea, .field, .err, .hint</td><td>All forms, apply wizard, new campaign</td><td>Same. react-hook-form with the shadcn Form wrapper in the build</td></tr>
+<tr><td>Select</td><td>native select, styled</td><td>Brand, content type</td><td>Not matched: native on purpose, see the deviations page</td></tr>
+<tr><td>Checkbox, Radio group, Toggle group</td><td>.check, .opt, .pill-opt</td><td>Brief form, apply wizard</td><td>Same look. Native inputs with accent-color</td></tr>
+<tr><td>Calendar and Popover (date picker)</td><td>.dp, .cal</td><td>Final delivery date</td><td>Same look. Hand-built, one date only, no range</td></tr>
+<tr><td>Tabs</td><td>.tabs with a sliding .ind line</td><td>Brief tabs, list filters, settings</td><td>Same, with the slide</td></tr>
+<tr><td>Segmented control (Toggle group)</td><td>.seg</td><td>Campaigns or Approved videos, viewer</td><td>Same</td></tr>
+<tr><td>Table (data table pattern)</td><td>.card.flush with .row.head and .row</td><td>Admin lists: sticky head, sortable columns, quick filter, row opens a sheet or page</td><td>Partial: grid rows instead of a table element, client-side sort and filter only</td></tr>
+<tr><td>Sheet</td><td>.panel (right side, bottom sheet on a phone)</td><td>Creator detail, brand detail, fill slots</td><td>Same</td></tr>
+<tr><td>Dialog, Alert dialog</td><td>.modal, K.confirm</td><td>Confirm, request a campaign</td><td>Same</td></tr>
+<tr><td>Dropdown menu</td><td>.menu</td><td>Campaign actions, row menus</td><td>Same look. No arrow-key roving in the prototype</td></tr>
+<tr><td>Command (cmdk)</td><td>.cmd</td><td>Admin only, Ctrl or Cmd + K. Go to, campaigns, brands, creators, actions</td><td>Same</td></tr>
+<tr><td>Tooltip</td><td>[data-tip]</td><td>Icon buttons, collapsed sidebar, role chip</td><td>Same</td></tr>
+<tr><td>Skeleton</td><td>.sk, .skel</td><td>Every route change (140 ms in the prototype)</td><td>Same</td></tr>
+<tr><td>Sonner (toast)</td><td>.toast</td><td>Every small confirmation</td><td>Look only. The app uses sileo today, see the report</td></tr>
+<tr><td>Progress</td><td>.progress</td><td>Campaign progress, apply steps</td><td>Same</td></tr>
+<tr><td>Avatar, Separator, Breadcrumb</td><td>.avatar, hairlines, .crumbs</td><td>Lists, cards, campaign pages</td><td>Same</td></tr>
+<tr><td>Sidebar</td><td>.side, .nav, collapsible</td><td>Admin, Brand, Creator on desktop</td><td>Same. Bottom bar (.tabbar) for Creator on a phone</td></tr>
+</tbody></table></div>
+<h3>Navigation rules in the prototypes</h3>
+<ul class="stack-s small" style="list-style:disc;padding-left:var(--s-5)">
+<li>Desktop: short left sidebar, collapses to icons, choice remembered. Top bar holds breadcrumb, search (admin), theme switch and who you are.</li>
+<li>Phone: Creator gets a bottom bar. Admin and Brand open the sidebar from a menu button.</li>
+<li>Six top-level items at most: Admin 6 (To-do, Campaigns, Creators, Brands, Payments, Settings), Creator 5, Brand 4. Each role sees only what it may use.</li>
+<li>Inside a campaign the top bar shows Campaigns / name. Detail views open in a side sheet; a whole campaign is a page.</li>
+</ul>
+
+<h2 id="motion">Motion</h2>
+<p class="muted">Only transform and opacity animate. Hover and press feedback is a colour overlay whose opacity fades, never a colour transition. Durations and easings are tokens. With reduced motion on, travel is zero and everything is a short fade.</p>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:20%">Effect</th><th style="width:26%">What moves</th><th style="width:16%">Token</th><th>Library the real build needs</th></tr></thead><tbody>
+<tr><td>Hover and press</td><td>Overlay opacity, press scales to 0.98</td><td>--dur-fast 120ms</td><td>CSS only</td></tr>
+<tr><td>Page or route change</td><td>Skeleton, then content rises 12px and fades, 24ms stagger</td><td>--dur-slow 280ms, --ease</td><td>CSS only for enter (template.tsx). Exit needs Motion or the View Transitions API</td></tr>
+<tr><td>Sheet and dialog</td><td>Sheet slides 48px and fades, dialog scales from 0.97</td><td>--dur-slow, --dur</td><td>CSS with Radix data-state attributes. Radix waits for the exit animation to finish</td></tr>
+<tr><td>List item enter</td><td>Row rises and fades, staggered</td><td>--stagger 24ms</td><td>CSS only</td></tr>
+<tr><td>List item leave</td><td>Not in the prototype for rows (toasts, menus and overlays do leave)</td><td>--dur 180ms</td><td>Motion AnimatePresence. Needed only where a row is removed on screen</td></tr>
+<tr><td>Tab indicator</td><td>One line slides and stretches between tabs (translate and scaleX)</td><td>--dur-slow, --ease</td><td>Motion layoutId, or the small measured-transform script used here</td></tr>
+<tr><td>Progress bar</td><td>scaleX from the old value</td><td>--dur-slow</td><td>CSS only</td></tr>
+<tr><td>Number change</td><td>Count badge bumps (scale 1.18)</td><td>--ease-pop</td><td>CSS for the bump. A true count-up would need Motion</td></tr>
+<tr><td>Skeleton to content</td><td>Shimmer is a translated gradient, content fades in</td><td>1.2s loop</td><td>CSS only. Next loading.tsx</td></tr>
+<tr><td>Toast</td><td>Rises in, slides out</td><td>--dur-slow, --dur</td><td>sileo has its own animation (not checked here). Sonner if replaced</td></tr>
+<tr><td>Theme switch</td><td>Instant swap, no flash on load</td><td>none</td><td>Inline script before paint</td></tr>
+<tr><td>Sidebar collapse</td><td>Width snaps, labels disappear. This one is not animated, because width is layout, not transform</td><td>none</td><td>Motion could animate it. Not worth the layout cost</td></tr>
+</tbody></table></div>
+<p class="small muted">GSAP is not needed anywhere in the portals. It stays on the landing page only. Motion (already in package.json) is optional: only list-leave and the tab indicator benefit from it. Everything else is CSS.</p>
+<div class="demo-row"><button class="btn" type="button">Primary</button><button class="btn quiet" type="button">Quiet</button><button class="btn ghost" type="button">Ghost</button><button class="btn danger" type="button">Danger</button><button class="btn" type="button" disabled>Disabled</button><span class="chip">Neutral</span><span class="chip ok">Approved</span><span class="chip warn">Due soon</span><span class="chip bad">Late</span><span class="chip info">In progress</span><span class="chip accent">BCN</span><span class="small muted">Hover and press these to feel the feedback.</span></div>
+<p class="small muted">Not measured: frame rate on a mid-range phone. Nothing animated here triggers layout or paint on scroll, and the only looping animation is the skeleton shimmer (a transform), but it needs checking on a real device before anyone relies on the 60 fps target.</p>
+
+<h2 id="speed">Speed and prefetch</h2>
+<ul class="stack-s small" style="list-style:disc;padding-left:var(--s-5)">
+<li>Skeletons, not spinners, on every route and sheet. Small actions (approve, mark done) update the screen first and roll back with a toast if the server says no.</li>
+<li>Lists paginate on the server, 10 to a page. Virtualise only if a list can pass about 100 rows (Admin Creators and Payments could).</li>
+<li>Images and video thumbnails carry width and height, load lazily and never move the layout.</li>
+<li>Prefetch on pointer enter or focus: Admin To-do row to its campaign page and sheet data; Admin campaign list to campaign page; Creator Offers to the job page; Creator My work to the job; Brand Campaigns to the campaign; Brand Approvals to the creator sheet. The landing page links to sign-in can prefetch the first portal screen.</li>
+<li>Prefetch the Command menu data (campaign, brand and creator names) once after the admin shell loads, not on every keystroke.</li>
+</ul>
+
+<h2 id="slow">Slow to build</h2>
+<ul class="stack-s small" style="list-style:disc;padding-left:var(--s-5)">
+<li>Admin data tables with server-side sort, filter and pagination: every admin list (To-do, Campaigns, Creators, Brands, Payments, Team) needs the same pattern. Build one table component first.</li>
+<li>Replacing roughly 74 CSS Module files and five token locations. The work is mechanical but large, and the app has unit tests only, so every screen needs a visual check.</li>
+<li>Two full themes. Each status colour, chart colour and email-like paper surface (invoice documents stay a white document in both) needs a pair, and each screen needs looking at twice.</li>
+<li>Command menu with real search over campaigns, creators and brands, respecting role limits (an executor must not see other people's campaigns).</li>
+<li>Replacing the native select with the Radix Select: loses the phone's own picker, so long lists (cities, languages) need a searchable combobox.</li>
+<li>Side-sheet detail views that today are full pages (creator panel, campaign sheet): data loading, deep links and back-button behaviour must be kept.</li>
+</ul>
+</div>
+</body>
+</html>

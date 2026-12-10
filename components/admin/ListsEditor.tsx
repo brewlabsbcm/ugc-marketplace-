@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition, type FormEvent } from 'react';
-import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Plus } from 'lucide-react';
+import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Plus } from '@/components/ui/icons';
 import Button from '@/components/shared/Button';
 import { addListItem, moveListItem, renameListItem, setListItemActive, type ListKey } from '@/app/actions/lists';
 import { toast } from '@/lib/toast';

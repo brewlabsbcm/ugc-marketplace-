@@ -3,6 +3,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { getAdminSession } from '@/lib/admin/guard';
+import { maySeeCampaign } from '@/lib/admin/scope';
+import { isUuid } from '@/lib/validation/uuid';
 import { referenceDownloadUrl } from '@/lib/briefReferences';
 
 /**
@@ -12,16 +14,21 @@ import { referenceDownloadUrl } from '@/lib/briefReferences';
  */
 export async function GET(_request: NextRequest, { params: paramsPromise }: { params: Promise<{ fileId: string }> }) {
   const params = await paramsPromise;
+  if (!isUuid(params.fileId)) return new NextResponse(null, { status: 404 });
   const admin = createAdminClient();
   const { data: file } = await admin.from('brief_reference_files').select('brief_id, path').eq('id', params.fileId).maybeSingle();
   if (!file) return new NextResponse(null, { status: 404 });
 
-  if (!(await getAdminSession())) {
+  const staff = await getAdminSession();
+  if (staff) {
+    const { data: brief } = await admin.from('briefs').select('campaign_id').eq('id', file.brief_id).maybeSingle();
+    if (!(await maySeeCampaign(staff, brief?.campaign_id))) return new NextResponse(null, { status: 404 });
+  } else {
     const userId = await getAuthUserId();
     if (!userId) return new NextResponse(null, { status: 404 });
     const { data: brief } = await admin.from('briefs').select('brand_id').eq('id', file.brief_id).maybeSingle();
     const { data: brand } = brief
-      ? await admin.from('brands').select('id').eq('id', brief.brand_id).eq('auth_user_id', userId).maybeSingle()
+      ? await admin.from('brands').select('id').eq('id', brief.brand_id).eq('auth_user_id', userId).eq('status', 'active').maybeSingle()
       : { data: null };
     if (!brand) return new NextResponse(null, { status: 404 });
   }

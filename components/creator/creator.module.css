@@ -364,7 +364,7 @@
 }
 
 .contentLink {
-  color: var(--bcm-accent);
+  color: var(--bcm-accent-ink, var(--bcm-accent));
   text-decoration: underline;
   word-break: break-word;
 }
@@ -412,11 +412,15 @@
 
 .overviewList {
   display: grid;
+  /* A long brand or title wraps inside the row instead of widening a phone screen. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 
 .overviewRow {
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);

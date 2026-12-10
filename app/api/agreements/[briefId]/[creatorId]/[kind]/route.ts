@@ -1,9 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
+import { maySeeCampaign } from '@/lib/admin/scope';
 import { getCurrentCreator } from '@/lib/auth/current';
 import { agreementDownloadUrl } from '@/lib/agreements';
 import { linkedCopy } from '@/lib/agreementLinks';
+import { isUuid } from '@/lib/validation/uuid';
 import { isHttpUrl } from '@/lib/safeUrl';
 
 /**
@@ -24,8 +26,15 @@ export async function GET(
   // `me` is the logged-in creator, so the creator portal can link without
   // knowing its own id. Any other id needs an admin session or to be the
   // logged-in creator's own.
+  if (!isUuid(briefId) || (params.creatorId !== 'me' && !isUuid(params.creatorId))) return new NextResponse(null, { status: 404 });
   let creatorId = params.creatorId;
-  const isAdmin = creatorId !== 'me' && Boolean(await getAdminSession());
+  const staff = creatorId !== 'me' ? await getAdminSession() : null;
+  const isAdmin = Boolean(staff);
+  // Staff open only the agreements of campaigns they may see.
+  if (staff) {
+    const { data: brief } = await createAdminClient().from('briefs').select('campaign_id').eq('id', briefId).maybeSingle();
+    if (!(await maySeeCampaign(staff, brief?.campaign_id))) return new NextResponse(null, { status: 404 });
+  }
   if (!isAdmin) {
     const creator = await getCurrentCreator();
     if (!creator || (creatorId !== 'me' && creator.id !== creatorId)) return new NextResponse(null, { status: 404 });

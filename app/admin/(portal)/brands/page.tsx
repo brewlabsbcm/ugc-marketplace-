@@ -1,7 +1,7 @@
 import AdminShell from '@/components/admin/AdminShell';
 import BrandList from '@/components/admin/BrandList';
 import SectionTabs from '@/components/admin/SectionTabs';
-import { requireAdmin } from '@/lib/admin/guard';
+import { requireAdmin, requireCapability } from '@/lib/admin/guard';
 import { getBrands } from '@/lib/data/brand';
 import { getAllBriefs } from '@/lib/data/brief';
 import { getLeads } from '@/lib/data/operations';
@@ -12,7 +12,7 @@ export const metadata = { title: 'Brands · blackcoffee network' };
 /** Brands → Active: every brand account and its campaigns. Website
  *  enquiries that aren't a brand yet are on Brands → Leads. */
 export default async function AdminBrandsPage() {
-  await requireAdmin();
+  await requireCapability('brands.create');
 
   const [brands, briefs, leads] = await Promise.all([getBrands(), getAllBriefs(), getLeads()]);
   const newLeads = leads.filter((l) => l.status === 'new').length;

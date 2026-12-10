@@ -14,6 +14,20 @@ function wrap(name: string, bodyHtml: string, ctaHtml = ''): string {
   return emailLayout({ greeting: name, body: bodyHtml + ctaHtml });
 }
 
+/** The 6-digit code that proves a creator owns their email before the account exists. */
+export function applicationCodeEmail(firstName: string, code: string) {
+  return {
+    // The code is never in the subject.
+    subject: 'Your BCN verification code',
+    html: wrap(
+      firstName,
+      `<p style="margin:0 0 16px;">Your code to finish your BCN application:</p>
+       <p style="margin:0 0 16px;font-size:32px;letter-spacing:0.2em;font-weight:600;">${code}</p>
+       <p style="margin:0;font-size:14px;">It works for 10 minutes. If you did not apply, ignore this email.</p>`
+    ),
+  };
+}
+
 export function applicationReceivedEmail(fullName: string) {
   return {
     subject: "We've received your creator application",
@@ -59,14 +73,6 @@ function campaignStep(fullName: string, subject: string, what: string, todo: str
 }
 
 const campaign = (briefTitle: string) => `<strong>${escapeHtml(briefTitle)}</strong>`;
-
-export const shortlistedEmail = (fullName: string, briefTitle: string) =>
-  campaignStep(
-    fullName,
-    "You've been shortlisted for a new campaign",
-    `You've been shortlisted for ${campaign(briefTitle)}.`,
-    'Log in to see the campaign details.'
-  );
 
 export const mouReadyEmail = (fullName: string, briefTitle: string) =>
   campaignStep(
@@ -165,14 +171,6 @@ export const campaignCompletedEmail = (fullName: string, briefTitle: string) =>
     'Log in to check your payment details are up to date.'
   );
 
-export const paymentCompletedEmail = (fullName: string, briefTitle: string) =>
-  campaignStep(
-    fullName,
-    'Payment sent',
-    `Your payment for ${campaign(briefTitle)} has been sent.`,
-    'Log in to see your payments and find new work.'
-  );
-
 export const messageFromBcnEmail = (fullName: string, briefTitle: string) =>
   campaignStep(fullName, 'BCN sent you a message', `BCN wrote to you about ${campaign(briefTitle)}.`, 'Log in and open My work to read it and reply.');
 
@@ -194,6 +192,14 @@ export function offerEmail(fullName: string, o: { brand: string; brief: string; 
        <p style="margin:0;">Answer by ${escapeHtml(o.answerBy)}. ${o.negotiable ? 'You can accept, decline, or suggest a different fee with a reason.' : 'The fee is fixed: accept or decline.'}</p>`,
       offerButton()
     ),
+  };
+}
+
+/** An offer ran out of time: said to the creator, and the slot opens again. */
+export function offerExpiredEmail(fullName: string, o: { brief: string }) {
+  return {
+    subject: 'An offer has expired',
+    html: wrap(fullName, `<p style="margin:0;">The offer for ${campaign(o.brief)} was not answered within 48 hours, so it has closed and the place has gone back to BCN. If you are still keen, reply to this email and BCN can offer it again.</p>`, ''),
   };
 }
 
@@ -253,6 +259,21 @@ export function invoicePaidEmail(fullName: string, o: { campaign: string; number
       fullName,
       `<p style="margin:0 0 12px;">We've paid invoice ${escapeHtml(o.number)} for ${campaign(o.campaign)}: ${inr(o.amount)} on ${escapeHtml(o.paidOn)}${o.reference ? `, UTR ${escapeHtml(o.reference)}` : ''}.</p>
        <p style="margin:0;">Bank transfers can take up to a day to show.</p>`
+    ),
+  };
+}
+
+/** A short notice about one piece of work: what happened, what to do. */
+export const workNoticeEmail = (fullName: string, subject: string, briefTitle: string, what: string, todo: string) =>
+  campaignStep(fullName, subject, `${escapeHtml(what)} (${campaign(briefTitle)})`, escapeHtml(todo));
+
+export function applicationRejectedEmail(fullName: string) {
+  return {
+    subject: 'About your creator application',
+    html: wrap(
+      fullName,
+      `<p style="margin:0 0 16px;">Thank you for applying to blackcoffee network. We are not able to take your profile on right now.</p>
+       <p style="margin:0;">This is not a judgement of your work. You are welcome to apply again later.</p>`
     ),
   };
 }

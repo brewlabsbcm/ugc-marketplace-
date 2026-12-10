@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight } from '@/components/ui/icons';
 import StatusPill from '@/components/shared/StatusPill';
 import type { JourneyStep, Party } from '@/lib/health/journeys';
 import { cx } from '@/lib/utils';

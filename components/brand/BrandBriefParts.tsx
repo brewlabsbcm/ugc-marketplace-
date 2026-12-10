@@ -4,10 +4,9 @@
    progress tracker, facts, creators and the title editor. */
 
 import { useState, useTransition } from 'react';
-import { Check } from 'lucide-react';
+import { Check } from '@/components/ui/icons';
 import FormField from '@/components/shared/FormField';
 import Button from '@/components/shared/Button';
-import { updateBriefAsBrand } from '@/app/actions/brand-portal';
 import { languageLabel } from '@/lib/languages';
 import { cx } from '@/lib/utils';
 import { ROUTES } from '@/lib/routes';
@@ -179,69 +178,4 @@ export function CreatorRow({
   );
 }
 
-/**
- * Title and message only, the same "basic details" admin's own BriefForm
- * edits, deliberately without its shortlist picker or creator journey.
- * app/actions/brand-portal.ts's updateBriefAsBrand is the real boundary
- * (RLS + a guard trigger, migration 0020), this is just the matching UI.
- */
-export function BriefEditForm({
-  briefId,
-  initialTitle,
-  initialMessage,
-  onSaved,
-  onCancel,
-}: {
-  briefId: string;
-  initialTitle: string;
-  initialMessage: string;
-  onSaved: () => void;
-  onCancel: () => void;
-}) {
-  const [title, setTitle] = useState(initialTitle);
-  const [message, setMessage] = useState(initialMessage);
-  const [error, setError] = useState('');
-  const [isPending, startTransition] = useTransition();
-
-  const save = () => {
-    setError('');
-    startTransition(async () => {
-      const result = await toast.action(() => updateBriefAsBrand(briefId, { title, message }));
-      if (!result) return;
-      if (!result.ok) setError(result.message);
-      else onSaved();
-    });
-  };
-
-  return (
-    <div className={styles.editBrief}>
-      <div className="u-mb-4">
-        <FormField label="Brief title" value={title} onChange={(e) => setTitle(e.target.value)} disabled={isPending} />
-      </div>
-
-      <label className={styles.filterLabel} htmlFor={`brief-message-${briefId}`}>
-        Message
-      </label>
-      <textarea
-        id={`brief-message-${briefId}`}
-        className={styles.textarea}
-        value={message}
-        onChange={(e) => setMessage(e.target.value)}
-        disabled={isPending}
-        rows={4}
-      />
-
-      {error && <p className={styles.authNoteError}>{error}</p>}
-
-      <div className={styles.actions}>
-        <Button variant="secondary" size="small" disabled={isPending} onClick={save}>
-          {isPending ? 'Saving' : 'Save changes'}
-        </Button>
-        <Button variant="ghost" size="small" disabled={isPending} onClick={onCancel}>
-          Cancel
-        </Button>
-      </div>
-    </div>
-  );
-}
 

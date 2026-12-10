@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>BCN design direction: deviations and build impact</title>
+<script>(function(){try{var q=new URLSearchParams(location.search).get('theme');var t=q||localStorage.getItem('bcn-theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)}catch(e){document.documentElement.setAttribute('data-theme','light')}})()</script>
+<link rel="stylesheet" href="shared/fonts.css">
+<link rel="stylesheet" href="shared/tokens.css">
+<link rel="stylesheet" href="shared/base.css">
+</head>
+<body>
+<div class="doc">
+<div class="page-head"><h1>Deviations and build impact</h1><p class="muted">Written for the owner, before anyone builds. Nothing in the real app, database or environment was changed. The design only applies inside the Admin, Creator and Brand panels; the landing pages are untouched.</p>
+<nav class="jump"><a href="#dev">Deviations from Cal</a><a href="#gaps">Where shadcn cannot do it</a><a href="#conf">Conflicts with earlier decisions</a><a href="#tech">Technical consequences</a><a href="#files">Design guideline files</a><a href="#unverified">Not done, not verified</a><a href="#ask">Decisions for you</a></nav></div>
+
+<h2>What was compared</h2>
+<p class="muted"><strong>Current</strong> screens are rebuilt by hand from the app code (tokens, DashboardShell, InboxList, JourneyBoard, OfferCard, BrandCampaigns and their CSS Modules), with the similar sample content (names and figures are not identical) as the prototypes. They are not screenshots of the running app: the app was not run and no database was touched. Where the rebuild may differ from the live app (spacing, copy, exact nav children) the code was the source, but a pixel match is Not verified. Nine screens: Admin To-do, Campaign page, Creators; Creator Offers, My work, Earnings; Brand Campaigns, Campaign page, Approvals. Open "Current vs new" in the viewer.</p>
+<p class="muted">The Cal file was read from docs/DESIGN-cal.md. The brief said docs/design/CAL_DESIGN.md, which does not exist; the file at docs/DESIGN-cal.md is identical to the copy in Downloads.</p>
+
+<h2 id="dev">Deviations from the Cal file</h2>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:22%">Where</th><th style="width:34%">Cal says</th><th>Prototype does, and why</th></tr></thead><tbody>
+<tr><td>Accent</td><td>Near monochrome. Primary button is #111111. The only colour is a blue used sparingly on inline links and badges</td><td>Orange #f2802e on primary buttons, counts, the active-nav bar, tab underline, selected options and focus rings. This is your direction, and the logo colour. Orange is a fill with dark text only</td></tr>
+<tr><td>Accent text and links</td><td>Blue links</td><td>Darker orange tint #a84a07 on light (5.8 : 1), lighter tint #f59a58 on dark. Orange itself as text is 2.7 : 1 on white and is never used for text in light</td></tr>
+<tr><td>Hover and press</td><td>Little hover styling documented</td><td>Every interactive element has a fading overlay and a press scale, as the direction requires</td></tr>
+<tr><td>Muted text</td><td>Muted #6b7280, muted-soft #898989</td><td>Secondary text #5b6270. #6b7280 is 4.4 : 1 on the #f5f5f5 card tone, under AA. #898989 is not used at all. Body text uses Cal's #374151</td></tr>
+<tr><td>Display font</td><td>Cal Sans</td><td>Not publicly available. Inter 600 with -0.03em tracking on titles. If you buy or license Cal Sans it is a one-line change</td></tr>
+<tr><td>Type sizes</td><td>Marketing scale, 16px body, very large display sizes</td><td>App scale: 14px body, 28px page title, 20px section title. Large display sizes have no place in a dense work screen</td></tr>
+<tr><td>Dark theme</td><td>Dark surfaces #101010 and #1a1a1a only appear in the footer</td><td>A full dark theme built from those two: canvas #101010, cards #1a1a1a, plus two more steps (#232323, #2c2c2c) and lines (#2e2e2e, #43434a) that are not in the Cal file</td></tr>
+<tr><td>Status colours</td><td>One green (#10b981) and pastel badge colours</td><td>Four muted status tones plus a neutral lock tone, each with a wash, chosen to reach AA on their wash in both themes. Pastel avatar fills are not used (one accent only)</td></tr>
+<tr><td>Navigation</td><td>64px top bar, pill nav group</td><td>56px top bar plus a left sidebar, because the app needs a sidebar. The pill group is used only for the small view switch (.seg)</td></tr>
+<tr><td>Focus</td><td>None documented</td><td>2px ring in the focus tone, 3 : 1 or better against the canvas in both themes</td></tr>
+<tr><td>Cards</td><td>Cards on the white canvas, hairline "sometimes"</td><td>Always a hairline plus the faint shadow, so a white card is visible on a white page</td></tr>
+<tr><td>Scripts</td><td>Latin only</td><td>Inter first, then Noto Sans script subsets so language labels stay in their own script</td></tr>
+</tbody></table></div>
+
+<h2 id="gaps">Where shadcn could not do the job</h2>
+<ul class="stack-s" style="list-style:disc;padding-left:var(--s-5)">
+<li><strong>Static HTML.</strong> shadcn is React plus Tailwind plus Radix, so the prototypes only imitate its look. Behaviour that Radix gives for free (focus trap, arrow-key roving, typeahead, screen-reader announcements) is not in the prototypes. It would be in the build.</li>
+<li><strong>Select.</strong> Kept native in the prototypes. A Radix Select replaces the phone's own picker, which is worse on a phone for long lists. Use a searchable Command-based combobox only for the long lists (city, language).</li>
+<li><strong>Data table.</strong> shadcn's table is a thin styled table; sorting, filtering and pagination come from TanStack Table, which is a separate dependency. The prototype sorts and filters in the browser; the real lists must do it on the server (10 a page).</li>
+<li><strong>Date picker.</strong> shadcn composes Calendar (react-day-picker) in a Popover. The prototype has one date; a date range (campaign dates) would need the range mode.</li>
+<li><strong>Toasts.</strong> shadcn uses Sonner. The app uses sileo through lib/toast.ts, with a documented house rule that every toast goes through that file. Sonner can sit behind the same file, or sileo can stay and be re-skinned. Your call.</li>
+<li><strong>Sidebar.</strong> shadcn's Sidebar block animates width. That is a layout animation, so it breaks the transform-and-opacity rule. The prototype snaps the width instead.</li>
+<li><strong>Tab indicator and list leave.</strong> shadcn Tabs has no sliding line and no leave animation. Both need Motion (already installed) or a small script.</li>
+<li><strong>Brand and platform logos.</strong> Instagram, YouTube, WhatsApp and Drive keep their own marks; lucide has no real logos for them.</li>
+<li><strong>Money and breakdown blocks, step timeline, slot dots, invoice document.</strong> No shadcn component exists. They are built from the same tokens. The invoice stays a white document in both themes.</li>
+</ul>
+
+<h2 id="conf">Conflicts with earlier decisions and docs</h2>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:22%">Topic</th><th style="width:36%">Before</th><th>Now, and what to decide</th></tr></thead><tbody>
+<tr><td>Icons</td><td>docs/_legacy/DECISIONS.md (about line 800): "No icon library. Dhruv: lucide looks generic." RULES.md line 86 says icons are few and platforms get real logos. The code still has lucide-react in 45 files</td><td>The direction says lucide, sparingly. The prototypes use about 20 lucide icons: navigation, theme, search, sort, calendar, close, arrows. Words still label every action. Confirm that the older decision is withdrawn</td></tr>
+<tr><td>Theme</td><td>DESIGN_GUIDE.md section 1 says there is no light theme in the portals. The code already has a light and dark switch in the portals (ThemeToggle, data-theme)</td><td>Both themes are designed. The guide is out of date, see the files list</td></tr>
+<tr><td>Portal and landing share tokens</td><td>HomePage.module.css re-points the portal tokens (--bcm-*) at the landing palette inside the landing root, so the portals inherit the landing look, pill buttons and Newsreader titles</td><td>The new portal look needs its own scoped tokens, so the landing page does not change. See technical consequences</td></tr>
+<tr><td>Buttons and shape</td><td>Pill buttons, 4px selectors, 10px cards, glass surfaces with blur in Creator and Brand, serif page titles</td><td>8px buttons and inputs, 12px cards, flat surfaces with a hairline and a faint shadow, sans titles. Glass and blur are removed. Say if the serif title should stay</td></tr>
+<tr><td>Admin navigation</td><td>7 top-level items (Home, To do, Campaigns, Creators, Brands, Payments, Settings), each with children</td><td>6 for the owner (Home dropped: To-do is the home, as in the earlier prototype), children become tabs inside the page</td></tr>
+<tr><td>Creator navigation</td><td>6 items including Home</td><td>5: Offers, Find work, My work, Earnings, Profile. Same reasoning</td></tr>
+<tr><td>Design rules kept</td><td>No emojis, no em dashes, no dashed borders, languages in native script, tokens in one file</td><td>All still true in the prototypes</td></tr>
+</tbody></table></div>
+
+<h2 id="tech">Technical consequences for the real build</h2>
+<p class="muted">Not migrated. This is what would happen.</p>
+<h3>What shadcn is, against what the app is</h3>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:20%"></th><th style="width:40%">shadcn/ui</th><th>The app today</th></tr></thead><tbody>
+<tr><td>Styling</td><td>Tailwind utility classes, class-variance-authority, tailwind-merge</td><td>CSS Modules (74 files). Tokens in styles/tokens.css and four other places</td></tr>
+<tr><td>Behaviour</td><td>Radix UI primitives, cmdk, react-day-picker, TanStack Table, Sonner</td><td>Hand-written components (Button, FormField, ConfirmDialog, DataTable, MultiSelect, OptionTile, tabs), sileo for toasts</td></tr>
+<tr><td>Ownership</td><td>Component source is copied into the repo (components/ui) and edited</td><td>Same idea, different files</td></tr>
+<tr><td>Already installed</td><td></td><td>lucide-react, motion, gsap, lenis, react-hook-form, zod, Next 15.5, React 19</td></tr>
+</tbody></table></div>
+<h3>What would be replaced, what could stay</h3>
+<ul class="stack-s" style="list-style:disc;padding-left:var(--s-5)">
+<li><strong>Replaced, one for one:</strong> Button, StatusPill (Badge), FormField (Form, Input, Label), OptionTile and MultiSelect (Checkbox, Radio, Toggle group, Combobox), ConfirmDialog (Alert dialog), DataTable and Pager, PageSkeleton (Skeleton), the section and settings tab components (Tabs), DashboardShell (Sidebar plus top bar), AdminSearch (Command).</li>
+<li><strong>Can coexist:</strong> Tailwind can be added without its reset and scoped under a portal wrapper, so CSS Modules and Tailwind classes live side by side during the move. The landing page, emails, invoice document and the existing screens keep working untouched until their turn.</li>
+<li><strong>Stays:</strong> Server actions, Zod schemas, Supabase access, the Cloudflare Stream player, sileo (if you choose), GSAP and Lenis on the landing page only.</li>
+<li><strong>Must change first:</strong> the portals inherit tokens from the landing root. The new portal needs its own root and token file, or the new colours would leak to the landing page or the landing colours would leak into the portals.</li>
+<li><strong>New dependencies:</strong> tailwindcss, radix-ui packages, class-variance-authority, clsx, tailwind-merge, cmdk, react-day-picker, @tanstack/react-table, and Inter (font file). Bricolage Grotesque, Hanken Grotesk and JetBrains Mono would no longer be needed by the portals. Newsreader and Schibsted Grotesk stay for the landing page.</li>
+</ul>
+<h3>Safest order</h3>
+<ol class="stack-s" style="padding-left:var(--s-5);list-style:decimal">
+<li><strong>Tokens first.</strong> A new scoped portal token file with both themes. Keep the old --bcm-* names as aliases that point at the new values. Most existing CSS Modules then take the new colours, radii and shadows with no component changes. Visible result in a day, easy to undo.</li>
+<li><strong>Fonts and theme.</strong> Inter and the Noto subsets, the no-flash theme script, the theme switch in every panel.</li>
+<li><strong>Tailwind and shadcn, scoped.</strong> Install without the reset, add the shadcn primitives, no screens changed yet.</li>
+<li><strong>The shell.</strong> Sidebar, top bar, breadcrumb, Creator bottom bar. Every screen gets it at once.</li>
+<li><strong>Primitives, one at a time</strong>, same props as today: Button, Badge, Input and Form, Tabs, Checkbox and radios.</li>
+<li><strong>Overlays:</strong> Sheet, Dialog, Command, toasts.</li>
+<li><strong>The data table</strong> once, then each admin list.</li>
+<li><strong>Screens, Creator first</strong> (smallest, phone first), then Brand, then Admin.</li>
+<li><strong>Clean up last:</strong> delete dead CSS Modules, old tokens, unused fonts.</li>
+</ol>
+<h3>Risks</h3>
+<ul class="stack-s" style="list-style:disc;padding-left:var(--s-5)">
+<li>The app has unit tests only. Nothing catches a broken layout, so each step needs a screen-by-screen visual check in both themes.</li>
+<li>Two tokens systems side by side for a while, which is the exact thing the audit warned about. The alias step keeps it to one source of values.</li>
+<li>Tailwind class order and CSS Module order can fight. Using cascade layers (Tailwind in a lower layer) avoids it.</li>
+<li>Bundle size: Radix and TanStack are tree-shaken per component, cmdk and react-day-picker are the heaviest. Load them on the screens that use them.</li>
+</ul>
+
+<h2 id="files">Design guideline files and proposed edits</h2>
+<p class="muted">Listed only. None of these files was edited. Landing-page files are listed as "do not touch".</p>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:26%">File</th><th style="width:30%">What it says now</th><th>Proposed edit</th></tr></thead><tbody>
+<tr><td>docs/_legacy/DESIGN_GUIDE.md</td><td>Whole file. Warm gold accent #c4a370, "no light theme in the portals", Bricolage, Hanken and JetBrains, 4px and 10px radii, pill statuses, GSAP reveal rules, the component contracts in section 5</td><td>Replace sections 1 to 5 with the new design system (tokens, Inter, orange accent rules, both themes, shadcn components, CSS motion). Move it out of _legacy once approved. Keep the landing-only parts in a separate short file</td></tr>
+<tr><td>docs/_legacy/RULES.md, lines 85 to 99</td><td>No emojis, icons are few, "lucide-react is what the remaining icons use", no em dashes, no dashed borders, every value from styles/tokens.css, languages in native script</td><td>Keep emojis, em dashes, dashed borders and native script. Change the token rule to the new token file. State "lucide only, sparingly, words for actions, real logos for platforms"</td></tr>
+<tr><td>docs/_legacy/RULES.md, lines 108 to 109</td><td>GSAP rules: kill timelines on unmount, one shared reveal config</td><td>Limit to the landing page. Add the portal motion rules: transform and opacity only, tokenised durations, reduced-motion fallback</td></tr>
+<tr><td>docs/_legacy/DECISIONS.md, about line 800</td><td>"No icon library. Dhruv: lucide looks generic"</td><td>Add a dated decision that lucide is allowed again, sparingly, inside the panels (once you confirm)</td></tr>
+<tr><td>CLAUDE.md, lines 23 and 24</td><td>Stack lists CSS Modules and GSAP. Design line lists the old rules</td><td>Stack: Tailwind, shadcn/ui, Radix, CSS tokens, Motion only where needed (GSAP on the landing page only). Design: the new one-accent, two-theme rules</td></tr>
+<tr><td>README.md, line 64</td><td>Points to docs/_legacy as old rules</td><td>Point to the new design system page once it is accepted</td></tr>
+<tr><td>styles/tokens.css and styles/typography.css (code)</td><td>Header says "single source of truth"; gold accent; Bricolage and Hanken; 4px and 10px radii</td><td>Replaced by the new portal token file at build time</td></tr>
+<tr><td>app/globals.css (code)</td><td>.glass recipe, global reduced-motion block</td><td>Glass goes. Reduced-motion block stays</td></tr>
+<tr><td>lib/animation/gsapConfig.ts (code)</td><td>Shared reveal constants</td><td>Landing only</td></tr>
+<tr><td>components/home/* (landing)</td><td>Landing tokens, wordmark, theme toggle</td><td>Do not touch</td></tr>
+</tbody></table></div>
+
+<h2 id="unverified">Not done, not verified</h2>
+<ul class="stack-s" style="list-style:disc;padding-left:var(--s-5)">
+<li>The running app was not started and no database was touched, so the "current" side is a rebuild from code, not a capture.</li>
+<li>60 fps on a mid-range phone is not measured. The design avoids layout and paint animation, but a real device test is needed.</li>
+<li>Screen readers and keyboard flows were not tested. Radix covers most of this in the real build.</li>
+<li>Only Chrome was tested. Safari and Firefox are Not verified (for example color-mix, :has and overflow clip are used).</li>
+<li>Contrast was checked by script on text. Charts, icons and images were not checked.</li>
+<li>Cal Sans is not used (not available). Inter stands in.</li>
+<li>The 140 ms skeleton before each route is simulated to show the pattern; the real timing depends on the server.</li>
+</ul>
+
+<h2 id="ask">Decisions for you</h2>
+<ol class="q">
+<li><strong>Is the lucide ban withdrawn?</strong><span class="opts">Recommended: yes, sparingly, as in the prototypes. Alternative: words only, no icons in the sidebar (the collapsed sidebar then has nothing to show).</span></li>
+<li><strong>Keep the serif page title from the current portals?</strong><span class="opts">Recommended: no, Inter throughout, so Cal's look carries. Alternative: keep Newsreader for page titles only.</span></li>
+<li><strong>Toasts: keep sileo or move to Sonner?</strong><span class="opts">Recommended: keep sileo behind lib/toast.ts and re-skin it, fewer changes.</span></li>
+<li><strong>Admin Home page.</strong><span class="opts">The prototype has no Home, To-do is the first page. Recommended: confirm, it saves a nav item.</span></li>
+<li><strong>Migration start.</strong><span class="opts">Recommended: tokens with aliases first, then the shell, then Creator. Alternative: build Admin first because it has the most screens.</span></li>
+<li><strong>Cal Sans.</strong><span class="opts">Recommended: keep Inter. Alternative: license Cal Sans for titles.</span></li>
+</ol>
+</div>
+</body>
+</html>

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Button from '@/components/shared/Button';
 import StatusPill from '@/components/shared/StatusPill';
 import { addBrandVideoComment } from '@/app/actions/video-comments';
-import { VideoInPlace } from './BrandApprovals';
+import { VideoInPlace } from './VideoInPlace';
 import { safeHref } from '@/lib/safeUrl';
 import { formatDate } from '@/lib/utils';
 import { toast } from '@/lib/toast';

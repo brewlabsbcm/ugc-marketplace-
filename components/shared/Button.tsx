@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight } from '@/components/shared/glyphs';
 import { cx } from '@/lib/utils';
 import styles from './Button.module.css';
 

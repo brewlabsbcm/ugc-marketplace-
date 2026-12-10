@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>BCN prototypes</title>
+<script>(function(){try{var q=new URLSearchParams(location.search).get('theme');var t=q||localStorage.getItem('bcn-theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)}catch(e){document.documentElement.setAttribute('data-theme','light')}})()</script>
+<link rel="stylesheet" href="shared/fonts.css">
+<link rel="stylesheet" href="shared/tokens.css">
+<link rel="stylesheet" href="shared/base.css">
+<link rel="stylesheet" href="shell/shell.css">
+</head>
+<body>
+<div class="sh">
+  <header class="sh-bar">
+    <div class="sh-brand">BCN prototypes<small>Blackcoffee Creator Network</small></div>
+    <nav class="sh-tabs" id="tabs" aria-label="Prototypes"></nav>
+  </header>
+  <div class="sh-tools" id="tools">
+    <div class="seg" id="dev" role="group" aria-label="Screen size"><button data-d="desktop" aria-pressed="false">Desktop</button><button data-d="mobile" aria-pressed="false">Mobile</button></div>
+    <button class="btn quiet sm" id="ctl">Prototype controls</button>
+    <div class="seg" id="th" role="group" aria-label="Theme"><button data-t="light" aria-pressed="false">Light</button><button data-t="dark" aria-pressed="false">Dark</button></div>
+    <span class="sh-note" id="hint"></span>
+    <span class="grow"></span>
+    <a id="solo" href="#" target="_blank" rel="noopener">Open on its own</a>
+  </div>
+  <main class="sh-stage" id="stage"></main>
+</div>
+<script>
+(function () {
+  var TABS = [
+    { k: 'admin', l: 'Admin', f: 'admin.html', d: 'desktop', hint: 'Use Prototype controls to switch role, make things happen and open other screens.' },
+    { k: 'creator', l: 'Creator', f: 'creator.html', d: 'mobile', hint: 'Mobile first. Prototype controls move a job along as BCN would.' },
+    { k: 'brand', l: 'Brand', f: 'brand.html', d: 'desktop', hint: 'No amounts anywhere. Prototype controls pause, deliver and empty the panel.' },
+    { k: 'compare', l: 'Current vs new', f: 'compare.html', doc: true },
+    { k: 'system', l: 'Design system', f: 'design-system.html', doc: true },
+    { k: 'report', l: 'Deviations and build impact', f: 'design-report.html', doc: true },
+    { k: 'coverage', l: 'Coverage list', f: 'coverage.html', doc: true },
+    { k: 'conflicts', l: 'Conflicts and questions', f: 'conflicts.html', doc: true }
+  ];
+  var st = { tab: 'admin', dev: {}, theme: document.documentElement.getAttribute('data-theme') };
+  function withTheme(f) { return f + '?theme=' + st.theme; }
+  var $ = function (s) { return document.querySelector(s); };
+  function parse() {
+    var h = (location.hash || '').replace('#', '').split('&');
+    h.forEach(function (p) { var kv = p.split('='); if (kv[0] === 't' && TABS.some(function (t) { return t.k === kv[1]; })) st.tab = kv[1]; if (kv[0] === 'd' && (kv[1] === 'mobile' || kv[1] === 'desktop')) st.dev[st.tab] = kv[1]; });
+  }
+  function cur() { return TABS.filter(function (t) { return t.k === st.tab; })[0]; }
+  function dev() { return st.dev[st.tab] || cur().d; }
+  function render() {
+    var t = cur();
+    $('#tabs').innerHTML = TABS.map(function (x) { return '<button role="tab" aria-selected="' + (x.k === st.tab) + '" data-k="' + x.k + '">' + x.l + '</button>'; }).join('');
+    var stage = $('#stage');
+    stage.className = 'sh-stage' + (t.doc ? ' doc' : '');
+    $('#dev').hidden = !!t.doc; $('#ctl').hidden = !!t.doc;
+    Array.prototype.forEach.call(document.querySelectorAll('#th button'), function (b) { b.setAttribute('aria-pressed', b.dataset.t === st.theme); });
+    $('#hint').textContent = t.hint || '';
+    $('#solo').href = t.f;
+    if (t.doc) { stage.innerHTML = '<iframe title="' + t.l + '" src="' + withTheme(t.f) + '"></iframe>'; return; }
+    var d = dev();
+    Array.prototype.forEach.call(document.querySelectorAll('#dev button'), function (b) { b.setAttribute('aria-pressed', b.dataset.d === d); });
+    var narrow = window.innerWidth <= 560;
+    var availW = stage.clientWidth - 32, availH = stage.clientHeight - 32;
+    var w, h, scale = 1;
+    if (d === 'mobile') { w = 390 + 20; h = Math.min(844 + 20, Math.max(560, availH)); if (narrow) { w = window.innerWidth; h = stage.clientHeight; } }
+    else { w = 1440; h = Math.max(600, availH); if (availW < 1440) { scale = Math.max(0.35, availW / 1440); h = availH / scale; } }
+    stage.innerHTML = '<div class="frame ' + (d === 'mobile' ? 'phone' : '') + '" style="width:' + w + 'px;height:' + h + 'px;' + (scale !== 1 ? 'transform:scale(' + scale + ');margin-bottom:' + (-(h - h * scale)) + 'px' : '') + '"><iframe id="fr" title="' + t.l + ' prototype" src="' + withTheme(t.f) + '"></iframe></div>';
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('#tabs button');
+    if (b) { st.tab = b.dataset.k; history.replaceState(null, '', '#t=' + st.tab + (st.dev[st.tab] ? '&d=' + st.dev[st.tab] : '')); render(); return; }
+    var th = e.target.closest('#th button');
+    if (th) { st.theme = th.dataset.t; document.documentElement.setAttribute('data-theme', st.theme); try { localStorage.setItem('bcn-theme', st.theme); } catch (x) {} render(); return; }
+    var d = e.target.closest('#dev button');
+    if (d) { st.dev[st.tab] = d.dataset.d; history.replaceState(null, '', '#t=' + st.tab + '&d=' + d.dataset.d); render(); return; }
+    if (e.target.closest('#ctl')) { var fr = $('#fr'); if (fr) fr.contentWindow.postMessage('bcn-toggle-controls', '*'); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.target.closest && e.target.closest('input,textarea,select')) return;
+    var i = TABS.map(function (t) { return t.k; }).indexOf(st.tab);
+    if (e.key === 'ArrowRight' && e.altKey) st.tab = TABS[(i + 1) % TABS.length].k; else if (e.key === 'ArrowLeft' && e.altKey) st.tab = TABS[(i + TABS.length - 1) % TABS.length].k; else return;
+    render();
+  });
+  window.addEventListener('message', function (e) { if (e.data && e.data.bcnTheme && e.data.bcnTheme !== st.theme) { st.theme = e.data.bcnTheme; document.documentElement.setAttribute('data-theme', st.theme); try { localStorage.setItem('bcn-theme', st.theme); } catch (x) {} Array.prototype.forEach.call(document.querySelectorAll('#th button'), function (b) { b.setAttribute('aria-pressed', b.dataset.t === st.theme); }); } });
+  var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(render, 150); });
+  parse(); render();
+})();
+</script>
+</body>
+</html>

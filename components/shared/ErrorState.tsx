@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import { AlertTriangle, Compass, WifiOff, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, Compass, WifiOff, type Icon } from '@/components/ui/icons';
 import styles from './ErrorState.module.css';
 
-const ICONS: Record<'error' | 'not-found' | 'offline', LucideIcon> = {
+const ICONS: Record<'error' | 'not-found' | 'offline', Icon> = {
   error: AlertTriangle,
   'not-found': Compass,
   offline: WifiOff,

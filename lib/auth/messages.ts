@@ -9,8 +9,5 @@ export const EMAIL_TAKEN_MESSAGE = 'This email already has an account. Log in in
  *  out, or an account that was closed or turned off. */
 export const SESSION_ENDED_MESSAGE = 'Your session has ended. Log in again, then try once more. Nothing was changed.';
 
-/** An admin action the signed-in staff member's role doesn't allow. */
-export const OWNER_ONLY_MESSAGE = 'Only an owner can do this. Ask Dhruv or Nupur.';
-
 /** An admin action with no valid admin session behind it. */
 export const ADMIN_SESSION_ENDED = 'Your admin session has ended. Log in again, then try once more. Nothing was changed.';

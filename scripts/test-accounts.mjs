@@ -13,15 +13,22 @@
 // are printed once by `create` and not stored anywhere.
 //
 // Reads NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY from
-// .env.local. Writes to whichever database that points at.
+// .env.staging.local only, and needs BCN_TARGET=staging in that file.
 
 import { randomBytes, scryptSync } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
+// Never reads .env.local, which can point at the live project. Staging keys
+// go in .env.staging.local, and the script refuses to run without them.
 try {
-  process.loadEnvFile('.env.local');
+  process.loadEnvFile('.env.staging.local');
 } catch {
-  // Already in the environment (CI, Vercel).
+  console.error('Missing .env.staging.local. This script only runs against the staging project.');
+  process.exit(1);
+}
+if (process.env.NEXT_PUBLIC_SUPABASE_URL === undefined || process.env.BCN_TARGET !== 'staging') {
+  console.error('Set BCN_TARGET=staging in .env.staging.local to confirm this is not the live project.');
+  process.exit(1);
 }
 
 const [command, baseEmail] = process.argv.slice(2);
@@ -32,7 +39,7 @@ if (!['create', 'remove'].includes(command) || !/^[^@\s+]+@[^@\s]+\.[^@\s]+$/.te
 
 const [local, domain] = baseEmail.toLowerCase().split('@');
 const email = (tag) => `${local}+bcn-${tag}@${domain}`;
-const EMAILS = { owner: email('owner'), team: email('team'), brand: email('brand'), creator: email('creator') };
+const EMAILS = { owner: email('owner'), finance: email('finance'), team: email('team'), brand: email('brand'), creator: email('creator') };
 const TEST_SOURCE = 'test-accounts';
 const BRAND_NAME = '[TEST] Brand';
 const BRIEF_TITLE = '[TEST] Campaign';
@@ -87,8 +94,8 @@ async function remove() {
     must(await db.from('brands').delete().eq('id', b.id), 'delete brand');
   }
   must(await db.from('creators').delete().eq('source', TEST_SOURCE), 'delete creator');
-  must(await db.from('staff_accounts').delete().in('email', [EMAILS.owner, EMAILS.team]), 'delete staff');
-  await db.from('admin_session_cutoffs').delete().in('email', [EMAILS.owner, EMAILS.team]);
+  must(await db.from('staff_accounts').delete().in('email', [EMAILS.owner, EMAILS.finance, EMAILS.team]), 'delete staff');
+  await db.from('admin_session_cutoffs').delete().in('email', [EMAILS.owner, EMAILS.finance, EMAILS.team]);
   for (const address of [EMAILS.brand, EMAILS.creator]) {
     const user = await findAuthUser(address);
     if (user) must(await db.auth.admin.deleteUser(user.id), `delete login ${address}`);
@@ -99,13 +106,14 @@ async function remove() {
 async function create() {
   // Start clean, so running create twice gives fresh passwords, not duplicates.
   await remove();
-  const passwords = { owner: newPassword(), team: newPassword(), brand: newPassword(), creator: newPassword() };
+  const passwords = { owner: newPassword(), finance: newPassword(), team: newPassword(), brand: newPassword(), creator: newPassword() };
   const now = new Date().toISOString();
 
   must(
     await db.from('staff_accounts').insert([
-      { email: EMAILS.owner, name: '[TEST] Owner', role: 'owner', active: true, password_hash: hashPassword(passwords.owner), password_set_at: now, invited_by: 'scripts/test-accounts.mjs' },
-      { email: EMAILS.team, name: '[TEST] Team', role: 'team', active: true, password_hash: hashPassword(passwords.team), password_set_at: now, invited_by: 'scripts/test-accounts.mjs' },
+      { email: EMAILS.owner, name: '[TEST] Super Admin', role: 'super_admin', active: true, password_hash: hashPassword(passwords.owner), password_set_at: now, invited_by: 'scripts/test-accounts.mjs' },
+      { email: EMAILS.finance, name: '[TEST] Finance', role: 'finance_hr', active: true, password_hash: hashPassword(passwords.finance), password_set_at: now, invited_by: 'scripts/test-accounts.mjs' },
+      { email: EMAILS.team, name: '[TEST] Executor', role: 'executor', active: true, password_hash: hashPassword(passwords.team), password_set_at: now, invited_by: 'scripts/test-accounts.mjs' },
     ]),
     'create admin accounts'
   );
@@ -195,8 +203,9 @@ async function create() {
   const site = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
   console.log(`Created. Passwords are shown once; keep them somewhere safe.
 
-  Owner admin   ${EMAILS.owner}   ${passwords.owner}
-  Team admin    ${EMAILS.team}   ${passwords.team}
+  Super Admin   ${EMAILS.owner}   ${passwords.owner}
+  Finance + HR  ${EMAILS.finance}   ${passwords.finance}
+  Executor      ${EMAILS.team}   ${passwords.team}
   Brand         ${EMAILS.brand}   ${passwords.brand}
   Creator       ${EMAILS.creator}   ${passwords.creator}
 

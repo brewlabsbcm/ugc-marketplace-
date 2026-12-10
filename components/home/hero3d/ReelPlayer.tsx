@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { animate } from 'motion/react';
-import { ChevronLeft, ChevronRight, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pause, Play, Volume2, VolumeX, X } from '@/components/shared/glyphs';
 import { prefersReducedMotion } from '@/lib/animation/gsapConfig';
 import { setScrollLocked } from '@/components/motion/SmoothScroll';
 import { cx } from '@/lib/utils';

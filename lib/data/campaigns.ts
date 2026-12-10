@@ -1,5 +1,10 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { getCategoryTagsByCreator, getCreatorContact } from '@/lib/data/admin';
+import { queueEmail } from '@/lib/email';
+import { offerExpiredEmail } from '@/lib/emails/creator';
+import { adminLink, notifyTeam } from '@/lib/notifyTeam';
+import { ROUTES } from '@/lib/routes';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
 import { paidWork, workTotal, type PaidWork } from '@/lib/pieces';
 import { countSlots, type Slots } from '@/lib/slots';
@@ -51,6 +56,8 @@ export async function listCampaigns(opts: {
   brandId?: string;
   owner?: string;
   page: number;
+  /** The campaigns this person may see; null or left out means all. */
+  only?: string[] | null;
 }): Promise<{ rows: CampaignListRow[]; total: number; counts: Record<CampaignTab, number>; missing: boolean }> {
   const admin = createAdminClient();
   const empty = { rows: [], total: 0, counts: { live: 0, requested: 0, completed: 0, all: 0 }, missing: false };
@@ -69,6 +76,9 @@ export async function listCampaigns(opts: {
     .in('status', TAB_STATUSES[opts.tab])
     .order('created_at', { ascending: false })
     .range((page - 1) * CAMPAIGNS_PER_PAGE, page * CAMPAIGNS_PER_PAGE - 1);
+  // PostgREST needs at least one value in an "in" list.
+  const only = opts.only ? (opts.only.length ? opts.only : ['00000000-0000-0000-0000-000000000000']) : null;
+  if (only) query = query.in('id', only);
   if (opts.brandId) query = query.eq('brand_id', opts.brandId);
   if (opts.owner) query = query.eq('owner_email', opts.owner);
   if (q) query = brandMatch.length ? query.or(`name.ilike.%${q}%,brand_id.in.(${brandMatch.join(',')})`) : query.ilike('name', `%${q}%`);
@@ -76,7 +86,9 @@ export async function listCampaigns(opts: {
   const [{ data, count, error }, ...tabCounts] = await Promise.all([
     query,
     ...(['live', 'requested', 'completed', 'all'] as CampaignTab[]).map((t) =>
-      admin.from('campaigns').select('id', { count: 'exact', head: true }).in('status', TAB_STATUSES[t])
+      only
+        ? admin.from('campaigns').select('id', { count: 'exact', head: true }).in('status', TAB_STATUSES[t]).in('id', only)
+        : admin.from('campaigns').select('id', { count: 'exact', head: true }).in('status', TAB_STATUSES[t])
     ),
   ]);
   if (error) {
@@ -173,10 +185,31 @@ export interface Applicant {
   feeReason: string | null;
   message: string | null;
   appliedAt: string;
+  /** For comparing them side by side. */
+  samples: string[];
+  categories: string[];
+}
+
+export interface BriefMoneyRow {
+  videos: number;
+  content_fee_per_video: number;
+  ad_rights_months: number | null;
+  ad_rights_fee: number;
+  posting_fee: number;
+}
+export interface BriefPlanRow {
+  final_delivery_on: string;
+  approve_creators: boolean;
+  approve_scripts: boolean;
 }
 
 export interface BriefView {
   brief: BriefSummary;
+  /** The three money lines of this brief (migration 0066), null until set. BCN's pages only. */
+  money: BriefMoneyRow | null;
+  /** The most BCN can pay one creator on this brief. Never sent to a creator or brand page. */
+  maximum: number | null;
+  plan: BriefPlanRow | null;
   /** The budget per creator shown in Find work (for all their work on the brief), and whether they may suggest another. */
   budget: number | null;
   negotiable: boolean;
@@ -288,6 +321,7 @@ export async function getCampaign(id: string): Promise<{ detail: CampaignDetail 
         ])
       : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, [] as ApplicationRow[]];
 
+  const moneyRows = await readMoneyPlan(admin, briefIds);
   const invoiceIds = (invoices ?? []).map((i) => i.id);
   const { data: payments } = invoiceIds.length ? await admin.from('payments').select('*').in('invoice_id', invoiceIds) : { data: [] };
 
@@ -304,6 +338,10 @@ export async function getCampaign(id: string): Promise<{ detail: CampaignDetail 
   const unknown = (cid: string): CreatorCard => ({ id: cid, name: 'Unknown creator', city: null, instagram: null, followers: null });
 
   const droppedRow = new Map((agreements ?? []).filter((a) => a.dropped_at).map((a) => [a.creator_id, a]));
+  const applicantIds = [...new Set(applicationRows.map((a) => a.creator_id))];
+  const [sampleRows, categoryTags] = applicantIds.length
+    ? await Promise.all([admin.from('creator_sample_links').select('creator_id, url').in('creator_id', applicantIds), getCategoryTagsByCreator(admin, applicantIds)])
+    : [{ data: [] as { creator_id: string; url: string }[] }, new Map<string, { label: string }[]>()];
   const briefViews: BriefView[] = briefs.map((b) => {
     const dealsHere = dealRows
       .filter((d) => d.brief_id === b.id)
@@ -338,11 +376,14 @@ export async function getCampaign(id: string): Promise<{ detail: CampaignDetail 
     }
     const applicants = applicationRows
       .filter((a) => a.brief_id === b.id && !liveDeal.has(a.creator_id))
-      .map((a) => ({ applicationId: a.id, creator: cards.get(a.creator_id) ?? unknown(a.creator_id), suggestedFee: a.suggested_fee ?? null, feeReason: a.fee_reason ?? null, message: a.message, appliedAt: a.applied_at }));
+      .map((a) => ({ applicationId: a.id, creator: cards.get(a.creator_id) ?? unknown(a.creator_id), suggestedFee: a.suggested_fee ?? null, feeReason: a.fee_reason ?? null, message: a.message, appliedAt: a.applied_at, samples: (sampleRows.data ?? []).filter((s) => s.creator_id === a.creator_id).map((s) => s.url), categories: (categoryTags.get(a.creator_id) ?? []).map((t) => t.label) }));
     // A profile the brand is looking at, or has approved, holds a slot until it's offered. Not once there has been a deal.
     const withBrand = reviews.filter((r) => r.status !== 'changes_requested' && !withDeal.has(r.creator.id)).length;
     return {
       brief: b,
+      money: moneyRows.money.get(b.id) ?? null,
+      maximum: moneyRows.maximum.get(b.id) ?? null,
+      plan: moneyRows.plan.get(b.id) ?? null,
       budget: price.get(b.id)?.creator_pay ?? null,
       negotiable: price.get(b.id)?.negotiable ?? true,
       deals: dealsHere,
@@ -478,32 +519,20 @@ export function toInvoiceDocument(invoice: Invoice, campaignName: string, decryp
   };
 }
 
-/** For Payments: every invoice, newest first, filtered by state and period. */
-export async function listInvoices(opts: { states: Invoice['status'][]; from?: string; to?: string; brandId?: string; campaignId?: string; q?: string; page: number; perPage?: number }) {
-  const admin = createAdminClient();
-  const per = opts.perPage ?? 10;
-  let query = admin
-    .from('invoices')
-    .select('*', { count: 'exact' })
-    .in('status', opts.states)
-    .order('sent_at', { ascending: false })
-    .range((opts.page - 1) * per, opts.page * per - 1);
-  if (opts.from) query = query.gte('sent_at', opts.from);
-  if (opts.to) query = query.lt('sent_at', opts.to);
-  if (opts.campaignId) query = query.eq('campaign_id', opts.campaignId);
-  if (opts.brandId) {
-    const { data: cs } = await admin.from('campaigns').select('id').eq('brand_id', opts.brandId);
-    query = query.in('campaign_id', (cs ?? []).map((c) => c.id).concat('00000000-0000-0000-0000-000000000000'));
-  }
-  const q = cleanSearch(opts.q);
-  if (q) {
-    const { data: cr } = await admin.from('creators').select('id').ilike('full_name', `%${q}%`).limit(50);
-    const ids = (cr ?? []).map((c) => c.id);
-    query = ids.length ? query.or(`number.ilike.%${q}%,creator_id.in.(${ids.join(',')})`) : query.ilike('number', `%${q}%`);
-  }
-  const { data, count, error } = await query;
-  if (error) return { rows: [] as Invoice[], total: 0, missing: isMissingSchema(error) };
-  return { rows: (data ?? []) as Invoice[], total: count ?? 0, missing: false };
+/** Money lines, hidden maximum and plan for a set of briefs. Empty before migration 0066. */
+async function readMoneyPlan(admin: ReturnType<typeof createAdminClient>, briefIds: string[]) {
+  const out = { money: new Map<string, BriefMoneyRow>(), maximum: new Map<string, number>(), plan: new Map<string, BriefPlanRow>() };
+  if (!briefIds.length) return out;
+  const [m, l, p] = await Promise.all([
+    admin.from('brief_money').select('brief_id, videos, content_fee_per_video, ad_rights_months, ad_rights_fee, posting_fee').in('brief_id', briefIds),
+    admin.from('brief_limits').select('brief_id, max_per_creator').in('brief_id', briefIds),
+    admin.from('brief_plan').select('brief_id, final_delivery_on, approve_creators, approve_scripts').in('brief_id', briefIds),
+  ]);
+  for (const r of [m, l, p]) if (r.error && !isMissingSchema(r.error)) throw r.error;
+  for (const r of m.data ?? []) out.money.set(r.brief_id, r);
+  for (const r of l.data ?? []) out.maximum.set(r.brief_id, r.max_per_creator);
+  for (const r of p.data ?? []) out.plan.set(r.brief_id, r);
+  return out;
 }
 
 /**
@@ -533,6 +562,19 @@ export async function expireStaleOffers(): Promise<number> {
   if (error || !data?.length) return 0;
   for (const d of data) {
     await admin.from('deal_offers').update({ outcome: 'expired', decided_at: now }).eq('brief_id', d.brief_id).eq('creator_id', d.creator_id).is('outcome', null);
+  }
+  // Both sides are told (the slot opens again, and it shows in the owner's To-do).
+  const titles = new Map((await admin.from('briefs').select('id, title, campaign_id').in('id', [...new Set(data.map((d) => d.brief_id))])).data?.map((b) => [b.id, b]) ?? []);
+  for (const d of data) {
+    const brief = titles.get(d.brief_id);
+    const who = await getCreatorContact(admin, d.creator_id);
+    if (who?.email && brief) {
+      const mail = offerExpiredEmail(who.fullName, { brief: brief.title });
+      queueEmail(who.email, mail.subject, mail.html, { context: { briefId: d.brief_id, creatorId: d.creator_id } });
+    }
+    if (brief) {
+      await notifyTeam({ title: `${who?.fullName ?? 'A creator'} did not answer the offer for ${brief.title}. It has expired and the place is open again.`, link: await adminLink(`${ROUTES.admin.campaigns}/${brief.campaign_id}`) });
+    }
   }
   return data.length;
 }

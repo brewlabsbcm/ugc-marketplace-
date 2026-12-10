@@ -9,6 +9,7 @@ import { getShippingAddress } from '@/lib/data/address';
 import { getOwnCreatorThreads } from '@/lib/data/creatorMessages';
 import { deriveJourneyStage, stageTone, videoSlots } from '@/lib/journeyStage';
 import { ROUTES } from '@/lib/routes';
+import { currentRow } from '@/lib/domain/schedule';
 import { formatDate } from '@/lib/utils';
 
 export const metadata = { title: 'Campaign · blackcoffee network' };
@@ -22,6 +23,7 @@ export default async function CreatorCampaignPage({ params }: { params: Promise<
   if (!b) notFound();
 
   const stage = deriveJourneyStage(b, true, true);
+  const due = currentRow(b.schedule);
   const videos = videoSlots(b.deliverables);
   const approved = b.deliverables.videos.filter((v) => v.status === 'approved').length;
 
@@ -36,7 +38,7 @@ export default async function CreatorCampaignPage({ params }: { params: Promise<
         items={[
           { label: 'Your pay', value: b.pay !== null ? `₹${b.pay.toLocaleString('en-IN')}` : 'To be confirmed' },
           { label: 'Approved', value: `${approved} of ${videos}` },
-          { label: 'Due', value: b.journey.videoDueDate ? formatDate(b.journey.videoDueDate) : 'Not set' },
+          { label: due ? `${due.label} due` : 'Due', value: b.paused ? 'On hold' : due ? formatDate(due.due) : b.journey.videoDueDate ? formatDate(b.journey.videoDueDate) : 'Not set' },
           {
             label: 'Payment',
             value: b.journey.paymentCompletedAt ? 'Paid' : b.invoice.receivedAt ? 'Invoice sent' : b.journey.completedAt ? 'Send invoice' : 'After approval',

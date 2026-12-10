@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Button from '@/components/shared/Button';
-import { BriefEditForm, CreatorRow, Fact, ProjectSteps, formatRupees, plural } from './BrandBriefParts';
+import { CreatorRow, Fact, ProjectSteps, formatRupees, plural } from './BrandBriefParts';
 import BrandBriefThread from './BrandBriefThread';
 import BrandVideos from './BrandVideos';
 import type { BrandVideoView } from '@/lib/data/videos';
@@ -41,7 +41,6 @@ export default function BrandBriefView({
   const { brief, shortlist } = entry;
   const working = shortlist.filter((c) => c.decision === 'accepted');
   const [openCreator, setOpenCreator] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
 
   if (tab === 'creators') {
     const awaiting = approvals.filter((a) => a.stageLabel === 'Creator' && a.status === 'pending');
@@ -99,7 +98,6 @@ export default function BrandBriefView({
         .filter(Boolean)
         .join(' · ') || 'Creators get the product'
     : null;
-  const editable = brief.review_status === 'draft' || brief.review_status === 'pending';
 
   return (
     <div className={styles.overview}>
@@ -118,27 +116,8 @@ export default function BrandBriefView({
       <section className={styles.block}>
         <div className={styles.blockHead}>
           <h2 className={styles.blockTitle}>The brief</h2>
-          {editable ? (
-            <Button variant="ghost" size="small" href={`${brandBriefPath(brief.id)}/edit`}>
-              Edit brief
-            </Button>
-          ) : (
-            !editing && (
-              <Button variant="ghost" size="small" onClick={() => setEditing(true)}>
-                Edit title and description
-              </Button>
-            )
-          )}
         </div>
-        {editing ? (
-          <BriefEditForm
-            briefId={brief.id}
-            initialTitle={brief.title}
-            initialMessage={brief.message}
-            onCancel={() => setEditing(false)}
-            onSaved={() => setEditing(false)}
-          />
-        ) : (
+        {(
           <>
             {brief.message && <p className={styles.message}>{brief.message}</p>}
             <dl className={styles.facts}>

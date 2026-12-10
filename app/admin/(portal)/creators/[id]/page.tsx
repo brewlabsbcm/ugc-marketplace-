@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { can } from '@/lib/permissions';
 import Link from 'next/link';
 import AdminShell from '@/components/admin/AdminShell';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -6,6 +7,7 @@ import Button from '@/components/shared/Button';
 import StatusPill from '@/components/shared/StatusPill';
 import CreatorPreviewButton from '@/components/admin/CreatorPreviewButton';
 import InviteCreatorButton from '@/components/admin/InviteCreatorButton';
+import ApplicationDecision from '@/components/admin/ApplicationDecision';
 import { requireAdmin } from '@/lib/admin/guard';
 import { getCreatorHistory } from '@/lib/data/creatorHistory';
 import { stageTone } from '@/lib/journeyStage';
@@ -26,7 +28,7 @@ export default async function CreatorHistoryPage({ params: paramsPromise }: { pa
   const params = await paramsPromise;
   const session = await requireAdmin();
 
-  const owner = session.role === 'owner';
+  const owner = can(session.role, 'payments.bank_and_pan');
   const [history, verified] = await Promise.all([
     getCreatorHistory(params.id, { includePayment: owner }),
     getInstagramByCreator([params.id]),
@@ -70,6 +72,7 @@ export default async function CreatorHistoryPage({ params: paramsPromise }: { pa
         ) : undefined
       }
     >
+      {applying && can(session.role, 'creators.approve') && <ApplicationDecision creatorId={creator.id} name={creator.full_name} nextId={nextId ?? prevId} />}
       <div className={styles.card}>
         <div className={styles.sectionHead}>
           <span className={`${styles.filterBar} u-mb-0`}>
@@ -120,7 +123,7 @@ export default async function CreatorHistoryPage({ params: paramsPromise }: { pa
 
       <div className={styles.card}>
         <p className={styles.cardTitle}>{owner ? 'Payment and shipping' : 'Shipping'}</p>
-        <p className={styles.muted}>{owner ? 'Visible to owners only.' : 'Brands never see this.'}</p>
+        <p className={styles.muted}>{owner ? 'Visible to Super Admins and Finance + HR only.' : 'Brands never see this.'}</p>
         <div className={`${styles.statGrid} u-mb-0 u-mt-4`}>
           {owner && (
             <div>

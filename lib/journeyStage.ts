@@ -30,8 +30,6 @@ export interface CreatorDeliverables {
   staticsExpected?: number;
 }
 
-export const NO_DELIVERABLES: CreatorDeliverables = { scripts: [], videos: [], videosExpected: 1 };
-
 /** A deliverable's slot; rows from before migration 0050 have none (1). */
 export const slotOf = (d: Pick<Deliverable, 'slot'>) => d.slot ?? 1;
 
@@ -205,7 +203,7 @@ export function deriveJourneyStage(
   }
   // A script has no review state of its own, admin shares it straight to
   // the creator, so its mere existence means the creator is clear to shoot.
-  if (deliverables.scripts.length > 0) return forCreator ? 'Script ready to shoot' : 'Creator is shooting';
+  if (deliverables.scripts.some((x) => x.status === 'approved')) return forCreator ? 'Script ready to shoot' : 'Creator is shooting';
 
   if (journey.deliveredAt) return 'Product delivered';
   if (journey.shippedAt) return forCreator ? 'Product received' : 'Product on its way';
@@ -286,7 +284,7 @@ export function deriveChecklist(
     label: forCreator ? 'Product received' : 'Product shipped',
     done: journey.shippingStatus !== 'not_shipped',
   };
-  const scriptShared = { label: 'Script shared', done: deliverables.scripts.length > 0 };
+  const scriptShared = { label: 'Script shared', done: deliverables.scripts.some((x) => x.status === 'approved') };
   const videoStep = {
     label: videoSlots(deliverables) > 1 ? 'Work approved' : deliverables.staticsExpected ? 'Static approved' : 'Video approved',
     // Marked done counts too: imported campaigns sent every video in one folder.

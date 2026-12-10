@@ -1,7 +1,8 @@
 'use client';
 
 import { useRef, useState, useTransition } from 'react';
-import { ExternalLink, FileSignature, Upload } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { ExternalLink, FileSignature, Upload } from '@/components/ui/icons';
 import StatusPill from '@/components/shared/StatusPill';
 import Button from '@/components/shared/Button';
 import FilePreview from '@/components/shared/FilePreview';
@@ -24,6 +25,7 @@ import { toast } from '@/lib/toast';
  */
 export default function AgreementView({ briefId, journey }: { briefId: string; journey: CreatorJourney }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const router = useRouter();
   const [fileName, setFileName] = useState('');
   const [link, setLink] = useState('');
   const [replacing, setReplacing] = useState(false);
@@ -60,6 +62,7 @@ export default function AgreementView({ briefId, journey }: { briefId: string; j
       else {
         setReplacing(false);
         setLink('');
+        router.refresh();
       }
     });
   };
@@ -81,6 +84,7 @@ export default function AgreementView({ briefId, journey }: { briefId: string; j
       else {
         setReplacing(false);
         setFileName('');
+        router.refresh();
       }
     });
   };

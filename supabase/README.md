@@ -96,30 +96,12 @@ single use and expires in an hour.
 
 ## 4. Admin login
 
-**Admin is a separate system from the rest of this file — it does not use
-Supabase Auth, magic links, or the `admins` table below.** Two hardcoded
-addresses (`dhruv@blackcoffee.media`, `nupur@blackcoffee.media`) sign in with
-email + password, checked against scrypt hashes stored in env vars. See the
-2026-08-21 entry in [`DECISIONS.md`](../DECISIONS.md) for why.
-
-Set these in `.env.local` (and in Vercel's Environment Variables for any
-deployed environment — `.env.local` never leaves your machine):
-
-```
-ADMIN_SESSION_SECRET=            # openssl rand -hex 32
-ADMIN_DHRUV_PASSWORD_HASH=       # npm run admin:hash-password -- "the-password"
-ADMIN_NUPUR_PASSWORD_HASH=       # same, per person
-```
-
-Nothing writes these automatically. Generate each hash locally, paste the
-`salt:hash` output in — the plaintext password itself is never written
-anywhere.
-
-The `admins` table and `public.is_admin()` function still exist in the schema
-from before this change (see migration `0001_init.sql`), but nothing on the
-admin path reads them anymore — admin reads and writes go through the
-service-role client (`lib/supabase/admin.ts`), gated by the session cookie
-instead of RLS. They're harmless to leave in place.
+Staff sign in with their own system, not Supabase Auth. They are rows in
+`staff_accounts` (migration 0064) with a hashed password, one of three roles
+(`lib/permissions.ts`), and a code by email. There are no passwords in
+environment variables. `ADMIN_SESSION_SECRET` (32 or more characters) signs the
+session cookie. Admin reads and writes use the service-role client, gated by
+that session. New staff are invited from Settings, Team and roles.
 
 ## 5. Regenerate types after any schema change
 

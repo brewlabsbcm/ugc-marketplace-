@@ -6,7 +6,7 @@ import Tabs from '@/components/shared/Tabs';
 import Button from '@/components/shared/Button';
 import { requireBrand } from '@/lib/auth/current';
 import { getBrandDashboard } from '@/lib/data/brief';
-import { getBrandApprovals } from '@/lib/data/approvals';
+import { getBrandApprovals, getBrandScripts } from '@/lib/data/approvals';
 import { getBrandBriefVideos } from '@/lib/data/videos';
 import { getBriefMessages, getReferenceFiles } from '@/lib/data/operations';
 import { brandBriefProgress } from '@/lib/nextStep';
@@ -40,8 +40,8 @@ export default async function BrandBriefPage({
   const found = await getBrandDashboard();
   const entry = found?.briefs.find((b) => b.brief.id === id);
   if (!entry) notFound();
-  // A draft is edited, not viewed.
-  if (entry.brief.review_status === 'draft') redirect(`${brandBriefPath(id)}/edit`);
+  // An old draft was never sent: there is nothing to look at.
+  if (entry.brief.review_status === 'draft') redirect(ROUTES.brand.campaigns);
 
   const campaignId = (entry.brief as { campaign_id?: string | null }).campaign_id ?? null;
   const [allApprovals, messages, filesByBrief, videos, { data: campaign }] = await Promise.all([
@@ -58,7 +58,8 @@ export default async function BrandBriefPage({
 
   const working = entry.shortlist.filter((c) => c.decision === 'accepted').length;
   const videosStep = progress.steps.find((s) => s.label === 'Videos approved');
-  const waiting = approvals.filter((a) => a.status === 'pending').length;
+  const scripts = await getBrandScripts(brand.id);
+  const waiting = approvals.filter((a) => a.status === 'pending').length + scripts.filter((s) => s.briefId === id && s.status === 'pending').length;
   const unreadFromBcn = messages.at(-1)?.author === 'bcn';
 
   return (

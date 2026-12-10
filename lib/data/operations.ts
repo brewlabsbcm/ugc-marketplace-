@@ -90,25 +90,6 @@ export async function getLeads(): Promise<Lead[]> {
   return soft('leads', error, data);
 }
 
-/** Threads for several briefs at once, by brief id (the brand's Briefs
- *  page). Same RLS rule as getBriefMessages. */
-export async function getMessagesForBriefs(
-  supabase: SupabaseClient<Database>,
-  briefIds: string[]
-): Promise<Record<string, BriefMessage[]>> {
-  if (briefIds.length === 0) return {};
-  const { data, error } = await supabase
-    .from('brief_messages')
-    .select('*')
-    .in('brief_id', briefIds)
-    .order('created_at', { ascending: true });
-  const byBrief: Record<string, BriefMessage[]> = {};
-  for (const m of soft('messages', error, data)) {
-    (byBrief[m.brief_id] ??= []).push({ id: m.id, author: m.author, authorEmail: m.author_email, body: m.body, at: m.created_at });
-  }
-  return byBrief;
-}
-
 export interface ReferenceFile {
   id: string;
   name: string;

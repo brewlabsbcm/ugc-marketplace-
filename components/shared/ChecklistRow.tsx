@@ -1,4 +1,4 @@
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight, Check } from '@/components/ui/icons';
 import { cx } from '@/lib/utils';
 import styles from './ChecklistRow.module.css';
 

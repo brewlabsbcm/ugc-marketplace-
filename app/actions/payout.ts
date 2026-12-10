@@ -7,7 +7,8 @@ import { getApprovedCreator } from '@/lib/auth/current';
 import { SESSION_ENDED_MESSAGE } from '@/lib/auth/messages';
 import { invoiceDetailsSchema, payoutDetailsSchema, type InvoiceDetailsInput, type PayoutDetailsInput } from '@/lib/schemas/payout';
 import { ROUTES } from '@/lib/routes';
-import { encryptPayoutValue } from '@/lib/payoutCrypto';
+import { encryptPayoutValue, PayoutKeyError, PAYOUT_NOT_READY_MESSAGE } from '@/lib/payoutCrypto';
+import { recordSystemEvent } from '@/lib/health/events';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
 import type { ActionResult } from '@/app/actions/auth';
 
@@ -26,14 +27,23 @@ export async function upsertPayoutDetails(input: PayoutDetailsInput): Promise<Ac
   const supabase = createClient();
   // A changed bank account is flagged to BCN before the next payment (migration 0057).
   const { data: before } = await supabase.from('creator_payout_details').select('id').eq('creator_id', creator.id).maybeSingle();
-  const row = {
-    creator_id: creator.id,
-    account_holder_name: parsed.data.accountHolderName,
-    bank_name: parsed.data.bankName,
-    account_number: encryptPayoutValue(parsed.data.accountNumber),
-    ifsc: parsed.data.ifsc,
-    pan_number: encryptPayoutValue(parsed.data.panNumber),
-  };
+  let row;
+  try {
+    row = {
+      creator_id: creator.id,
+      account_holder_name: parsed.data.accountHolderName,
+      bank_name: parsed.data.bankName,
+      account_number: encryptPayoutValue(parsed.data.accountNumber),
+      ifsc: parsed.data.ifsc,
+      pan_number: encryptPayoutValue(parsed.data.panNumber),
+    };
+  } catch (e) {
+    if (e instanceof PayoutKeyError) {
+      await recordSystemEvent('error', 'payout', 'Bank details could not be saved: the encryption key is missing or invalid.');
+      return { ok: false, message: PAYOUT_NOT_READY_MESSAGE };
+    }
+    throw e;
+  }
   let { error } = await supabase
     .from('creator_payout_details')
     .upsert({ ...row, ...(before ? { bank_changed_at: new Date().toISOString() } : {}) }, { onConflict: 'creator_id' });

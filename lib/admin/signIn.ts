@@ -42,7 +42,7 @@ async function sendCode(email: string, ip: string): Promise<AdminSignInResult> {
   if (!sent) {
     return {
       ok: false,
-      message: 'We couldn’t email your sign-in code. Try again in a minute; if it keeps failing, check email sending in Vercel (RESEND_API_KEY, RESEND_FROM_EMAIL).',
+      message: 'We couldn’t email your sign-in code. Try again in a minute; if it keeps failing, ask a Super Admin to check email sending.',
     };
   }
 

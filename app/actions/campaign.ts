@@ -3,21 +3,27 @@
 import { failed } from '@/lib/health/events';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getAdminSession, getOwnerSession } from '@/lib/admin/guard';
+import { getAdminSession } from '@/lib/admin/guard';
+import { financeDenied, runnerDenied, runnerDeniedForBrief } from '@/lib/admin/runner';
+import { can, canDropOrCancel, canRunCampaign } from '@/lib/permissions';
 import { ADMIN_SESSION_ENDED } from '@/lib/auth/messages';
 import { getCreatorContact } from '@/lib/data/admin';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
 import { NEEDS_0057, expireStaleOffers } from '@/lib/data/campaigns';
 import { getStaffMember } from '@/lib/admin/staff';
-import { offerWork, paidWork, workSum } from '@/lib/pieces';
+import { lineColumns, offerWork, paidWork, workSum, workTotal } from '@/lib/pieces';
+import { OFFER_HOURS, checkAnswer } from '@/lib/domain/offers';
+import { breakdown, exceedsMaximum } from '@/lib/domain/money';
+import { getMaximum } from '@/lib/data/briefLimits';
 import { queueEmail } from '@/lib/email';
 import { offerEmail, offerAnsweredEmail, invoiceReturnedEmail, invoicePaidEmail, campaignPausedEmail, campaignResumedEmail, droppedEmail, settlementPaidEmail, applicationDeclinedEmail } from '@/lib/emails/creator';
-import { brandCreatorApprovalEmail } from '@/lib/emails/brand';
+import { brandCreatorApprovalEmail, brandCampaignStatusEmail } from '@/lib/emails/brand';
+import { adminLink, notifyTeam } from '@/lib/notifyTeam';
 import { brandBriefReviewedEmail } from '@/lib/emails/brief';
 import { z } from 'zod';
 import { deadlineProblem, todayIST } from '@/lib/dates';
 import { logBriefEvent } from '@/lib/activity';
-import { answerCounterSchema, campaignSchema, dropCreatorSchema, offerLineSchema, openToApplySchema, paymentSchema, returnInvoiceSchema, sendOffersSchema, settlementSchema, type AnswerCounterInput, type CampaignInput, type DropCreatorInput } from '@/lib/schemas/campaign';
+import { answerCounterSchema, campaignSchema, cancelWithSettlementSchema, dropCreatorSchema, offerLineSchema, openToApplySchema, paymentSchema, returnInvoiceSchema, sendOffersSchema, settlementSchema, type AnswerCounterInput, type CampaignInput, type DropCreatorInput } from '@/lib/schemas/campaign';
 import { toRupees } from '@/lib/schemas/money';
 import type { OpenToApplyInput, SendOffersInput } from '@/lib/schemas/campaign';
 import { ROUTES } from '@/lib/routes';
@@ -31,7 +37,7 @@ import type { ActionResult } from '@/app/actions/auth';
  * unpaid) still apply and their messages are passed on as they are.
  */
 
-const ANSWER_HOURS = 48;
+const ANSWER_HOURS = OFFER_HOURS;
 /** The stage label of a creator sent to the brand for approval (a brief_approvals row). */
 const CREATOR_STAGE = 'Creator';
 /** Why this many more creators don't fit on a brief, or null. Creators who already hold a slot aren't counted twice. */
@@ -66,12 +72,6 @@ const NEEDS_0063 = 'This needs migration 0063. Apply it in the Supabase SQL Edit
 const NEEDS_0062 = 'Statics need migration 0062. Apply it in the Supabase SQL Editor first.';
 const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 
-/** Whoever runs a campaign must be someone on the admin team. */
-async function ownerProblem(email: string | undefined): Promise<string | null> {
-  if (!email) return null;
-  return (await getStaffMember(email)) ? null : 'Pick someone on the BCN team to run it.';
-}
-
 /** Applicants turned down, one email each: the database closes a finished campaign's applications quietly. */
 async function tellApplicants(admin: ReturnType<typeof createAdminClient>, briefId: string, title: string, creatorIds: string[]) {
   for (const id of [...new Set(creatorIds)]) {
@@ -98,10 +98,11 @@ function ruleMessage(error: { code?: string; message?: string }, fallback: strin
 export async function createCampaign(input: CampaignInput): Promise<ActionResult & { campaignId?: string }> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  if (!can(session.role, 'campaigns.create')) return { ok: false, message: 'Your role cannot create campaigns.' };
   const parsed = campaignSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const v = parsed.data;
-  const late = deadlineProblem(v.dueOn, 'The deadline') ?? (await ownerProblem(v.ownerEmail));
+  const late = deadlineProblem(v.dueOn, 'The deadline');
   if (late) return { ok: false, message: late };
 
   const admin = createAdminClient();
@@ -111,7 +112,8 @@ export async function createCampaign(input: CampaignInput): Promise<ActionResult
       brand_id: v.brandId,
       name: v.name,
       status: 'live',
-      owner_email: v.ownerEmail ?? session.email,
+      // The person who creates a campaign owns it. Nobody can create one for someone else.
+      owner_email: session.email,
       starts_on: v.startsOn ?? null,
       due_on: v.dueOn ?? null,
       created_by: session.email,
@@ -119,11 +121,6 @@ export async function createCampaign(input: CampaignInput): Promise<ActionResult
     .select('id')
     .single();
   if (error || !data) return { ok: false, message: isMissingSchema(error) ? NEEDS_0057 : ruleMessage(error ?? {}, 'Could not create the campaign.') };
-  if (v.budget !== null) {
-    const { error: budgetError } = await admin.from('campaign_finance').upsert({ campaign_id: data.id, creator_budget: v.budget, updated_by: session.email });
-    if (budgetError) return { ...(await failed('campaign', 'Campaign created, but its budget was not saved. Add it under Edit.', budgetError)), campaignId: data.id };
-  }
-
   revalidateCampaign(data.id);
   return { ok: true, message: 'Campaign created. Add its first brief.', campaignId: data.id };
 }
@@ -137,10 +134,13 @@ export async function updateCampaign(campaignId: string, input: CampaignInput): 
 
   const admin = createAdminClient();
   // A past date is fine if it's the one it already had.
-  const { data: before } = await admin.from('campaigns').select('due_on, status').eq('id', campaignId).maybeSingle();
+  const { data: before } = await admin.from('campaigns').select('due_on, status, owner_email').eq('id', campaignId).maybeSingle();
   if (!before) return { ok: false, message: 'That campaign no longer exists.' };
+  if (!canRunCampaign(session.role, session.email, { ownerId: before.owner_email ?? null })) {
+    return { ok: false, message: 'Only the campaign’s owner or a Super Admin can change it.' };
+  }
   if (before.status === 'completed' || before.status === 'cancelled') return { ok: false, message: 'This campaign is closed, so it can’t be edited.' };
-  const late = deadlineProblem(v.dueOn, 'The deadline', before.due_on) ?? (await ownerProblem(v.ownerEmail));
+  const late = deadlineProblem(v.dueOn, 'The deadline', before.due_on);
   if (late) return { ok: false, message: late };
   if (v.dueOn) {
     const { data: later } = await admin.from('briefs').select('title, deadline').eq('campaign_id', campaignId).gt('deadline', v.dueOn).order('deadline', { ascending: false }).limit(1);
@@ -148,11 +148,9 @@ export async function updateCampaign(campaignId: string, input: CampaignInput): 
   }
   const { error } = await admin
     .from('campaigns')
-    .update({ name: v.name, owner_email: v.ownerEmail ?? null, starts_on: v.startsOn ?? null, due_on: v.dueOn ?? null })
+    .update({ name: v.name, starts_on: v.startsOn ?? null, due_on: v.dueOn ?? null })
     .eq('id', campaignId);
   if (error) return error.code === '23514' ? { ok: false, message: ruleMessage(error, 'Could not save the campaign.') } : failed('campaign', 'Could not save the campaign.', error);
-  const { error: budgetError } = await admin.from('campaign_finance').upsert({ campaign_id: campaignId, creator_budget: v.budget, updated_by: session.email, updated_at: new Date().toISOString() });
-  if (budgetError) return failed('campaign', 'Saved, but the budget was not. Try once more.', budgetError);
   revalidateCampaign(campaignId);
   return { ok: true, message: 'Changes saved.' };
 }
@@ -161,6 +159,8 @@ export async function updateCampaign(campaignId: string, input: CampaignInput): 
 export async function makeCampaignLive(campaignId: string): Promise<ActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  // Whoever accepts a brand's request owns the campaign, so only a role that can run one may.
+  if (!can(session.role, 'campaigns.create')) return { ok: false, message: 'Your role cannot run campaigns.' };
   const { data, error } = await createAdminClient().from('campaigns').update({ status: 'live', owner_email: session.email }).eq('id', campaignId).eq('status', 'requested').select('id');
   if (error) return failed('campaign', 'Could not make it live.', error);
   if (!data?.length) return { ok: false, message: 'This request has already been answered.' };
@@ -201,6 +201,7 @@ export async function completeCampaign(campaignId: string): Promise<ActionResult
   const found = await campaignWithPeople(campaignId);
   if (!found) return { ok: false, message: 'That campaign no longer exists.' };
   const { admin, campaign, deals } = found;
+  { const denied = await runnerDenied(admin, session, campaignId); if (denied) return denied; }
   if (campaign.status === 'completed') return { ok: false, message: 'This campaign is already completed.' };
   if (campaign.status === 'paused') return { ok: false, message: 'This campaign is paused. Resume it before completing.' };
   if (campaign.status !== 'live') return { ok: false, message: 'Only a live campaign can be completed.' };
@@ -237,13 +238,15 @@ export async function pauseCampaign(campaignId: string, reason?: string): Promis
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const found = await campaignWithPeople(campaignId);
   if (!found) return { ok: false, message: 'That campaign no longer exists.' };
+  { const denied = await runnerDenied(found.admin, session, campaignId); if (denied) return denied; }
   if (found.campaign.status !== 'live') return { ok: false, message: found.campaign.status === 'paused' ? 'It is already paused.' : 'Only a live campaign can be paused.' };
 
   const { error } = await found.admin.from('campaigns').update({ status: 'paused', pause_reason: parsed.data.reason || null }).eq('id', campaignId);
   if (error) return { ok: false, message: ruleMessage(error, 'Could not pause the campaign.') };
   await tellCreators(found.admin, found.deals.filter((d) => ['accepted', 'offered', 'countered'].includes(d.offer_state)).map((d) => d.creator_id), (n) => campaignPausedEmail(n, found.campaign.name));
+  await tellBrandAndTeam(found.admin, campaignId, 'paused', session.email);
   revalidateCampaign(campaignId);
-  return { ok: true, message: 'Campaign paused. Creators on it are told to hold off.' };
+  return { ok: true, message: 'Campaign paused. The creators and the brand are told, and dates are frozen.' };
 }
 
 /** Carry on: open offers get back the time the campaign was on hold. */
@@ -252,21 +255,16 @@ export async function resumeCampaign(campaignId: string): Promise<ActionResult> 
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
   const found = await campaignWithPeople(campaignId);
   if (!found) return { ok: false, message: 'That campaign no longer exists.' };
+  { const denied = await runnerDenied(found.admin, session, campaignId); if (denied) return denied; }
   if (found.campaign.status !== 'paused') return { ok: false, message: 'This campaign is not paused.' };
 
-  const heldMs = found.campaign.paused_at ? Math.max(0, Date.now() - new Date(found.campaign.paused_at).getTime()) : 0;
-  const { error } = await found.admin.from('campaigns').update({ status: 'live' }).eq('id', campaignId);
-  if (error) return { ok: false, message: ruleMessage(error, 'Could not resume the campaign.') };
-  for (const d of found.deals.filter((x) => ['offered', 'countered'].includes(x.offer_state) && x.offer_expires_at)) {
-    await found.admin
-      .from('brief_creator_tracking')
-      .update({ offer_expires_at: new Date(new Date(d.offer_expires_at!).getTime() + heldMs).toISOString() })
-      .eq('brief_id', d.brief_id)
-      .eq('creator_id', d.creator_id);
-  }
+  // One step in the database: live again, and every date later by the days on hold.
+  const { data: days, error } = await found.admin.rpc('resume_campaign', { p_campaign: campaignId });
+  if (error) return error.code === '23514' ? { ok: false, message: error.message } : failed('campaign', 'Could not resume the campaign.', error);
   await tellCreators(found.admin, found.deals.filter((d) => ['accepted', 'offered', 'countered'].includes(d.offer_state)).map((d) => d.creator_id), (n) => campaignResumedEmail(n, found.campaign.name));
+  await tellBrandAndTeam(found.admin, campaignId, 'resumed', session.email);
   revalidateCampaign(campaignId);
-  return { ok: true, message: 'Campaign is live again.' };
+  return { ok: true, message: days ? `Campaign is live again. Every date moved ${days} day${days === 1 ? '' : 's'} later.` : 'Campaign is live again.' };
 }
 
 /** A completed campaign opened again, for work that turned up after it was closed. */
@@ -275,6 +273,7 @@ export async function reopenCampaign(campaignId: string): Promise<ActionResult> 
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
   const found = await campaignWithPeople(campaignId);
   if (!found) return { ok: false, message: 'That campaign no longer exists.' };
+  { const denied = await runnerDenied(found.admin, session, campaignId); if (denied) return denied; }
   if (found.campaign.status !== 'completed') return { ok: false, message: 'Only a completed campaign can be reopened.' };
   const { error } = await found.admin.from('campaigns').update({ status: 'live' }).eq('id', campaignId);
   if (error) return { ok: false, message: ruleMessage(error, 'Could not reopen the campaign.') };
@@ -292,9 +291,10 @@ export async function cancelCampaign(campaignId: string): Promise<ActionResult> 
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
   const found = await campaignWithPeople(campaignId);
   if (!found) return { ok: false, message: 'That campaign no longer exists.' };
+  { const denied = await runnerDenied(found.admin, session, campaignId); if (denied) return denied; }
   if (found.campaign.status === 'cancelled') return { ok: false, message: 'It is already cancelled.' };
   if (found.campaign.status === 'completed') return { ok: false, message: 'A completed campaign can’t be cancelled.' };
-  if (found.deals.some((d) => d.offer_state === 'accepted')) return { ok: false, message: 'Creators have agreed to work on this campaign. Pause it, or complete it once the work is done.' };
+  if (found.deals.some((d) => d.offer_state === 'accepted')) return { ok: false, message: 'Creators have agreed to work on this campaign. Use “Cancel and settle” to record what each is owed.' };
 
   const open = found.deals.filter((d) => ['offered', 'countered'].includes(d.offer_state));
   const now = new Date().toISOString();
@@ -316,10 +316,66 @@ export async function cancelCampaign(campaignId: string): Promise<ActionResult> 
     await found.admin.from('deal_offers').update({ outcome: 'withdrawn', decided_at: now }).eq('brief_id', d.brief_id).eq('creator_id', d.creator_id).is('outcome', null);
   }
   await tellCreators(found.admin, open.map((d) => d.creator_id), (n) => offerAnsweredEmail(n, { brief: found.campaign.name, outcome: 'withdrawn', work: { videos: 0, statics: 0, feePerVideo: 0, feePerStatic: 0 }, final: false }));
+  await tellBrandAndTeam(found.admin, campaignId, 'cancelled', session.email);
   if (waiting.length) await found.admin.from('brief_applications').update({ status: 'declined', decided_at: now }).eq('status', 'pending').in('brief_id', [...new Set(waiting.map((w) => w.brief_id))]);
   for (const w of waiting) await tellApplicants(found.admin, w.brief_id, w.title, [w.creator_id]);
   revalidateCampaign(campaignId);
   return { ok: true, message: 'Campaign cancelled.' };
+}
+
+/** The brand by email and the team: a campaign was paused, resumed or cancelled. */
+async function tellBrandAndTeam(admin: ReturnType<typeof createAdminClient>, campaignId: string, what: 'paused' | 'resumed' | 'cancelled', actor: string) {
+  const { data: campaign } = await admin.from('campaigns').select('name, brand_id').eq('id', campaignId).maybeSingle();
+  if (!campaign) return;
+  const { data: brand } = await admin.from('brands').select('name, contact_email, status').eq('id', campaign.brand_id).maybeSingle();
+  if (brand?.contact_email && brand.status === 'active') {
+    const mail = brandCampaignStatusEmail(brand.name, campaign.name, what);
+    queueEmail(brand.contact_email, mail.subject, mail.html, { context: { brandId: campaign.brand_id } });
+  }
+  await notifyTeam({ title: `${campaign.name} was ${what} by ${actor.split('@')[0]}`, link: await adminLink(`${ROUTES.admin.campaigns}/${campaignId}`) });
+}
+
+/**
+ * The brand cancelled midway: every creator who agreed is settled with the
+ * amount BCN confirms, open offers are withdrawn and the campaign is
+ * cancelled, all in one database step.
+ */
+export async function cancelWithSettlement(input: z.input<typeof cancelWithSettlementSchema>): Promise<ActionResult> {
+  const session = await getAdminSession();
+  if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  const parsed = cancelWithSettlementSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const v = parsed.data;
+  const found = await campaignWithPeople(v.campaignId);
+  if (!found) return { ok: false, message: 'That campaign no longer exists.' };
+  const { data: owned } = await found.admin.from('campaigns').select('owner_email').eq('id', v.campaignId).maybeSingle();
+  if (!canDropOrCancel(session.role, session.email, { ownerId: owned?.owner_email ?? null })) return { ok: false, message: 'Only the campaign’s owner or a Super Admin can cancel it.' };
+
+  const open = found.deals.filter((d) => ['offered', 'countered'].includes(d.offer_state));
+  const waiting = await waitingApplicants(found.admin, v.campaignId);
+  const { error } = await found.admin.rpc('cancel_campaign_with_settlement', {
+    p_campaign: v.campaignId,
+    p_settlements: v.settlements.map((x) => ({ creator_id: x.creatorId, amount: x.amount, product_to_return: x.productToReturn })),
+    p_reason: v.reason,
+    p_actor: session.email,
+  });
+  if (error) return error.code === '23514' ? { ok: false, message: error.message } : failed('campaign', 'Could not cancel the campaign.', error);
+
+  await closeBriefsToApply(found.admin, v.campaignId);
+  for (const x of v.settlements) {
+    const contact = await getCreatorContact(found.admin, x.creatorId);
+    if (!contact?.email) continue;
+    const mail = droppedEmail(contact.fullName, found.campaign.name, x.amount);
+    queueEmail(contact.email, mail.subject, mail.html, { context: { creatorId: x.creatorId } });
+  }
+  await tellCreators(found.admin, open.map((d) => d.creator_id), (n) => offerAnsweredEmail(n, { brief: found.campaign.name, outcome: 'withdrawn', work: { videos: 0, statics: 0, feePerVideo: 0, feePerStatic: 0 }, final: false }));
+  if (waiting.length) await found.admin.from('brief_applications').update({ status: 'declined', decided_at: new Date().toISOString() }).eq('status', 'pending').in('brief_id', [...new Set(waiting.map((w) => w.brief_id))]);
+  for (const w of waiting) await tellApplicants(found.admin, w.brief_id, w.title, [w.creator_id]);
+  await tellBrandAndTeam(found.admin, v.campaignId, 'cancelled', session.email);
+  revalidateCampaign(v.campaignId);
+  revalidatePath(ROUTES.creator.briefs);
+  const owed = v.settlements.reduce((s, x) => s + x.amount, 0);
+  return { ok: true, message: owed ? `Cancelled. ${inr(owed)} in settlements is now in Payments to be paid.` : 'Cancelled. Everyone is told.' };
 }
 
 // ---------------------------------------------------------------------------
@@ -336,11 +392,14 @@ export async function sendOffers(input: SendOffersInput): Promise<ActionResult> 
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
   const parsed = sendOffersSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
-  const { briefId, offers, hours } = parsed.data;
+  const { briefId, offers } = parsed.data;
+  // Every offer lasts the same 48 hours (lib/domain/offers.ts); the form no longer sets it.
+  const hours = OFFER_HOURS;
 
   const admin = createAdminClient();
   const { data: brief } = await admin.from('briefs').select('id, title, brand_id, campaign_id, review_status, deadline, creators_needed').eq('id', briefId).maybeSingle();
   if (!brief) return { ok: false, message: 'Brief not found.' };
+  { const denied = await runnerDenied(admin, session, brief.campaign_id); if (denied) return denied; }
   if (brief.deadline && brief.deadline < todayIST()) return { ok: false, message: 'This brief’s deadline has passed. Change it before sending offers.' };
   if (new Set(offers.map((o) => o.creatorId)).size !== offers.length) return { ok: false, message: 'A creator is listed twice.' };
   const full = await slotProblem(admin, briefId, brief.creators_needed, offers.map((o) => o.creatorId));
@@ -357,6 +416,7 @@ export async function sendOffers(input: SendOffersInput): Promise<ActionResult> 
   if (!campaign) return { ok: false, message: NEEDS_0057 };
   if (campaign.status !== 'live') return { ok: false, message: 'Offers can only go out on a live campaign.' };
 
+  const { data: plan } = await admin.from('brief_plan').select('approve_creators').eq('brief_id', briefId).maybeSingle();
   const agreed = new Set((existing ?? []).filter((d) => d.offer_state === 'accepted').map((d) => d.creator_id));
   // Creators BCN sent to the brand for approval: no offer while the brand hasn't said yes.
   const { data: reviews } = await admin
@@ -394,6 +454,10 @@ export async function sendOffers(input: SendOffersInput): Promise<ActionResult> 
       continue;
     }
     const review = latestReview.get(o.creatorId);
+    if (plan?.approve_creators && !review) {
+      held.push(`${c.full_name} (the brand approves creators on this brief: ask the brand first)`);
+      continue;
+    }
     if (review === 'pending' || review === 'changes_requested') {
       held.push(`${c.full_name} (${review === 'pending' ? 'waiting for the brand' : 'the brand declined'})`);
       continue;
@@ -409,6 +473,7 @@ export async function sendOffers(input: SendOffersInput): Promise<ActionResult> 
         // Always written: a new offer without statics must not keep an earlier one's.
         statics: o.statics,
         rate_per_static: o.statics ? o.feePerStatic : null,
+        ...lineColumns(o),
         offer_state: 'offered',
         offer_final: false,
         offer_sent_at: new Date().toISOString(),
@@ -434,6 +499,7 @@ export async function sendOffers(input: SendOffersInput): Promise<ActionResult> 
       fee_per_video: o.feePerVideo,
       statics: o.statics,
       fee_per_static: o.statics ? o.feePerStatic : 0,
+      ...lineColumns(o),
       created_by: session.email,
     });
     if (offerError) return failed('campaign', `The offer to ${c.full_name} was not fully saved. Send it again.`, offerError);
@@ -469,11 +535,17 @@ export async function openBriefToApply(input: OpenToApplyInput): Promise<ActionR
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
   const parsed = openToApplySchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
-  const { briefId, budget, negotiable } = parsed.data;
+  const { briefId, negotiable } = parsed.data;
+  let budget = parsed.data.budget;
 
   const admin = createAdminClient();
   const { data: brief } = await admin.from('briefs').select('id, title, campaign_id, review_status, deadline').eq('id', briefId).maybeSingle();
   if (!brief) return { ok: false, message: 'Brief not found.' };
+  const { data: owned } = await admin.from('campaigns').select('owner_email').eq('id', brief.campaign_id).maybeSingle();
+  if (!canRunCampaign(session.role, session.email, { ownerId: owned?.owner_email ?? null })) return { ok: false, message: 'Only the campaign’s owner or a Super Admin can open this brief.' };
+  // Once the brief has money lines, the budget creators see is their total: one source of truth.
+  const { data: lines } = await admin.from('brief_money').select('videos, content_fee_per_video, ad_rights_months, ad_rights_fee, posting_fee').eq('brief_id', briefId).maybeSingle();
+  if (lines) budget = breakdown({ videos: lines.videos, contentFeePerVideo: lines.content_fee_per_video, adRightsMonths: lines.ad_rights_months as 1 | 3 | 6 | 12 | null, adRightsFee: lines.ad_rights_fee, postingFee: lines.posting_fee }).total;
   if (brief.deadline && brief.deadline < todayIST()) return { ok: false, message: 'This brief’s deadline has passed. Change it before opening the brief.' };
   if (brief.review_status !== 'approved') return { ok: false, message: 'Accept this brief first. A brief the brand asked for needs your yes before creators can see it.' };
   const { data: campaign } = await admin.from('campaigns').select('status').eq('id', brief.campaign_id).maybeSingle();
@@ -496,6 +568,7 @@ export async function closeBriefToApply(briefId: string, declineWaiting: boolean
   const admin = createAdminClient();
   const { data: brief } = await admin.from('briefs').select('id, campaign_id, open_for_applications').eq('id', briefId).maybeSingle();
   if (!brief) return { ok: false, message: 'Brief not found.' };
+  { const denied = await runnerDenied(admin, session, brief.campaign_id); if (denied) return denied; }
   if (!brief.open_for_applications) return { ok: false, message: 'It is not open to apply.' };
 
   const { error } = await admin.from('briefs').update({ open_for_applications: false }).eq('id', briefId);
@@ -518,6 +591,10 @@ export async function closeBriefToApply(briefId: string, declineWaiting: boolean
 export async function declineApplication(applicationId: string): Promise<ActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  {
+    const { data: target } = await createAdminClient().from('brief_applications').select('brief_id').eq('id', applicationId).maybeSingle();
+    if (target) { const denied = await runnerDeniedForBrief(createAdminClient(), session, target.brief_id); if (denied) return denied; }
+  }
   const admin = createAdminClient();
   const { data: app, error } = await admin.from('brief_applications').update({ status: 'declined', decided_at: new Date().toISOString() }).eq('id', applicationId).eq('status', 'pending').select('brief_id, creator_id').maybeSingle();
   if (error) return failed('campaign', 'Could not turn this application down.', error);
@@ -553,6 +630,7 @@ export async function askBrandToApprove(input: { briefId: string; creatorIds: st
   const admin = createAdminClient();
   const { data: brief } = await admin.from('briefs').select('id, title, brand_id, campaign_id, review_status, creators_needed').eq('id', briefId).maybeSingle();
   if (!brief) return { ok: false, message: 'Brief not found.' };
+  { const denied = await runnerDenied(admin, session, brief.campaign_id); if (denied) return denied; }
   if (brief.review_status !== 'approved') return { ok: false, message: 'Accept this brief first. The brand asked for it, so it needs your yes before creators are chosen.' };
   const full = await slotProblem(admin, briefId, brief.creators_needed, creatorIds);
   if (full) return { ok: false, message: full };
@@ -615,6 +693,7 @@ export async function setAgreedFee(input: { briefId: string; creatorId: string; 
     admin.from('briefs').select('campaign_id, title').eq('id', briefId).maybeSingle(),
   ]);
   if (!deal || !brief || deal.offer_state !== 'accepted') return { ok: false, message: 'Only an agreed deal can have its fee set here.' };
+  { const denied = await runnerDenied(admin, session, brief.campaign_id); if (denied) return denied; }
   const work = { ...paidWork(deal), feePerVideo, feePerStatic };
   if (work.videos > 0 && feePerVideo < 1) return { ok: false, message: 'Set a fee per video.' };
   if (work.statics > 0 && feePerStatic < 1) return { ok: false, message: 'Set a fee per static.' };
@@ -649,7 +728,9 @@ export async function answerCounter(briefId: string, creatorId: string, input: A
     admin.from('briefs').select('title, campaign_id').eq('id', briefId).maybeSingle(),
   ]);
   if (!deal || !brief) return { ok: false, message: 'That offer is no longer there.' };
+  { const denied = await runnerDenied(admin, session, brief.campaign_id); if (denied) return denied; }
   const history = offers ?? [];
+  const maximum = a.kind === 'accept' || a.kind === 'counter' ? await getMaximum(admin, briefId) : null;
   const open = [...history].reverse().find((o) => o.outcome === null);
   const lastBcn = [...history].reverse().find((o) => o.from_party === 'bcn');
   // An agreed, declined or closed deal has nothing to withdraw.
@@ -665,6 +746,9 @@ export async function answerCounter(briefId: string, creatorId: string, input: A
   let final = false;
   let outcome: 'accepted' | 'countered' | 'kept' | 'withdrawn';
 
+  if (a.kind === 'accept' && open && exceedsMaximum(workTotal(offerWork(open)), maximum) && !a.acceptAboveMaximum) {
+    return { ok: false, message: 'Their ask is above the most you set for this brief. Confirm to accept it anyway, or answer with a lower final offer.' };
+  }
   if (a.kind === 'accept') {
     const { error: acceptError } = await admin.rpc('accept_deal', { p_brief: briefId, p_creator: creatorId, p_offer: open!.id, p_withdraw: null, p_actor: session.email });
     if (acceptError) return { ok: false, message: acceptError.code === '23514' ? acceptError.message : 'Could not accept that. Nothing changed; refresh and try again.' };
@@ -686,6 +770,8 @@ export async function answerCounter(briefId: string, creatorId: string, input: A
       if (work.videos > 0 && a.feePerVideo < 1) return { ok: false, message: 'Set a fee per video.' };
       if (work.statics > 0 && a.feePerStatic < 1) return { ok: false, message: 'Set a fee per static.' };
       work = { ...work, feePerVideo: a.feePerVideo, feePerStatic: a.feePerStatic };
+      const limit = checkAnswer({ answer: 'final_offer', askedTotal: open ? workTotal(offerWork(open)) : 0, finalTotal: workTotal(work), maximum });
+      if (!limit.ok) return { ok: false, message: limit.reason };
     } else if (lastBcn) work = offerWork(lastBcn);
     final = a.kind === 'keep' ? true : a.final;
     const { data: moved, error: moveError } = await admin
@@ -697,6 +783,7 @@ export async function answerCounter(briefId: string, creatorId: string, input: A
         videos: work.videos,
         statics: work.statics,
         rate_per_static: work.statics ? work.feePerStatic : null,
+        ...lineColumns(work),
         offer_sent_at: now,
         offer_expires_at: hoursFromNow(ANSWER_HOURS),
         updated_by: session.email,
@@ -716,6 +803,7 @@ export async function answerCounter(briefId: string, creatorId: string, input: A
       fee_per_video: work.feePerVideo,
       statics: work.statics,
       fee_per_static: work.statics ? work.feePerStatic : 0,
+      ...lineColumns(work),
       reason: a.kind === 'counter' ? (a.note ?? null) : null,
       is_final: final,
       created_by: session.email,
@@ -755,6 +843,7 @@ export async function fillBrief(input: z.input<typeof fillBriefSchema>): Promise
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
   const parsed = fillBriefSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  { const denied = await runnerDeniedForBrief(createAdminClient(), session, parsed.data.briefId); if (denied) return denied; }
   const { briefId, offers, askIds, note, rest } = parsed.data;
   const open = rest.kind === 'open' ? { budget: rest.budget, negotiable: rest.negotiable } : null;
   const opening = open ? openToApplySchema.safeParse({ briefId, ...open }) : null;
@@ -793,6 +882,9 @@ const acceptApplicationSchema = z.object({
   feePerVideo: z.coerce.number().int().min(0).max(10_000_000).default(0),
   statics: z.coerce.number().int().min(0).max(20).default(0),
   feePerStatic: z.coerce.number().int().min(0).max(10_000_000).default(0),
+  adRightsMonths: z.union([z.literal(1), z.literal(3), z.literal(6), z.literal(12)]).nullable().default(null),
+  adRightsFee: z.coerce.number().int().min(0).max(10_000_000).default(0),
+  postingFee: z.coerce.number().int().min(0).max(10_000_000).default(0),
 });
 
 /**
@@ -810,18 +902,19 @@ export async function acceptApplication(input: z.input<typeof acceptApplicationS
   const admin = createAdminClient();
   const { data: app } = await admin.from('brief_applications').select('brief_id, creator_id').eq('id', v.applicationId).maybeSingle();
   if (!app) return { ok: false, message: 'That application no longer exists.' };
+  { const denied = await runnerDeniedForBrief(admin, session, app.brief_id); if (denied) return denied; }
   const { data: brief } = await admin.from('briefs').select('title, campaign_id').eq('id', app.brief_id).maybeSingle();
   // The same checks as an offer, before the database's own.
   const { data: invoiced } = await admin.from('invoices').select('id').eq('campaign_id', brief?.campaign_id ?? '').eq('creator_id', app.creator_id).in('status', ['sent', 'approved', 'paid']).limit(1);
   if (invoiced?.length) return { ok: false, message: 'They have already invoiced this campaign, so new work can’t be added to it.' };
 
-  const { error } = await admin.rpc('accept_application', { p_application: v.applicationId, p_videos: v.videos, p_fee_video: v.feePerVideo, p_statics: v.statics, p_fee_static: v.feePerStatic, p_actor: session.email });
+  const { error } = await admin.rpc('accept_application', { p_application: v.applicationId, p_videos: v.videos, p_fee_video: v.feePerVideo, p_statics: v.statics, p_fee_static: v.feePerStatic, p_actor: session.email, ...(v.adRightsFee || v.postingFee ? { p_ad_months: v.adRightsFee ? v.adRightsMonths : null, p_ad_fee: v.adRightsFee, p_posting: v.postingFee } : {}) });
   if (error) {
     if (error.code === '23514') return { ok: false, message: error.message };
     if (error.code === 'PGRST202' || isMissingSchema(error)) return { ok: false, message: NEEDS_0063 };
     return failed('campaign', 'Could not accept this application.', error);
   }
-  const work = { videos: v.videos, statics: v.statics, feePerVideo: v.feePerVideo, feePerStatic: v.feePerStatic };
+  const work = { videos: v.videos, statics: v.statics, feePerVideo: v.feePerVideo, feePerStatic: v.feePerStatic, adRightsMonths: v.adRightsMonths, adRightsFee: v.adRightsFee, postingFee: v.postingFee };
   const contact = await getCreatorContact(admin, app.creator_id);
   if (contact?.email) {
     const mail = offerAnsweredEmail(contact.fullName, { brief: brief?.title ?? 'a brief', outcome: 'accepted', work, final: false });
@@ -839,22 +932,32 @@ export async function acceptApplication(input: z.input<typeof acceptApplicationS
 
 /**
  * Takes a creator who agreed off a campaign, recording what BCN owes them
- * (zero included). Owners only. Their slot is free again, they can't send
+ * (zero included). Super Admin, or the campaign's owner. Their slot is free again, they can't send
  * work or invoice, and the campaign waits for an amount above zero to be paid.
  */
 export async function dropCreator(input: DropCreatorInput): Promise<ActionResult> {
-  const session = await getOwnerSession();
-  if (!session) return { ok: false, message: 'Only an owner can drop a creator.' };
+  const session = await getAdminSession();
+  if (!session) return { ok: false, message: 'Sign in again to do this.' };
   const parsed = dropCreatorSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
-  const { campaignId, creatorId, amount, reason } = parsed.data;
+  const { campaignId, creatorId, amount, reason, productToReturn } = parsed.data;
 
   const admin = createAdminClient();
+  // Super Admin: any campaign. Executor: only their own. Finance + HR: never.
+  const { data: owned } = await admin.from('campaigns').select('owner_email').eq('id', campaignId).maybeSingle();
+  if (!owned) return { ok: false, message: 'That campaign no longer exists.' };
+  if (!canDropOrCancel(session.role, session.email, { ownerId: owned.owner_email ?? null })) {
+    return { ok: false, message: 'Only the campaign’s owner or a Super Admin can drop a creator.' };
+  }
   const { error } = await admin.rpc('drop_creator', { p_campaign: campaignId, p_creator: creatorId, p_amount: amount, p_reason: reason, p_actor: session.email });
   if (error) {
     if (error.code === '23514') return { ok: false, message: error.message };
     if (isMissingSchema(error) || error.code === 'PGRST202') return { ok: false, message: NEEDS_0063 };
     return failed('campaign', 'Could not drop this creator.', error);
+  }
+  if (productToReturn) {
+    const { error: returnError } = await admin.from('campaign_creators').update({ product_to_return: true }).eq('campaign_id', campaignId).eq('creator_id', creatorId);
+    if (returnError && !isMissingSchema(returnError)) return failed('campaign', 'Dropped, but the product return was not recorded.', returnError);
   }
   const [{ data: campaign }, contact, { data: briefs }] = await Promise.all([admin.from('campaigns').select('name').eq('id', campaignId).maybeSingle(), getCreatorContact(admin, creatorId), admin.from('briefs').select('id').eq('campaign_id', campaignId)]);
   for (const b of briefs ?? []) {
@@ -874,6 +977,7 @@ export async function dropCreator(input: DropCreatorInput): Promise<ActionResult
 export async function recordSettlement(input: z.input<typeof settlementSchema>): Promise<ActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  { const denied = financeDenied(session); if (denied) return denied; }
   const parsed = settlementSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const { campaignId, creatorId, paidOn, reference } = parsed.data;
@@ -905,6 +1009,7 @@ export async function recordSettlement(input: z.input<typeof settlementSchema>):
 export async function returnInvoice(input: { invoiceId: string; reason: string }): Promise<ActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  { const denied = financeDenied(session); if (denied) return denied; }
   const parsed = returnInvoiceSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 
@@ -931,6 +1036,7 @@ export async function returnInvoice(input: { invoiceId: string; reason: string }
 export async function recordPayment(input: { invoiceId: string; paidOn: string; reference: string }): Promise<ActionResult> {
   const session = await getAdminSession();
   if (!session) return { ok: false, message: ADMIN_SESSION_ENDED };
+  { const denied = financeDenied(session); if (denied) return denied; }
   const parsed = paymentSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
 

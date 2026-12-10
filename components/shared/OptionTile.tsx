@@ -1,6 +1,6 @@
 'use client';
 
-import { Check } from 'lucide-react';
+import { Check } from '@/components/shared/glyphs';
 import { cx } from '@/lib/utils';
 import styles from './OptionTile.module.css';
 

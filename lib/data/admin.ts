@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
-import type { AdminNote, Creator, SocialPlatform } from '@/lib/types';
+import type { Creator, SocialPlatform } from '@/lib/types';
 import type { Database } from '@/lib/database.types';
 
 /**
@@ -103,18 +103,6 @@ export async function getCreatorForEdit(creatorId: string): Promise<CreatorRow |
   if (!data) return null;
 
   return toCreatorRow(data, categoriesByCreator.get(creatorId) ?? []);
-}
-
-export async function getNotesFor(creatorId: string): Promise<AdminNote[]> {
-  const supabase = createAdminClient();
-  const { data, error } = await supabase
-    .from('admin_notes')
-    .select('*')
-    .eq('creator_id', creatorId)
-    .order('created_at', { ascending: false });
-
-  if (error) throw error;
-  return data;
 }
 
 export interface CreatorContact {

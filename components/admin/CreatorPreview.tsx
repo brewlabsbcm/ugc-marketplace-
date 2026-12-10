@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, type ReactNode } from 'react';
-import { ExternalLink, X } from 'lucide-react';
+import { ExternalLink, X } from '@/components/ui/icons';
 import BrandAvatar from '@/components/shared/BrandAvatar';
 import type { CreatorRow } from '@/lib/data/admin';
 import { PLATFORM_LABELS, RATE_BAND_OPTIONS, TURNAROUND_OPTIONS } from '@/lib/options';

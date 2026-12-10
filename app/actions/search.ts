@@ -2,6 +2,8 @@
 
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminSession } from '@/lib/admin/guard';
+import { can } from '@/lib/permissions';
+import { visibleCampaignIds } from '@/lib/admin/scope';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
 import { ROUTES } from '@/lib/routes';
 
@@ -31,7 +33,7 @@ export async function adminSearch(query: string): Promise<SearchHit[]> {
 
   const [brands, briefs, creators, handles, leads] = await Promise.all([
     admin.from('brands').select('id, name, contact_email').or(`name.ilike.${like},contact_email.ilike.${like}`).limit(5),
-    admin.from('briefs').select('id, title, brand_id').ilike('title', like).neq('review_status', 'draft').limit(6),
+    admin.from('briefs').select('id, title, brand_id, campaign_id').ilike('title', like).neq('review_status', 'draft').limit(20),
     admin
       .from('creators')
       .select('id, full_name, city, status')
@@ -41,6 +43,9 @@ export async function adminSearch(query: string): Promise<SearchHit[]> {
     admin.from('leads').select('id, brand_name, name, email').or(`brand_name.ilike.${like},name.ilike.${like},email.ilike.${like}`).limit(4),
   ]);
 
+  // An Executor only finds briefs on campaigns they may open.
+  const only = await visibleCampaignIds(session);
+  const foundBriefs = (briefs.data ?? []).filter((b) => only === null || (b.campaign_id && only.includes(b.campaign_id))).slice(0, 6);
   // Creators found by handle, not already found by name.
   const known = new Set((creators.data ?? []).map((c) => c.id));
   const extraIds = (handles.data ?? []).map((h) => h.creator_id).filter((id) => !known.has(id));
@@ -49,7 +54,7 @@ export async function adminSearch(query: string): Promise<SearchHit[]> {
     : [];
 
   const brandName = new Map((brands.data ?? []).map((b) => [b.id, b.name]));
-  const briefBrandIds = (briefs.data ?? []).map((b) => b.brand_id).filter((id) => !brandName.has(id));
+  const briefBrandIds = foundBriefs.map((b) => b.brand_id).filter((id) => !brandName.has(id));
   if (briefBrandIds.length) {
     const { data } = await admin.from('brands').select('id, name').in('id', briefBrandIds);
     for (const b of data ?? []) brandName.set(b.id, b.name);
@@ -63,7 +68,7 @@ export async function adminSearch(query: string): Promise<SearchHit[]> {
       detail: b.contact_email ?? '',
       href: `${ROUTES.admin.brands}/${b.id}`,
     })),
-    ...(briefs.data ?? []).map((b) => ({
+    ...foundBriefs.map((b) => ({
       kind: 'brief' as const,
       id: b.id,
       title: b.title,
@@ -89,5 +94,7 @@ export async function adminSearch(query: string): Promise<SearchHit[]> {
   // Exact and prefix matches first, within the order above.
   const lower = q.toLowerCase();
   const score = (h: SearchHit) => (h.title.toLowerCase() === lower ? 0 : h.title.toLowerCase().startsWith(lower) ? 1 : 2);
-  return hits.map((h, i) => ({ h, i })).sort((a, b) => score(a.h) - score(b.h) || a.i - b.i).map(({ h }) => h);
+  // Only results this person can open.
+  const open = hits.filter((h) => (h.kind === 'brand' ? can(session.role, 'brands.create') : h.kind === 'lead' ? can(session.role, 'enquiries.view') : h.kind === 'creator' ? can(session.role, 'creators.approve') || can(session.role, 'payments.bank_and_pan') : true));
+  return open.map((h, i) => ({ h, i })).sort((a, b) => score(a.h) - score(b.h) || a.i - b.i).map(({ h }) => h);
 }

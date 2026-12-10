@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import Button from '@/components/shared/Button';
 import DataTable from '@/components/shared/DataTable';
 import StatusPill from '@/components/shared/StatusPill';
-import { declineApplication } from '@/app/actions/campaign';
 import { removeFromShortlist } from '@/app/actions/brief';
 import { toast } from '@/lib/toast';
 import { formatDate } from '@/lib/utils';
@@ -148,96 +147,6 @@ export function BriefOffers({ view, canAct }: { view: BriefView; canAct: boolean
       {answering && <AnswerPanel view={view} deal={answering} onClose={() => setAnswering(null)} />}
       {fixingFee && <SetFeePanel view={view} deal={fixingFee} onClose={() => setFixingFee(null)} />}
       {offering && <OfferOnePanel view={view} creator={offering} onClose={() => setOffering(null)} />}
-    </>
-  );
-}
-
-/**
- * Everyone waiting on an answer to their application. Any number can apply;
- * accepting or offering needs a free slot. Accept takes them at the price they
- * applied at; Counter sends an offer of BCN's own.
- */
-export function BriefApplicants({ view, canAct }: { view: BriefView; canAct: boolean }) {
-  const router = useRouter();
-  const [isPending, startTransition] = useTransition();
-  type App = (typeof view.applicants)[number];
-  const [answering, setAnswering] = useState<App | null>(null);
-  const full = view.slots.free === 0;
-  const priceOf = (a: App) => a.suggestedFee ?? view.budget;
-  const turnDown = (id: string) =>
-    startTransition(async () => {
-      const result = await toast.action(() => declineApplication(id));
-      if (result?.ok) router.refresh();
-    });
-  const buttons = (a: App, close?: () => void) => {
-    const open = () => {
-      close?.();
-      setAnswering(a);
-    };
-    return (
-      <span className={styles.rowActions}>
-        {canAct && !full && priceOf(a) !== null && (
-          <Button size="small" onClick={open}>
-            Accept {inr(priceOf(a)!)}
-          </Button>
-        )}
-        {canAct && !full && (
-          <Button size="small" variant="secondary" onClick={open}>
-            {priceOf(a) === null ? 'Send offer' : 'Counter'}
-          </Button>
-        )}
-        {canAct && full && (
-          <Button size="small" variant="secondary" disabled>
-            No slots free
-          </Button>
-        )}
-        <Button
-          size="small"
-          variant="ghost"
-          disabled={isPending}
-          onClick={() => {
-            close?.();
-            turnDown(a.applicationId);
-          }}
-        >
-          Turn down
-        </Button>
-      </span>
-    );
-  };
-  return (
-    <>
-      <DataTable
-        caption="Applicants"
-        rows={view.applicants.map((a) => ({ id: a.applicationId, a }))}
-        empty={<p className={styles.empty}>No applicants.</p>}
-        columns={[
-          { header: 'Creator', cell: ({ a }) => <CreatorName creator={a.creator} message={[a.feeReason, a.message].filter(Boolean).join(' · ') || null} actions={(close) => buttons(a, close)} /> },
-          {
-            header: 'Price',
-            cell: ({ a }) =>
-              a.suggestedFee != null ? (
-                <>
-                  <span className={styles.money}>{inr(a.suggestedFee)}</span>
-                  <span className={styles.meta}>
-                    Their price{view.budget != null ? `, budget ${inr(view.budget)}` : ''}
-                    {a.feeReason ? `: “${a.feeReason}”` : ''}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className={styles.money}>{view.budget != null ? inr(view.budget) : 'Not set'}</span>
-                  <span className={styles.meta}>The budget{a.message ? `: “${a.message}”` : ''}</span>
-                </>
-              ),
-          },
-          { header: 'Applied', cell: ({ a }) => formatDate(a.appliedAt) },
-          { header: 'Action', cell: ({ a }) => buttons(a) },
-        ]}
-      />
-      {answering && (
-        <OfferOnePanel view={view} creator={answering.creator} application={{ id: answering.applicationId, price: priceOf(answering), reason: answering.feeReason }} onClose={() => setAnswering(null)} />
-      )}
     </>
   );
 }
