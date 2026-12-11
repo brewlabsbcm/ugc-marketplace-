@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { videoStillCounts } from '@/lib/domain/journey';
 import { getAdminSession } from '@/lib/admin/guard';
 import { runnerDeniedForBrief } from '@/lib/admin/runner';
 import { maySeeCampaign } from '@/lib/admin/scope';
@@ -38,10 +39,15 @@ export async function addBrandVideoComment(deliverableId: string, body: string):
   if (!z.string().uuid().safeParse(deliverableId).success) return { ok: false, message: 'That video is no longer there. Refresh the page.' };
 
   const admin = createAdminClient();
-  const { data: video } = await admin.from('deliverables').select('id, brief_id, creator_id, type, slot').eq('id', deliverableId).eq('type', 'video').maybeSingle();
+  const { data: video } = await admin.from('deliverables').select('id, brief_id, creator_id, type, slot, status').eq('id', deliverableId).eq('type', 'video').maybeSingle();
   if (!video) return { ok: false, message: 'That video is no longer there. Refresh the page.' };
-  const { data: brief } = await admin.from('briefs').select('id, title, brand_id').eq('id', video.brief_id).eq('brand_id', brand.id).maybeSingle();
+  const { data: brief } = await admin.from('briefs').select('id, title, brand_id, campaign_id').eq('id', video.brief_id).eq('brand_id', brand.id).maybeSingle();
   if (!brief) return { ok: false, message: 'That video is no longer there. Refresh the page.' };
+  // The page no longer shows a dropped creator's unfinished video, so it takes no comment either.
+  const { data: part } = brief.campaign_id
+    ? await admin.from('campaign_creators').select('dropped_at').eq('campaign_id', brief.campaign_id).eq('creator_id', video.creator_id).maybeSingle()
+    : { data: null };
+  if (!videoStillCounts(video.status, Boolean(part?.dropped_at))) return { ok: false, message: 'That video is no longer there. Refresh the page.' };
 
   const { count } = await admin.from('video_comments').select('id', { count: 'exact', head: true }).eq('deliverable_id', deliverableId);
   if ((count ?? 0) >= MAX_COMMENTS_PER_VIDEO) return { ok: false, message: 'This video has a lot of comments already. Message BCN instead.' };

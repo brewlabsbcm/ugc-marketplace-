@@ -41,7 +41,7 @@ export interface MyBriefView {
   pay: number | null;
   /** When their invoice for this campaign came in (migration 0048), and
    *  whether it's a link (else a stored file). */
-  invoice: { receivedAt: string | null; isLink: boolean };
+  invoice: { receivedAt: string | null; isLink: boolean; sentBack: { reason: string | null; on: string | null } | null };
   /** What they agreed to, line by line. */
   terms: string | null;
   /** Their steps and dates (lib/domain/schedule.ts); empty with no date set. */
@@ -185,6 +185,15 @@ export async function getMyBriefs(): Promise<MyBriefView[]> {
   ]);
   const campaignIds = [...new Set((briefCampaigns ?? []).map((x) => x.campaign_id).filter(Boolean))] as string[];
   const { data: campaignRows } = campaignIds.length ? await admin.from('campaigns').select('id, status').in('id', campaignIds) : { data: [] };
+  // Their own invoices: one BCN sent back, with nothing sent since, is waiting on them.
+  const { data: invoiceRows } = campaignIds.length
+    ? await admin.from('invoices').select('campaign_id, status, return_reason, decided_at').eq('creator_id', progress[0].creator_id).in('campaign_id', campaignIds).neq('status', 'void').order('sent_at', { ascending: false })
+    : { data: [] };
+  const sentBackFor = (campaignId: string | null | undefined) => {
+    const mine = (invoiceRows ?? []).filter((i) => i.campaign_id === campaignId);
+    if (!mine.length || mine.some((i) => i.status !== 'returned')) return null;
+    return { reason: mine[0].return_reason, on: mine[0].decided_at };
+  };
 
   return briefs.map((b) => {
     const link = linkByBrief.get(b.id);
@@ -243,6 +252,7 @@ export async function getMyBriefs(): Promise<MyBriefView[]> {
       invoice: {
         receivedAt: invoiceByBrief.get(b.id)?.invoice_received_at ?? null,
         isLink: Boolean(linkedCopy(invoiceByBrief.get(b.id)?.invoice_link)),
+        sentBack: sentBackFor(where?.campaign_id),
       },
       journey: {
         commercialRate: link?.commercial_rate ?? null,

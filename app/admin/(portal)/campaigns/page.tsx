@@ -10,6 +10,7 @@ import { visibleCampaignIds } from '@/lib/admin/scope';
 import { can } from '@/lib/permissions';
 import { CAMPAIGNS_PER_PAGE, NEEDS_0057, getBrandOptions, listCampaigns, type CampaignListRow, type CampaignTab } from '@/lib/data/campaigns';
 import { getStaffList } from '@/lib/data/staff';
+import { getCampaignRequests, type Lead } from '@/lib/data/operations';
 import { campaignStage, STAGE_LABEL } from '@/lib/campaignStage';
 import { formatDate } from '@/lib/utils';
 import { ROUTES } from '@/lib/routes';
@@ -43,11 +44,22 @@ export default async function CampaignsPage({ searchParams: sp }: { searchParams
   const only = await visibleCampaignIds(session);
   const tab = TABS.find((t) => t.id === params.tab)?.id ?? 'live';
   const page = Math.max(1, Number(params.page) || 1);
-  const [{ rows, total, counts, missing }, brands, { staff }] = await Promise.all([
+  const readsRequests = can(session.role, 'enquiries.view');
+  const [{ rows, total, counts, missing }, brands, { staff }, allRequests] = await Promise.all([
     listCampaigns({ tab, q: params.q, brandId: params.brand || undefined, owner: params.owner || undefined, page, only }),
     getBrandOptions(),
     getStaffList(),
+    readsRequests ? getCampaignRequests() : Promise.resolve([] as Lead[]),
   ]);
+  const needle = params.q?.trim().toLowerCase();
+  const requests = allRequests.filter(
+    (r) => (!params.brand || r.converted_brand_id === params.brand) && (!needle || `${r.brand_name} ${r.message ?? ''}`.toLowerCase().includes(needle))
+  );
+  const asked = counts.requested + allRequests.filter((r) => r.status === 'new').length;
+  const tabCount = (id: CampaignTab) => (id === 'requested' ? asked : counts[id]);
+  // Finance + HR read no enquiries, so the tab is only theirs if an older request is on record.
+  const tabs = TABS.filter((t) => t.id !== 'requested' || readsRequests || counts.requested > 0);
+  const requestPage = requests.slice((page - 1) * CAMPAIGNS_PER_PAGE, page * CAMPAIGNS_PER_PAGE);
 
   const href = (over: Record<string, string | number | undefined>) => {
     const next = new URLSearchParams();
@@ -72,7 +84,7 @@ export default async function CampaignsPage({ searchParams: sp }: { searchParams
         <p className={styles.notice}>{NEEDS_0057}</p>
       ) : (
         <>
-          <Tabs label="Campaigns" tabs={TABS.map((t) => ({ label: t.label, href: href({ tab: t.id, page: undefined }), active: t.id === tab, count: counts[t.id], hot: t.id === 'requested' && counts.requested > 0 }))} />
+          <Tabs label="Campaigns" tabs={tabs.map((t) => ({ label: t.label, href: href({ tab: t.id, page: undefined }), active: t.id === tab, count: tabCount(t.id), hot: t.id === 'requested' && asked > 0 }))} />
           <form className={styles.filters} action={ROUTES.admin.campaigns}>
             <input type="hidden" name="tab" value={tab} />
             <input className={styles.input} type="search" name="q" defaultValue={params.q ?? ''} placeholder="Search campaigns or brands" aria-label="Search campaigns or brands" />
@@ -98,6 +110,44 @@ export default async function CampaignsPage({ searchParams: sp }: { searchParams
               Filter
             </Button>
           </form>
+          {tab === 'requested' && (requestPage.length > 0 || rows.length === 0) && (
+            <DataTable<Lead>
+              caption="Campaigns brands have asked for"
+              rows={requestPage}
+              empty={<p className={styles.empty}>{needle || params.brand ? 'No requests match. Clear a filter.' : 'No requests waiting. When a brand presses Request a campaign, it shows here.'}</p>}
+              columns={[
+                {
+                  header: 'Brand',
+                  cell: (r) => (
+                    <>
+                      <Link className={styles.name} href={`${ROUTES.admin.brands}/${r.converted_brand_id}`}>
+                        {r.brand_name}
+                      </Link>
+                      <span className={styles.meta}>{formatDate(r.created_at)}</span>
+                    </>
+                  ),
+                },
+                { header: 'What they asked for', cell: (r) => r.message },
+                { header: 'Status', cell: (r) => <StatusPill status={r.status} tone={r.status === 'new' ? 'warning' : 'info'} label={r.status === 'new' ? 'New' : 'Contacted'} /> },
+                {
+                  header: 'Action',
+                  cell: (r) => (
+                    <>
+                      {can(session.role, 'campaigns.create') && (
+                        <Button size="small" href={`${ROUTES.admin.newCampaign}?brand=${r.converted_brand_id}`}>
+                          New campaign
+                        </Button>
+                      )}{' '}
+                      <Button size="small" variant="secondary" href={ROUTES.admin.leads}>
+                        Open in Leads
+                      </Button>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+          {(tab !== 'requested' || rows.length > 0) && (
           <DataTable<CampaignListRow>
             caption="Campaigns"
             rows={rows}
@@ -135,7 +185,8 @@ export default async function CampaignsPage({ searchParams: sp }: { searchParams
               { header: 'Due', cell: (c) => (c.due_on ? formatDate(c.due_on) : <span className={styles.meta}>No date</span>) },
             ]}
           />
-          <Pager total={total} page={page} perPage={CAMPAIGNS_PER_PAGE} href={(p) => href({ page: p })} />
+          )}
+          <Pager total={tab === 'requested' ? Math.max(total, requests.length) : total} page={page} perPage={CAMPAIGNS_PER_PAGE} href={(p) => href({ page: p })} />
         </>
       )}
     </AdminShell>

@@ -105,6 +105,8 @@ export async function getCreatorHistory(
   ]);
   const { data: dealRows } = await admin.from('brief_creator_tracking').select('*').eq('creator_id', creatorId).eq('offer_state', 'accepted');
   const dealByBrief = new Map((dealRows ?? []).map((d) => [d.brief_id, d]));
+  const { data: droppedRows } = await admin.from('campaign_creators').select('campaign_id').eq('creator_id', creatorId).not('dropped_at', 'is', null);
+  const droppedFrom = new Set((droppedRows ?? []).map((d) => d.campaign_id));
   const brandIds = Array.from(new Set((briefs ?? []).map((b) => b.brand_id)));
   const { data: brands } = brandIds.length
     ? await admin.from('brands').select('id, name').in('id', brandIds)
@@ -146,7 +148,8 @@ export async function getCreatorHistory(
       briefTitle: brief?.title ?? 'A brief',
       brandName: brandName.get(brief?.brand_id ?? '') ?? '',
       decision: l.decision,
-      stage: deriveJourneyStage({ decision: l.decision, journey, deliverables }, true),
+      // Their part ended: whatever stage it had reached no longer waits on anyone.
+      stage: brief?.campaign_id && droppedFrom.has(brief.campaign_id) ? 'Dropped' : deriveJourneyStage({ decision: l.decision, journey, deliverables }, true),
       videoDueDate: journey.videoDueDate,
       // The latest video they sent on this campaign.
       videoSubmittedAt: deliverables.videos.map((v) => v.submitted_at).sort().at(-1) ?? null,

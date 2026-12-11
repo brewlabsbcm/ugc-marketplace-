@@ -6,7 +6,7 @@ import OptionTile from '@/components/shared/OptionTile';
 import Button from '@/components/shared/Button';
 import { saveInvoiceDetails } from '@/app/actions/payout';
 import { toast } from '@/lib/toast';
-import type { PayoutDetails } from '@/lib/types';
+import type { MaskedPayout } from '@/lib/data/payout';
 import styles from './creator.module.css';
 
 /**
@@ -14,7 +14,7 @@ import styles from './creator.module.css';
  * platform prints these on every invoice it makes for the creator. Needs
  * the bank account saved first (same record).
  */
-export default function InvoiceDetailsForm({ existing }: { existing: PayoutDetails | null }) {
+export default function InvoiceDetailsForm({ existing }: { existing: MaskedPayout | null }) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState('');
   const [v, setV] = useState({

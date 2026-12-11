@@ -707,6 +707,11 @@
   max-width: 720px;
 }
 
+/* A second form on the same screen starts clear of the first one's button. */
+.formStack + .sectionTitle {
+  margin-top: var(--space-7);
+}
+
 .formRow {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -306,3 +306,19 @@ describe('brand drafts', () => {
     expect(brandNextStep({ briefCount: 1, pendingApprovals: 2, briefsInReview: 0, drafts: 1 }).needsYou).toBe(true);
   });
 });
+
+describe('a sent-back invoice', () => {
+  const done = journey({ completedAt: '2026-12-01' });
+
+  it('is the creator\u2019s next job, with the reason', () => {
+    const step = creatorNextStep({ journey: done, deliverables: none, invoice: { sentBack: { reason: 'Use the MK series.' } } });
+    expect(step.title).toBe('Your invoice was sent back');
+    expect(step.detail).toContain('BCN says: Use the MK series. ');
+    expect(step.needsYou).toBe(true);
+  });
+
+  it('says nothing once paid, or when nothing was sent back', () => {
+    expect(creatorNextStep({ journey: journey({ completedAt: '2026-12-01', paymentCompletedAt: '2026-12-02' }), deliverables: none, invoice: { sentBack: { reason: null } } }).title).toBe('All done');
+    expect(creatorNextStep({ journey: done, deliverables: none, invoice: { sentBack: null } }).title).toBe('Campaign complete');
+  });
+});

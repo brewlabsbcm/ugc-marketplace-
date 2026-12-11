@@ -29,7 +29,7 @@ export default async function AdminPortalLayout({ children }: { children: ReactN
       within: ['/briefs/'],
       children: [
         { label: 'Live', href: ROUTES.admin.campaigns },
-        { label: 'Requested by brands', href: `${ROUTES.admin.campaigns}?tab=requested` },
+        ...(can(session.role, 'enquiries.view') ? [{ label: 'Requested by brands', href: `${ROUTES.admin.campaigns}?tab=requested` }] : []),
         { label: 'Completed', href: `${ROUTES.admin.campaigns}?tab=completed` },
         { label: 'Approved work', href: ROUTES.admin.videos },
       ],

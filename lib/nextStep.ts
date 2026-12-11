@@ -18,11 +18,13 @@ export interface NextStep {
   needsYou: boolean;
 }
 
-type CreatorCampaign = Pick<ShortlistEntry, 'journey' | 'deliverables'>;
+type CreatorCampaign = Pick<ShortlistEntry, 'journey' | 'deliverables'> & {
+  invoice?: { sentBack?: { reason: string | null } | null };
+};
 
 /** One campaign, from the creator's side. Follows the order the creator's
  *  campaign card unlocks things in: agreement, then script, then video. */
-export function creatorNextStep({ journey, deliverables }: CreatorCampaign): NextStep {
+export function creatorNextStep({ journey, deliverables, invoice }: CreatorCampaign): NextStep {
   const videos = videoSummary(deliverables);
   const many = videos.expected > 1;
   // The first video slot with nothing sent yet.
@@ -30,6 +32,14 @@ export function creatorNextStep({ journey, deliverables }: CreatorCampaign): Nex
 
   if (journey.paymentCompletedAt) {
     return { title: 'All done', detail: 'This campaign is complete and paid.', needsYou: false };
+  }
+  if (journey.completedAt && invoice?.sentBack) {
+    const why = invoice.sentBack.reason?.trim().replace(/[.\s]+$/, '');
+    return {
+      title: 'Your invoice was sent back',
+      detail: `${why ? `BCN says: ${why}. ` : ''}Open Earnings, then Invoices, to correct it and send it again.`,
+      needsYou: true,
+    };
   }
   if (journey.completedAt) {
     return {

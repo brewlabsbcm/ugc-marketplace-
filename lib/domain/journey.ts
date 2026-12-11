@@ -131,3 +131,8 @@ export function canCloseCampaign(c: CampaignState): Gate {
 export function canResume(status: 'live' | 'paused' | 'completed' | 'cancelled'): Gate {
   return status === 'paused' ? open : locked('Only a paused campaign can be resumed.');
 }
+
+/** A creator BCN dropped is off the campaign: only what BCN had already approved still counts. */
+export function videoStillCounts(status: string, creatorDropped: boolean): boolean {
+  return status === 'approved' || !creatorDropped;
+}

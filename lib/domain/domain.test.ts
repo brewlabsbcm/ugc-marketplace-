@@ -1,3 +1,5 @@
+import { videoStillCounts } from './journey';
+import { lastFour } from './money';
 import { describe, expect, it } from 'vitest';
 import {
   adRightsExpiry,
@@ -285,5 +287,22 @@ describe('creatorSchedule', () => {
   it('uses the video date already set, and gives nothing without any date', () => {
     expect(creatorSchedule({ ...base, videoDue: '2027-04-02' }).at(-1)?.due).toBe('2027-04-02');
     expect(creatorSchedule({ ...base, finalDelivery: null })).toEqual([]);
+  });
+});
+
+describe('what a dropped creator leaves behind', () => {
+  it('keeps approved videos and nothing else', () => {
+    expect(videoStillCounts('approved', true)).toBe(true);
+    expect(videoStillCounts('pending_admin', true)).toBe(false);
+    expect(videoStillCounts('rejected', true)).toBe(false);
+    expect(videoStillCounts('pending_admin', false)).toBe(true);
+  });
+});
+
+describe('saved bank numbers', () => {
+  it('only ever shows the last four', () => {
+    expect(lastFour('123456789012')).toBe('9012');
+    expect(lastFour('')).toBe(null);
+    expect(lastFour(null)).toBe(null);
   });
 });

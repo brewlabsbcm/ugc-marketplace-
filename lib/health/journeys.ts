@@ -1,4 +1,5 @@
 import 'server-only';
+import { videoStillCounts } from '@/lib/domain/journey';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
 import { CURRENT_AGREEMENT_VERSION } from '@/lib/agreement';
@@ -58,9 +59,9 @@ export async function getJourneySteps(): Promise<JourneyStep[]> {
     admin.from('creator_agreement_acceptances').select('creator_id').eq('agreement_version', CURRENT_AGREEMENT_VERSION),
     admin.from('creators').select('id, password_set_at').eq('status', 'approved').not('password_set_at', 'is', null),
     admin.from('brands').select('status, password_set_at, created_at'),
-    admin.from('briefs').select('id, created_at, review_status, origin'),
+    admin.from('briefs').select('id, created_at, review_status, origin, campaign_id'),
     admin.from('brief_approvals').select('created_at').eq('status', 'pending'),
-    admin.from('deliverables').select('type, status, submitted_at, admin_decided_at'),
+    admin.from('deliverables').select('type, status, submitted_at, admin_decided_at, brief_id, creator_id'),
     admin.from('brief_messages').select('brief_id, author, created_at').order('created_at', { ascending: false }).limit(2000),
     admin
       .from('brief_creators')
@@ -81,7 +82,10 @@ export async function getJourneySteps(): Promise<JourneyStep[]> {
     href: ROUTES.admin.creators,
   });
 
-  const signedOff = (deliverables.data ?? []).filter((d) => d.status === 'pending_admin');
+  const { data: droppedRows } = await admin.from('campaign_creators').select('campaign_id, creator_id').not('dropped_at', 'is', null);
+  const dropped = new Set((droppedRows ?? []).map((d) => `${d.campaign_id}:${d.creator_id}`));
+  const campaignOf = new Map((briefs.data ?? []).map((b) => [b.id, b.campaign_id]));
+  const signedOff = (deliverables.data ?? []).filter((d) => d.status === 'pending_admin' && videoStillCounts(d.status, dropped.has(`${campaignOf.get(d.brief_id)}:${d.creator_id}`)));
   add({
     key: 'videos-bcn',
     from: 'Creator',

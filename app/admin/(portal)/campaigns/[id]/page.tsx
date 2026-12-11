@@ -399,7 +399,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
             {
               header: 'Total',
               cell: (p) =>
-                p.dropped ? <span className={styles.meta}>{p.dropped.amount ? `${inr(p.dropped.amount)} owed` : 'Nothing owed'}</span> : p.total ? <span className={styles.money}>{inr(p.total)}</span> : <span className={styles.meta}>Not agreed</span>,
+                p.dropped ? <span className={styles.meta}>{p.dropped.amount ? `${inr(p.dropped.amount)} ${p.dropped.paidOn ? 'paid' : 'owed'}` : 'Nothing owed'}</span> : p.total ? <span className={styles.money}>{inr(p.total)}</span> : <span className={styles.meta}>Not agreed</span>,
             },
             ...(canDropOrCancel(adminSession.role, adminSession.email, { ownerId: c.owner_email ?? null }) && (c.status === 'live' || c.status === 'paused')
               ? [

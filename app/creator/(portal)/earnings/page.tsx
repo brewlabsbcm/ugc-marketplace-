@@ -15,10 +15,11 @@ export const metadata = { title: 'Earnings · blackcoffee network' };
 
 const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 
-type Stage = 'paid' | 'invoice_sent' | 'invoice_needed' | 'in_progress';
+type Stage = 'paid' | 'invoice_returned' | 'invoice_sent' | 'invoice_needed' | 'in_progress';
 
 function stageOf(b: MyBriefView): Stage {
   if (b.journey.paymentCompletedAt) return 'paid';
+  if (b.invoice.sentBack) return 'invoice_returned';
   if (b.invoice.receivedAt) return 'invoice_sent';
   if (b.journey.completedAt) return 'invoice_needed';
   return 'in_progress';
@@ -26,6 +27,7 @@ function stageOf(b: MyBriefView): Stage {
 
 const STAGE: Record<Stage, { label: string; tone: 'success' | 'info' | 'warning' | 'neutral' }> = {
   paid: { label: 'Paid', tone: 'success' },
+  invoice_returned: { label: 'Sent back', tone: 'warning' },
   invoice_sent: { label: 'Invoice sent', tone: 'info' },
   invoice_needed: { label: 'Send invoice', tone: 'warning' },
   in_progress: { label: 'In progress', tone: 'neutral' },
@@ -42,7 +44,7 @@ export default async function CreatorEarningsPage() {
   const paid = total((b) => Boolean(b.journey.paymentCompletedAt));
   const due = total((b) => Boolean(b.journey.completedAt) && !b.journey.paymentCompletedAt);
   const upcoming = total((b) => !b.journey.completedAt);
-  const needInvoice = briefs.filter((b) => stageOf(b) === 'invoice_needed').length;
+  const needInvoice = briefs.filter((b) => ['invoice_needed', 'invoice_returned'].includes(stageOf(b))).length;
 
   return (
     <CreatorShell
@@ -85,7 +87,11 @@ export default async function CreatorEarningsPage() {
                 const date =
                   stage === 'paid'
                     ? `Paid ${formatDate(b.journey.paymentCompletedAt!)}`
-                    : stage === 'invoice_sent'
+                    : stage === 'invoice_returned'
+                      ? b.invoice.sentBack?.on
+                        ? `Sent back ${formatDate(b.invoice.sentBack.on)}`
+                        : ''
+                      : stage === 'invoice_sent'
                       ? `Invoice ${formatDate(b.invoice.receivedAt!)}`
                       : stage === 'invoice_needed'
                         ? `Done ${formatDate(b.journey.completedAt!)}`
@@ -104,7 +110,11 @@ export default async function CreatorEarningsPage() {
                       {b.pay !== null ? rupees(b.pay) : 'To be confirmed'}
                     </td>
                     <td data-label="Status">
-                      {stage === 'invoice_needed' ? (
+                      {stage === 'invoice_returned' ? (
+                        <Link href={ROUTES.creator.invoices} className={styles.action}>
+                          Sent back: fix it
+                        </Link>
+                      ) : stage === 'invoice_needed' ? (
                         <Link href={creatorCampaignPath(b.briefId)} className={styles.action}>
                           Send invoice
                         </Link>

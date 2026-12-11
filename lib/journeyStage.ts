@@ -230,7 +230,7 @@ export function deriveJourneyStage(
  *  `StatusPill` to infer a tone from (it's a free-text sentence), this
  *  maps it to one directly, passed via `StatusPill`'s `tone` prop. */
 export function stageTone(stage: string): Tone {
-  if (stage === 'Changes requested' || stage === 'Not selected') return 'danger';
+  if (stage === 'Changes requested' || stage === 'Not selected' || stage === 'Dropped') return 'danger';
   if (stage === 'Script ready to shoot' || stage.includes('waiting for your')) return 'warning';
   if (
     stage === 'Payment done' ||

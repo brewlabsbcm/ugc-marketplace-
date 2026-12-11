@@ -12,6 +12,7 @@ import { adminLink } from '@/lib/notifyTeam';
 import { brandRequestReceivedEmail, brandRequestTeamEmail } from '@/lib/emails/brand-request';
 import { failed } from '@/lib/health/events';
 import { ROUTES } from '@/lib/routes';
+import { CAMPAIGN_REQUEST } from '@/lib/leads';
 import type { ActionResult } from '@/app/actions/auth';
 
 const requestSchema = z.object({ message: z.string().trim().min(10, 'Say a little more, at least a sentence.').max(2000, 'Keep it under 2,000 characters.') });
@@ -36,7 +37,7 @@ export async function requestCampaign(message: string): Promise<ActionResult> {
       name: brand.name,
       brand_name: brand.name,
       email: brand.contact_email ?? 'unknown@invalid',
-      services: ['Campaign request'],
+      services: [CAMPAIGN_REQUEST],
       message: parsed.data.message,
       converted_brand_id: brand.id,
     });

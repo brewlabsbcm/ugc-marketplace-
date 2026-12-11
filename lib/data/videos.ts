@@ -1,5 +1,6 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { videoStillCounts } from '@/lib/domain/journey';
 import { groupVideos, type BrandVideos, type VideoRow } from '@/lib/videoGroups';
 import type { Deliverable, VideoComment } from '@/lib/types';
 
@@ -97,15 +98,22 @@ export function brandVideoStatus(status: Deliverable['status']): BrandVideoStatu
 /** `brandId` must come from the brand's own session; it limits the brief to that brand. */
 export async function getBrandBriefVideos(brandId: string, briefId: string): Promise<BrandVideoView[]> {
   const admin = createAdminClient();
-  const { data: brief } = await admin.from('briefs').select('id').eq('id', briefId).eq('brand_id', brandId).maybeSingle();
+  const { data: brief } = await admin.from('briefs').select('id, campaign_id').eq('id', briefId).eq('brand_id', brandId).maybeSingle();
   if (!brief) return [];
-  const { data: videos } = await admin
-    .from('deliverables')
-    .select('id, creator_id, content, slot, status, submitted_at, admin_decided_at')
-    .eq('brief_id', briefId)
-    .eq('type', 'video')
-    .order('submitted_at', { ascending: false });
-  if (!videos?.length) return [];
+  const [{ data: sent }, { data: droppedRows }] = await Promise.all([
+    admin
+      .from('deliverables')
+      .select('id, creator_id, content, slot, status, submitted_at, admin_decided_at')
+      .eq('brief_id', briefId)
+      .eq('type', 'video')
+      .order('submitted_at', { ascending: false }),
+    brief.campaign_id
+      ? admin.from('campaign_creators').select('creator_id').eq('campaign_id', brief.campaign_id).not('dropped_at', 'is', null)
+      : Promise.resolve({ data: [] as { creator_id: string }[] }),
+  ]);
+  const dropped = new Set((droppedRows ?? []).map((d) => d.creator_id));
+  const videos = (sent ?? []).filter((v) => videoStillCounts(v.status, dropped.has(v.creator_id)));
+  if (!videos.length) return [];
 
   const [{ data: creators }, commentsResult] = await Promise.all([
     admin.from('creators').select('id, full_name').in('id', [...new Set(videos.map((v) => v.creator_id))]),

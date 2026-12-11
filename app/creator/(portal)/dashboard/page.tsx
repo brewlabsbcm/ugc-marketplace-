@@ -68,8 +68,8 @@ export default async function CreatorDashboardPage() {
       )}
       <GetReady
         state={{
-          bank: Boolean(payout?.account_number && payout.ifsc),
-          invoiceDetails: Boolean(payout?.legal_name && payout.pan_number && payout.billing_address_line1 && payout.billing_pincode),
+          bank: Boolean(payout?.account_last4 && payout.ifsc),
+          invoiceDetails: Boolean(payout?.legal_name && payout.pan_last4 && payout.billing_address_line1 && payout.billing_pincode),
           address: Boolean(address),
           instagram: instagram.has(creator.id),
           instagramAvailable: instagramEnabled(),

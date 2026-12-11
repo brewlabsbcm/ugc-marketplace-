@@ -1,4 +1,5 @@
 import 'server-only';
+import { CAMPAIGN_REQUEST } from '@/lib/leads';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { isMissingSchema } from '@/lib/data/schemaGuard';
@@ -87,6 +88,19 @@ export type Lead = Database['public']['Tables']['leads']['Row'];
 
 export async function getLeads(): Promise<Lead[]> {
   const { data, error } = await createAdminClient().from('leads').select('*').order('created_at', { ascending: false });
+  return soft('leads', error, data);
+}
+
+/** Campaigns signed-in brands have asked for and BCN has not closed. They are
+ *  the same rows as in Brands, Leads, shown again where campaigns are run. */
+export async function getCampaignRequests(): Promise<Lead[]> {
+  const { data, error } = await createAdminClient()
+    .from('leads')
+    .select('*')
+    .contains('services', [CAMPAIGN_REQUEST])
+    .not('converted_brand_id', 'is', null)
+    .in('status', ['new', 'contacted'])
+    .order('created_at', { ascending: false });
   return soft('leads', error, data);
 }
 

@@ -100,3 +100,8 @@ export function partPayment(lines: MoneyLines, share: number): number {
   const s = Math.min(1, Math.max(0, share));
   return Math.round(breakdown(lines).content * s);
 }
+
+/** All a creator's screen is given of a saved bank account or PAN. */
+export function lastFour(value: string | null | undefined): string | null {
+  return value ? value.slice(-4) : null;
+}

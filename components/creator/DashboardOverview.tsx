@@ -68,7 +68,11 @@ export default function DashboardOverview({ briefs, openToApply, waitingOffers =
       <NextStepCard
         step={creatorNextStep(first)}
         context={`${first.brandName} · ${first.title}`}
-        action={{ label: 'Open campaign', href: campaignHref(first.briefId) }}
+        action={
+          first.invoice.sentBack && !first.journey.paymentCompletedAt
+            ? { label: 'Fix invoice', href: ROUTES.creator.invoices }
+            : { label: 'Open campaign', href: campaignHref(first.briefId) }
+        }
       />
 
       <div className={styles.statRow}>

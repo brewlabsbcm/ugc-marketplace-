@@ -97,3 +97,11 @@ Only BCN accepting the signed copy counts. Rows already stamped by an upload are
 ## 31. What an Executor can open
 Their own campaigns, one being handed to them, and a brand's request nobody owns yet.
 
+## 32. "Requested by brands" shows the requests in Leads
+A brand's request is stored as an enquiry, so the Campaigns tab that listed campaigns with the status `requested` was always empty. Options: (a) remove the tab; (b) list the open requests there as well as in Brands, Leads; (c) create a `requested` campaign for each request. Chosen (b): nothing new is stored, and (c) would let a brand create campaigns. Closing a request in Leads removes it from the tab. Finance + HR do not read enquiries, so they do not see the tab.
+
+## 33. Bank numbers are not sent back to the creator
+The payment form now gets only the last four of the account and PAN, so changing anything means typing both in full again. The invoice still prints the PAN, which an invoice needs.
+
+## 34. What a dropped creator leaves behind
+Videos BCN had approved stay. Anything still waiting or sent back leaves the brand's pages and the System health count, and takes no new brand comment. Nothing is deleted.
