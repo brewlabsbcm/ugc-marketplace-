@@ -11,6 +11,9 @@ import {
   type PortalRole,
 } from '@/lib/admin/session';
 import { HOME_FOR_ROLE, ROUTES, isPathForRole, loginUrl, type AccountRole } from '@/lib/routes';
+import { CSP_REPORT_GROUP, buildCsp, makeNonce, sha256Source } from '@/lib/csp';
+import { THEME_BOOT } from '@/lib/themeBoot';
+import { THEME_BOOT_SCRIPT } from '@/components/home/theme';
 
 /**
  * Routing by who is signed in. Convenience, not the security boundary:
@@ -66,7 +69,35 @@ function redirectTo(request: NextRequest, path: string, base?: NextResponse): Ne
   return response;
 }
 
+/** The two inline theme scripts, allowed by hash (worked out once per server). */
+let themeHashes: Promise<string[]> | null = null;
+
+/**
+ * Every page gets a Content-Security-Policy with a new script nonce
+ * (lib/csp.ts). It goes on the request too: that is where Next.js reads the
+ * nonce to put on its own scripts.
+ */
 export async function middleware(request: NextRequest) {
+  themeHashes ??= Promise.all([sha256Source(THEME_BOOT), sha256Source(THEME_BOOT_SCRIPT)]);
+  const vercelEnv = process.env.VERCEL_ENV;
+  const csp = buildCsp({
+    nonce: makeNonce(),
+    scriptHashes: await themeHashes,
+    supabaseOrigin: process.env.NEXT_PUBLIC_SUPABASE_URL ?? '',
+    dev: process.env.NODE_ENV !== 'production',
+    preview: vercelEnv === 'preview',
+    https: vercelEnv === 'production' || vercelEnv === 'preview',
+    reportUri: '/api/csp-report',
+  });
+  request.headers.set('content-security-policy', csp);
+
+  const response = await route(request);
+  response.headers.set('Content-Security-Policy', csp);
+  response.headers.set('Reporting-Endpoints', `${CSP_REPORT_GROUP}="${request.nextUrl.origin}/api/csp-report"`);
+  return response;
+}
+
+async function route(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
 
   if (OLD_LOGINS.has(pathname)) {
@@ -77,17 +108,17 @@ export async function middleware(request: NextRequest) {
   if (pathname === '/admin' || pathname === '/creator' || pathname === '/brand') {
     return redirectTo(request, loginUrl());
   }
-  if (OPEN_PORTAL_PAGES.has(pathname)) return NextResponse.next();
+  if (OPEN_PORTAL_PAGES.has(pathname)) return NextResponse.next({ request });
 
   const portal = portalOf(pathname);
   const signedOutOnly = SIGNED_OUT_ONLY.has(pathname);
-  if (!portal && !signedOutOnly) return NextResponse.next();
+  if (!portal && !signedOutOnly) return NextResponse.next({ request });
 
   const adminToken = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
   const adminSession = adminToken ? await verifyAdminSessionToken(adminToken).catch(() => null) : null;
 
   if (portal === 'admin') {
-    if (adminSession) return NextResponse.next();
+    if (adminSession) return NextResponse.next({ request });
     return redirectTo(request, loginUrl(`${pathname}${search}`));
   }
 

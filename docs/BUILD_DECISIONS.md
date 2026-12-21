@@ -40,7 +40,7 @@ Cloudflare Turnstile (server check in `lib/captcha.ts`, widget in `components/sh
 
 ## 13. Skipped audit items
 - SV-13 sign-out as POST: skipped. `/auth/signout` is reached by redirects from pages that find an invalid session, which need GET. Cross-site requests are already refused by the `sec-fetch-site` check. Revisit if a forced-sign-out nuisance is reported.
-- M-9 stricter CSP without `unsafe-inline`: skipped. It needs a per-request nonce, which makes every page dynamic. HSTS was added.
+- M-9 stricter CSP without `unsafe-inline`: done later, see 16.
 - Agreement route access for Executors on other people's campaigns: not changed here; the route lets any admin role open an agreement file. Tracked for the campaign scoping pass.
 
 ## 14. Icons: Radix for panels, original drawings for the public pages
@@ -105,3 +105,6 @@ The payment form now gets only the last four of the account and PAN, so changing
 
 ## 34. What a dropped creator leaves behind
 Videos BCN had approved stay. Anything still waiting or sent back leaves the brand's pages and the System health count, and takes no new brand comment. Nothing is deleted.
+
+## 16. Scripts allowed by nonce, not `unsafe-inline`; every page renders per request
+An outside scan of the live site flagged `script-src 'unsafe-inline'` (and PCI DSS 6.4 with it). The policy is now built per request in `middleware.ts` (`lib/csp.ts`): a new nonce on every response, which Next.js puts on its own scripts, plus `'strict-dynamic'` so scripts those load (Turnstile) still run. The two inline theme scripts (`lib/themeBoot.ts`, `components/home/theme.ts`) are allowed by the hash of their text, worked out at runtime, so the landing components did not change. Cost: a nonce cannot be baked into a page built ahead of time, so `app/layout.tsx` calls `connection()` and `/` and `/brands` lost `force-static`; every page is now rendered on each visit instead of served from Vercel's cache. `loadReels` reading the disk at runtime already worked on the live `/login`. Also: `vercel.live`/`vercel.com` are allowed on preview deployments only; `upgrade-insecure-requests` on Vercel; blocked items are reported to `/api/csp-report`, which logs origin and path only (no query strings) and stores nothing. Left as they were: `style-src 'unsafe-inline'` (React style attributes need it; it runs no script) and `media-src https:` (creators' sample video links can be on any host). To undo: restore the static CSP in `next.config.mjs`, drop the policy from `middleware.ts` and `connection()` from the root layout.

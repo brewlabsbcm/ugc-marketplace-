@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import { connection } from 'next/server';
 import {
   Hanken_Grotesk,
   Bricolage_Grotesque,
@@ -18,6 +19,7 @@ import {
   Inter,
 } from 'next/font/google';
 import { AppToaster } from '@/components/shared/AppToaster';
+import { THEME_BOOT } from '@/lib/themeBoot';
 import './globals.css';
 import '../styles/panel.css';
 
@@ -77,9 +79,11 @@ export const viewport: Viewport = {
   themeColor: '#0b0908',
 };
 
-const THEME_BOOT = `try{var t=localStorage.getItem('bcn-theme');if(t!=='light'&&t!=='dark'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.setAttribute('data-theme',t)}catch(e){}`;
-
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Every page renders per request: the Content-Security-Policy's script
+  // nonce is new on each response (lib/csp.ts), and a page built ahead of
+  // time would carry none, so its scripts would be blocked.
+  await connection();
   return (
     <html lang="en" className={fontVariables} suppressHydrationWarning>
       <head>
