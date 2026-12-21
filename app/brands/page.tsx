@@ -5,8 +5,6 @@ import { loadReels } from '@/components/home/hero3d/loadReels';
 /** The landing page's Brands view at its own address. Same page as `/`
  *  (components/home/HomePage.tsx), opened on Brands; the header's tabs
  *  switch between the two without reloading the hero. */
-export const dynamic = 'force-static';
-
 export const metadata: Metadata = {
   title: 'For brands | blackcoffee network',
   description:
